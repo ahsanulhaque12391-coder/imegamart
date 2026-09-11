@@ -1,0 +1,186 @@
+Options -MultiViews
+RewriteEngine On
+RewriteBase /
+
+# Preserve Authorization header for PHP on shared hosting / FastCGI
+RewriteCond %{HTTP:Authorization} ^(.+)$
+RewriteRule .* - [E=HTTP_AUTHORIZATION:%1]
+
+<IfModule mod_setenvif.c>
+  SetEnvIfNoCase Authorization "^(.*)$" HTTP_AUTHORIZATION=$1
+</IfModule>
+
+# API & uploads — pass through to PHP/files directly
+RewriteRule ^api/ - [L]
+RewriteRule ^uploads/ - [L]
+
+# Sitemap — route to PHP generator
+RewriteRule ^sitemap\.xml$ /api/sitemap.php [L]
+
+# Product Feed — Facebook/TikTok/Google catalog
+RewriteRule ^product-feed\.xml$ /api/product-feed.php [L]
+
+# Google Merchant Center Feed
+RewriteRule ^google-feed\.xml$ /api/google-feed.php [L]
+
+# ── Bot Prerender — serve OG meta tags to crawlers ──
+RewriteCond %{HTTP_USER_AGENT} (facebookexternalhit|Facebot|Twitterbot|LinkedInBot|WhatsApp|TelegramBot|Slackbot|Discordbot|Pinterest|Googlebot|bingbot|Baiduspider|Applebot|TikTok|Bytespider|Sogou|YandexBot|DuckDuckBot|Seznambot) [NC]
+RewriteCond %{REQUEST_URI} !^/api/ [NC]
+RewriteCond %{REQUEST_URI} !^/uploads/ [NC]
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteRule ^(.*)$ /prerender.php [L,QSA]
+
+# SPA fallback (humans only — bots handled above)
+RewriteRule ^index\.html$ - [L]
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteCond %{REQUEST_FILENAME} !-d
+RewriteRule . /index.html [L]
+
+# ── MIME Types ──
+AddType text/javascript .js
+AddType text/javascript .mjs
+AddType text/css .css
+AddType image/svg+xml .svg
+AddType image/webp .webp
+AddType application/json .json
+AddType font/woff2 .woff2
+
+# ── LiteSpeed Cache (if available) ──
+<IfModule LiteSpeed>
+  CacheEnable public /assets
+  CacheEnable public /uploads
+  CacheDisable public /api
+</IfModule>
+
+# ── Browser Caching — Aggressive for hashed assets ──
+<IfModule mod_expires.c>
+  ExpiresActive On
+  ExpiresByType text/css "access plus 1 year"
+  ExpiresByType text/javascript "access plus 1 year"
+  ExpiresByType font/woff2 "access plus 1 year"
+  ExpiresByType image/jpeg "access plus 6 months"
+  ExpiresByType image/png "access plus 6 months"
+  ExpiresByType image/webp "access plus 1 year"
+  ExpiresByType image/svg+xml "access plus 1 year"
+  ExpiresByType image/gif "access plus 6 months"
+  ExpiresByType image/x-icon "access plus 1 year"
+  ExpiresByType text/html "access plus 0 seconds"
+  ExpiresByType application/json "access plus 0 seconds"
+</IfModule>
+
+# ── Cache-Control Headers (CDN-Friendly) ──
+<IfModule mod_headers.c>
+  # Hashed assets (Vite) — immutable
+  <FilesMatch "\.[0-9a-f]{8,}\.(js|css|woff2)$">
+    Header set Cache-Control "public, max-age=31536000, immutable"
+  </FilesMatch>
+  
+  # Product images — long cache with stale-while-revalidate
+  <If "%{REQUEST_URI} =~ m#^/uploads/#">
+    Header set Cache-Control "public, max-age=2592000, stale-while-revalidate=86400"
+  </If>
+  
+  # index.html — always revalidate
+  <FilesMatch "^index\.html$">
+    Header set Cache-Control "no-cache, must-revalidate"
+  </FilesMatch>
+  
+  # API responses — let PHP control caching
+  <If "%{REQUEST_URI} =~ m#^/api/#">
+    Header unset Cache-Control
+  </If>
+  
+  # Vary header for CDN
+  Header append Vary "Accept-Encoding"
+</IfModule>
+
+# ── Compression ──
+<IfModule mod_deflate.c>
+  AddOutputFilterByType DEFLATE text/html text/css text/javascript application/json image/svg+xml application/javascript text/xml application/xml
+</IfModule>
+
+# ── ETags ──
+<IfModule mod_headers.c>
+  FileETag MTime Size
+</IfModule>
+
+# ── Security Headers (HTTP-level, not meta) ──
+<IfModule mod_headers.c>
+  # Basic protection
+  Header always set X-Content-Type-Options "nosniff"
+  Header always set X-Frame-Options "DENY"
+  Header always set X-XSS-Protection "0"
+  Header always set Referrer-Policy "strict-origin-when-cross-origin"
+
+  # HSTS — force HTTPS with preload
+  Header always set Strict-Transport-Security "max-age=31536000; includeSubDomains; preload"
+
+  # Cross-Origin policies — relaxed for fonts/CDN compatibility
+  Header always set Cross-Origin-Opener-Policy "same-origin-allow-popups"
+  Header always set Cross-Origin-Resource-Policy "cross-origin"
+  Header always set Cross-Origin-Embedder-Policy "unsafe-none"
+
+  # Permissions-Policy — disable all unnecessary browser APIs
+  Header always set Permissions-Policy "camera=(), microphone=(), geolocation=(), accelerometer=(), gyroscope=(), magnetometer=(), payment=(), usb=(), midi=(), bluetooth=(), serial=(), hid=(), ambient-light-sensor=(), autoplay=(), display-capture=(), document-domain=(), encrypted-media=(), fullscreen=(self), picture-in-picture=(self), screen-wake-lock=(), xr-spatial-tracking=()"
+
+  # Content-Security-Policy — strict XSS protection
+  Header always set Content-Security-Policy "\
+    default-src 'self'; \
+    script-src 'self' 'unsafe-inline' 'unsafe-eval' https://www.googletagmanager.com https://www.google-analytics.com https://connect.facebook.net https://static.cloudflareinsights.com https://cdn.jsdelivr.net https://analytics.tiktok.com; \
+    script-src-elem 'self' 'unsafe-inline' https://www.googletagmanager.com https://www.google-analytics.com https://connect.facebook.net https://static.cloudflareinsights.com https://cdn.jsdelivr.net https://analytics.tiktok.com; \
+    style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; \
+    img-src 'self' data: https: blob:; \
+    font-src 'self' https://fonts.gstatic.com data:; \
+    connect-src 'self' https: wss:; \
+    frame-src https://www.youtube-nocookie.com https://www.youtube.com https://player.vimeo.com https://tokenized-sandbox.bka.sh https://tokenized.pay.bka.sh https://checkout.pay.bka.sh; \
+    media-src 'self' https: blob:; \
+    object-src 'none'; \
+    base-uri 'self'; \
+    form-action 'self' https://tokenized.pay.bka.sh https://checkout.pay.bka.sh; \
+    frame-ancestors 'none'; \
+    upgrade-insecure-requests"
+</IfModule>
+
+# ── Prevent directory listing ──
+Options -Indexes
+
+# ── Block sensitive files ──
+<FilesMatch "\.(env|log|sql|bak|old|ini|conf|lock|yml|yaml|toml)$">
+  Order allow,deny
+  Deny from all
+</FilesMatch>
+
+# ── Block config.local.php explicitly ──
+<Files "config.local.php">
+  Order allow,deny
+  Deny from all
+</Files>
+
+# ── Block access to cache files ──
+<FilesMatch "\.cache$">
+  Order allow,deny
+  Deny from all
+</FilesMatch>
+
+# ── Block hidden files (.git, .env, etc) ──
+<FilesMatch "^\.">
+  Order allow,deny
+  Deny from all
+</FilesMatch>
+
+# ── Block access to log and storage directories ──
+<IfModule mod_rewrite.c>
+  RewriteRule ^logs/ - [F,L]
+  RewriteRule ^storage/ - [F,L]
+  RewriteRule ^\.git/ - [F,L]
+</IfModule>
+
+# ── Block PHP execution in uploads ──
+<If "%{REQUEST_URI} =~ m#^/uploads/.*\.ph(p|ar|tml|p[0-9])$#i">
+  Require all denied
+</If>
+
+# ── Keep-Alive ──
+<IfModule mod_headers.c>
+  Header set Connection keep-alive
+</IfModule>

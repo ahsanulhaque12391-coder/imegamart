@@ -1,0 +1,102 @@
+<?php
+
+function adminSchemaColumnExists(PDO $pdo, string $table, string $column): bool {
+    try {
+        $stmt = $pdo->prepare("SHOW COLUMNS FROM `$table` LIKE ?");
+        $stmt->execute([$column]);
+        return (bool)$stmt->fetch();
+    } catch (PDOException $e) {
+        return false;
+    }
+}
+
+function normalizeAdminEmail(string $email): string {
+    $email = trim($email);
+
+    if ($email === '') {
+        return '';
+    }
+
+    return function_exists('mb_strtolower')
+        ? mb_strtolower($email, 'UTF-8')
+        : strtolower($email);
+}
+
+function findAdminUserByEmail(PDO $pdo, string $email): ?array {
+    $normalizedEmail = normalizeAdminEmail($email);
+
+    if ($normalizedEmail === '') {
+        return null;
+    }
+
+    $stmt = $pdo->prepare("SELECT au.id, au.email, au.name, au.password_hash, COALESCE(au.is_active, 1) AS is_active, COALESCE(aur.role, 'admin') AS role
+        FROM admin_users au
+        LEFT JOIN admin_user_roles aur ON aur.user_id = au.id
+        WHERE LOWER(TRIM(au.email)) = LOWER(TRIM(?))
+        ORDER BY au.id DESC
+        LIMIT 1");
+    $stmt->execute([$normalizedEmail]);
+
+    $user = $stmt->fetch();
+    return $user ?: null;
+}
+
+function markAdminPasswordResetsUsedByEmail(PDO $pdo, string $email): void {
+    $normalizedEmail = normalizeAdminEmail($email);
+
+    if ($normalizedEmail === '') {
+        return;
+    }
+
+    $stmt = $pdo->prepare("UPDATE admin_password_resets SET used = 1 WHERE LOWER(TRIM(email)) = LOWER(TRIM(?)) AND used = 0");
+    $stmt->execute([$normalizedEmail]);
+}
+
+function ensureAdminSchema(PDO $pdo): void {
+    static $done = false;
+
+    if ($done) {
+        return;
+    }
+
+    $done = true;
+
+    try {
+        $pdo->exec("CREATE TABLE IF NOT EXISTS admin_user_roles (
+            id INT AUTO_INCREMENT PRIMARY KEY,
+            user_id INT NOT NULL,
+            role ENUM('admin','moderator','viewer') NOT NULL DEFAULT 'admin',
+            created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+            UNIQUE KEY uniq_admin_role_user (user_id),
+            CONSTRAINT fk_admin_user_roles_user FOREIGN KEY (user_id) REFERENCES admin_users(id) ON DELETE CASCADE
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+    } catch (PDOException $e) {
+        serverLog('Admin schema role table ensure failed: ' . $e->getMessage(), 'ERROR');
+    }
+
+    try {
+        if (!adminSchemaColumnExists($pdo, 'admin_users', 'is_active')) {
+            $pdo->exec("ALTER TABLE admin_users ADD COLUMN is_active TINYINT(1) DEFAULT 1 AFTER name");
+        }
+    } catch (PDOException $e) {
+        serverLog('Admin schema is_active ensure failed: ' . $e->getMessage(), 'ERROR');
+    }
+
+    try {
+        if (adminSchemaColumnExists($pdo, 'admin_password_resets', 'reset_code')) {
+            $pdo->exec("ALTER TABLE admin_password_resets MODIFY COLUMN reset_code VARCHAR(255) NOT NULL");
+        }
+    } catch (PDOException $e) {
+        serverLog('Admin schema reset_code ensure failed: ' . $e->getMessage(), 'ERROR');
+    }
+
+    try {
+        $pdo->exec("INSERT INTO admin_user_roles (user_id, role)
+            SELECT au.id, 'admin'
+            FROM admin_users au
+            LEFT JOIN admin_user_roles aur ON aur.user_id = au.id
+            WHERE aur.user_id IS NULL");
+    } catch (PDOException $e) {
+        serverLog('Admin schema role backfill failed: ' . $e->getMessage(), 'ERROR');
+    }
+}

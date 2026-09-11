@@ -1,0 +1,159 @@
+<?php
+/**
+ * Facebook Conversions API (CAPI) server-side event forwarder.
+ * Reads access token from DB (tracking_config) — never from frontend.
+ */
+header('Content-Type: application/json');
+header('Access-Control-Allow-Origin: *');
+header('Access-Control-Allow-Headers: Content-Type');
+
+if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
+    http_response_code(204);
+    exit;
+}
+
+if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+    echo json_encode(['success' => false, 'error' => 'POST only']);
+    exit;
+}
+
+$input = json_decode(file_get_contents('php://input'), true);
+if (!$input) {
+    echo json_encode(['success' => false, 'error' => 'Invalid JSON']);
+    exit;
+}
+
+// ── Load credentials from DB (secure — never from frontend) ──
+require_once __DIR__ . '/../config.php';
+$pdo = getDB();
+$stmt = $pdo->prepare("SELECT setting_value FROM site_settings WHERE setting_key = 'tracking_config'");
+$stmt->execute();
+$row = $stmt->fetch();
+
+$pixelId = '';
+$accessToken = '';
+$testEventCode = '';
+
+if ($row) {
+    $cfg = json_decode($row['setting_value'], true);
+    if (is_array($cfg)) {
+        $pixelId = $cfg['fbPixelId'] ?? '';
+        $accessToken = $cfg['fbAccessToken'] ?? '';
+        $testEventCode = $cfg['fbTestEventCode'] ?? '';
+    }
+}
+
+if (!$pixelId || !$accessToken) {
+    echo json_encode(['success' => false, 'error' => 'FB CAPI not configured on server']);
+    exit;
+}
+
+// Build user_data — accept pre-hashed (em/ph/fn/ln/ct) or raw fields
+$userData = [];
+$rawUser = $input['user_data'] ?? [];
+
+// Email: accept pre-hashed 'em' or raw 'email'
+if (!empty($rawUser['em']) && strlen($rawUser['em']) === 64) {
+    $userData['em'] = [$rawUser['em']];
+} elseif (!empty($rawUser['email'])) {
+    $userData['em'] = [hash('sha256', strtolower(trim($rawUser['email'])))];
+}
+
+// Phone: accept pre-hashed 'ph' or raw 'phone'
+if (!empty($rawUser['ph']) && strlen($rawUser['ph']) === 64) {
+    $userData['ph'] = [$rawUser['ph']];
+} elseif (!empty($rawUser['phone'])) {
+    $phone = preg_replace('/[^0-9]/', '', $rawUser['phone']);
+    // Strip all leading 88 prefixes to prevent double-prefix
+    while (strlen($phone) > 11 && substr($phone, 0, 2) === '88') {
+        $phone = substr($phone, 2);
+    }
+    $phone = '88' . $phone;
+    $userData['ph'] = [hash('sha256', $phone)];
+}
+
+// Name: accept pre-hashed fn/ln
+if (!empty($rawUser['fn']) && strlen($rawUser['fn']) === 64) {
+    $userData['fn'] = [$rawUser['fn']];
+}
+if (!empty($rawUser['ln']) && strlen($rawUser['ln']) === 64) {
+    $userData['ln'] = [$rawUser['ln']];
+}
+
+// City/Country
+if (!empty($rawUser['ct']) && strlen($rawUser['ct']) === 64) {
+    $userData['ct'] = [$rawUser['ct']];
+}
+if (!empty($rawUser['country'])) {
+    $userData['country'] = hash('sha256', strtolower($rawUser['country']));
+}
+
+// IP from server (most reliable)
+$userData['client_ip_address'] = $_SERVER['HTTP_X_FORWARDED_FOR'] ?? $_SERVER['REMOTE_ADDR'] ?? '';
+$userData['client_user_agent'] = $rawUser['client_user_agent'] ?? ($_SERVER['HTTP_USER_AGENT'] ?? '');
+
+if (!empty($rawUser['fbc'])) $userData['fbc'] = $rawUser['fbc'];
+if (!empty($rawUser['fbp'])) $userData['fbp'] = $rawUser['fbp'];
+if (!empty($rawUser['external_id'])) {
+    $userData['external_id'] = hash('sha256', $rawUser['external_id']);
+}
+// First-party cookie as fallback external_id
+if (empty($userData['external_id']) && !empty($rawUser['fpc_id'])) {
+    $userData['external_id'] = hash('sha256', $rawUser['fpc_id']);
+}
+
+// Build event
+$event = [
+    'event_name' => $input['event_name'] ?? 'PageView',
+    'event_time' => $input['event_time'] ?? time(),
+    'event_id' => $input['event_id'] ?? uniqid('evt_'),
+    'event_source_url' => $input['page_url'] ?? '',
+    'action_source' => 'website',
+    'user_data' => $userData,
+];
+
+if (!empty($input['custom_data'])) {
+    $event['custom_data'] = $input['custom_data'];
+}
+
+// Build Graph API payload
+$graphPayload = [
+    'data' => [$event],
+    'access_token' => $accessToken,
+];
+
+// Use test_event_code from DB config (or override from input for admin testing)
+$tec = !empty($input['test_event_code']) ? $input['test_event_code'] : $testEventCode;
+if (!empty($tec)) {
+    $graphPayload['test_event_code'] = $tec;
+}
+
+// Send to Facebook Graph API
+$url = "https://graph.facebook.com/v19.0/{$pixelId}/events";
+$payload = json_encode($graphPayload);
+
+$ch = curl_init($url);
+curl_setopt_array($ch, [
+    CURLOPT_POST => true,
+    CURLOPT_POSTFIELDS => $payload,
+    CURLOPT_HTTPHEADER => ['Content-Type: application/json'],
+    CURLOPT_RETURNTRANSFER => true,
+    CURLOPT_TIMEOUT => 10,
+    CURLOPT_SSL_VERIFYPEER => true,
+]);
+
+$response = curl_exec($ch);
+$httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+$curlError = curl_error($ch);
+curl_close($ch);
+
+if ($curlError) {
+    echo json_encode(['success' => false, 'error' => 'cURL error: ' . $curlError]);
+    exit;
+}
+
+echo json_encode([
+    'success' => $httpCode >= 200 && $httpCode < 300,
+    'http_code' => $httpCode,
+    'response' => json_decode($response, true),
+]);

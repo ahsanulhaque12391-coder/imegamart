@@ -1,0 +1,124 @@
+<?php
+/**
+ * Health Check & Performance Monitor — Enhanced
+ * GET: Returns system status, cache info, DB stats, orders today
+ */
+require_once __DIR__ . '/config.php';
+require_once __DIR__ . '/middleware/cache.php';
+
+$status = ['status' => 'ok', 'timestamp' => date('c')];
+
+// Database check
+try {
+    $pdo = getDB();
+    $start = microtime(true);
+    $pdo->query("SELECT 1");
+    $dbTime = round((microtime(true) - $start) * 1000, 2);
+    $status['database'] = ['status' => 'connected', 'ping_ms' => $dbTime];
+    
+    // Table row counts
+    $tables = ['products', 'orders', 'order_items', 'customers', 'categories', 'coupons'];
+    $counts = [];
+    foreach ($tables as $t) {
+        try {
+            $counts[$t] = (int)$pdo->query("SELECT COUNT(*) FROM $t")->fetchColumn();
+        } catch (\Exception $e) {
+            $counts[$t] = 'error';
+        }
+    }
+    $status['database']['tables'] = $counts;
+    
+    // Orders today
+    try {
+        $todayStmt = $pdo->query("SELECT COUNT(*) as order_count, COALESCE(SUM(total), 0) as revenue FROM orders WHERE DATE(created_at) = CURDATE()");
+        $today = $todayStmt->fetch();
+        $status['orders_today'] = [
+            'count' => (int)$today['order_count'],
+            'revenue' => (float)$today['revenue'],
+        ];
+    } catch (\Exception $e) {
+        $status['orders_today'] = ['count' => 0, 'revenue' => 0];
+    }
+    
+} catch (\Exception $e) {
+    $status['database'] = ['status' => 'error', 'error' => 'Connection failed'];
+    $status['status'] = 'degraded';
+}
+
+// Cache check
+try {
+    $cache = AppCache::getInstance();
+    $status['cache'] = [
+        'driver' => $cache->getDriver(),
+        'stats' => $cache->getStats(),
+    ];
+    
+    $start = microtime(true);
+    $cache->set('_health_test', 'ok', 10);
+    $cache->get('_health_test');
+    $cache->delete('_health_test');
+    $cacheTime = round((microtime(true) - $start) * 1000, 2);
+    $status['cache']['ping_ms'] = $cacheTime;
+} catch (\Exception $e) {
+    $status['cache'] = ['driver' => 'none', 'error' => 'Cache unavailable'];
+}
+
+// PHP info
+$status['php'] = [
+    'version' => PHP_VERSION,
+    'memory_limit' => ini_get('memory_limit'),
+    'memory_usage' => round(memory_get_usage(true) / 1024 / 1024, 2) . ' MB',
+    'memory_peak' => round(memory_get_peak_usage(true) / 1024 / 1024, 2) . ' MB',
+    'max_upload' => ini_get('upload_max_filesize'),
+    'max_post' => ini_get('post_max_size'),
+    'max_execution_time' => ini_get('max_execution_time'),
+    'opcache' => function_exists('opcache_get_status') ? 'enabled' : 'disabled',
+    'gd' => extension_loaded('gd') ? 'enabled' : 'disabled',
+    'webp_support' => function_exists('imagewebp') ? 'yes' : 'no',
+];
+
+// Disk usage
+$uploadDir = __DIR__ . '/../uploads/products/';
+if (is_dir($uploadDir)) {
+    $imageCount = count(glob($uploadDir . '*.*'));
+    $totalSize = 0;
+    foreach (glob($uploadDir . '*.*') as $f) {
+        $totalSize += filesize($f);
+    }
+    $status['storage'] = [
+        'product_images' => $imageCount,
+        'total_size' => round($totalSize / 1024 / 1024, 2) . ' MB',
+    ];
+} else {
+    $status['storage'] = ['product_images' => 0, 'total_size' => '0 MB'];
+}
+
+// Disk free space
+$freeSpace = @disk_free_space(__DIR__);
+$totalSpace = @disk_total_space(__DIR__);
+if ($freeSpace !== false && $totalSpace !== false) {
+    $status['disk'] = [
+        'free' => round($freeSpace / 1024 / 1024 / 1024, 2) . ' GB',
+        'total' => round($totalSpace / 1024 / 1024 / 1024, 2) . ' GB',
+        'used_percent' => round((1 - $freeSpace / $totalSpace) * 100, 1),
+    ];
+}
+
+// Server info
+$status['server'] = [
+    'software' => $_SERVER['SERVER_SOFTWARE'] ?? 'unknown',
+    'is_litespeed' => stripos($_SERVER['SERVER_SOFTWARE'] ?? '', 'litespeed') !== false,
+    'server_time' => date('Y-m-d H:i:s T'),
+];
+
+// Security status
+$status['security'] = [
+    'https' => !empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off',
+    'htaccess_exists' => file_exists(__DIR__ . '/../.htaccess'),
+    'config_local_protected' => file_exists(__DIR__ . '/config.local.php'),
+    'logs_protected' => file_exists(__DIR__ . '/../../logs/.htaccess'),
+    'uploads_protected' => file_exists($uploadDir . '.htaccess'),
+];
+
+header('Cache-Control: no-cache, no-store');
+jsonResponse($status);

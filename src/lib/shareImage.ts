@@ -1,0 +1,20 @@
+import { useSiteSettings } from '@/lib/siteSettings';
+
+const SITE_ORIGIN = 'https://imegamartbd.com';
+
+/** Resolve an asset URL (relative or absolute) to an absolute share-safe URL. */
+export function resolveShareImage(url: string | undefined, origin: string = SITE_ORIGIN): string {
+  const fallback = `${origin}/logo.png`;
+  if (!url) return fallback;
+  const trimmed = url.trim();
+  if (!trimmed) return fallback;
+  if (trimmed.startsWith('http://') || trimmed.startsWith('https://')) return trimmed;
+  if (trimmed.startsWith('data:') || trimmed.startsWith('blob:')) return fallback;
+  return `${origin}${trimmed.startsWith('/') ? '' : '/'}${trimmed}`;
+}
+
+/** Reactive hook returning the absolute share image URL from site settings. */
+export function useShareImage(): string {
+  const { logoUrl } = useSiteSettings();
+  return resolveShareImage(logoUrl);
+}

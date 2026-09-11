@@ -1,0 +1,295 @@
+/**
+ * Centralized GA4 Enhanced Ecommerce dataLayer utility.
+ *
+ * All events follow the GA4 / GTM Enhanced Ecommerce spec exactly.
+ * This file is SSR-safe — every access to `window` is guarded.
+ *
+ * GTM picks up these events automatically.
+ * FB Pixel & gtag are fired separately in pixelEvents.ts.
+ */
+
+// ── Types ──
+
+export interface GA4Item {
+  item_id: string;
+  item_name: string;
+  item_category?: string;
+  item_variant?: string;
+  price: number;
+  quantity: number;
+  discount?: number;
+  coupon?: string;
+  index?: number;
+  item_list_id?: string;
+  item_list_name?: string;
+}
+
+export interface UserData {
+  email?: string;
+  phone_number?: string;
+  first_name?: string;
+  last_name?: string;
+  city?: string;
+  country?: string;
+}
+
+// ── Core push function ──
+
+function ensureDataLayer(): Record<string, unknown>[] {
+  if (typeof window === 'undefined') return [];
+  window.dataLayer = window.dataLayer || [];
+  return window.dataLayer;
+}
+
+/**
+ * Generic, scalable push function.
+ * Clears ecommerce object before every ecommerce push (GTM best practice).
+ */
+export function pushDataLayerEvent(
+  eventName: string,
+  payload: Record<string, unknown> = {},
+) {
+  const dl = ensureDataLayer();
+  if (typeof window === 'undefined') return;
+
+  // Clear stale ecommerce data
+  if (payload.ecommerce) {
+    dl.push({ ecommerce: null });
+  }
+
+  dl.push({ event: eventName, ...payload });
+
+  // Debug log in development
+  if (import.meta.env.DEV) {
+    console.log(
+      `%c[dataLayer] ${eventName}`,
+      'color:#6366f1;font-weight:bold',
+      payload,
+    );
+  }
+}
+
+// ── Helper: build a GA4 item from our Product type ──
+
+export function toGA4Item(
+  product: { id: string; name: string; price: number; category?: string; originalPrice?: number },
+  quantity = 1,
+  extra: Partial<GA4Item> = {},
+): GA4Item {
+  const discount =
+    product.originalPrice && product.originalPrice > product.price
+      ? +(product.originalPrice - product.price).toFixed(2)
+      : undefined;
+
+  return {
+    item_id: product.id,
+    item_name: product.name,
+    item_category: product.category || '',
+    price: product.price,
+    quantity,
+    ...(discount !== undefined && { discount }),
+    ...extra,
+  };
+}
+
+// ── Helper: hash user data for Enhanced Conversions ──
+
+function buildUserData(form: {
+  name?: string;
+  phone?: string;
+  email?: string;
+  district?: string;
+}): UserData | undefined {
+  if (!form.name && !form.phone && !form.email) return undefined;
+
+  const nameParts = (form.name || '').trim().split(/\s+/);
+
+  return {
+    ...(form.email && { email: form.email.trim().toLowerCase() }),
+    ...(form.phone && { phone_number: '+88' + form.phone.replace(/[^0-9]/g, '') }),
+    ...(nameParts[0] && { first_name: nameParts[0] }),
+    ...(nameParts.length > 1 && { last_name: nameParts.slice(1).join(' ') }),
+    ...(form.district && { city: form.district }),
+    country: 'BD',
+  };
+}
+
+// ──────────────────────────────────────────────
+// Standard GA4 Enhanced Ecommerce Events
+// ──────────────────────────────────────────────
+
+/** 1. view_item_list — product category / search results viewed */
+export function dlViewItemList(
+  listId: string,
+  listName: string,
+  items: GA4Item[],
+) {
+  pushDataLayerEvent('view_item_list', {
+    ecommerce: {
+      item_list_id: listId,
+      item_list_name: listName,
+      items: items.map((item, idx) => ({
+        ...item,
+        index: item.index ?? idx,
+        item_list_id: listId,
+        item_list_name: listName,
+      })),
+    },
+  });
+}
+
+/** 2. select_item — product clicked from a list */
+export function dlSelectItem(
+  listId: string,
+  listName: string,
+  item: GA4Item,
+) {
+  pushDataLayerEvent('select_item', {
+    ecommerce: {
+      item_list_id: listId,
+      item_list_name: listName,
+      items: [{ ...item, item_list_id: listId, item_list_name: listName }],
+    },
+  });
+}
+
+/** 3. view_item — single product page */
+export function dlViewItem(item: GA4Item, currency = 'BDT') {
+  pushDataLayerEvent('view_item', {
+    ecommerce: {
+      currency,
+      value: item.price * item.quantity,
+      items: [item],
+    },
+  });
+}
+
+/** 4. add_to_cart */
+export function dlAddToCart(items: GA4Item[], value: number, currency = 'BDT') {
+  pushDataLayerEvent('add_to_cart', {
+    ecommerce: {
+      currency,
+      value,
+      items,
+    },
+  });
+}
+
+/** 5. remove_from_cart */
+export function dlRemoveFromCart(items: GA4Item[], value: number, currency = 'BDT') {
+  pushDataLayerEvent('remove_from_cart', {
+    ecommerce: {
+      currency,
+      value,
+      items,
+    },
+  });
+}
+
+/** 6. view_cart */
+export function dlViewCart(items: GA4Item[], value: number, currency = 'BDT') {
+  pushDataLayerEvent('view_cart', {
+    ecommerce: {
+      currency,
+      value,
+      items,
+    },
+  });
+}
+
+/** 7. begin_checkout — Enhanced Conversions with user_data */
+export function dlBeginCheckout(
+  items: GA4Item[],
+  value: number,
+  coupon?: string,
+  userData?: { name?: string; phone?: string; email?: string; district?: string },
+  currency = 'BDT',
+) {
+  pushDataLayerEvent('begin_checkout', {
+    ecommerce: {
+      currency,
+      value,
+      ...(coupon && { coupon }),
+      items,
+    },
+    ...(userData && { user_data: buildUserData(userData) }),
+  });
+}
+
+/** 8. add_shipping_info */
+export function dlAddShippingInfo(
+  items: GA4Item[],
+  value: number,
+  shippingTier: string,
+  currency = 'BDT',
+) {
+  pushDataLayerEvent('add_shipping_info', {
+    ecommerce: {
+      currency,
+      value,
+      shipping_tier: shippingTier,
+      items,
+    },
+  });
+}
+
+/** 9. add_payment_info */
+export function dlAddPaymentInfo(
+  items: GA4Item[],
+  value: number,
+  paymentType: string,
+  currency = 'BDT',
+) {
+  pushDataLayerEvent('add_payment_info', {
+    ecommerce: {
+      currency,
+      value,
+      payment_type: paymentType,
+      items,
+    },
+  });
+}
+
+/** 10. purchase — Enhanced Conversions with user_data */
+export function dlPurchase(
+  transactionId: string,
+  items: GA4Item[],
+  value: number,
+  shipping: number,
+  tax = 0,
+  coupon?: string,
+  userData?: { name?: string; phone?: string; email?: string; district?: string },
+  currency = 'BDT',
+) {
+  pushDataLayerEvent('purchase', {
+    ecommerce: {
+      transaction_id: transactionId,
+      value,
+      currency,
+      shipping,
+      tax,
+      ...(coupon && { coupon }),
+      items,
+    },
+    ...(userData && { user_data: buildUserData(userData) }),
+  });
+}
+
+// ── Utility events ──
+
+/** Page view — for SPA route changes */
+export function dlPageView(path: string, title: string) {
+  pushDataLayerEvent('page_view', {
+    page_path: path,
+    page_title: title,
+    page_location: typeof window !== 'undefined' ? window.location.href : '',
+  });
+}
+
+/** Search */
+export function dlSearch(searchTerm: string) {
+  pushDataLayerEvent('search', { search_term: searchTerm });
+}
+
+// Re-export helper
+export { buildUserData };

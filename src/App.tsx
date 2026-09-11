@@ -1,0 +1,215 @@
+import { lazy, Suspense, useEffect, useRef } from 'react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { BrowserRouter, Route, Routes, useLocation } from 'react-router-dom';
+import { HelmetProvider } from 'react-helmet-async';
+import { Toaster as SonnerToaster } from '@/components/ui/sonner';
+import { TooltipProvider } from '@/components/ui/tooltip';
+import { CartProvider } from '@/contexts/CartContext';
+import { MobileMenuProvider } from '@/contexts/MobileMenuContext';
+import { CustomerAuthProvider } from '@/contexts/CustomerAuthContext';
+import Header from '@/components/layout/Header';
+import Footer from '@/components/layout/Footer';
+import MobileBottomNav from '@/components/layout/MobileBottomNav';
+import FloatingCart from '@/components/layout/FloatingCart';
+import WhatsAppButton from '@/components/layout/WhatsAppButton';
+import MobileMenuDrawer from '@/components/layout/MobileMenuDrawer';
+import TrackingScripts from '@/components/TrackingScripts';
+import ErrorBoundary from '@/components/ErrorBoundary';
+import LivePurchaseNotification from '@/components/conversion/LivePurchaseNotification';
+import { ADMIN_PATH } from '@/lib/adminPath';
+import { useSiteSettingsStore } from '@/lib/siteSettings';
+
+// Public pages
+const HomePage = lazy(() => import('./pages/Index'));
+const ShopPage = lazy(() => import('./pages/ShopPage'));
+const ProductPage = lazy(() => import('./pages/ProductPage'));
+const CartPage = lazy(() => import('./pages/CartPage'));
+const CheckoutPage = lazy(() => import('./pages/CheckoutPage'));
+const ContactPage = lazy(() => import('./pages/ContactPage'));
+const FAQPage = lazy(() => import('./pages/FAQPage'));
+const ShippingPolicy = lazy(() => import('./pages/ShippingPolicy'));
+const ReturnPolicy = lazy(() => import('./pages/ReturnPolicy'));
+const RefundPolicy = lazy(() => import('./pages/RefundPolicy'));
+const NotFound = lazy(() => import('./pages/NotFound'));
+const BkashCallback = lazy(() => import('./pages/BkashCallback'));
+const CustomerLoginPage = lazy(() => import('./pages/CustomerLoginPage'));
+const CustomerProfilePage = lazy(() => import('./pages/CustomerProfilePage'));
+const OrderConfirmation = lazy(() => import('./pages/OrderConfirmation'));
+const TrackOrderPage = lazy(() => import('./pages/TrackOrderPage'));
+
+// Admin pages
+const AdminLogin = lazy(() => import('./pages/admin/AdminLogin'));
+const AdminForgotPassword = lazy(() => import('./pages/admin/AdminForgotPassword'));
+const AdminResetPassword = lazy(() => import('./pages/admin/AdminResetPassword'));
+const AdminLayout = lazy(() => import('./components/admin/AdminLayout'));
+const AdminGuard = lazy(() => import('./components/admin/AdminGuard'));
+const AdminDashboard = lazy(() => import('./pages/admin/AdminDashboard'));
+const AdminProducts = lazy(() => import('./pages/admin/AdminProducts'));
+const AdminOrders = lazy(() => import('./pages/admin/AdminOrders'));
+const AdminCategories = lazy(() => import('./pages/admin/AdminCategories'));
+const AdminCoupons = lazy(() => import('./pages/admin/AdminCoupons'));
+const AdminCourier = lazy(() => import('./pages/admin/AdminCourier'));
+const AdminFraudChecker = lazy(() => import('./pages/admin/AdminFraudChecker'));
+const AdminContent = lazy(() => import('./pages/admin/AdminContent'));
+const AdminSettings = lazy(() => import('./pages/admin/AdminSettings'));
+const AdminSystemMonitor = lazy(() => import('./pages/admin/AdminSystemMonitor'));
+const AdminBackups = lazy(() => import('./pages/admin/AdminBackups'));
+const AdminSystemLogs = lazy(() => import('./pages/admin/AdminSystemLogs'));
+const AdminThemes = lazy(() => import('./pages/admin/AdminThemes'));
+const AdminReviews = lazy(() => import('./pages/admin/AdminReviews'));
+const AdminSubscribers = lazy(() => import('./pages/admin/AdminSubscribers'));
+const AdminPayments = lazy(() => import('./pages/admin/AdminPayments'));
+
+const queryClient = new QueryClient({
+  defaultOptions: {
+    queries: {
+      staleTime: 5 * 60_000,
+      gcTime: 10 * 60_000,
+      refetchOnWindowFocus: false,
+      retry: 1,
+      refetchOnMount: false,
+    },
+  },
+});
+
+function PageLoader() {
+  return (
+    <div className="container py-10">
+      <div className="animate-pulse space-y-4">
+        <div className="h-8 bg-secondary rounded-lg w-1/3" />
+        <div className="h-64 bg-secondary rounded-xl" />
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+          {[1,2,3,4].map(i => <div key={i} className="h-48 bg-secondary rounded-xl" />)}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function ScrollToTop() {
+  const { pathname } = useLocation();
+  const prevPath = useRef(pathname);
+  useEffect(() => {
+    // Only scroll when the actual route path changes (not on search/hash updates,
+    // and not on layout-induced re-renders during scroll).
+    if (prevPath.current !== pathname) {
+      prevPath.current = pathname;
+      window.scrollTo(0, 0);
+    }
+  }, [pathname]);
+  return null;
+}
+
+// Load settings from API on app mount (applies favicon, logo, pagination style etc.)
+function useLoadSettings() {
+  const loaded = useSiteSettingsStore((s) => s.loaded);
+  useEffect(() => {
+    if (!loaded) {
+      import('./lib/siteSettings').then(m => {
+        m.loadSiteSettingsFromApi().then(settings => {
+          m.applyFavicon(settings.faviconUrl);
+        }).catch(() => {});
+      });
+    }
+  }, [loaded]);
+}
+
+function PublicLayout({ children }: { children: React.ReactNode }) {
+  return (
+    <div className="flex flex-col min-h-screen overflow-x-hidden">
+      <TrackingScripts />
+      <Header />
+      <main id="main-content" className="flex-1 pb-20 md:pb-0">
+        <Suspense fallback={<PageLoader />}>{children}</Suspense>
+      </main>
+      <Footer />
+      <MobileBottomNav />
+      <MobileMenuDrawer />
+      <FloatingCart />
+      <WhatsAppButton />
+      <LivePurchaseNotification />
+    </div>
+  );
+}
+
+function useAdminPath() {
+  return useSiteSettingsStore((s) => s.settings.adminPath) || ADMIN_PATH;
+}
+
+function AppRoutes() {
+  useLoadSettings();
+  const adminPath = useAdminPath();
+
+  return (
+    <Routes>
+      {/* Public routes */}
+      <Route path="/" element={<PublicLayout><HomePage /></PublicLayout>} />
+      <Route path="/shop" element={<PublicLayout><ShopPage /></PublicLayout>} />
+      <Route path="/product/:slug" element={<PublicLayout><ProductPage /></PublicLayout>} />
+      <Route path="/cart" element={<PublicLayout><CartPage /></PublicLayout>} />
+      <Route path="/checkout" element={<PublicLayout><CheckoutPage /></PublicLayout>} />
+      <Route path="/contact" element={<PublicLayout><ContactPage /></PublicLayout>} />
+      <Route path="/faq" element={<PublicLayout><FAQPage /></PublicLayout>} />
+      <Route path="/shipping-policy" element={<PublicLayout><ShippingPolicy /></PublicLayout>} />
+      <Route path="/return-policy" element={<PublicLayout><ReturnPolicy /></PublicLayout>} />
+      <Route path="/refund-policy" element={<PublicLayout><RefundPolicy /></PublicLayout>} />
+      <Route path="/bkash/callback" element={<PublicLayout><BkashCallback /></PublicLayout>} />
+      <Route path="/order-confirmed" element={<PublicLayout><OrderConfirmation /></PublicLayout>} />
+      <Route path="/track-order" element={<PublicLayout><TrackOrderPage /></PublicLayout>} />
+      <Route path="/login" element={<PublicLayout><CustomerLoginPage /></PublicLayout>} />
+      <Route path="/profile" element={<PublicLayout><CustomerProfilePage /></PublicLayout>} />
+
+      {/* Admin routes — dynamic path from settings */}
+      <Route path={`${adminPath}/login`} element={<AdminLogin />} />
+      <Route path={`${adminPath}/forgot-password`} element={<AdminForgotPassword />} />
+      <Route path={`${adminPath}/reset-password`} element={<AdminResetPassword />} />
+      <Route path={adminPath} element={<AdminGuard><AdminLayout /></AdminGuard>}>
+        <Route index element={<AdminDashboard />} />
+        <Route path="products" element={<AdminProducts />} />
+        <Route path="orders" element={<AdminOrders />} />
+        <Route path="categories" element={<AdminCategories />} />
+        <Route path="coupons" element={<AdminCoupons />} />
+        <Route path="courier" element={<AdminCourier />} />
+        <Route path="fraud" element={<AdminFraudChecker />} />
+        <Route path="content" element={<AdminContent />} />
+        <Route path="settings" element={<AdminSettings />} />
+        <Route path="system-monitor" element={<AdminSystemMonitor />} />
+        <Route path="system-logs" element={<AdminSystemLogs />} />
+        <Route path="backups" element={<AdminBackups />} />
+        <Route path="themes" element={<AdminThemes />} />
+        <Route path="reviews" element={<AdminReviews />} />
+        <Route path="subscribers" element={<AdminSubscribers />} />
+        <Route path="payments" element={<AdminPayments />} />
+      </Route>
+
+      {/* 404 */}
+      <Route path="*" element={<PublicLayout><NotFound /></PublicLayout>} />
+    </Routes>
+  );
+}
+
+const App = () => (
+  <ErrorBoundary>
+    <HelmetProvider>
+      <QueryClientProvider client={queryClient}>
+        <CustomerAuthProvider>
+          <CartProvider>
+            <MobileMenuProvider>
+              <TooltipProvider>
+              <BrowserRouter>
+                <SonnerToaster />
+                <ScrollToTop />
+                <Suspense fallback={<PageLoader />}>
+                  <AppRoutes />
+                </Suspense>
+              </BrowserRouter>
+              </TooltipProvider>
+            </MobileMenuProvider>
+          </CartProvider>
+        </CustomerAuthProvider>
+      </QueryClientProvider>
+    </HelmetProvider>
+  </ErrorBoundary>
+);
+
+export default App;
