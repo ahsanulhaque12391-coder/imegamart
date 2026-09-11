@@ -1,46 +1,38 @@
-import { lazy, Suspense } from 'react';
+import { lazy, Suspense, useMemo } from 'react';
 import { Helmet } from 'react-helmet-async';
 import { useProducts } from '@/hooks/useProducts';
+import { useFlashSaleConfig } from '@/hooks/useSettings';
 import LazySection from '@/components/ui/lazy-section';
 import { useSectionManager, InlineSectionControls, AddSectionButton, SortableSection } from '@/components/home/SectionEditor';
 import {
-  DndContext,
-  closestCenter,
-  KeyboardSensor,
-  PointerSensor,
-  useSensor,
-  useSensors,
-  type DragEndEvent,
+  DndContext, closestCenter, KeyboardSensor, PointerSensor, useSensor, useSensors, type DragEndEvent,
 } from '@dnd-kit/core';
-import {
-  SortableContext,
-  sortableKeyboardCoordinates,
-  verticalListSortingStrategy,
-} from '@dnd-kit/sortable';
+import { SortableContext, sortableKeyboardCoordinates, verticalListSortingStrategy } from '@dnd-kit/sortable';
 import type { Product } from '@/types';
-import type { SectionFilterType } from '@/lib/siteSettings';
+import type { HomeSectionConfig, SectionFilterType } from '@/lib/siteSettings';
 import { useShareImage } from '@/lib/shareImage';
+import { useI18n } from '@/lib/i18n';
+import { Button } from '@/components/ui/button';
+import StatusNotice from '@/components/common/StatusNotice';
+// Above the fold: imported eagerly so no Suspense placeholder swaps layout (CLS).
+import HeroCarousel from '@/components/home/HeroCarousel';
+import TrustBar from '@/components/home/TrustBar';
+import CategorySlider from '@/components/home/CategorySlider';
+import FlashSale from '@/components/home/FlashSale';
+import { isFlashSaleLive, liveFlashProducts } from '@/lib/offers';
+import ProductSection from '@/components/home/ProductSection';
 
-// Lazy-load ALL visual home components
-const HeroCarousel = lazy(() => import('@/components/home/HeroCarousel'));
-const TrustBar = lazy(() => import('@/components/home/TrustBar'));
-const CategorySlider = lazy(() => import('@/components/home/CategorySlider'));
-const FlashSale = lazy(() => import('@/components/home/FlashSale'));
-const ProductSection = lazy(() => import('@/components/home/ProductSection'));
 const CustomerReviews = lazy(() => import('@/components/home/CustomerReviews'));
-const Newsletter = lazy(() => import('@/components/home/Newsletter'));
 const PromoBanners = lazy(() => import('@/components/home/PromoBanners'));
-const WhyChooseUs = lazy(() => import('@/components/home/WhyChooseUs'));
+const SupportLinks = lazy(() => import('@/components/home/SupportLinks'));
 const JsonLdSection = lazy(() => import('@/components/seo/JsonLd').then(m => ({
   default: () => (
     <>
       <m.WebsiteJsonLd name="I Mega Mart" url="https://imegamartbd.com" description="বাংলাদেশের বিশ্বস্ত অনলাইন শপ" />
       <m.OrganizationJsonLd />
     </>
-  )
+  ),
 })));
-
-const HeroFallback = () => <div className="w-full aspect-[21/9] bg-secondary/30 animate-pulse" />;
 
 function filterProducts(products: Product[], filter: SectionFilterType): Product[] {
   switch (filter) {
@@ -48,22 +40,29 @@ function filterProducts(products: Product[], filter: SectionFilterType): Product
     case 'trending': return products.filter(p => p.isTrending);
     case 'bestSeller': return products.filter(p => p.isBestSeller);
     case 'newArrival': return products.filter(p => p.isNewArrival);
-    case 'flashSale': return products.filter(p => p.isFlashSale);
-    case 'all': return products;
+    case 'flashSale': return liveFlashProducts(products);
     default: return products;
   }
 }
 
+/** How many products a section can put on screen initially (used for de-duplication). */
+function sectionCapacity(s: HomeSectionConfig): number {
+  if (s.productCount) return s.productCount;
+  return s.scrollable ? 12 : (s.initialCount ?? Math.min(s.colsDesktop ?? 5, 5) * 2);
+}
+
 export default function HomePage() {
-  const { data: products = [] } = useProducts();
+  const { data: products = [], isError, isLoading, refetch } = useProducts();
+  // `isPending` stays true until the offer settings have settled (loaded or failed).
+  const { data: flash, isPending: flashPending } = useFlashSaleConfig();
   const shareImage = useShareImage();
+  const { t } = useI18n();
   const { sections, isAdmin, updateSection, deleteSection, addSection, reorderSections, duplicateSection } = useSectionManager();
 
   const visibleSections = sections
     .filter(s => s.visible || isAdmin)
     .sort((a, b) => a.sortOrder - b.sortOrder);
 
-  // dnd-kit sensors — pointer requires a small move so clicks on inner buttons still work
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
@@ -79,54 +78,55 @@ export default function HomePage() {
     const reordered = [...ids];
     const [moved] = reordered.splice(oldIndex, 1);
     reordered.splice(newIndex, 0, moved);
-    // Merge with hidden sections (they keep their relative order at the end)
     const hidden = sections.filter(s => !visibleSections.find(v => v.id === s.id)).map(s => s.id);
     void reorderSections([...reordered, ...hidden]);
   };
 
-  const renderSectionBody = (section: typeof visibleSections[number], idx: number) => {
-    const baseProducts = section.categorySlug
-      ? products.filter(p => p.categorySlug === section.categorySlug)
-      : filterProducts(products, section.filter);
-    const showPromoBanner = idx === 1;
-    const showAllLink = section.categorySlug
-      ? `/shop?cat=${encodeURIComponent(section.categorySlug)}`
-      : '/shop';
+  const flashLive = isFlashSaleLive(flash);
+  const flashProducts = useMemo(() => (flashLive ? liveFlashProducts(products) : []), [flashLive, products]);
+
+  // Each product appears once on the homepage: the offer first, then sections in order.
+  const sectionProducts = useMemo(() => {
+    const shown = new Set(flashProducts.map(p => p.id));
+    const out = new Map<string, Product[]>();
+    for (const s of visibleSections) {
+      const base = s.categorySlug ? products.filter(p => p.categorySlug === s.categorySlug) : filterProducts(products, s.filter);
+      const unique = base.filter(p => !shown.has(p.id));
+      unique.slice(0, sectionCapacity(s)).forEach(p => shown.add(p.id));
+      out.set(s.id, unique);
+    }
+    return out;
+  }, [visibleSections, products, flashProducts]);
+
+  const renderSection = (section: HomeSectionConfig, idx: number) => {
+    const list = sectionProducts.get(section.id) ?? [];
+    const showAllLink = section.categorySlug ? `/shop?cat=${encodeURIComponent(section.categorySlug)}` : '/shop';
     return (
       <>
-        {showPromoBanner && (
-          <LazySection minHeight="200px">
-            <PromoBanners />
-          </LazySection>
+        <div className={`relative ${!section.visible ? 'opacity-50' : ''}`}>
+          {isAdmin && (
+            <div className="container flex items-center justify-end pt-6">
+              <InlineSectionControls section={section} onUpdate={updateSection} onDelete={deleteSection} onDuplicate={duplicateSection} />
+            </div>
+          )}
+          <ProductSection
+            title={section.title}
+            products={list}
+            viewAllLink={showAllLink}
+            scrollable={section.scrollable}
+            hideShowAll={section.showAllButton === false}
+            maxProducts={section.productCount}
+            initialCount={section.initialCount}
+            loadMoreCount={section.loadMoreCount}
+            colsMobile={section.colsMobile}
+            colsTablet={section.colsTablet}
+            colsDesktop={section.colsDesktop}
+            paginationMode={section.paginationMode}
+          />
+        </div>
+        {idx === 0 && (
+          <LazySection minHeight="1px"><PromoBanners /></LazySection>
         )}
-        <LazySection minHeight="400px">
-          <div className={`group/sortable relative ${!section.visible ? 'opacity-50' : ''}`}>
-            {isAdmin && (
-              <div className="container pt-6 -mb-6 flex items-center justify-end">
-                <InlineSectionControls
-                  section={section}
-                  onUpdate={updateSection}
-                  onDelete={deleteSection}
-                  onDuplicate={duplicateSection}
-                />
-              </div>
-            )}
-            <ProductSection
-              title={section.title}
-              products={baseProducts}
-              viewAllLink={showAllLink}
-              scrollable={section.scrollable}
-              hideShowAll={section.showAllButton === false}
-              maxProducts={section.productCount}
-              initialCount={section.initialCount}
-              loadMoreCount={section.loadMoreCount}
-              colsMobile={section.colsMobile}
-              colsTablet={section.colsTablet}
-              colsDesktop={section.colsDesktop}
-              paginationMode={section.paginationMode}
-            />
-          </div>
-        </LazySection>
       </>
     );
   };
@@ -149,61 +149,53 @@ export default function HomePage() {
         <meta name="twitter:description" content="বাংলাদেশের বিশ্বস্ত অনলাইন শপ। সেরা দামে পণ্য কিনুন।" />
         <meta name="twitter:image" content={shareImage} />
       </Helmet>
-      <Suspense fallback={null}>
-        <JsonLdSection />
-      </Suspense>
+      <Suspense fallback={null}><JsonLdSection /></Suspense>
 
-      <div>
-        <Suspense fallback={<HeroFallback />}>
-          <HeroCarousel />
-        </Suspense>
-        <Suspense fallback={<div className="h-12 bg-secondary/20 animate-pulse" />}>
-          <TrustBar />
-        </Suspense>
-        <Suspense fallback={<div className="h-24 bg-secondary/10 animate-pulse" />}>
+      <h1 className="sr-only">{t('home.title')}</h1>
+      <HeroCarousel />
+      <TrustBar />
+
+      {isError ? (
+        <StatusNotice
+          tone="error"
+          title={t('status.catalogTitle')}
+          description={t('status.catalogDesc')}
+          action={<Button onClick={() => void refetch()}>{t('common.retry')}</Button>}
+        />
+      ) : (
+        <>
           <CategorySlider />
-        </Suspense>
+          {/* Offer and sections render together once both sources settle: the offer decides
+              which products the sections de-duplicate, and appearing later would shift them. */}
+          {!isLoading && !flashPending && flashLive && flashProducts.length > 0 && <FlashSale config={flash} products={flashProducts} />}
 
-        <LazySection minHeight="300px">
-          <FlashSale />
-        </LazySection>
+          {isLoading || flashPending ? (
+            <div className="container section" aria-hidden="true">
+              <div className="skeleton mb-5 h-7 w-44" />
+              <div className="grid grid-cols-2 gap-3 md:grid-cols-4 lg:grid-cols-5">
+                {[0, 1, 2, 3, 4].map(i => <div key={i} className="skeleton aspect-[3/4] rounded-xl" />)}
+              </div>
+            </div>
+          ) : isAdmin ? (
+            <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
+              <SortableContext items={visibleSections.map(s => s.id)} strategy={verticalListSortingStrategy}>
+                {visibleSections.map((section, idx) => (
+                  <SortableSection key={section.id} id={section.id}>{renderSection(section, idx)}</SortableSection>
+                ))}
+              </SortableContext>
+            </DndContext>
+          ) : (
+            visibleSections.map((section, idx) => <div key={section.id}>{renderSection(section, idx)}</div>)
+          )}
 
-        {isAdmin ? (
-          <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
-            <SortableContext items={visibleSections.map(s => s.id)} strategy={verticalListSortingStrategy}>
-              {visibleSections.map((section, idx) => (
-                <SortableSection key={section.id} id={section.id}>
-                  {renderSectionBody(section, idx)}
-                </SortableSection>
-              ))}
-            </SortableContext>
-          </DndContext>
-        ) : (
-          visibleSections.map((section, idx) => (
-            <div key={section.id}>{renderSectionBody(section, idx)}</div>
-          ))
-        )}
+          {visibleSections.length === 0 && <LazySection minHeight="1px"><PromoBanners /></LazySection>}
+          {isAdmin && <AddSectionButton onAdd={addSection} />}
 
-        {visibleSections.length < 2 && (
-          <LazySection minHeight="200px">
-            <PromoBanners />
-          </LazySection>
-        )}
+          <LazySection minHeight="240px"><CustomerReviews /></LazySection>
+        </>
+      )}
 
-        {isAdmin && <AddSectionButton onAdd={addSection} />}
-
-        <LazySection minHeight="300px">
-          <WhyChooseUs />
-        </LazySection>
-
-        <LazySection minHeight="200px">
-          <CustomerReviews />
-        </LazySection>
-
-        <LazySection minHeight="200px">
-          <Newsletter />
-        </LazySection>
-      </div>
+      <LazySection minHeight="200px"><SupportLinks /></LazySection>
     </>
   );
 }

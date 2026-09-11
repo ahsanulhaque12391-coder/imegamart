@@ -2,6 +2,8 @@ import { useState, useRef, useCallback, memo, useEffect } from 'react';
 import { ChevronLeft, ChevronRight, Play, Volume2, VolumeX, Pause } from 'lucide-react';
 import type { ProductMedia } from '@/types';
 import OptimizedImage from '@/components/ui/optimized-image';
+import { useI18n } from '@/lib/i18n';
+import { useFormat } from '@/lib/format';
 
 interface ProductMediaGalleryProps {
   images: string[];
@@ -12,16 +14,14 @@ interface ProductMediaGalleryProps {
 }
 
 function buildMediaList(images: string[], media?: ProductMedia[], variantImages?: string[]): ProductMedia[] {
-  const effectiveImages = variantImages && variantImages.length > 0
-    ? [...variantImages, ...images.filter(img => !variantImages.includes(img))]
-    : images;
+  const effectiveImages = (variantImages && variantImages.length > 0
+    ? [...variantImages, ...images.filter((img) => !variantImages.includes(img))]
+    : images
+  ).filter((url) => url && url !== '/placeholder.svg');
 
-  if (media && media.length > 0) {
-    const videoMedia = media.filter(m => m.type !== 'image');
-    const imageMedia = effectiveImages.map(url => ({ type: 'image' as const, url }));
-    return [...imageMedia, ...videoMedia];
-  }
-  return effectiveImages.map(url => ({ type: 'image' as const, url }));
+  const imageMedia = effectiveImages.map((url) => ({ type: 'image' as const, url }));
+  const videoMedia = (media ?? []).filter((m) => m.type !== 'image');
+  return [...imageMedia, ...videoMedia];
 }
 
 function getYouTubeId(url: string): string | null {
@@ -43,7 +43,7 @@ function LazyEmbed({ children, className }: { children: React.ReactNode; classNa
     if (!el) return;
     const obs = new IntersectionObserver(
       ([entry]) => { if (entry.isIntersecting) { setVisible(true); obs.disconnect(); } },
-      { rootMargin: '200px' }
+      { rootMargin: '200px' },
     );
     obs.observe(el);
     return () => obs.disconnect();
@@ -52,15 +52,15 @@ function LazyEmbed({ children, className }: { children: React.ReactNode; classNa
   return (
     <div ref={ref} className={className}>
       {visible ? children : (
-        <div className="absolute inset-0 flex items-center justify-center bg-secondary/30 animate-pulse rounded-2xl">
-          <Play className="w-8 h-8 text-muted-foreground/30" />
+        <div className="absolute inset-0 flex items-center justify-center bg-secondary">
+          <Play className="h-8 w-8 text-muted-foreground" aria-hidden="true" />
         </div>
       )}
     </div>
   );
 }
 
-function VideoPlayer({ item, isActive }: { item: ProductMedia; isActive: boolean }) {
+function VideoPlayer({ item, isActive, title }: { item: ProductMedia; isActive: boolean; title: string }) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const [playing, setPlaying] = useState(false);
   const [muted, setMuted] = useState(true);
@@ -73,28 +73,18 @@ function VideoPlayer({ item, isActive }: { item: ProductMedia; isActive: boolean
   }, [isActive]);
 
   const togglePlay = useCallback(() => {
-    if (!videoRef.current) return;
-    if (videoRef.current.paused) {
-      videoRef.current.play();
-      setPlaying(true);
-    } else {
-      videoRef.current.pause();
-      setPlaying(false);
-    }
+    const v = videoRef.current;
+    if (!v) return;
+    if (v.paused) { void v.play(); setPlaying(true); } else { v.pause(); setPlaying(false); }
   }, []);
 
   if (item.type === 'youtube') {
     const ytId = getYouTubeId(item.url);
     if (!ytId) return null;
     return (
-      <LazyEmbed className="absolute inset-0 w-full h-full">
-        <iframe
-          src={`https://www.youtube-nocookie.com/embed/${ytId}?rel=0&modestbranding=1`}
-          title="Product video"
-          className="absolute inset-0 w-full h-full rounded-2xl"
-          allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-          allowFullScreen
-        />
+      <LazyEmbed className="absolute inset-0 h-full w-full">
+        <iframe src={`https://www.youtube-nocookie.com/embed/${ytId}?rel=0&modestbranding=1`} title={title}
+          className="absolute inset-0 h-full w-full" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowFullScreen />
       </LazyEmbed>
     );
   }
@@ -103,144 +93,126 @@ function VideoPlayer({ item, isActive }: { item: ProductMedia; isActive: boolean
     const vimeoId = getVimeoId(item.url);
     if (!vimeoId) return null;
     return (
-      <LazyEmbed className="absolute inset-0 w-full h-full">
-        <iframe
-          src={`https://player.vimeo.com/video/${vimeoId}?dnt=1&byline=0&portrait=0`}
-          title="Product video"
-          className="absolute inset-0 w-full h-full rounded-2xl"
-          allow="autoplay; fullscreen; picture-in-picture"
-          allowFullScreen
-        />
+      <LazyEmbed className="absolute inset-0 h-full w-full">
+        <iframe src={`https://player.vimeo.com/video/${vimeoId}?dnt=1&byline=0&portrait=0`} title={title}
+          className="absolute inset-0 h-full w-full" allow="autoplay; fullscreen; picture-in-picture" allowFullScreen />
       </LazyEmbed>
     );
   }
 
   return (
     <LazyEmbed className="absolute inset-0">
-      <div className="absolute inset-0 group cursor-pointer" onClick={togglePlay}>
-        <video
-          ref={videoRef}
-          src={item.url}
-          poster={item.thumbnail}
-          muted={muted}
-          loop
-          playsInline
-          preload="none"
-          className="w-full h-full object-cover rounded-2xl"
-          onEnded={() => setPlaying(false)}
-        />
-        {!playing && (
-          <div className="absolute inset-0 flex items-center justify-center bg-foreground/15 rounded-2xl">
-            <div className="w-16 h-16 rounded-full bg-background/90 backdrop-blur-sm flex items-center justify-center shadow-lg">
-              <Play className="w-7 h-7 text-primary ml-0.5" />
-            </div>
-          </div>
-        )}
-        <div className="absolute bottom-0 left-0 right-0 flex items-center justify-between p-3 bg-gradient-to-t from-foreground/30 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-500 rounded-b-2xl">
-          <button onClick={(e) => { e.stopPropagation(); togglePlay(); }} className="w-9 h-9 rounded-full bg-background/80 backdrop-blur-sm flex items-center justify-center">
-            {playing ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5 ml-0.5" />}
-          </button>
-          <button onClick={(e) => { e.stopPropagation(); setMuted(!muted); }} className="w-9 h-9 rounded-full bg-background/80 backdrop-blur-sm flex items-center justify-center">
-            {muted ? <VolumeX className="w-3.5 h-3.5" /> : <Volume2 className="w-3.5 h-3.5" />}
-          </button>
-        </div>
+      <video ref={videoRef} src={item.url} poster={item.thumbnail} muted={muted} loop playsInline preload="none"
+        className="h-full w-full object-contain" onEnded={() => setPlaying(false)} aria-label={title} />
+      <div className="absolute bottom-3 left-3 flex gap-2">
+        <button type="button" onClick={togglePlay} className="inline-flex h-11 w-11 items-center justify-center rounded-lg bg-background/95 text-foreground shadow-raised" aria-label={playing ? 'Pause' : 'Play'}>
+          {playing ? <Pause className="h-4 w-4" aria-hidden="true" /> : <Play className="h-4 w-4" aria-hidden="true" />}
+        </button>
+        <button type="button" onClick={() => setMuted((m) => !m)} className="inline-flex h-11 w-11 items-center justify-center rounded-lg bg-background/95 text-foreground shadow-raised" aria-label={muted ? 'Unmute' : 'Mute'}>
+          {muted ? <VolumeX className="h-4 w-4" aria-hidden="true" /> : <Volume2 className="h-4 w-4" aria-hidden="true" />}
+        </button>
       </div>
     </LazyEmbed>
-  );
-}
-
-function Thumbnail({ item, active, onClick, productName }: { item: ProductMedia; active: boolean; onClick: () => void; productName: string }) {
-  const isVideo = item.type !== 'image';
-  const thumbSrc = item.thumbnail ?? (item.type === 'youtube' ? `https://img.youtube.com/vi/${getYouTubeId(item.url) ?? ''}/mqdefault.jpg` : undefined);
-
-  return (
-    <button
-      onClick={onClick}
-      className={`relative w-14 h-14 md:w-[72px] md:h-[72px] rounded-2xl overflow-hidden shrink-0 transition-all duration-500 ${
-        active ? 'ring-2 ring-primary shadow-sm scale-105' : 'opacity-50 hover:opacity-75'
-      }`}
-    >
-      {thumbSrc || item.type === 'image' ? (
-        <OptimizedImage src={thumbSrc || item.url} alt={item.alt || `${productName} thumbnail`} widths={[64, 128]} placeholder={false} className="w-full h-full rounded-2xl" />
-      ) : (
-        <div className="w-full h-full bg-secondary/30 flex items-center justify-center rounded-2xl">
-          <Play className="w-4 h-4 text-muted-foreground/30" />
-        </div>
-      )}
-      {isVideo && (
-        <div className="absolute inset-0 flex items-center justify-center">
-          <div className="w-5 h-5 rounded-full bg-foreground/50 flex items-center justify-center">
-            <Play className="w-2.5 h-2.5 text-background ml-px" />
-          </div>
-        </div>
-      )}
-    </button>
   );
 }
 
 function ProductMediaGallery({ images, media, productName, eager, variantImages }: ProductMediaGalleryProps) {
   const mediaList = buildMediaList(images, media, variantImages);
   const [activeIndex, setActiveIndex] = useState(0);
+  const touchX = useRef<number | null>(null);
+  const { t } = useI18n();
+  const fmt = useFormat();
 
-  useEffect(() => {
-    setActiveIndex(0);
-  }, [variantImages]);
+  useEffect(() => { setActiveIndex(0); }, [variantImages]);
 
+  const count = mediaList.length;
   const current = mediaList[activeIndex] || mediaList[0];
-  if (!current) return null;
+  const go = (delta: number) => setActiveIndex((i) => (i + delta + count) % count);
 
-  const next = () => setActiveIndex(i => (i + 1) % mediaList.length);
-  const prev = () => setActiveIndex(i => (i - 1 + mediaList.length) % mediaList.length);
+  const frame = 'relative aspect-square w-full overflow-hidden rounded-xl border border-border bg-white';
+
+  if (!current) {
+    return <OptimizedImage src="" alt={productName} fallbackLabel className={frame} />;
+  }
 
   return (
-    <div>
-      {/* Main display */}
-      <div className="relative aspect-[4/5] bg-secondary/15 rounded-3xl overflow-hidden">
+    <div
+      onKeyDown={(e) => {
+        if (count < 2) return;
+        if (e.key === 'ArrowRight') go(1);
+        if (e.key === 'ArrowLeft') go(-1);
+      }}
+    >
+      <div
+        className={frame}
+        onTouchStart={(e) => { touchX.current = e.touches[0].clientX; }}
+        onTouchEnd={(e) => {
+          if (touchX.current === null || count < 2) return;
+          const dx = e.changedTouches[0].clientX - touchX.current;
+          if (Math.abs(dx) > 40) go(dx < 0 ? 1 : -1);
+          touchX.current = null;
+        }}
+      >
         {current.type === 'image' ? (
           <OptimizedImage
+            key={current.url}
             src={current.url}
-            alt={current.alt || productName}
-            loading={eager ? 'eager' : 'lazy'}
-            widths={[400, 640, 960]}
-            className="w-full h-full"
+            alt={count > 1 ? `${productName} — ${t('product.imageCount', { n: fmt.number(activeIndex + 1), total: fmt.number(count) })}` : productName}
+            priority={eager && activeIndex === 0}
+            widths={[480, 720, 960]}
+            fit="contain"
+            fallbackLabel
+            className="absolute inset-0 p-4 md:p-6"
           />
         ) : (
-          <VideoPlayer item={current} isActive={true} />
+          <VideoPlayer item={current} isActive title={t('product.video')} />
         )}
 
-        {mediaList.length > 1 && (
+        {count > 1 && (
           <>
-            <button onClick={prev} className="absolute left-3 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full bg-background/70 backdrop-blur-xl flex items-center justify-center shadow-sm z-10 transition-all duration-500 hover:bg-background/90 hover:scale-105">
-              <ChevronLeft className="w-4 h-4" />
+            <button type="button" onClick={() => go(-1)} aria-label={t('product.prevImage')}
+              className="absolute left-2 top-1/2 inline-flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-lg border border-border bg-background/95 text-foreground hover:bg-background">
+              <ChevronLeft className="h-5 w-5" aria-hidden="true" />
             </button>
-            <button onClick={next} className="absolute right-3 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full bg-background/70 backdrop-blur-xl flex items-center justify-center shadow-sm z-10 transition-all duration-500 hover:bg-background/90 hover:scale-105">
-              <ChevronRight className="w-4 h-4" />
+            <button type="button" onClick={() => go(1)} aria-label={t('product.nextImage')}
+              className="absolute right-2 top-1/2 inline-flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-lg border border-border bg-background/95 text-foreground hover:bg-background">
+              <ChevronRight className="h-5 w-5" aria-hidden="true" />
             </button>
+            <span className="absolute bottom-3 right-3 rounded-md bg-foreground/75 px-2 py-0.5 text-xs font-medium tabular-nums text-background" aria-hidden="true">
+              {fmt.number(activeIndex + 1)}/{fmt.number(count)}
+            </span>
           </>
-        )}
-
-        {mediaList.length > 1 && (
-          <div className="absolute bottom-4 left-1/2 -translate-x-1/2 flex gap-2 z-10">
-            {mediaList.map((_, i) => (
-              <button key={i} onClick={() => setActiveIndex(i)}
-                className={`rounded-full transition-all duration-500 ${i === activeIndex ? 'bg-foreground w-6 h-1.5' : 'bg-foreground/20 w-1.5 h-1.5'}`} />
-            ))}
-          </div>
-        )}
-
-        {mediaList.length > 1 && (
-          <span className="absolute top-4 left-4 bg-foreground/50 backdrop-blur-sm text-background text-[10px] font-medium px-2.5 py-1 rounded-full z-10">
-            {activeIndex + 1}/{mediaList.length}
-          </span>
         )}
       </div>
 
-      {/* Thumbnails */}
-      {mediaList.length > 1 && (
-        <div className="flex gap-2.5 mt-3 overflow-x-auto py-1 px-0.5">
-          {mediaList.map((item, i) => (
-            <Thumbnail key={`${item.url}-${i}`} item={item} active={i === activeIndex} onClick={() => setActiveIndex(i)} productName={productName} />
-          ))}
+      {count > 1 && (
+        <div className="mt-3 flex gap-2 overflow-x-auto pb-1 scrollbar-hide">
+          {mediaList.map((item, i) => {
+            const thumb = item.type === 'image'
+              ? item.url
+              : item.thumbnail ?? (item.type === 'youtube' ? `https://img.youtube.com/vi/${getYouTubeId(item.url) ?? ''}/mqdefault.jpg` : undefined);
+            return (
+              <button
+                key={`${item.url}-${i}`}
+                type="button"
+                onClick={() => setActiveIndex(i)}
+                aria-label={item.type === 'image' ? t('product.viewImage', { n: fmt.number(i + 1) }) : t('product.video')}
+                aria-current={i === activeIndex ? 'true' : undefined}
+                className={`relative h-16 w-16 shrink-0 overflow-hidden rounded-lg border-2 bg-white transition-colors ${i === activeIndex ? 'border-foreground' : 'border-border hover:border-foreground/40'}`}
+              >
+                {thumb ? (
+                  <OptimizedImage src={thumb} alt="" widths={[128]} fit="contain" placeholder={false} className="h-full w-full p-1" />
+                ) : (
+                  <span className="flex h-full w-full items-center justify-center bg-secondary"><Play className="h-4 w-4" aria-hidden="true" /></span>
+                )}
+                {item.type !== 'image' && (
+                  <span className="absolute inset-0 flex items-center justify-center" aria-hidden="true">
+                    <span className="inline-flex h-6 w-6 items-center justify-center rounded-full bg-foreground/70"><Play className="h-3 w-3 text-background" /></span>
+                  </span>
+                )}
+              </button>
+            );
+          })}
         </div>
       )}
     </div>

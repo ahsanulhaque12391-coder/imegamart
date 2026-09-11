@@ -1,17 +1,15 @@
-import { useState, useCallback, useRef, useEffect, useMemo, forwardRef } from 'react';
-import { Loader2, ChevronRight, ChevronLeft, Package, MoreHorizontal } from 'lucide-react';
+import { useState, useRef, useEffect, useMemo, forwardRef } from 'react';
+import { ChevronRight, ChevronLeft } from 'lucide-react';
 import ProductCard from '@/components/product/ProductCard';
+import StatusNotice from '@/components/common/StatusNotice';
 import type { Product } from '@/types';
 import { useI18n } from '@/lib/i18n';
+import { useFormat } from '@/lib/format';
 
 /**
- * Pagination style variants:
- * - 'arrow'       → Floating circular arrow button (default)
- * - 'numbered'    → Classic numbered pagination (< 1 2 [3] 4 5 >)
- * - 'rounded'     → Rounded pill-style numbered pagination
- * - 'minimal'     → Simple "Page X of Y" with prev/next
- * - 'dots'        → Dot indicators with prev/next arrows
- * - 'loadmore'    → Simple "Load More" text button (infinite scroll style)
+ * Pagination behaviour chosen in admin → Branding. Page-based styles
+ * ('numbered' | 'rounded' | 'minimal' | 'dots') share one accessible numbered
+ * control; 'loadmore' | 'arrow' append products with a "show more" button.
  */
 export type PaginationStyle = 'arrow' | 'numbered' | 'rounded' | 'minimal' | 'dots' | 'loadmore';
 
@@ -29,34 +27,41 @@ interface ProductGridProps {
   emptyDescription?: string;
   emptyAction?: React.ReactNode;
   gridClassName?: string;
-  /** Choose pagination style */
   paginationStyle?: PaginationStyle;
   /** Hide all pagination UI (single static grid). */
   disablePagination?: boolean;
+  /** Controlled page (page-based styles) — lets the shop keep the page in the URL. */
+  page?: number;
+  onPageChange?: (page: number) => void;
 }
 
-/** Tailwind JIT requires literal classnames. Static maps below ensure all variants ship. */
-const MOBILE_COLS: Record<number, string> = {
-  1: 'grid-cols-1',
-  2: 'grid-cols-2',
-};
-const TABLET_COLS: Record<number, string> = {
-  2: 'md:grid-cols-2',
-  3: 'md:grid-cols-3',
-  4: 'md:grid-cols-4',
-};
+const MOBILE_COLS: Record<number, string> = { 1: 'grid-cols-1', 2: 'grid-cols-2' };
+const TABLET_COLS: Record<number, string> = { 2: 'md:grid-cols-2', 3: 'md:grid-cols-3', 4: 'md:grid-cols-4' };
+/**
+ * Desktop density is capped by usable card width: at most 4 columns at lg
+ * (≥1024px) and 5 at xl; a 6-column setting only applies from 2xl (≥1536px).
+ */
 const DESKTOP_COLS: Record<number, string> = {
   3: 'lg:grid-cols-3',
   4: 'lg:grid-cols-4',
-  5: 'lg:grid-cols-5',
-  6: 'lg:grid-cols-6',
+  5: 'lg:grid-cols-4 xl:grid-cols-5',
+  6: 'lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6',
 };
 
 export function buildGridClass(mobile = 2, tablet = 3, desktop = 4): string {
   const m = MOBILE_COLS[mobile] || 'grid-cols-2';
   const t = TABLET_COLS[tablet] || 'md:grid-cols-3';
   const d = DESKTOP_COLS[desktop] || 'lg:grid-cols-4';
-  return `grid ${m} ${t} ${d} gap-3 sm:gap-4 md:gap-6 lg:gap-7`;
+  return `grid ${m} ${t} ${d} gap-3 sm:gap-4`;
+}
+
+const DEFAULT_GRID = 'grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5';
+
+function pageList(current: number, total: number): (number | 'gap')[] {
+  if (total <= 7) return Array.from({ length: total }, (_, i) => i + 1);
+  if (current <= 3) return [1, 2, 3, 4, 'gap', total];
+  if (current >= total - 2) return [1, 'gap', total - 3, total - 2, total - 1, total];
+  return [1, 'gap', current - 1, current, current + 1, 'gap', total];
 }
 
 function ProductGridImpl({
@@ -66,350 +71,109 @@ function ProductGridImpl({
   loadMoreCount,
   listId = 'product_grid',
   listName = 'Product Grid',
-  compact,
   emptyTitle,
   emptyDescription,
   emptyAction,
   gridClassName,
   paginationStyle = 'numbered',
   disablePagination = false,
+  page: controlledPage,
+  onPageChange,
 }: ProductGridProps, ref: React.Ref<HTMLDivElement>) {
   const startCount = initialCount ?? pageSize;
   const stepCount = loadMoreCount ?? pageSize;
-
-  const [currentPage, setCurrentPage] = useState(1);
-  const [isLoading, setIsLoading] = useState(false);
-  // For 'arrow' and 'loadmore' styles, we use cumulative loading
-  const [visibleCount, setVisibleCount] = useState(startCount);
-  const loadMoreRef = useRef<HTMLDivElement>(null);
-  const gridRef = useRef<HTMLDivElement>(null);
   const { t } = useI18n();
+  const fmt = useFormat();
+  const gridRef = useRef<HTMLDivElement>(null);
 
   const isPageBased = paginationStyle !== 'arrow' && paginationStyle !== 'loadmore';
-  const totalPages = Math.ceil(products.length / pageSize);
+  const totalPages = Math.max(1, Math.ceil(products.length / pageSize));
+  const [internalPage, setInternalPage] = useState(1);
+  const [visibleCount, setVisibleCount] = useState(startCount);
+  const currentPage = Math.min(Math.max(1, controlledPage ?? internalPage), totalPages);
+
+  // Reset cumulative/uncontrolled state when the result set changes.
+  useEffect(() => {
+    if (controlledPage === undefined) setInternalPage(1);
+    setVisibleCount(startCount);
+  }, [products.length, startCount, controlledPage]);
 
   const visibleProducts = useMemo(() => {
-    if (isPageBased) {
-      const start = (currentPage - 1) * pageSize;
-      return products.slice(start, start + pageSize);
-    }
+    if (disablePagination) return products;
+    if (isPageBased) return products.slice((currentPage - 1) * pageSize, currentPage * pageSize);
     return products.slice(0, visibleCount);
-  }, [products, currentPage, pageSize, visibleCount, isPageBased]);
+  }, [products, currentPage, pageSize, visibleCount, isPageBased, disablePagination]);
 
-  const hasMore = isPageBased ? currentPage < totalPages : visibleCount < products.length;
-
-  // Reset on product list change
-  useEffect(() => {
-    setCurrentPage(1);
-    setVisibleCount(startCount);
-  }, [products.length, startCount]);
-
-  const goToPage = useCallback((page: number) => {
-    setIsLoading(true);
-    setTimeout(() => {
-      setCurrentPage(page);
-      setIsLoading(false);
-      gridRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    }, 300);
-  }, []);
-
-  const handleLoadMore = useCallback(() => {
-    setIsLoading(true);
-    setTimeout(() => {
-      setVisibleCount(prev => Math.min(prev + stepCount, products.length));
-      setIsLoading(false);
-    }, 400);
-  }, [stepCount, products.length]);
-
-  // Generate page numbers with ellipsis
-  const pageNumbers = useMemo(() => {
-    if (totalPages <= 7) return Array.from({ length: totalPages }, (_, i) => i + 1);
-    const pages: (number | 'ellipsis')[] = [];
-    if (currentPage <= 3) {
-      pages.push(1, 2, 3, 4, 'ellipsis', totalPages);
-    } else if (currentPage >= totalPages - 2) {
-      pages.push(1, 'ellipsis', totalPages - 3, totalPages - 2, totalPages - 1, totalPages);
-    } else {
-      pages.push(1, 'ellipsis', currentPage - 1, currentPage, currentPage + 1, 'ellipsis', totalPages);
-    }
-    return pages;
-  }, [currentPage, totalPages]);
+  const goToPage = (p: number) => {
+    const next = Math.min(Math.max(1, p), totalPages);
+    if (onPageChange) onPageChange(next); else setInternalPage(next);
+    gridRef.current?.scrollIntoView({ block: 'start' });
+  };
 
   if (products.length === 0) {
     return (
-      <div className="text-center py-20 md:py-24">
-        <div className="w-20 h-20 rounded-full bg-secondary/30 flex items-center justify-center mx-auto mb-5">
-          <Package className="w-8 h-8 text-muted-foreground/30" />
-        </div>
-        <p className="text-lg font-heading font-bold mb-2">{emptyTitle || 'কোনো পণ্য পাওয়া যায়নি'}</p>
-        {emptyDescription && (
-          <p className="text-sm text-muted-foreground/60 mb-6">{emptyDescription}</p>
-        )}
-        {emptyAction}
-      </div>
+      <StatusNotice
+        title={emptyTitle || t('shop.noProducts')}
+        description={emptyDescription}
+        action={emptyAction}
+      />
     );
   }
 
-  const showPagination = products.length > pageSize;
-
-  // ─── Pagination Renderers ───
-
-  const renderNumbered = () => (
-    <div className="flex items-center justify-center gap-1 mt-8">
-      <button
-        onClick={() => goToPage(currentPage - 1)}
-        disabled={currentPage === 1 || isLoading}
-        className="w-9 h-9 flex items-center justify-center rounded-md text-muted-foreground hover:text-foreground hover:bg-secondary disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
-        aria-label="Previous page"
-      >
-        <ChevronLeft className="w-4 h-4" />
-      </button>
-      {pageNumbers.map((p, i) =>
-        p === 'ellipsis' ? (
-          <span key={`e${i}`} className="w-9 h-9 flex items-center justify-center text-muted-foreground">
-            <MoreHorizontal className="w-4 h-4" />
-          </span>
-        ) : (
-          <button
-            key={p}
-            onClick={() => goToPage(p)}
-            disabled={isLoading}
-            className={`w-9 h-9 flex items-center justify-center rounded-md text-sm font-medium transition-all duration-200 ${
-              p === currentPage
-                ? 'bg-primary text-primary-foreground shadow-sm'
-                : 'text-muted-foreground hover:text-foreground hover:bg-secondary'
-            }`}
-          >
-            {p}
-          </button>
-        )
-      )}
-      <button
-        onClick={() => goToPage(currentPage + 1)}
-        disabled={currentPage === totalPages || isLoading}
-        className="w-9 h-9 flex items-center justify-center rounded-md text-muted-foreground hover:text-foreground hover:bg-secondary disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
-        aria-label="Next page"
-      >
-        <ChevronRight className="w-4 h-4" />
-      </button>
-    </div>
-  );
-
-  const renderRounded = () => (
-    <div className="flex items-center justify-center gap-2 mt-8">
-      <button
-        onClick={() => goToPage(currentPage - 1)}
-        disabled={currentPage === 1 || isLoading}
-        className="px-3 h-9 flex items-center gap-1 rounded-full text-xs font-medium text-muted-foreground hover:text-foreground hover:bg-secondary border border-border/40 disabled:opacity-30 disabled:cursor-not-allowed transition-all"
-      >
-        <ChevronLeft className="w-3.5 h-3.5" /> Prev
-      </button>
-      {pageNumbers.map((p, i) =>
-        p === 'ellipsis' ? (
-          <span key={`e${i}`} className="w-8 h-8 flex items-center justify-center text-muted-foreground text-xs">···</span>
-        ) : (
-          <button
-            key={p}
-            onClick={() => goToPage(p)}
-            disabled={isLoading}
-            className={`w-9 h-9 flex items-center justify-center rounded-full text-xs font-semibold transition-all duration-200 ${
-              p === currentPage
-                ? 'bg-primary text-primary-foreground shadow-md scale-110'
-                : 'text-muted-foreground hover:bg-secondary hover:text-foreground border border-border/20'
-            }`}
-          >
-            {p}
-          </button>
-        )
-      )}
-      <button
-        onClick={() => goToPage(currentPage + 1)}
-        disabled={currentPage === totalPages || isLoading}
-        className="px-3 h-9 flex items-center gap-1 rounded-full text-xs font-medium text-muted-foreground hover:text-foreground hover:bg-secondary border border-border/40 disabled:opacity-30 disabled:cursor-not-allowed transition-all"
-      >
-        Next <ChevronRight className="w-3.5 h-3.5" />
-      </button>
-    </div>
-  );
-
-  const renderMinimal = () => (
-    <div className="flex items-center justify-center gap-4 mt-8">
-      <button
-        onClick={() => goToPage(currentPage - 1)}
-        disabled={currentPage === 1 || isLoading}
-        className="w-10 h-10 flex items-center justify-center rounded-full border border-border/40 text-muted-foreground hover:text-foreground hover:border-primary/40 disabled:opacity-30 disabled:cursor-not-allowed transition-all"
-      >
-        <ChevronLeft className="w-4 h-4" />
-      </button>
-      <span className="text-sm text-muted-foreground font-medium">
-        <span className="text-foreground font-bold">{currentPage}</span> / {totalPages}
-      </span>
-      <button
-        onClick={() => goToPage(currentPage + 1)}
-        disabled={currentPage === totalPages || isLoading}
-        className="w-10 h-10 flex items-center justify-center rounded-full border border-border/40 text-muted-foreground hover:text-foreground hover:border-primary/40 disabled:opacity-30 disabled:cursor-not-allowed transition-all"
-      >
-        <ChevronRight className="w-4 h-4" />
-      </button>
-    </div>
-  );
-
-  const renderDots = () => (
-    <div className="flex items-center justify-center gap-3 mt-8">
-      <button
-        onClick={() => goToPage(currentPage - 1)}
-        disabled={currentPage === 1 || isLoading}
-        className="w-9 h-9 flex items-center justify-center rounded-full text-muted-foreground hover:text-foreground hover:bg-secondary disabled:opacity-30 disabled:cursor-not-allowed transition-all"
-      >
-        <ChevronLeft className="w-4 h-4" />
-      </button>
-      <div className="flex items-center gap-2">
-        {Array.from({ length: Math.min(totalPages, 7) }, (_, i) => {
-          const page = totalPages <= 7 ? i + 1 :
-            currentPage <= 4 ? i + 1 :
-            currentPage >= totalPages - 3 ? totalPages - 6 + i :
-            currentPage - 3 + i;
-          return (
-            <button
-              key={page}
-              onClick={() => goToPage(page)}
-              disabled={isLoading}
-              className={`rounded-full transition-all duration-300 ${
-                page === currentPage
-                  ? 'w-8 h-3 bg-primary'
-                  : 'w-3 h-3 bg-muted-foreground/20 hover:bg-muted-foreground/40'
-              }`}
-              aria-label={`Page ${page}`}
-            />
-          );
-        })}
-      </div>
-      <button
-        onClick={() => goToPage(currentPage + 1)}
-        disabled={currentPage === totalPages || isLoading}
-        className="w-9 h-9 flex items-center justify-center rounded-full text-muted-foreground hover:text-foreground hover:bg-secondary disabled:opacity-30 disabled:cursor-not-allowed transition-all"
-      >
-        <ChevronRight className="w-4 h-4" />
-      </button>
-    </div>
-  );
-
-  const renderLoadMore = () =>
-    hasMore ? (
-      <div className="flex justify-center mt-10 md:mt-14">
-        <button
-          onClick={handleLoadMore}
-          disabled={isLoading}
-          className="btn-loadmore group/lm px-8 py-3 rounded-full text-sm font-semibold inline-flex items-center gap-2.5 disabled:opacity-60 disabled:cursor-wait"
-          aria-label="আরো পণ্য লোড করুন"
-        >
-          {isLoading ? (
-            <>
-              <Loader2 className="w-4 h-4 animate-spin" />
-              <span>লোড হচ্ছে…</span>
-            </>
-          ) : (
-            <>
-              <span>আরো দেখুন</span>
-              <span className="inline-flex items-center justify-center min-w-[28px] h-6 px-2 rounded-full bg-foreground/8 group-hover/lm:bg-primary-foreground/20 text-[11px] font-bold transition-colors duration-300">
-                +{Math.min(stepCount, products.length - visibleCount)}
-              </span>
-              <ChevronRight className="w-4 h-4 transition-transform duration-300 group-hover/lm:translate-x-0.5" />
-            </>
-          )}
-        </button>
-      </div>
-    ) : null;
-
-  const renderArrow = () =>
-    hasMore ? (
-      <div ref={loadMoreRef} className="flex justify-center mt-4 md:mt-0 md:absolute md:-right-5 lg:-right-6 md:bottom-1/3 md:z-10">
-        <button
-          onClick={handleLoadMore}
-          disabled={isLoading}
-          className="group w-10 h-10 md:w-11 md:h-11 rounded-full bg-card shadow-[0_2px_12px_-2px_hsl(0_0%_0%/0.18)] flex items-center justify-center hover:shadow-[0_4px_18px_-2px_hsl(0_0%_0%/0.25)] active:scale-95 transition-all duration-300 disabled:opacity-40 border border-border/10"
-          aria-label="আরো পণ্য লোড করুন"
-        >
-          {isLoading ? (
-            <Loader2 className="w-4 h-4 animate-spin text-primary" />
-          ) : (
-            <ChevronRight className="w-5 h-5 text-muted-foreground group-hover:text-foreground group-hover:translate-x-0.5 transition-all duration-300" />
-          )}
-        </button>
-      </div>
-    ) : null;
-
-  const renderPagination = () => {
-    if (!showPagination || disablePagination) return null;
-    switch (paginationStyle) {
-      case 'numbered': return renderNumbered();
-      case 'rounded': return renderRounded();
-      case 'minimal': return renderMinimal();
-      case 'dots': return renderDots();
-      case 'loadmore': return renderLoadMore();
-      case 'arrow': return renderArrow();
-      default: return renderNumbered();
-    }
-  };
-
-  // Skeleton placeholders for the "load more" pending state — shimmer style
-  const renderSkeletons = () => {
-    if (!isLoading || isPageBased) return null;
-    const remaining = Math.min(stepCount, products.length - visibleCount);
-    if (remaining <= 0) return null;
-    return Array.from({ length: remaining }).map((_, i) => (
-      <div key={`sk-${i}`} className="flex flex-col gap-3">
-        <div className="aspect-[4/5] rounded-3xl skeleton-shimmer" />
-        <div className="h-3 w-3/4 rounded-full skeleton-shimmer" />
-        <div className="h-3 w-1/2 rounded-full skeleton-shimmer" />
-        <div className="h-9 w-full rounded-full skeleton-shimmer mt-1" />
-      </div>
-    ));
-  };
-
-  // Merge external ref with internal gridRef
   const setRefs = (node: HTMLDivElement | null) => {
     (gridRef as React.MutableRefObject<HTMLDivElement | null>).current = node;
     if (typeof ref === 'function') ref(node);
     else if (ref) (ref as React.MutableRefObject<HTMLDivElement | null>).current = node;
   };
 
-  return (
-    <div ref={setRefs}>
-      <div className="relative">
-        <div className={gridClassName || 'grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-4 md:gap-6 lg:gap-7'}>
-          {visibleProducts.map((product, idx) => (
-            <div
-              key={product.id}
-              className="product-reveal"
-              style={{ animationDelay: `${(idx % Math.max(stepCount, 1)) * 60}ms` }}
-            >
-              <ProductCard
-                product={product}
-                compact={compact}
-                listId={listId}
-                listName={listName}
-                index={idx}
-              />
-            </div>
-          ))}
-          {renderSkeletons()}
-        </div>
+  const pagerBtn = 'inline-flex h-11 min-w-11 items-center justify-center rounded-lg border px-3 text-[15px] font-medium tabular-nums transition-colors';
+  const showPager = !disablePagination && products.length > pageSize;
+  const hasMore = !isPageBased && visibleCount < products.length;
 
-        {/* Arrow style renders inside relative container */}
-        {paginationStyle === 'arrow' && !disablePagination && renderArrow()}
+  return (
+    <div ref={setRefs} className="scroll-mt-24">
+      <div className={gridClassName || DEFAULT_GRID}>
+        {visibleProducts.map((product, idx) => (
+          <ProductCard key={product.id} product={product} listId={listId} listName={listName} index={(currentPage - 1) * pageSize + idx} />
+        ))}
       </div>
 
-      {/* Other pagination styles render below grid */}
-      {paginationStyle !== 'arrow' && renderPagination()}
+      {showPager && isPageBased && (
+        <nav className="mt-8 flex flex-wrap items-center justify-center gap-1.5" aria-label={t('shop.pagination')}>
+          <button type="button" onClick={() => goToPage(currentPage - 1)} disabled={currentPage === 1}
+            className={`${pagerBtn} border-border hover:bg-secondary disabled:cursor-not-allowed disabled:opacity-40`} aria-label={t('common.previous')}>
+            <ChevronLeft className="h-4 w-4" aria-hidden="true" />
+          </button>
+          {pageList(currentPage, totalPages).map((p, i) =>
+            p === 'gap' ? (
+              <span key={`gap-${i}`} className="px-1 text-muted-foreground" aria-hidden="true">…</span>
+            ) : (
+              <button key={p} type="button" onClick={() => goToPage(p)}
+                aria-current={p === currentPage ? 'page' : undefined}
+                aria-label={t('common.page', { n: fmt.number(p) })}
+                className={`${pagerBtn} ${p === currentPage ? 'border-foreground bg-foreground text-background' : 'border-border hover:bg-secondary'}`}>
+                {fmt.number(p)}
+              </button>
+            ),
+          )}
+          <button type="button" onClick={() => goToPage(currentPage + 1)} disabled={currentPage === totalPages}
+            className={`${pagerBtn} border-border hover:bg-secondary disabled:cursor-not-allowed disabled:opacity-40`} aria-label={t('common.next')}>
+            <ChevronRight className="h-4 w-4" aria-hidden="true" />
+          </button>
+        </nav>
+      )}
 
-      {/* All loaded indicator */}
-      {!hasMore && !disablePagination && products.length > pageSize && (
-        <p className="text-center text-[11px] uppercase tracking-[0.18em] text-muted-foreground/50 mt-10 md:mt-14">
-          <span className="inline-block w-8 h-px bg-border align-middle mr-3" />
-          সব পণ্য দেখানো হয়েছে · {products.length} টি
-          <span className="inline-block w-8 h-px bg-border align-middle ml-3" />
-        </p>
+      {showPager && !isPageBased && (
+        <div className="mt-8 flex flex-col items-center gap-2">
+          {hasMore ? (
+            <button type="button" onClick={() => setVisibleCount((c) => Math.min(c + stepCount, products.length))}
+              className="inline-flex h-11 items-center justify-center gap-2 rounded-lg border border-input px-6 text-[15px] font-semibold transition-colors hover:bg-secondary">
+              {t('shop.loadMore')}
+            </button>
+          ) : (
+            <p className="text-sm text-muted-foreground">{t('shop.allShown', { count: fmt.number(products.length) })}</p>
+          )}
+        </div>
       )}
     </div>
   );

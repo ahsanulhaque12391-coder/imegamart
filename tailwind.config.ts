@@ -10,13 +10,14 @@ export default {
       center: true,
       padding: "1rem",
       screens: {
-        "2xl": "1400px",
+        "2xl": "1320px",
       },
     },
     extend: {
       fontFamily: {
-        heading: ['Plus Jakarta Sans', 'Inter', 'system-ui', 'sans-serif'],
-        body: ['Inter', 'system-ui', 'sans-serif'],
+        // Resolved at runtime from design tokens (index.css / themeEngine.ts).
+        heading: ['var(--font-heading)'],
+        body: ['var(--font-body)'],
       },
       colors: {
         border: "hsl(var(--border))",
@@ -72,11 +73,16 @@ export default {
         },
       },
       borderRadius: {
+        xl: "calc(var(--radius) + 2px)",
         lg: "var(--radius)",
         md: "calc(var(--radius) - 2px)",
         sm: "calc(var(--radius) - 4px)",
         "2xl": "1rem",
         "3xl": "1.5rem",
+      },
+      boxShadow: {
+        overlay: "var(--shadow-lg)",
+        raised: "var(--shadow-md)",
       },
       keyframes: {
         "accordion-down": {

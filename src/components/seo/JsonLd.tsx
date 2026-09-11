@@ -1,4 +1,6 @@
 import { Helmet } from 'react-helmet-async';
+import { useContactInfo } from '@/hooks/useSettings';
+import { useSiteSettings } from '@/lib/siteSettings';
 
 interface WebsiteJsonLdProps {
   name: string;
@@ -33,10 +35,12 @@ interface ProductJsonLdProps {
   price: number;
   currency?: string;
   sku?: string;
+  /** Average of approved reviews — the same figures shown on the page. */
   rating?: number;
   reviewCount?: number;
   inStock?: boolean;
   url: string;
+  /** Only the product's recorded brand; the shop is never presented as the manufacturer. */
   brand?: string;
 }
 
@@ -49,7 +53,7 @@ export function ProductJsonLd({ name, description, image, price, currency = 'BDT
     image,
     sku: sku || undefined,
     url,
-    brand: brand ? { '@type': 'Brand', name: brand } : { '@type': 'Brand', name: 'I Mega Mart' },
+    brand: brand ? { '@type': 'Brand', name: brand } : undefined,
     offers: {
       '@type': 'Offer',
       price: price.toString(),
@@ -76,39 +80,38 @@ export function ProductJsonLd({ name, description, image, price, currency = 'BDT
   );
 }
 
+/** Organization data from settings only — no placeholder phone numbers or guessed social profiles. */
 export function OrganizationJsonLd() {
-  // Read logoUrl from localStorage at render time so this stays a side-effect free schema component
-  let logo = 'https://imegamartbd.com/logo.png';
-  try {
-    const raw = typeof window !== 'undefined' ? localStorage.getItem('imegamart_site_settings') : null;
-    if (raw) {
-      const parsed = JSON.parse(raw);
-      if (parsed?.logoUrl) {
-        const u = String(parsed.logoUrl).trim();
-        if (u.startsWith('http')) logo = u;
-        else if (u.startsWith('/')) logo = `https://imegamartbd.com${u}`;
-        else if (u && !u.startsWith('data:') && !u.startsWith('blob:')) logo = `https://imegamartbd.com/${u}`;
-      }
-    }
-  } catch { /* ignore malformed logo URL */ }
+  const settings = useSiteSettings();
+  const { data: contact } = useContactInfo();
 
-  const data = {
+  let logo = 'https://imegamartbd.com/logo.png';
+  const u = String(settings.logoUrl || '').trim();
+  if (u.startsWith('http')) logo = u;
+  else if (u.startsWith('/')) logo = `https://imegamartbd.com${u}`;
+
+  const sameAs = [
+    ...(settings.socialLinks || []).filter((s) => s.enabled && s.url.trim()).map((s) => s.url.trim()),
+    contact?.facebook, contact?.instagram, contact?.youtube,
+  ].filter((v, i, arr): v is string => Boolean(v) && arr.indexOf(v) === i);
+
+  const data: Record<string, unknown> = {
     '@context': 'https://schema.org',
     '@type': 'Organization',
     name: 'I Mega Mart',
     url: 'https://imegamartbd.com',
     logo,
-    contactPoint: {
+  };
+  if (contact?.phone) {
+    data.contactPoint = {
       '@type': 'ContactPoint',
-      telephone: '+880-1700-000000',
+      telephone: contact.phone,
       contactType: 'customer service',
       availableLanguage: ['Bengali', 'English'],
-    },
-    sameAs: [
-      'https://facebook.com/imegamart',
-      'https://instagram.com/imegamart',
-    ],
-  };
+    };
+  }
+  if (sameAs.length) data.sameAs = sameAs;
+
   return (
     <Helmet>
       <script type="application/ld+json">{JSON.stringify(data)}</script>

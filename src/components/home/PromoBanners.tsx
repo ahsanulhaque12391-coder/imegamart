@@ -1,45 +1,33 @@
 import { Link } from 'react-router-dom';
 import { usePromoBanners } from '@/hooks/useSettings';
+import OptimizedImage from '@/components/ui/optimized-image';
 
+/** Admin-configured banners only; nothing is shown when none are saved. */
 export default function PromoBanners() {
   const { data: banners = [] } = usePromoBanners();
-  const activeBanners = banners.filter((banner) => banner.isActive);
-
-  if (activeBanners.length === 0) return null;
+  const active = banners.filter((b) => b.isActive);
+  if (active.length === 0) return null;
 
   return (
-    <section className="container py-6 md:py-10">
-      <div className={`grid gap-4 md:gap-6 ${activeBanners.length > 1 ? 'md:grid-cols-2' : 'md:grid-cols-1'}`}>
-        {activeBanners.map((banner) => (
+    <section className="container section">
+      <div className={`grid gap-4 ${active.length > 1 ? 'md:grid-cols-2' : ''}`}>
+        {active.map((banner) => (
           <Link
             key={banner.id}
             to={banner.ctaLink || '/shop'}
-            className="group relative overflow-hidden rounded-2xl aspect-[2.2/1] block"
+            className="group relative block aspect-[2.4/1] overflow-hidden rounded-xl bg-secondary"
           >
-            <img
-              src={banner.image}
-              alt={banner.alt}
-              className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
-              loading="lazy"
-              width={1200}
-              height={512}
-            />
-            <div className="absolute inset-0 bg-gradient-to-r from-foreground/60 to-transparent" />
-            <div className="absolute inset-0 flex flex-col justify-center p-6 md:p-8">
-              {banner.eyebrow && (
-                <span className="text-[10px] md:text-xs font-bold text-primary-foreground/80 uppercase tracking-widest mb-1">
-                  {banner.eyebrow}
+            <OptimizedImage src={banner.image} alt={banner.alt || banner.title} widths={[640, 960, 1280]} className="absolute inset-0" />
+            <div className="absolute inset-0 bg-gradient-to-r from-black/65 via-black/30 to-transparent" aria-hidden="true" />
+            <div className="absolute inset-0 flex max-w-[70%] flex-col justify-center p-5 text-white md:p-8">
+              {banner.eyebrow && <span className="mb-1 text-sm font-medium text-white/90">{banner.eyebrow}</span>}
+              <span className="text-xl font-bold leading-snug md:text-2xl">{banner.title}</span>
+              {banner.subtitle && <span className="mt-1 line-clamp-2 text-sm text-white/90">{banner.subtitle}</span>}
+              {banner.ctaText && (
+                <span className="mt-3 inline-flex h-10 w-fit items-center rounded-lg bg-white px-4 text-sm font-semibold text-foreground transition-colors group-hover:bg-white/90">
+                  {banner.ctaText}
                 </span>
               )}
-              <h3 className="text-xl md:text-3xl font-heading font-extrabold text-background mb-1.5 leading-tight">
-                {banner.title}
-              </h3>
-              <p className="text-xs md:text-sm text-background/75 mb-3 max-w-[220px]">
-                {banner.subtitle}
-              </p>
-              <span className="inline-flex items-center w-fit px-4 py-1.5 md:px-5 md:py-2 bg-background text-foreground text-xs md:text-sm font-semibold rounded-xl group-hover:bg-primary group-hover:text-primary-foreground transition-colors duration-300">
-                {banner.ctaText} →
-              </span>
             </div>
           </Link>
         ))}

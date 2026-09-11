@@ -1,39 +1,58 @@
 import { useState, useEffect } from 'react';
-import { getErrorMessage } from "@/lib/errors";
+import { getErrorMessage } from '@/lib/errors';
 import { useNavigate, Link } from 'react-router-dom';
 import { useCustomerAuth } from '@/contexts/CustomerAuthContext';
 import { toast } from 'sonner';
-import { Loader2, User, Save, LogOut, Package, Truck } from 'lucide-react';
+import { Loader2, LogOut, ChevronRight } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { getOrders, type ApiOrder } from '@/services/api';
+import { useI18n } from '@/lib/i18n';
+import { useFormat } from '@/lib/format';
+import { cn } from '@/lib/utils';
+import { normalizeBdPhone, BD_MOBILE_RE } from '@/lib/checkoutDraft';
+
+interface ProfileOrder { orderId: string; status: string; total: number; createdAt: string }
+
+const STATUS_TONE: Record<string, string> = {
+  delivered: 'border-success/40 bg-success/5 text-success',
+  cancelled: 'border-destructive/40 bg-destructive/5 text-destructive',
+  returned: 'border-destructive/40 bg-destructive/5 text-destructive',
+};
 
 export default function CustomerProfilePage() {
   const { customer, loading: authLoading, updateProfile, logout } = useCustomerAuth();
   const navigate = useNavigate();
+  const { t } = useI18n();
+  const fmt = useFormat();
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
   const [address, setAddress] = useState('');
   const [saving, setSaving] = useState(false);
-  const [orders, setOrders] = useState<ApiOrder[]>([]);
-  const [ordersLoading, setOrdersLoading] = useState(false);
+  const [orders, setOrders] = useState<ProfileOrder[]>([]);
+  const [ordersState, setOrdersState] = useState<'idle' | 'loading' | 'done' | 'error'>('idle');
 
   useEffect(() => {
     if (!authLoading && !customer) navigate('/login');
   }, [authLoading, customer, navigate]);
 
   useEffect(() => {
-    if (customer) {
-      setName(customer.name || '');
-      setPhone(customer.phone || '');
-      setAddress(customer.address || '');
-      if (customer.phone) {
-        setOrdersLoading(true);
-        getOrders().then(all => {
-          const mine = all.filter(o => o.customer_phone === customer.phone || o.customer_email === customer.email);
-          setOrders(mine);
-        }).catch(() => {}).finally(() => setOrdersLoading(false));
-      }
-    }
+    if (!customer) return;
+    setName(customer.name || '');
+    setPhone(customer.phone || '');
+    setAddress(customer.address || '');
+    // The previous list called the admin-only orders endpoint and could never load for
+    // customers. Orders are now looked up the same way as the public tracking page.
+    const clean = normalizeBdPhone(customer.phone || '');
+    if (!BD_MOBILE_RE.test(clean)) { setOrdersState('done'); return; }
+    setOrdersState('loading');
+    fetch(`/api/track-order.php?${new URLSearchParams({ phone: clean })}`)
+      .then(async (res) => {
+        const data = await res.json().catch(() => ({}));
+        if (res.status === 404) { setOrders([]); setOrdersState('done'); return; }
+        if (!res.ok || !data.success) throw new Error(String(res.status));
+        setOrders((data.orders || (data.order ? [data.order] : [])) as ProfileOrder[]);
+        setOrdersState('done');
+      })
+      .catch(() => setOrdersState('error'));
   }, [customer]);
 
   if (authLoading || !customer) return null;
@@ -56,100 +75,67 @@ export default function CustomerProfilePage() {
     toast.success('লগআউট সফল');
   };
 
-  const statusLabels: Record<string, string> = {
-    pending: 'পেন্ডিং', confirmed: 'কনফার্মড', processing: 'প্রসেসিং',
-    shipped: 'শিপড', delivered: 'ডেলিভারড', cancelled: 'বাতিল',
-  };
-
-  const statusColors: Record<string, string> = {
-    pending: 'bg-amber-500/10 text-amber-700', confirmed: 'bg-blue-500/10 text-blue-700',
-    processing: 'bg-purple-500/10 text-purple-700', shipped: 'bg-indigo-500/10 text-indigo-700',
-    delivered: 'bg-emerald-500/10 text-emerald-700', cancelled: 'bg-red-500/10 text-red-700',
-  };
-
-  const inputClass = "w-full px-5 py-3.5 text-sm border border-border/20 rounded-full bg-secondary/20 focus:bg-background focus:outline-none focus:ring-2 focus:ring-primary/10 transition-all duration-500";
-
   return (
-    <div className="container max-w-2xl py-8 md:py-12 space-y-8">
-      {/* Header */}
-      <div className="flex items-center justify-between">
-        <div className="flex items-center gap-4">
-          <div className="w-14 h-14 rounded-full bg-primary/6 flex items-center justify-center">
-            <User className="w-6 h-6 text-primary" />
-          </div>
-          <div>
-            <h1 className="text-xl font-heading font-bold tracking-tight">আমার প্রোফাইল</h1>
-            <p className="text-xs text-muted-foreground/50">{customer.email}</p>
-          </div>
+    <div className="container max-w-2xl space-y-6 py-6 md:py-10">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1>আমার প্রোফাইল</h1>
+          <p className="text-[15px] text-muted-foreground">{customer.email}</p>
         </div>
-        <Button variant="outline" size="sm" onClick={handleLogout} className="gap-1.5">
-          <LogOut className="w-3.5 h-3.5" /> লগআউট
-        </Button>
+        <Button variant="outline" onClick={handleLogout}><LogOut aria-hidden="true" />লগআউট</Button>
       </div>
 
-      {/* Profile Form */}
-      <div className="bg-card rounded-3xl p-6 md:p-8 shadow-[0_2px_12px_-4px_hsl(0_0%_0%/0.04)]">
-        <h2 className="text-sm font-heading font-semibold mb-6 text-muted-foreground/60 uppercase tracking-[0.15em]">ব্যক্তিগত তথ্য</h2>
+      <section className="surface p-4 md:p-6" aria-labelledby="pf-details">
+        <h2 id="pf-details" className="mb-4 text-lg font-semibold">ব্যক্তিগত তথ্য</h2>
         <form onSubmit={handleSave} className="space-y-4">
           <div>
-            <label className="text-[11px] font-medium text-muted-foreground/50 mb-1.5 block uppercase tracking-wider">নাম</label>
-            <input type="text" value={name} onChange={e => setName(e.target.value)} className={inputClass} />
+            <label htmlFor="pf-name" className="field-label">নাম</label>
+            <input id="pf-name" autoComplete="name" value={name} onChange={(e) => setName(e.target.value)} className="field-control" />
           </div>
           <div>
-            <label className="text-[11px] font-medium text-muted-foreground/50 mb-1.5 block uppercase tracking-wider">ইমেইল</label>
-            <input type="email" value={customer.email} disabled className={`${inputClass} opacity-50`} />
+            <label htmlFor="pf-email" className="field-label">ইমেইল</label>
+            <input id="pf-email" type="email" value={customer.email} disabled className="field-control" />
           </div>
           <div>
-            <label className="text-[11px] font-medium text-muted-foreground/50 mb-1.5 block uppercase tracking-wider">ফোন</label>
-            <input type="tel" value={phone} onChange={e => setPhone(e.target.value)} className={inputClass} placeholder="01XXXXXXXXX" />
+            <label htmlFor="pf-phone" className="field-label">মোবাইল নম্বর</label>
+            <input id="pf-phone" type="tel" inputMode="tel" autoComplete="tel" value={phone} onChange={(e) => setPhone(e.target.value)} className="field-control tabular-nums" placeholder="01XXXXXXXXX" />
           </div>
           <div>
-            <label className="text-[11px] font-medium text-muted-foreground/50 mb-1.5 block uppercase tracking-wider">ঠিকানা</label>
-            <textarea value={address} onChange={e => setAddress(e.target.value)} rows={3}
-              className="w-full px-5 py-3.5 text-sm border border-border/20 rounded-2xl bg-secondary/20 focus:bg-background focus:outline-none focus:ring-2 focus:ring-primary/10 transition-all duration-500 resize-none"
-              placeholder="আপনার ডেলিভারি ঠিকানা" />
+            <label htmlFor="pf-address" className="field-label">ডেলিভারি ঠিকানা</label>
+            <textarea id="pf-address" autoComplete="street-address" rows={3} value={address} onChange={(e) => setAddress(e.target.value)} className="field-control resize-y" />
           </div>
-          <Button type="submit" disabled={saving} className="gap-1.5">
-            {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
-            সেভ করুন
-          </Button>
+          <Button type="submit" disabled={saving}>{saving && <Loader2 className="animate-spin" aria-hidden="true" />}সেভ করুন</Button>
         </form>
-      </div>
+      </section>
 
-      {/* Orders */}
-      <div className="bg-card rounded-3xl p-6 md:p-8 shadow-[0_2px_12px_-4px_hsl(0_0%_0%/0.04)]">
-        <h2 className="text-sm font-heading font-semibold mb-6 flex items-center gap-2 text-muted-foreground/60 uppercase tracking-[0.15em]">
-          <Package className="w-4 h-4" /> আমার অর্ডার
-        </h2>
-        {ordersLoading ? (
-          <div className="flex justify-center py-12"><Loader2 className="w-5 h-5 animate-spin text-muted-foreground/30" /></div>
+      <section className="surface p-4 md:p-6" aria-labelledby="pf-orders">
+        <h2 id="pf-orders" className="mb-1 text-lg font-semibold">আমার অর্ডার</h2>
+        <p className="mb-4 text-sm text-muted-foreground">প্রোফাইলের মোবাইল নম্বর দিয়ে দেওয়া অর্ডারগুলো দেখানো হচ্ছে।</p>
+        {ordersState === 'loading' ? (
+          <div className="flex justify-center py-8"><Loader2 className="h-6 w-6 animate-spin text-muted-foreground" aria-label={t('misc.loading')} /></div>
+        ) : ordersState === 'error' ? (
+          <p className="text-[15px] text-muted-foreground">অর্ডারের তালিকা লোড করা যায়নি। <Link to="/track-order" className="font-medium text-foreground underline underline-offset-4">অর্ডার ট্র্যাক</Link> পেজে দেখুন।</p>
         ) : orders.length === 0 ? (
-          <div className="text-center py-12">
-            <p className="text-sm text-muted-foreground/40">কোনো অর্ডার পাওয়া যায়নি</p>
-          </div>
+          <p className="text-[15px] text-muted-foreground">কোনো অর্ডার পাওয়া যায়নি।</p>
         ) : (
-          <div className="space-y-3">
-            {orders.map(o => (
-              <div key={o.order_id} className="rounded-2xl bg-secondary/15 p-4 md:p-5 flex items-center justify-between transition-all duration-500 hover:bg-secondary/25">
-                <div>
-                  <p className="text-sm font-mono font-semibold">{o.order_id}</p>
-                  <p className="text-[11px] text-muted-foreground/50 mt-1">
-                    {new Date(o.created_at).toLocaleDateString('bn-BD')} — ৳{Number(o.total).toLocaleString()}
-                  </p>
-                </div>
-                <div className="flex items-center gap-2.5">
-                  <span className={`px-3 py-1 rounded-full text-[10px] font-medium ${statusColors[o.status] || 'bg-secondary'}`}>
-                    {statusLabels[o.status] || o.status}
+          <ul className="space-y-2">
+            {orders.map((o) => (
+              <li key={o.orderId}>
+                <Link to={`/track-order?oid=${encodeURIComponent(o.orderId)}`} className="flex min-h-16 items-center justify-between gap-3 rounded-lg border border-border p-3 transition-colors hover:border-foreground/30">
+                  <span>
+                    <span className="block font-mono font-semibold">{o.orderId}</span>
+                    <span className="block text-sm text-muted-foreground">{new Date(o.createdAt).toLocaleDateString('bn-BD')} — {fmt.price(Number(o.total))}</span>
                   </span>
-                  <Link to={`/track-order?oid=${o.order_id}`} className="p-2 rounded-full hover:bg-secondary/50 transition-all duration-500" title="ট্র্যাক করুন">
-                    <Truck className="w-4 h-4 text-primary" />
-                  </Link>
-                </div>
-              </div>
+                  <span className="flex items-center gap-2">
+                    <span className={cn('rounded-md border px-2 py-1 text-sm font-medium', STATUS_TONE[o.status] || 'border-border bg-secondary text-foreground')}>{t(`track.${o.status}`)}</span>
+                    <ChevronRight className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
+                  </span>
+                </Link>
+              </li>
             ))}
-          </div>
+          </ul>
         )}
-      </div>
+      </section>
     </div>
   );
 }

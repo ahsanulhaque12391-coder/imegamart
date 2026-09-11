@@ -1,47 +1,66 @@
 import { useState } from 'react';
-import { getErrorMessage } from "@/lib/errors";
+import { getErrorMessage } from '@/lib/errors';
 import { useNavigate } from 'react-router-dom';
 import { useCustomerAuth } from '@/contexts/CustomerAuthContext';
 import { toast } from 'sonner';
-import { Loader2, Mail, Lock, User, Phone, KeyRound, ShieldCheck, ArrowLeft, Eye, EyeOff } from 'lucide-react';
+import { Loader2, ArrowLeft, Eye, EyeOff } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { FieldError } from '@/components/checkout/CheckoutFields';
 
 type View = 'login' | 'signup' | 'forgot' | 'forgot_code' | 'forgot_newpass' | 'forgot_done';
 
 const API = '/api/customer-auth.php';
 
+function PasswordField({ id, label, value, onChange, autoComplete, minLength }: {
+  id: string; label: string; value: string; onChange: (v: string) => void; autoComplete: string; minLength?: number;
+}) {
+  const [show, setShow] = useState(false);
+  return (
+    <div>
+      <label htmlFor={id} className="field-label">{label}</label>
+      <div className="relative">
+        <input id={id} type={show ? 'text' : 'password'} required minLength={minLength} autoComplete={autoComplete}
+          value={value} onChange={(e) => onChange(e.target.value)} className="field-control pr-12" />
+        <button type="button" onClick={() => setShow((s) => !s)} aria-pressed={show}
+          aria-label={show ? 'পাসওয়ার্ড লুকান' : 'পাসওয়ার্ড দেখুন'}
+          className="absolute right-1 top-1/2 inline-flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-md text-muted-foreground hover:text-foreground">
+          {show ? <EyeOff className="h-5 w-5" aria-hidden="true" /> : <Eye className="h-5 w-5" aria-hidden="true" />}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+/** Authentication flows and endpoints are unchanged (httpOnly cookie session). */
 export default function CustomerLoginPage() {
   const [view, setView] = useState<View>('login');
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [phone, setPhone] = useState('');
   const [password, setPassword] = useState('');
-  const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const { login, signup } = useCustomerAuth();
   const navigate = useNavigate();
 
-  // Forgot password state
   const [forgotEmail, setForgotEmail] = useState('');
   const [resetCode, setResetCode] = useState('');
   const [resetToken, setResetToken] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
-  const [showNewPass, setShowNewPass] = useState(false);
-  const [showConfirmPass, setShowConfirmPass] = useState(false);
   const [forgotMessage, setForgotMessage] = useState('');
   const [forgotError, setForgotError] = useState('');
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (loading) return;
     setLoading(true);
     try {
       if (view === 'signup') {
         await signup(name, email, password, phone || undefined);
-        toast.success('একাউন্ট তৈরি হয়েছে!');
+        toast.success('একাউন্ট তৈরি হয়েছে');
       } else {
         await login(email, password);
-        toast.success('লগইন সফল!');
+        toast.success('লগইন সফল');
       }
       navigate('/');
     } catch (err) {
@@ -50,22 +69,21 @@ export default function CustomerLoginPage() {
     setLoading(false);
   };
 
+  const post = async (body: Record<string, string>) => {
+    const res = await fetch(API, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    const json = await res.json().catch(() => ({}));
+    return { res, json };
+  };
+
   const handleSendCode = async (e: React.FormEvent) => {
     e.preventDefault();
     setForgotError(''); setLoading(true);
     try {
-      const res = await fetch(API, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: 'send_reset_code', email: forgotEmail }),
-      });
-      const json = await res.json();
+      const { res, json } = await post({ action: 'send_reset_code', email: forgotEmail });
       if (!res.ok) throw new Error(json.error || 'কোড পাঠাতে সমস্যা হয়েছে');
-      setForgotMessage(json.message || 'রিসেট কোড পাঠানো হয়েছে!');
+      setForgotMessage(json.message || 'রিসেট কোড পাঠানো হয়েছে');
       setView('forgot_code');
-    } catch (err) {
-      setForgotError(getErrorMessage(err));
-    }
+    } catch (err) { setForgotError(getErrorMessage(err)); }
     setLoading(false);
   };
 
@@ -73,46 +91,24 @@ export default function CustomerLoginPage() {
     e.preventDefault();
     setForgotError(''); setLoading(true);
     try {
-      const res = await fetch(API, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: 'verify_reset_code', email: forgotEmail, code: resetCode }),
-      });
-      const json = await res.json();
-      if (!res.ok) throw new Error(json.error || 'কোডটি ভুল');
-      if (json.resetToken) {
-        setResetToken(json.resetToken);
-        setView('forgot_newpass');
-      } else {
-        setForgotError('কোড ভেরিফাই ব্যর্থ');
-      }
-    } catch (err) {
-      setForgotError(getErrorMessage(err));
-    }
+      const { res, json } = await post({ action: 'verify_reset_code', email: forgotEmail, code: resetCode });
+      if (!res.ok) throw new Error(json.error || 'কোডটি সঠিক নয়');
+      if (json.resetToken) { setResetToken(json.resetToken); setView('forgot_newpass'); }
+      else setForgotError('কোড যাচাই করা যায়নি');
+    } catch (err) { setForgotError(getErrorMessage(err)); }
     setLoading(false);
   };
 
   const handleResetPassword = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (newPassword !== confirmPassword) {
-      setForgotError('পাসওয়ার্ড মিলছে না'); return;
-    }
-    if (newPassword.length < 6) {
-      setForgotError('পাসওয়ার্ড কমপক্ষে ৬ অক্ষরের হতে হবে'); return;
-    }
+    if (newPassword !== confirmPassword) { setForgotError('দুটি পাসওয়ার্ড মিলছে না'); return; }
+    if (newPassword.length < 6) { setForgotError('পাসওয়ার্ড কমপক্ষে ৬ অক্ষরের হতে হবে'); return; }
     setForgotError(''); setLoading(true);
     try {
-      const res = await fetch(API, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: 'reset_password', resetToken, newPassword }),
-      });
-      const json = await res.json();
-      if (!res.ok) throw new Error(json.error || 'পাসওয়ার্ড রিসেট ব্যর্থ');
+      const { res, json } = await post({ action: 'reset_password', resetToken, newPassword });
+      if (!res.ok) throw new Error(json.error || 'পাসওয়ার্ড রিসেট করা যায়নি');
       setView('forgot_done');
-    } catch (err) {
-      setForgotError(getErrorMessage(err));
-    }
+    } catch (err) { setForgotError(getErrorMessage(err)); }
     setLoading(false);
   };
 
@@ -123,187 +119,112 @@ export default function CustomerLoginPage() {
     setView('login');
   };
 
-  const inputClass = "w-full pl-12 pr-5 py-3.5 text-sm border border-border/20 rounded-full bg-secondary/20 focus:bg-background focus:outline-none focus:ring-2 focus:ring-primary/10 focus:border-primary/15 transition-all duration-500 placeholder:text-muted-foreground/40";
-  const passInputClass = "w-full pl-12 pr-12 py-3.5 text-sm border border-border/20 rounded-full bg-secondary/20 focus:bg-background focus:outline-none focus:ring-2 focus:ring-primary/10 focus:border-primary/15 transition-all duration-500 placeholder:text-muted-foreground/40";
-
-  // ─── Forgot Password Views ───
-  if (view === 'forgot' || view === 'forgot_code' || view === 'forgot_newpass' || view === 'forgot_done') {
-    return (
-      <div className="min-h-[70vh] flex items-center justify-center px-4 py-16">
-        <div className="w-full max-w-md">
-          <div className="bg-card rounded-[2rem] p-8 md:p-10 shadow-[0_8px_40px_-12px_hsl(0_0%_0%/0.06)]">
-            <div className="text-center mb-8">
-              <div className="w-16 h-16 rounded-full bg-primary/6 flex items-center justify-center mx-auto mb-5">
-                <KeyRound className="w-7 h-7 text-primary" />
-              </div>
-              <h1 className="text-2xl font-heading font-bold tracking-tight mb-1">পাসওয়ার্ড রিসেট</h1>
-              <p className="text-sm text-muted-foreground/60">
-                {view === 'forgot' && 'আপনার ইমেইল দিন, রিসেট কোড পাঠানো হবে'}
-                {view === 'forgot_code' && 'ইমেইলে পাঠানো ৬ সংখ্যার কোড দিন'}
-                {view === 'forgot_newpass' && 'নতুন পাসওয়ার্ড সেট করুন'}
-                {view === 'forgot_done' && 'পাসওয়ার্ড সফলভাবে রিসেট হয়েছে!'}
-              </p>
-            </div>
-
-            {view === 'forgot' && (
-              <form onSubmit={handleSendCode} className="space-y-4">
-                <div className="relative">
-                  <Mail className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground/40" />
-                  <input type="email" required value={forgotEmail} onChange={e => setForgotEmail(e.target.value)} className={inputClass} placeholder="আপনার ইমেইল" />
-                </div>
-                {forgotError && <p className="text-xs text-destructive text-center">{forgotError}</p>}
-                <Button type="submit" className="w-full h-12 text-sm rounded-full" size="lg" disabled={loading}>
-                  {loading && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
-                  কোড পাঠান
-                </Button>
-              </form>
-            )}
-
-            {view === 'forgot_code' && (
-              <form onSubmit={handleVerifyCode} className="space-y-4">
-                {forgotMessage && <p className="text-xs text-primary bg-primary/10 p-3 rounded-xl text-center">{forgotMessage}</p>}
-                <p className="text-xs text-muted-foreground/60 text-center">
-                  <strong>{forgotEmail}</strong> ইমেইলে কোড পাঠানো হয়েছে। স্প্যাম ফোল্ডারও চেক করুন।
-                </p>
-                <div className="relative">
-                  <ShieldCheck className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground/40" />
-                  <input type="text" value={resetCode} onChange={e => setResetCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
-                    className={`${inputClass} tracking-[0.3em] text-center font-mono text-lg`}
-                    placeholder="000000" maxLength={6} required />
-                </div>
-                {forgotError && <p className="text-xs text-destructive text-center">{forgotError}</p>}
-                <Button type="submit" className="w-full h-12 text-sm rounded-full" size="lg" disabled={loading || resetCode.length !== 6}>
-                  {loading && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
-                  কোড ভেরিফাই
-                </Button>
-                <button type="button" onClick={() => { setView('forgot'); setForgotError(''); setResetCode(''); }}
-                  className="text-xs text-muted-foreground/60 hover:text-primary w-full text-center transition-colors duration-500">
-                  কোড পাননি? আবার পাঠান
-                </button>
-              </form>
-            )}
-
-            {view === 'forgot_newpass' && (
-              <form onSubmit={handleResetPassword} className="space-y-4">
-                <div className="relative">
-                  <Lock className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground/40" />
-                  <input type={showNewPass ? 'text' : 'password'} required value={newPassword} onChange={e => setNewPassword(e.target.value)}
-                    className={passInputClass} placeholder="নতুন পাসওয়ার্ড (কমপক্ষে ৬ অক্ষর)" minLength={6} />
-                  <button type="button" onClick={() => setShowNewPass(!showNewPass)} tabIndex={-1}
-                    className="absolute right-4 top-1/2 -translate-y-1/2 text-muted-foreground/40 hover:text-foreground">
-                    {showNewPass ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                  </button>
-                </div>
-                <div className="relative">
-                  <Lock className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground/40" />
-                  <input type={showConfirmPass ? 'text' : 'password'} required value={confirmPassword} onChange={e => setConfirmPassword(e.target.value)}
-                    className={passInputClass} placeholder="পাসওয়ার্ড নিশ্চিত করুন" minLength={6} />
-                  <button type="button" onClick={() => setShowConfirmPass(!showConfirmPass)} tabIndex={-1}
-                    className="absolute right-4 top-1/2 -translate-y-1/2 text-muted-foreground/40 hover:text-foreground">
-                    {showConfirmPass ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                  </button>
-                </div>
-                {forgotError && <p className="text-xs text-destructive text-center">{forgotError}</p>}
-                <Button type="submit" className="w-full h-12 text-sm rounded-full" size="lg" disabled={loading}>
-                  {loading && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
-                  পাসওয়ার্ড রিসেট করুন
-                </Button>
-              </form>
-            )}
-
-            {view === 'forgot_done' && (
-              <div className="text-center space-y-5">
-                <div className="w-16 h-16 rounded-full bg-primary/10 flex items-center justify-center mx-auto">
-                  <ShieldCheck className="w-8 h-8 text-primary" />
-                </div>
-                <p className="text-sm text-muted-foreground/60">আপনার পাসওয়ার্ড রিসেট হয়েছে। এখন নতুন পাসওয়ার্ড দিয়ে লগইন করুন।</p>
-                <Button onClick={resetForgotState} className="w-full h-12 text-sm rounded-full" size="lg">
-                  লগইনে যান
-                </Button>
-              </div>
-            )}
-
-            {view !== 'forgot_done' && (
-              <button onClick={resetForgotState}
-                className="flex items-center justify-center gap-1.5 text-xs text-muted-foreground/60 hover:text-primary w-full mt-6 transition-colors duration-500">
-                <ArrowLeft className="w-3 h-3" /> লগইনে ফিরে যান
-              </button>
-            )}
-          </div>
-        </div>
-      </div>
-    );
-  }
-
-  // ─── Login / Signup View ───
-  return (
-    <div className="min-h-[70vh] flex items-center justify-center px-4 py-16">
-      <div className="w-full max-w-md">
-        <div className="bg-card rounded-[2rem] p-8 md:p-10 shadow-[0_8px_40px_-12px_hsl(0_0%_0%/0.06)]">
-          <div className="text-center mb-8">
-            <div className="w-16 h-16 rounded-full bg-primary/6 flex items-center justify-center mx-auto mb-5">
-              <User className="w-7 h-7 text-primary" />
-            </div>
-            <h1 className="text-2xl font-heading font-bold tracking-tight mb-1">
-              {view === 'signup' ? 'একাউন্ট তৈরি করুন' : 'লগইন করুন'}
-            </h1>
-            <p className="text-sm text-muted-foreground/60">
-              {view === 'signup' ? 'নতুন একাউন্ট তৈরি করুন' : 'আপনার একাউন্টে লগইন করুন'}
-            </p>
-          </div>
-
-          <form onSubmit={handleSubmit} className="space-y-4">
-            {view === 'signup' && (
-              <>
-                <div className="relative">
-                  <User className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground/40" />
-                  <input type="text" required value={name} onChange={e => setName(e.target.value)} className={inputClass} placeholder="আপনার নাম" />
-                </div>
-                <div className="relative">
-                  <Phone className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground/40" />
-                  <input type="tel" value={phone} onChange={e => setPhone(e.target.value)} className={inputClass} placeholder="01XXXXXXXXX" />
-                </div>
-              </>
-            )}
-
-            <div className="relative">
-              <Mail className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground/40" />
-              <input type="email" required value={email} onChange={e => setEmail(e.target.value)} className={inputClass} placeholder="email@example.com" />
-            </div>
-
-            <div className="relative">
-              <Lock className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground/40" />
-              <input type={showPassword ? 'text' : 'password'} required value={password} onChange={e => setPassword(e.target.value)} minLength={6}
-                className={passInputClass} placeholder={view === 'signup' ? 'কমপক্ষে ৬ অক্ষর' : 'আপনার পাসওয়ার্ড'} />
-              <button type="button" onClick={() => setShowPassword(!showPassword)} tabIndex={-1}
-                className="absolute right-4 top-1/2 -translate-y-1/2 text-muted-foreground/40 hover:text-foreground">
-                {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-              </button>
-            </div>
-
-            {view === 'login' && (
-              <div className="text-right">
-                <button type="button" onClick={() => setView('forgot')}
-                  className="text-xs text-muted-foreground/60 hover:text-primary transition-colors duration-500">
-                  পাসওয়ার্ড ভুলে গেছেন?
-                </button>
-              </div>
-            )}
-
-            <Button type="submit" className="w-full h-12 text-sm rounded-full" size="lg" disabled={loading}>
-              {loading && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
-              {view === 'signup' ? 'সাইন আপ' : 'লগইন'}
-            </Button>
-          </form>
-
-          <div className="mt-8 text-center">
-            <button onClick={() => setView(view === 'signup' ? 'login' : 'signup')}
-              className="text-sm text-muted-foreground/60 hover:text-primary transition-colors duration-500">
-              {view === 'signup' ? 'আগে থেকে একাউন্ট আছে? লগইন করুন' : 'নতুন? একাউন্ট তৈরি করুন'}
-            </button>
-          </div>
-        </div>
+  const card = (title: string, subtitle: string, children: React.ReactNode) => (
+    <div className="container flex min-h-[70vh] items-start justify-center py-8 md:items-center md:py-12">
+      <div className="surface w-full max-w-md p-5 md:p-8">
+        <h1 className="text-2xl">{title}</h1>
+        <p className="mb-6 mt-1 text-[15px] text-muted-foreground">{subtitle}</p>
+        {children}
       </div>
     </div>
   );
+
+  const submitBtn = (label: string, disabled = false) => (
+    <Button type="submit" size="lg" className="w-full" disabled={loading || disabled}>
+      {loading && <Loader2 className="animate-spin" aria-hidden="true" />}{label}
+    </Button>
+  );
+
+  const backToLogin = (
+    <button type="button" onClick={resetForgotState} className="mt-4 inline-flex min-h-11 items-center gap-1.5 text-[15px] font-medium text-foreground underline-offset-4 hover:underline">
+      <ArrowLeft className="h-4 w-4" aria-hidden="true" />লগইনে ফিরে যান
+    </button>
+  );
+
+  if (view === 'forgot') {
+    return card('পাসওয়ার্ড রিসেট', 'আপনার ইমেইল দিন, রিসেট কোড পাঠানো হবে।', (
+      <form onSubmit={handleSendCode} className="space-y-4">
+        <div>
+          <label htmlFor="fp-email" className="field-label">ইমেইল</label>
+          <input id="fp-email" type="email" inputMode="email" autoComplete="email" required value={forgotEmail} onChange={(e) => setForgotEmail(e.target.value)} className="field-control" />
+        </div>
+        <div aria-live="polite"><FieldError id="fp-error" message={forgotError} /></div>
+        {submitBtn('কোড পাঠান')}
+        {backToLogin}
+      </form>
+    ));
+  }
+
+  if (view === 'forgot_code') {
+    return card('কোড যাচাই', `${forgotEmail} ঠিকানায় পাঠানো ৬ সংখ্যার কোড দিন। স্প্যাম ফোল্ডারও দেখুন।`, (
+      <form onSubmit={handleVerifyCode} className="space-y-4">
+        {forgotMessage && <p role="status" className="rounded-lg bg-secondary p-3 text-[15px]">{forgotMessage}</p>}
+        <div>
+          <label htmlFor="fp-code" className="field-label">রিসেট কোড</label>
+          <input id="fp-code" inputMode="numeric" autoComplete="one-time-code" maxLength={6} required
+            value={resetCode} onChange={(e) => setResetCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
+            className="field-control text-center font-mono text-xl tracking-[0.4em]" />
+        </div>
+        <div aria-live="polite"><FieldError id="fp-code-error" message={forgotError} /></div>
+        {submitBtn('কোড যাচাই করুন', resetCode.length !== 6)}
+        <button type="button" onClick={() => { setView('forgot'); setForgotError(''); setResetCode(''); }} className="inline-flex min-h-11 items-center text-[15px] font-medium underline-offset-4 hover:underline">
+          কোড পাননি? আবার পাঠান
+        </button>
+      </form>
+    ));
+  }
+
+  if (view === 'forgot_newpass') {
+    return card('নতুন পাসওয়ার্ড', 'কমপক্ষে ৬ অক্ষরের নতুন পাসওয়ার্ড দিন।', (
+      <form onSubmit={handleResetPassword} className="space-y-4">
+        <PasswordField id="fp-new" label="নতুন পাসওয়ার্ড" value={newPassword} onChange={setNewPassword} autoComplete="new-password" minLength={6} />
+        <PasswordField id="fp-confirm" label="পাসওয়ার্ড আবার লিখুন" value={confirmPassword} onChange={setConfirmPassword} autoComplete="new-password" minLength={6} />
+        <div aria-live="polite"><FieldError id="fp-new-error" message={forgotError} /></div>
+        {submitBtn('পাসওয়ার্ড রিসেট করুন')}
+      </form>
+    ));
+  }
+
+  if (view === 'forgot_done') {
+    return card('পাসওয়ার্ড রিসেট হয়েছে', 'এখন নতুন পাসওয়ার্ড দিয়ে লগইন করুন।', (
+      <Button size="lg" className="w-full" onClick={resetForgotState}>লগইনে যান</Button>
+    ));
+  }
+
+  const isSignup = view === 'signup';
+  return card(isSignup ? 'একাউন্ট তৈরি করুন' : 'লগইন করুন', isSignup ? 'অর্ডার ও ঠিকানা এক জায়গায় রাখুন।' : 'আপনার একাউন্টে প্রবেশ করুন।', (
+    <>
+      <form onSubmit={handleSubmit} className="space-y-4">
+        {isSignup && (
+          <>
+            <div>
+              <label htmlFor="ac-name" className="field-label">নাম</label>
+              <input id="ac-name" required autoComplete="name" value={name} onChange={(e) => setName(e.target.value)} className="field-control" />
+            </div>
+            <div>
+              <label htmlFor="ac-phone" className="field-label">মোবাইল নম্বর <span className="font-normal text-muted-foreground">(ঐচ্ছিক)</span></label>
+              <input id="ac-phone" type="tel" inputMode="tel" autoComplete="tel" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="01XXXXXXXXX" className="field-control tabular-nums" />
+            </div>
+          </>
+        )}
+        <div>
+          <label htmlFor="ac-email" className="field-label">ইমেইল</label>
+          <input id="ac-email" type="email" inputMode="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} className="field-control" />
+        </div>
+        <PasswordField id="ac-password" label={isSignup ? 'পাসওয়ার্ড (কমপক্ষে ৬ অক্ষর)' : 'পাসওয়ার্ড'} value={password} onChange={setPassword} autoComplete={isSignup ? 'new-password' : 'current-password'} minLength={6} />
+        {!isSignup && (
+          <div className="text-right">
+            <button type="button" onClick={() => setView('forgot')} className="inline-flex min-h-11 items-center text-[15px] font-medium underline-offset-4 hover:underline">পাসওয়ার্ড ভুলে গেছেন?</button>
+          </div>
+        )}
+        {submitBtn(isSignup ? 'সাইন আপ' : 'লগইন')}
+      </form>
+      <p className="mt-6 border-t border-border pt-4 text-center text-[15px] text-muted-foreground">
+        {isSignup ? 'আগে থেকে একাউন্ট আছে?' : 'নতুন গ্রাহক?'}{' '}
+        <button type="button" onClick={() => setView(isSignup ? 'login' : 'signup')} className="inline-flex min-h-11 items-center font-semibold text-foreground underline underline-offset-4">
+          {isSignup ? 'লগইন করুন' : 'একাউন্ট তৈরি করুন'}
+        </button>
+      </p>
+    </>
+  ));
 }

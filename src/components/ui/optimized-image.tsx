@@ -1,5 +1,7 @@
 import { useState, useRef, useEffect, forwardRef, type ImgHTMLAttributes } from 'react';
+import { ImageOff } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { useI18n } from '@/lib/i18n';
 
 interface OptimizedImageProps extends Omit<ImgHTMLAttributes<HTMLImageElement>, 'src'> {
   src?: string;
@@ -12,11 +14,15 @@ interface OptimizedImageProps extends Omit<ImgHTMLAttributes<HTMLImageElement>, 
   aspectRatio?: string;
   /** High priority loading (above the fold) */
   priority?: boolean;
+  /** `contain` keeps the full product silhouette (packshots); `cover` fills the box (banners). */
+  fit?: 'cover' | 'contain';
+  /** Show "no photo" text in the fallback state (large boxes only). */
+  fallbackLabel?: boolean;
 }
 
-const FALLBACK_IMAGE_SRC = '/placeholder.svg';
+/** The legacy placeholder is treated as "no photo" — never as a product image. */
+const PLACEHOLDER_SRC = '/placeholder.svg';
 
-/** Check if src is a base64 data URI */
 function isDataUri(src: string): boolean {
   return src.startsWith('data:');
 }
@@ -41,12 +47,10 @@ function buildSizes(widths: number[]): string {
 }
 
 function optimizedSrc(src: string, width?: number): string {
-  if (!src) return FALLBACK_IMAGE_SRC;
   if (isDataUri(src) || !src.includes('unsplash.com')) return src;
   const url = src.replace(/[?&]w=\d+/g, '');
   const sep = url.includes('?') ? '&' : '?';
-  const w = width || 800;
-  return `${url}${sep}w=${w}&q=80&auto=format`;
+  return `${url}${sep}w=${width || 800}&q=80&auto=format`;
 }
 
 const OptimizedImage = forwardRef<HTMLDivElement, OptimizedImageProps>(({
@@ -59,61 +63,60 @@ const OptimizedImage = forwardRef<HTMLDivElement, OptimizedImageProps>(({
   loading,
   decoding,
   priority = false,
+  fit = 'cover',
+  fallbackLabel = false,
   ...rest
 }, ref) => {
-  const normalizedSrc = typeof src === 'string' && src.trim().length > 0 ? src.trim() : FALLBACK_IMAGE_SRC;
+  const normalizedSrc = typeof src === 'string' ? src.trim() : '';
+  const missing = !normalizedSrc || normalizedSrc === PLACEHOLDER_SRC;
   const [loaded, setLoaded] = useState(false);
   const [error, setError] = useState(false);
   const imgRef = useRef<HTMLImageElement>(null);
+  const noImageText = useI18n((s) => s.t)('common.noImage');
 
-  // Priority images: eager load, no lazy, no fade delay
   const effectiveLoading = priority ? 'eager' : (loading ?? 'lazy');
   const effectiveDecoding = priority ? 'sync' : (decoding ?? 'async');
 
   useEffect(() => {
     setLoaded(false);
     setError(false);
-
-    // Check if already loaded (cached / complete)
     const checkComplete = () => {
-      if (imgRef.current?.complete && imgRef.current?.naturalWidth > 0) {
-        setLoaded(true);
-      }
+      if (imgRef.current?.complete && imgRef.current?.naturalWidth > 0) setLoaded(true);
     };
     checkComplete();
-    // Fallback: some browsers (Brave, Firefox strict) may not fire onLoad reliably
+    // Some browsers (Brave, Firefox strict) may not fire onLoad reliably.
     const timer = setTimeout(() => {
       checkComplete();
-      // If still not loaded after 3s, show image anyway to avoid blank
       if (!imgRef.current?.complete) setLoaded(true);
     }, 3000);
     return () => clearTimeout(timer);
   }, [normalizedSrc]);
 
-  const srcSet = buildSrcSet(normalizedSrc, widths);
-  const sizes = srcSet ? buildSizes(widths) : undefined;
-  const optimSrc = optimizedSrc(normalizedSrc);
-
-  if (error) {
+  if (missing || error) {
     return (
-      <div ref={ref} className={cn('relative overflow-hidden bg-secondary flex items-center justify-center', aspectRatio, className)}>
-        <img
-          src={FALLBACK_IMAGE_SRC}
-          alt={alt}
-          className="w-full h-full object-contain opacity-60"
-        />
+      <div
+        ref={ref}
+        role="img"
+        aria-label={alt}
+        className={cn('relative flex flex-col items-center justify-center gap-1.5 overflow-hidden bg-secondary text-muted-foreground', aspectRatio, className)}
+      >
+        <ImageOff className="h-6 w-6 opacity-70" aria-hidden="true" />
+        {fallbackLabel && <span className="px-2 text-center text-xs font-medium">{noImageText}</span>}
       </div>
     );
   }
 
+  const srcSet = buildSrcSet(normalizedSrc, widths);
+  const sizes = srcSet ? buildSizes(widths) : undefined;
+
   return (
     <div ref={ref} className={cn('relative overflow-hidden', aspectRatio, className)}>
       {placeholder && !loaded && !priority && (
-        <div className="absolute inset-0 bg-secondary animate-pulse" />
+        <div className="absolute inset-0 bg-secondary animate-pulse" aria-hidden="true" />
       )}
       <img
         ref={imgRef}
-        src={optimSrc}
+        src={optimizedSrc(normalizedSrc)}
         srcSet={srcSet}
         sizes={sizes}
         alt={alt}
@@ -124,10 +127,9 @@ const OptimizedImage = forwardRef<HTMLDivElement, OptimizedImageProps>(({
         onLoad={() => setLoaded(true)}
         onError={() => setError(true)}
         className={cn(
-          'w-full h-full object-cover',
-          priority
-            ? '' // No fade for priority images
-            : loaded ? 'opacity-100' : 'opacity-0',
+          'h-full w-full',
+          fit === 'contain' ? 'object-contain' : 'object-cover',
+          priority ? '' : loaded ? 'opacity-100' : 'opacity-0',
           !priority && 'transition-opacity duration-200',
         )}
         {...rest}

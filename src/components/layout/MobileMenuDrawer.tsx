@@ -1,108 +1,109 @@
-import { useEffect, useState, useCallback } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { ChevronDown, ChevronRight, X, Truck } from 'lucide-react';
+import { ChevronRight, X } from 'lucide-react';
 import { useMobileMenu } from '@/contexts/MobileMenuContext';
 import { useCategories } from '@/hooks/useCategories';
+import { useProducts } from '@/hooks/useProducts';
+import { useModalA11y } from '@/hooks/useModalA11y';
 import { useI18n } from '@/lib/i18n';
 import SiteLogo from '@/components/layout/SiteLogo';
 
 const NAV_KEYS = [
-  { key: 'nav.home', href: '/' }, { key: 'nav.shop', href: '/shop' },
-  { key: 'track.breadcrumb', href: '/track-order', icon: Truck },
-  { key: 'nav.contact', href: '/contact' }, { key: 'nav.faq', href: '/faq' },
+  { key: 'nav.shop', href: '/shop' },
+  { key: 'nav.trackOrder', href: '/track-order' },
+  { key: 'nav.contact', href: '/contact' },
+  { key: 'nav.faq', href: '/faq' },
 ];
 
+const rowClass = 'flex min-h-12 items-center justify-between rounded-lg px-3 text-base font-medium text-foreground transition-colors hover:bg-secondary';
+
 export default function MobileMenuDrawer() {
-  const { t } = useI18n();
+  const { t, lang, setLang } = useI18n();
   const { isOpen, close } = useMobileMenu();
   const location = useLocation();
   const { data: categories = [] } = useCategories();
-  const [phase, setPhase] = useState<'closed' | 'entering' | 'open' | 'leaving'>('closed');
-  const [catOpen, setCatOpen] = useState(false);
+  const { data: products } = useProducts();
+  const panelRef = useRef<HTMLDivElement>(null);
+  const [mounted, setMounted] = useState(false);
 
+  // Keep the node mounted briefly after closing so the slide-out can finish.
   useEffect(() => {
-    if (isOpen && phase === 'closed') {
-      setPhase('entering');
-      document.body.style.overflow = 'hidden';
-      const t = setTimeout(() => setPhase('open'), 20);
-      return () => clearTimeout(t);
-    }
-    if (!isOpen && (phase === 'open' || phase === 'entering')) {
-      setPhase('leaving');
-      const t = setTimeout(() => {
-        setPhase('closed');
-        setCatOpen(false);
-        document.body.style.overflow = '';
-      }, 300);
-      return () => clearTimeout(t);
-    }
+    if (isOpen) { setMounted(true); return; }
+    const id = window.setTimeout(() => setMounted(false), 200);
+    return () => window.clearTimeout(id);
   }, [isOpen]);
 
-  const handleClose = useCallback(() => {
-    if (phase === 'open') close();
-  }, [phase, close]);
+  useModalA11y(isOpen, panelRef, close);
 
-  if (phase === 'closed') return null;
+  const menuCategories = useMemo(() => {
+    const active = categories.filter((c) => c.isActive);
+    if (!products) return active;
+    const withProducts = new Set(products.map((p) => p.categorySlug));
+    return active.filter((c) => withProducts.has(c.slug));
+  }, [categories, products]);
 
-  const isVisible = phase === 'open';
+  if (!mounted && !isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-[60] md:hidden" aria-modal="true" role="dialog" aria-label="মোবাইল মেনু">
+    <div className="fixed inset-0 z-[60] lg:hidden">
       <div
-        className={`absolute inset-0 bg-foreground/40 transition-opacity duration-300 ease-out ${isVisible ? 'opacity-100' : 'opacity-0'}`}
-        onClick={handleClose}
+        className={`absolute inset-0 bg-foreground/40 transition-opacity duration-200 ${isOpen ? 'opacity-100' : 'opacity-0'}`}
+        onClick={close}
+        aria-hidden="true"
       />
       <div
-        className={`absolute right-0 top-0 bottom-0 w-[280px] bg-background shadow-2xl flex flex-col transition-transform duration-300 ease-out ${isVisible ? 'translate-x-0' : 'translate-x-full'}`}
-        onClick={(e) => e.stopPropagation()}
+        ref={panelRef}
+        role="dialog"
+        aria-modal="true"
+        aria-label={t('nav.menu')}
+        tabIndex={-1}
+        className={`absolute bottom-0 right-0 top-0 flex w-[min(320px,86vw)] flex-col bg-background shadow-overlay transition-transform duration-200 ease-out ${isOpen ? 'translate-x-0' : 'translate-x-full'}`}
       >
-        <div className="flex items-center justify-between p-4 border-b bg-secondary/30">
-          <div className="flex items-center gap-2">
-              <SiteLogo
-                alt="Menu"
-                className="h-20 max-w-[300px] object-contain object-left"
-              />
-          </div>
-          <button type="button" onClick={handleClose} className="p-2 rounded-full hover:bg-secondary transition-colors" aria-label="মেনু বন্ধ করুন"><X className="w-5 h-5" /></button>
+        <div className="flex h-16 items-center justify-between border-b border-border px-4">
+          <SiteLogo loading="lazy" fetchPriority="low" />
+          <button type="button" onClick={close} className="inline-flex h-11 w-11 items-center justify-center rounded-lg hover:bg-secondary" aria-label={t('menu.close')}>
+            <X className="h-5 w-5" aria-hidden="true" />
+          </button>
         </div>
-        <nav className="flex-1 overflow-y-auto p-3 space-y-0.5">
-          {NAV_KEYS.map((l, i) => {
-            const Icon = 'icon' in l ? l.icon : undefined;
-            return (
-              <Link key={l.href} to={l.href} onClick={handleClose}
-                className={`flex items-center justify-between px-3 py-3 rounded-xl text-sm font-medium transition-all duration-200 ${location.pathname === l.href ? 'bg-primary/10 text-primary' : 'hover:bg-secondary'}`}
-                style={{ transitionDelay: isVisible ? `${60 + i * 40}ms` : '0ms', opacity: isVisible ? 1 : 0, transform: isVisible ? 'translateX(0)' : 'translateX(12px)' }}>
-                <span className="flex items-center gap-2">
-                  {Icon && <Icon className="w-4 h-4" />}
-                  {t(l.key)}
-                </span>
-                <ChevronRight className="w-4 h-4 text-muted-foreground" />
-              </Link>
-            );
-          })}
-          <div className="pt-3 mt-3 border-t">
-            <button
-              type="button"
-              onClick={() => setCatOpen(v => !v)}
-              className="w-full flex items-center justify-between px-3 py-2 text-[11px] font-semibold text-muted-foreground uppercase tracking-wider hover:bg-secondary rounded-xl transition-colors"
+
+        <nav className="flex-1 overflow-y-auto overscroll-contain p-3" aria-label={t('nav.main')}>
+          {NAV_KEYS.map((l) => (
+            <Link
+              key={l.href}
+              to={l.href}
+              onClick={close}
+              aria-current={location.pathname === l.href ? 'page' : undefined}
+              className={`${rowClass} ${location.pathname === l.href ? 'text-primary' : ''}`}
             >
-              ক্যাটাগরি
-              <ChevronDown className={`w-3.5 h-3.5 transition-transform duration-200 ${catOpen ? 'rotate-180' : ''}`} />
-            </button>
-            <div
-              className="overflow-hidden transition-[max-height,opacity] duration-300 ease-out"
-              style={{ maxHeight: catOpen ? `${categories.length * 44 + 8}px` : '0px', opacity: catOpen ? 1 : 0 }}
-            >
-              {categories.map((c, i) => (
-                <Link key={c.slug} to={`/shop?cat=${c.slug}`} onClick={handleClose}
-                  className="flex items-center justify-between px-3 py-2.5 text-sm rounded-xl hover:bg-secondary transition-all duration-200"
-                  style={{ transitionDelay: catOpen ? `${i * 30}ms` : '0ms', opacity: catOpen ? 1 : 0, transform: catOpen ? 'translateX(0)' : 'translateX(8px)' }}>
-                  {c.name}<ChevronRight className="w-3.5 h-3.5 text-muted-foreground/60" />
+              {t(l.key)}
+              <ChevronRight className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
+            </Link>
+          ))}
+
+          {menuCategories.length > 0 && (
+            <div className="mt-3 border-t border-border pt-3">
+              <p className="px-3 pb-1 text-sm font-semibold text-muted-foreground">{t('nav.categories')}</p>
+              {menuCategories.map((c) => (
+                <Link key={c.slug} to={`/shop?cat=${encodeURIComponent(c.slug)}`} onClick={close} className={rowClass}>
+                  {c.name}
+                  <ChevronRight className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
                 </Link>
               ))}
             </div>
-          </div>
+          )}
         </nav>
+
+        <div className="border-t border-border p-3 safe-bottom">
+          <button
+            type="button"
+            onClick={() => setLang(lang === 'bn' ? 'en' : 'bn')}
+            className="flex min-h-12 w-full items-center justify-between rounded-lg px-3 text-base font-medium hover:bg-secondary"
+            lang={lang === 'bn' ? 'en' : 'bn'}
+          >
+            {lang === 'bn' ? 'English' : 'বাংলা'}
+            <span className="text-sm text-muted-foreground">{t('lang.switch')}</span>
+          </button>
+        </div>
       </div>
     </div>
   );

@@ -25,6 +25,20 @@ export const defaultPromoBanners: PromoBanner[] = [
   },
 ];
 
+/**
+ * Storefront view: only banners an admin has actually saved and switched on.
+ * (The defaults above are editing templates for the admin panel and advertise
+ * offers that may not exist, so they are never shown to customers.)
+ */
+export function parseConfiguredPromoBanners(value: unknown): PromoBanner[] {
+  let parsed: unknown = value;
+  if (typeof value === 'string') {
+    try { parsed = JSON.parse(value); } catch { return []; }
+  }
+  if (!Array.isArray(parsed)) return [];
+  return (parsed as PromoBanner[]).filter((b) => b && b.isActive && typeof b.image === 'string' && b.image.trim());
+}
+
 export function mergePromoBanners(value: unknown): PromoBanner[] {
   if (!value) return defaultPromoBanners.map(b => ({ ...b }));
   

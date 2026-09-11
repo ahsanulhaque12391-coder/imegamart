@@ -1,42 +1,23 @@
 import { useState, useRef, useEffect } from 'react';
 import { getErrorMessage } from '@/lib/errors';
 import { useNavigate } from 'react-router-dom';
-import { createOrder as createOrderApi, getDeliveryCharges } from '@/services/api';
+import { toast } from 'sonner';
+import { createOrder as createOrderApi } from '@/services/api';
 import { isDhakaDistrict } from '@/lib/districts';
-import { z } from 'zod';
 import { trackPurchase, trackAddPaymentInfo, trackInitiateCheckout, trackAddShippingInfo, toGA4Item } from '@/lib/pixelEvents';
 import { trackBeginCheckoutClick } from '@/lib/funnelTracking';
 import { sanitizeHTML, sanitizePhone, isHoneypotFilled } from '@/lib/security';
 import { checkPhone, shouldBlockCOD, getRiskLevel, recordOrder, type FraudRecord } from '@/lib/fraudChecker';
-import { toast } from 'sonner';
 import { getSiteSettings } from '@/lib/siteSettings';
 import { createBkashPayment, storePendingOrder } from '@/services/bkashService';
 import { getBkashPaymentType } from '@/services/paymentConfig';
-import type { Product, DeliveryCharges } from '@/types';
-
-const schema = z.object({
-  name: z.string().trim().min(1, 'নাম দিন').max(100),
-  phone: z.string().regex(/^01[3-9]\d{8}$/, 'সঠিক ফোন নম্বর দিন (01XXXXXXXXX)'),
-  district: z.string().min(1, 'জেলা নির্বাচন করুন'),
-  address: z.string().trim().min(1, 'ঠিকানা লিখুন').max(500),
-});
+import { useI18n } from '@/lib/i18n';
+import { useDeliveryCharges, usePaymentGateways, availablePaymentMethods, type PaymentMethodId } from '@/hooks/useSettings';
+import { loadCheckoutDraft, saveCheckoutDraft, clearCheckoutDraft, normalizeBdPhone, BD_MOBILE_RE, type CheckoutDraft } from '@/lib/checkoutDraft';
+import { validateDelivery, friendlyOrderError, type FieldErrors } from './CheckoutFields';
+import type { Product } from '@/types';
 
 type CheckoutStep = 'form' | 'payment';
-type CheckoutForm = {
-  name: string;
-  phone: string;
-  district: string;
-  address: string;
-};
-
-const emptyForm: CheckoutForm = {
-  name: '',
-  phone: '',
-  district: '',
-  address: '',
-};
-
-const getPaymentConfig = () => getSiteSettings().payment;
 
 export interface UseBuyNowCheckoutParams {
   open: boolean;
@@ -46,18 +27,16 @@ export interface UseBuyNowCheckoutParams {
   selectedVariant?: { size?: string; color?: string };
 }
 
-export function useBuyNowCheckout({
-  open,
-  onClose,
-  product,
-  quantity,
-  selectedVariant,
-}: UseBuyNowCheckoutParams) {
+export function useBuyNowCheckout({ open, onClose, product, quantity, selectedVariant }: UseBuyNowCheckoutParams) {
   const navigate = useNavigate();
-  const [form, setForm] = useState<CheckoutForm>(emptyForm);
+  const { t } = useI18n();
+  const [form, setForm] = useState<CheckoutDraft>(loadCheckoutDraft);
   const [honeypot, setHoneypot] = useState('');
-  const [payment, setPayment] = useState<'cod' | 'bkash' | 'nagad'>('cod');
-  const [errors, setErrors] = useState<Record<string, string>>({});
+  const { data: gateways } = usePaymentGateways();
+  const methods = availablePaymentMethods(gateways);
+  const [payment, setPayment] = useState<PaymentMethodId>('cod');
+  const [errors, setErrors] = useState<FieldErrors>({});
+  const [submitAttempt, setSubmitAttempt] = useState(0);
   const [loading, setLoading] = useState(false);
   const [apiError, setApiError] = useState('');
   const [fraudRecord, setFraudRecord] = useState<FraudRecord | null>(null);
@@ -66,247 +45,194 @@ export function useBuyNowCheckout({
   const [paymentPhone, setPaymentPhone] = useState('');
   const [paymentTxnId, setPaymentTxnId] = useState('');
   const [paymentErrors, setPaymentErrors] = useState<Record<string, string>>({});
-  const [deliveryCharges, setDeliveryCharges] = useState<DeliveryCharges>({ insideDhaka: 80, outsideDhaka: 150 });
+  const { data: deliveryCharges } = useDeliveryCharges();
   const [bkashLoading, setBkashLoading] = useState(false);
   const [bkashMerchantMode, setBkashMerchantMode] = useState(false);
   const trackedCheckout = useRef(false);
+  const submittingRef = useRef(false);
 
+  // Server charges products.price (variant prices are not applied by orders.php).
   const subtotal = product.price * quantity;
-  const delivery = form.district
+  const deliveryKnown = Boolean(deliveryCharges);
+  const delivery = form.district && deliveryCharges
     ? (deliveryCharges.freeDeliveryMinAmount && subtotal >= deliveryCharges.freeDeliveryMinAmount
         ? 0
-        : isDhakaDistrict(form.district)
-          ? deliveryCharges.insideDhaka
-          : deliveryCharges.outsideDhaka)
-    : 0;
-  const orderTotal = subtotal + delivery;
+        : isDhakaDistrict(form.district) ? deliveryCharges.insideDhaka : deliveryCharges.outsideDhaka)
+    : null;
+  const orderTotal = subtotal + (delivery ?? 0);
   const variantLabel = [
-    selectedVariant?.size ? `সাইজ: ${selectedVariant.size}` : null,
-    selectedVariant?.color ? `রং: ${selectedVariant.color}` : null,
+    selectedVariant?.size ? `${t('product.size')}: ${selectedVariant.size}` : null,
+    selectedVariant?.color ? `${t('product.color')}: ${selectedVariant.color}` : null,
   ].filter(Boolean).join(' • ');
-  const previewImage = product.images[0] || '/placeholder.svg';
+  const previewImage = product.images[0] || '';
+
+  // Keep the chosen method valid for what the shop has enabled / what the number allows.
+  const methodsKey = methods.join(',');
+  useEffect(() => {
+    const allowed = methods.filter((m) => !(m === 'cod' && codBlocked));
+    if (allowed.length && !allowed.includes(payment)) setPayment(allowed[0]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [methodsKey, codBlocked, payment]);
+
+  useEffect(() => { saveCheckoutDraft(form); }, [form]);
 
   useEffect(() => {
     if (open) {
-      getDeliveryCharges().then(setDeliveryCharges).catch(() => {});
-      getBkashPaymentType().then(type => setBkashMerchantMode(type === 'merchant')).catch(() => {});
-
+      getBkashPaymentType().then((type) => setBkashMerchantMode(type === 'merchant')).catch(() => {});
       if (!trackedCheckout.current) {
         const ecomItems = [toGA4Item({ id: product.id, name: product.name, price: product.price, category: product.category }, quantity)];
         trackInitiateCheckout(product.price * quantity, quantity, ecomItems);
         trackBeginCheckoutClick('buy_now', product.price * quantity, quantity);
         trackedCheckout.current = true;
       }
-    }
-
-    if (!open) {
+    } else {
       trackedCheckout.current = false;
     }
   }, [open, product, quantity]);
 
-  useEffect(() => {
-    if (!open) return;
-
-    const scrollY = window.scrollY;
-    document.body.classList.add('modal-open');
-    document.body.style.top = `-${scrollY}px`;
-
-    return () => {
-      document.body.classList.remove('modal-open');
-      document.body.style.top = '';
-      window.scrollTo(0, scrollY);
-    };
-  }, [open]);
-
-  const resetState = () => {
+  /** Closing keeps what the customer typed (saved as a draft); only transient state resets. */
+  const handleClose = () => {
+    if (loading || bkashLoading) return;
     setStep('form');
-    setForm(emptyForm);
-    setHoneypot('');
-    setPayment('cod');
     setErrors({});
     setApiError('');
-    setFraudRecord(null);
-    setCodBlocked(false);
-    setPaymentPhone('');
-    setPaymentTxnId('');
     setPaymentErrors({});
-    setLoading(false);
-    setBkashLoading(false);
-  };
-
-  const handleClose = () => {
-    resetState();
+    setHoneypot('');
     onClose();
   };
 
-  const buildOrderData = (sanitizedForm: CheckoutForm, id: string) => ({
+  const sanitize = (): CheckoutDraft => ({
+    name: sanitizeHTML(form.name.trim()),
+    phone: sanitizePhone(normalizeBdPhone(form.phone)),
+    district: sanitizeHTML(form.district),
+    address: sanitizeHTML(form.address.trim()),
+  });
+
+  const buildOrderData = (f: CheckoutDraft, id: string) => ({
     orderId: id,
-    customerName: sanitizedForm.name,
-    customerPhone: sanitizedForm.phone,
-    district: sanitizedForm.district,
-    address: sanitizedForm.address,
-    items: [{
-      productId: product.id,
-      productName: product.name,
-      quantity,
-      price: product.price,
-      variant: variantLabel || undefined,
-    }],
+    customerName: f.name,
+    customerPhone: f.phone,
+    district: f.district,
+    address: f.address,
+    items: [{ productId: product.id, productName: product.name, quantity, price: product.price, variant: variantLabel || undefined }],
     subtotal,
-    delivery,
+    delivery: delivery ?? 0,
     total: orderTotal,
     payment,
-    paymentPhone: paymentPhone ? sanitizePhone(paymentPhone) : undefined,
-    paymentTxnId: paymentTxnId ? sanitizeHTML(paymentTxnId) : undefined,
+    paymentPhone: paymentPhone ? sanitizePhone(normalizeBdPhone(paymentPhone)) : undefined,
+    paymentTxnId: paymentTxnId ? sanitizeHTML(paymentTxnId.trim()) : undefined,
     status: 'pending',
     createdAt: new Date().toISOString(),
   });
 
-  const handleChange = (field: keyof CheckoutForm, value: string) => {
-    setForm(current => ({ ...current, [field]: value }));
-    setErrors(current => ({ ...current, [field]: '' }));
+  const handleChange = (field: keyof CheckoutDraft, value: string) => {
+    setForm((current) => ({ ...current, [field]: value }));
+    setErrors((current) => ({ ...current, [field]: undefined }));
     setApiError('');
 
     if (field === 'district' && value) {
       const ecomItems = [toGA4Item({ id: product.id, name: product.name, price: product.price, category: product.category }, quantity)];
-      const shippingTier = value.includes('ঢাকা') ? 'inside_dhaka' : 'outside_dhaka';
-      trackAddShippingInfo(ecomItems, subtotal, shippingTier);
+      trackAddShippingInfo(ecomItems, subtotal, isDhakaDistrict(value) ? 'inside_dhaka' : 'outside_dhaka');
     }
-  };
 
-  const handlePhoneChange = (value: string) => {
-    handleChange('phone', value);
-    const clean = value.replace(/[^0-9]/g, '');
-
-    if (/^01[3-9]\d{8}$/.test(clean)) {
-      const record = checkPhone(clean);
-      const blocked = shouldBlockCOD(clean);
-      setFraudRecord(record);
-      setCodBlocked(blocked);
-
-      if (blocked && payment === 'cod') {
-        setPayment('bkash');
-      }
-
-      fetch('/api/fraud-check.php', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ phone: clean }),
-      })
-        .then(res => (res.ok ? res.json() : null))
-        .then(json => {
-          if (json?.codBlocked) {
-            setCodBlocked(true);
-            if (payment === 'cod') {
-              setPayment('bkash');
-            }
-          }
+    if (field === 'phone') {
+      const clean = normalizeBdPhone(value);
+      if (BD_MOBILE_RE.test(clean)) {
+        setFraudRecord(checkPhone(clean));
+        setCodBlocked(shouldBlockCOD(clean));
+        fetch('/api/fraud-check.php', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ phone: clean }),
         })
-        .catch(() => {});
-    } else {
-      setFraudRecord(null);
-      setCodBlocked(false);
+          .then((res) => (res.ok ? res.json() : null))
+          .then((json) => { if (json?.codBlocked) setCodBlocked(true); })
+          .catch(() => {});
+      } else {
+        setFraudRecord(null);
+        setCodBlocked(false);
+      }
     }
   };
 
   const submitOrder = async () => {
-    const sanitizedForm: CheckoutForm = {
-      name: sanitizeHTML(form.name),
-      phone: sanitizePhone(form.phone),
-      district: sanitizeHTML(form.district),
-      address: sanitizeHTML(form.address),
-    };
-
-    const id = 'IM' + Date.now().toString().slice(-8);
-    const orderData = buildOrderData(sanitizedForm, id);
-
+    if (submittingRef.current) return; // duplicate-submission guard (double taps, Enter + click)
+    submittingRef.current = true;
+    const f = sanitize();
+    const clientRef = 'IM' + Date.now().toString().slice(-8);
     setLoading(true);
     setApiError('');
 
     try {
-      await createOrderApi(orderData);
-      handleClose();
+      const res = await createOrderApi(buildOrderData(f, clientRef));
+      // orders.php recalculates price, delivery and discount — use its figures.
+      const orderId = String(res?.orderId || clientRef);
+      const total = Number(res?.total ?? orderTotal);
+      const serverDelivery = Number(res?.delivery ?? delivery ?? 0);
+      const discount = Number(res?.discount ?? 0);
+
+      recordOrder(f.phone, total);
+      trackPurchase(
+        orderId, total,
+        [{ id: product.id, quantity, name: product.name, price: product.price, category: product.category }],
+        serverDelivery, undefined,
+        { name: f.name, phone: f.phone, district: f.district },
+      );
+      clearCheckoutDraft();
+      setForm(loadCheckoutDraft());
+      setStep('form');
+      onClose();
       navigate('/order-confirmed', {
         state: {
-          orderId: id,
-          customerName: sanitizedForm.name,
-          customerPhone: sanitizedForm.phone,
-          district: sanitizedForm.district,
-          address: sanitizedForm.address,
-          items: [{
-            productName: product.name,
-            quantity,
-            price: product.price,
-            variant: variantLabel || undefined,
-            image: previewImage,
-          }],
-          subtotal,
-          delivery,
-          total: orderTotal,
-          payment,
+          orderId, customerName: f.name, customerPhone: f.phone, district: f.district, address: f.address,
+          items: [{ productName: product.name, quantity, price: product.price, variant: variantLabel || undefined, image: previewImage }],
+          subtotal: total - serverDelivery + discount, delivery: serverDelivery, discount, total, payment,
         },
       });
-      recordOrder(sanitizedForm.phone, orderTotal);
-      trackPurchase(
-        id,
-        orderTotal,
-        [{ id: product.id, quantity, name: product.name, price: product.price, category: product.category }],
-        delivery,
-        undefined,
-        { name: sanitizedForm.name, phone: sanitizedForm.phone, district: sanitizedForm.district },
-      );
     } catch (err) {
-      setApiError(getErrorMessage(err) || 'অর্ডার তৈরি করতে সমস্যা হয়েছে। আবার চেষ্টা করুন।');
+      setApiError(friendlyOrderError(getErrorMessage(err), t));
     } finally {
       setLoading(false);
+      submittingRef.current = false;
     }
   };
 
   const handleFormSubmit = async () => {
-    if (isHoneypotFilled(honeypot)) return;
+    if (isHoneypotFilled(honeypot) || loading || bkashLoading) return;
     if (fraudRecord?.isBlacklisted) {
-      setErrors({ phone: 'এই নম্বর থেকে অর্ডার গ্রহণ করা সম্ভব নয়' });
+      setErrors({ phone: t('checkout.blacklisted') });
+      setSubmitAttempt((n) => n + 1);
       return;
     }
 
-    const sanitizedForm: CheckoutForm = {
-      name: sanitizeHTML(form.name),
-      phone: sanitizePhone(form.phone),
-      district: sanitizeHTML(form.district),
-      address: sanitizeHTML(form.address),
-    };
-
-    const result = schema.safeParse(sanitizedForm);
-    if (!result.success) {
-      const fieldErrors: Record<string, string> = {};
-      result.error.issues.forEach(issue => {
-        fieldErrors[issue.path[0] as string] = issue.message;
-      });
+    const fieldErrors = validateDelivery(form, t);
+    if (Object.keys(fieldErrors).length) {
       setErrors(fieldErrors);
+      setSubmitAttempt((n) => n + 1);
       return;
     }
 
     if (payment === 'cod' && codBlocked) {
-      setErrors({ phone: 'এই নম্বরে ক্যাশ অন ডেলিভারি বন্ধ আছে।' });
+      setErrors({ phone: t('checkout.codBlocked') });
+      setSubmitAttempt((n) => n + 1);
       return;
     }
 
     if (payment === 'bkash' && bkashMerchantMode) {
+      const f = sanitize();
       const id = 'IM' + Date.now().toString().slice(-8);
-      const orderData = buildOrderData(sanitizedForm, id);
       setBkashLoading(true);
       setApiError('');
-
       try {
         const result = await createBkashPayment(orderTotal, id);
         if (result.data?.bkashURL) {
-          storePendingOrder(orderData);
+          storePendingOrder(buildOrderData(f, id));
           window.location.href = result.data.bkashURL;
           return;
         }
-        throw new Error('bKash URL পাওয়া যায়নি');
+        throw new Error('bKash URL missing');
       } catch (err) {
-        setApiError(getErrorMessage(err) || 'bKash পেমেন্ট শুরু করতে ব্যর্থ');
+        setApiError(friendlyOrderError(getErrorMessage(err), t));
         setBkashLoading(false);
       }
       return;
@@ -319,30 +245,23 @@ export function useBuyNowCheckout({
       return;
     }
 
-    submitOrder();
+    void submitOrder();
   };
 
   const handlePaymentSubmit = () => {
     const nextErrors: Record<string, string> = {};
-
-    if (!paymentPhone.match(/^01[3-9]\d{8}$/)) {
-      nextErrors.paymentPhone = 'সঠিক নম্বর দিন';
-    }
-    if (!paymentTxnId.trim()) {
-      nextErrors.paymentTxnId = 'ট্রানজেকশন আইডি দিন';
-    }
-
+    if (!BD_MOBILE_RE.test(normalizeBdPhone(paymentPhone))) nextErrors.paymentPhone = t('error.correctNumber');
+    if (!paymentTxnId.trim()) nextErrors.paymentTxnId = t('error.txnRequired');
     if (Object.keys(nextErrors).length) {
       setPaymentErrors(nextErrors);
       return;
     }
-
     setPaymentErrors({});
-    submitOrder();
+    void submitOrder();
   };
 
   const riskLevel = fraudRecord ? getRiskLevel(fraudRecord.riskScore) : null;
-  const paymentConfig = getPaymentConfig();
+  const paymentConfig = getSiteSettings().payment;
   const paymentLabel = payment === 'bkash' ? 'bKash' : 'Nagad';
   const paymentNumber = paymentConfig.paymentNumber;
   const sendAmount = payment === 'bkash'
@@ -350,64 +269,25 @@ export function useBuyNowCheckout({
     : Math.ceil(orderTotal + paymentConfig.nagadChargeFlat);
 
   const primaryLabel = step === 'payment'
-    ? 'পেমেন্ট কনফার্ম করুন'
+    ? t('checkout.submitPayment')
     : payment === 'cod'
-      ? 'অর্ডার কনফার্ম করুন'
-      : payment === 'bkash' && bkashMerchantMode
-        ? 'bKash এ যান'
-        : 'পরের ধাপে যান';
+      ? t('checkout.confirm')
+      : payment === 'bkash' && bkashMerchantMode ? t('checkout.bkashPay') : t('checkout.continuePayment');
 
-  const footerAmount = step === 'payment' ? sendAmount : orderTotal;
-  const primaryDisabled = loading || bkashLoading;
-
-  const copyNumber = (number: string) => {
-    navigator.clipboard.writeText(number);
-    toast.success('নম্বর কপি হয়েছে');
+  const copyNumber = async (number: string) => {
+    try {
+      await navigator.clipboard.writeText(number);
+      toast.success(t('checkout.numberCopied'));
+    } catch { /* clipboard unavailable — the number stays visible */ }
   };
 
   return {
-    // form state
-    form,
-    honeypot,
-    setHoneypot,
-    payment,
-    setPayment,
-    errors,
-    handleChange,
-    handlePhoneChange,
-    // flow state
-    step,
-    setStep,
-    loading,
-    bkashLoading,
-    apiError,
-    // fraud
-    fraudRecord,
-    riskLevel,
-    codBlocked,
-    // payment step state
-    paymentPhone,
-    setPaymentPhone,
-    paymentTxnId,
-    setPaymentTxnId,
-    paymentErrors,
-    setPaymentErrors,
-    // derived
-    subtotal,
-    delivery,
-    orderTotal,
-    sendAmount,
-    variantLabel,
-    previewImage,
-    paymentLabel,
-    paymentNumber,
-    footerAmount,
-    primaryLabel,
-    primaryDisabled,
-    // actions
-    handleClose,
-    handleFormSubmit,
-    handlePaymentSubmit,
-    copyNumber,
+    form, honeypot, setHoneypot, payment, setPayment, methods, errors, submitAttempt, handleChange,
+    step, setStep, loading, bkashLoading, apiError,
+    fraudRecord, riskLevel, codBlocked,
+    paymentPhone, setPaymentPhone, paymentTxnId, setPaymentTxnId, paymentErrors, setPaymentErrors,
+    subtotal, delivery, deliveryKnown, orderTotal, sendAmount, variantLabel, previewImage,
+    paymentLabel, paymentNumber, primaryLabel, primaryDisabled: loading || bkashLoading,
+    handleClose, handleFormSubmit, handlePaymentSubmit, copyNumber,
   };
 }

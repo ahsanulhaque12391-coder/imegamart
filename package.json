@@ -11,7 +11,10 @@
     "typecheck": "tsc -p tsconfig.app.json --noEmit",
     "preview": "vite preview",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "build:staging": "vite build --outDir .staging-build --emptyOutDir",
+    "serve:staging": "node e2e/mock-server.mjs --dist .staging-build --port 4180",
+    "test:e2e": "playwright test -c e2e/playwright.config.ts"
   },
   "dependencies": {
     "@dnd-kit/core": "^6.3.1",

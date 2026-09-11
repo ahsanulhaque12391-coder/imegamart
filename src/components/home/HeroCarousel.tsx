@@ -1,188 +1,161 @@
-import { useState, useEffect, useCallback, useMemo } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { Link } from 'react-router-dom';
-import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Pause, Play } from 'lucide-react';
 import { useHeroSlides } from '@/hooks/useSettings';
-import { motion, AnimatePresence } from 'framer-motion';
 import OptimizedImage from '@/components/ui/optimized-image';
 import { useSiteSettings } from '@/lib/siteSettings';
+import { useI18n } from '@/lib/i18n';
+import { useFormat } from '@/lib/format';
+import { Button } from '@/components/ui/button';
 import type { HeroSlide } from '@/types';
 
+const AUTOPLAY_MS = 6000;
+const frame = 'relative aspect-[16/10] w-full overflow-hidden rounded-xl bg-secondary sm:aspect-[2/1] lg:aspect-[3/1] lg:max-h-[420px]';
+
+function prefersReducedMotion() {
+  return typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+}
+
+function Cta({ slide }: { slide: HeroSlide }) {
+  if (!slide.ctaText || !slide.ctaLink) return null;
+  const external = /^https?:\/\//.test(slide.ctaLink);
+  return (
+    <Button asChild className="mt-4 h-11 w-fit self-start md:mt-6">
+      {external
+        ? <a href={slide.ctaLink} target="_blank" rel="noopener noreferrer">{slide.ctaText}</a>
+        : <Link to={slide.ctaLink}>{slide.ctaText}</Link>}
+    </Button>
+  );
+}
+
+/** Shown when no slide is configured (or settings are unavailable) — no promotional claims. */
+function FallbackHero() {
+  const { t } = useI18n();
+  return (
+    <div className="rounded-xl border border-border bg-secondary/70 px-5 py-8 md:px-10 md:py-12">
+      <p className="text-2xl font-bold text-foreground md:text-3xl">{t('home.heroFallbackTitle')}</p>
+      <p className="mt-2 max-w-xl text-base text-muted-foreground md:text-lg">{t('home.heroFallbackText')}</p>
+      <Button asChild className="mt-6 h-11"><Link to="/shop">{t('home.shopAll')}</Link></Button>
+    </div>
+  );
+}
+
 export default function HeroCarousel() {
-  const { data: slides = [] } = useHeroSlides();
-  const siteSettings = useSiteSettings();
-  const overlay = siteSettings.heroOverlay || { enabled: true, blurLevel: 'sm', bgOpacity: 20 };
-  const activeSlides = slides.filter((s: HeroSlide) => s.isActive);
+  const { data, isLoading } = useHeroSlides();
+  const overlay = useSiteSettings().heroOverlay;
+  const { t } = useI18n();
+  const fmt = useFormat();
+  const slides = (data ?? []).filter((s: HeroSlide) => s.isActive && s.image);
   const [current, setCurrent] = useState(0);
-  const [paused, setPaused] = useState(false);
+  const [userPaused, setUserPaused] = useState(false);
+  const [hoverPaused, setHoverPaused] = useState(false);
+  const touchX = useRef<number | null>(null);
+  const count = slides.length;
+  const autoplay = count > 1 && !prefersReducedMotion();
 
-  // Preload first slide image (skip data URIs - they're already inline)
-  useEffect(() => {
-    if (activeSlides.length > 0 && activeSlides[0].image && !activeSlides[0].image.startsWith('data:')) {
-      const link = document.querySelector('link[data-hero-preload]');
-      if (!link) {
-        const preload = document.createElement('link');
-        preload.rel = 'preload';
-        preload.as = 'image';
-        preload.href = activeSlides[0].image;
-        preload.setAttribute('data-hero-preload', 'true');
-        document.head.appendChild(preload);
-      }
-    }
-  }, [activeSlides]);
+  useEffect(() => { if (current >= count && count > 0) setCurrent(0); }, [current, count]);
 
-  const overlayClasses = useMemo(() => {
-    if (!overlay.enabled) return '';
-    const blurMap: Record<string, string> = { none: '', sm: 'backdrop-blur-sm', md: 'backdrop-blur-md', lg: 'backdrop-blur-lg', xl: 'backdrop-blur-xl' };
-    const blur = blurMap[overlay.blurLevel] || 'backdrop-blur-sm';
-    const opacityMap: Record<number, string> = { 0: 'bg-foreground/0', 5: 'bg-foreground/5', 10: 'bg-foreground/10', 15: 'bg-foreground/[0.15]', 20: 'bg-foreground/20', 25: 'bg-foreground/[0.25]', 30: 'bg-foreground/30', 35: 'bg-foreground/[0.35]', 40: 'bg-foreground/40', 45: 'bg-foreground/[0.45]', 50: 'bg-foreground/50' };
-    const bg = opacityMap[overlay.bgOpacity] || 'bg-foreground/20';
-    return `${bg} ${blur} rounded-2xl p-6 md:p-10`;
-  }, [overlay.enabled, overlay.blurLevel, overlay.bgOpacity]);
+  const go = useCallback((delta: number) => {
+    if (count > 1) setCurrent((i) => (i + delta + count) % count);
+  }, [count]);
 
   useEffect(() => {
-    if (activeSlides.length > 0 && current >= activeSlides.length) setCurrent(0);
-  }, [current, activeSlides.length]);
+    if (!autoplay || userPaused || hoverPaused) return;
+    const id = window.setInterval(() => { if (document.visibilityState === 'visible') go(1); }, AUTOPLAY_MS);
+    return () => window.clearInterval(id);
+  }, [autoplay, userPaused, hoverPaused, go]);
 
-  const next = useCallback(() => {
-    if (activeSlides.length <= 1) return;
-    setCurrent(i => (i + 1) % activeSlides.length);
-  }, [activeSlides.length]);
-
-  const prev = useCallback(() => {
-    if (activeSlides.length <= 1) return;
-    setCurrent(i => (i - 1 + activeSlides.length) % activeSlides.length);
-  }, [activeSlides.length]);
-
-  useEffect(() => {
-    if (paused || activeSlides.length <= 1) return;
-    const timer = setInterval(next, 5000);
-    return () => clearInterval(timer);
-  }, [paused, next, activeSlides.length]);
-
-  if (activeSlides.length === 0) {
-    return (
-      <section className="relative w-full overflow-hidden" aria-label="প্রমোশনাল ব্যানার">
-        <div className="relative aspect-[16/10] sm:aspect-[2/1] md:aspect-[5/2] lg:aspect-[2.8/1] bg-gradient-to-br from-secondary via-background to-secondary/50">
-          <div className="absolute inset-0 bg-gradient-to-r from-foreground/50 via-foreground/15 to-transparent" />
-          <div className="absolute inset-0 flex items-center">
-            <div className="container">
-              <motion.div
-                initial={{ opacity: 0, y: 40 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.9, ease: [0.25, 0.46, 0.45, 0.94] }}
-                className="max-w-xl"
-              >
-                <h2 className="text-3xl md:text-6xl font-heading font-extrabold text-background mb-5 leading-[1.05] tracking-tight">নতুন অফার আসছে</h2>
-                <p className="text-sm md:text-lg text-background/70 mb-8 leading-relaxed max-w-md">শপ থেকে সেরা পণ্য দেখে নিন।</p>
-                <Link to="/shop" className="inline-flex items-center px-8 py-3.5 md:px-12 md:py-4 bg-primary text-primary-foreground font-semibold text-sm md:text-base rounded-full hover:bg-primary/90 transition-all duration-500 shadow-lg hover:shadow-xl hover:-translate-y-0.5">
-                  শপে যান
-                </Link>
-              </motion.div>
-            </div>
-          </div>
-        </div>
-      </section>
-    );
+  if (isLoading) {
+    return <section className="container pt-4 md:pt-6"><div className={`${frame} animate-pulse`} /></section>;
   }
 
-  const slide = activeSlides[current];
+  if (count === 0) {
+    return <section className="container pt-4 md:pt-6"><FallbackHero /></section>;
+  }
+
+  const slide = slides[Math.min(current, count - 1)];
+  // Admin overlay strength (0–50) → scrim opacity; a floor keeps text readable.
+  const scrim = Math.min(0.8, Math.max(0.45, 0.35 + ((overlay?.enabled === false ? 10 : overlay?.bgOpacity ?? 20) / 100)));
 
   return (
     <section
-      className="relative w-full overflow-hidden"
-      aria-label="প্রমোশনাল ব্যানার"
+      className="container pt-4 md:pt-6"
       aria-roledescription="carousel"
-      onMouseEnter={() => setPaused(true)}
-      onMouseLeave={() => setPaused(false)}
+      aria-label={t('hero.label')}
+      onMouseEnter={() => setHoverPaused(true)}
+      onMouseLeave={() => setHoverPaused(false)}
+      onFocusCapture={() => setHoverPaused(true)}
+      onBlurCapture={() => setHoverPaused(false)}
     >
-      <div className="relative aspect-[16/10] sm:aspect-[2/1] md:aspect-[5/2] lg:aspect-[2.8/1]">
-        <AnimatePresence mode="wait">
-          <motion.div
-            key={current}
-            initial={{ opacity: 0, scale: 1.04 }}
-            animate={{ opacity: 1, scale: 1 }}
-            exit={{ opacity: 0, scale: 0.98 }}
-            transition={{ duration: 0.7, ease: [0.25, 0.46, 0.45, 0.94] }}
+      <div
+        className={frame}
+        onTouchStart={(e) => { touchX.current = e.touches[0].clientX; }}
+        onTouchEnd={(e) => {
+          if (touchX.current === null) return;
+          const dx = e.changedTouches[0].clientX - touchX.current;
+          if (Math.abs(dx) > 40) { go(dx < 0 ? 1 : -1); setUserPaused(true); }
+          touchX.current = null;
+        }}
+      >
+        <div
+          key={slide.id ?? current}
+          className="absolute inset-0 animate-in fade-in duration-500"
+          role="group"
+          aria-roledescription="slide"
+          aria-label={t('hero.slide', { n: fmt.number(current + 1), total: fmt.number(count) })}
+        >
+          <OptimizedImage
+            src={slide.image}
+            alt={slide.title || ''}
+            widths={[640, 960, 1280, 1920]}
+            priority={current === 0}
+            placeholder={false}
             className="absolute inset-0"
-            role="group"
-            aria-roledescription="slide"
-            aria-label={`স্লাইড ${current + 1} / ${activeSlides.length}`}
-          >
-            <OptimizedImage
-              src={slide.image}
-              alt={slide.title || 'প্রমোশনাল ব্যানার'}
-              widths={[640, 960, 1280, 1920]}
-              priority={current === 0}
-              loading={current === 0 ? 'eager' : 'lazy'}
-              placeholder={false}
-              className="w-full h-full"
-            />
-            <div className="absolute inset-0 bg-gradient-to-t from-foreground/70 via-foreground/20 to-foreground/5 md:bg-gradient-to-r md:from-foreground/60 md:via-foreground/20 md:to-transparent" />
-            <div className="absolute inset-0 flex items-center">
-              <div className="container">
-                <motion.div
-                  initial={{ y: 40, opacity: 0 }}
-                  animate={{ y: 0, opacity: 1 }}
-                  transition={{ delay: 0.25, duration: 0.8, ease: [0.25, 0.46, 0.45, 0.94] }}
-                  className={`max-w-xl ${overlay.enabled ? overlayClasses : ''}`}
-                >
-                  {slide.title && (
-                    <h2 className="text-2xl md:text-5xl lg:text-6xl font-heading font-extrabold text-background mb-4 md:mb-5 leading-[1.05] tracking-tight drop-shadow-lg">
-                      {slide.title}
-                    </h2>
-                  )}
-                  {slide.subtitle && (
-                    <p className="text-sm md:text-lg text-background/80 mb-6 md:mb-8 line-clamp-2 leading-relaxed max-w-md">
-                      {slide.subtitle}
-                    </p>
-                  )}
-                  {slide.ctaText && slide.ctaLink && (
-                    <Link
-                      to={slide.ctaLink}
-                      className="inline-flex items-center px-8 py-3.5 md:px-12 md:py-4 bg-primary text-primary-foreground font-semibold text-sm md:text-base rounded-full hover:bg-primary/90 transition-all duration-500 shadow-lg hover:shadow-xl hover:-translate-y-0.5"
-                    >
-                      {slide.ctaText}
-                    </Link>
-                  )}
-                </motion.div>
-              </div>
-            </div>
-          </motion.div>
-        </AnimatePresence>
-
-        {/* Nav arrows */}
-        <button
-          onClick={prev}
-          className="absolute left-6 top-1/2 -translate-y-1/2 w-12 h-12 rounded-full bg-background/10 backdrop-blur-xl hover:bg-background/20 hidden md:flex items-center justify-center transition-all duration-500 border border-background/10 hover:scale-105"
-          aria-label="আগের স্লাইড"
-        >
-          <ChevronLeft className="w-5 h-5 text-background" />
-        </button>
-        <button
-          onClick={next}
-          className="absolute right-6 top-1/2 -translate-y-1/2 w-12 h-12 rounded-full bg-background/10 backdrop-blur-xl hover:bg-background/20 hidden md:flex items-center justify-center transition-all duration-500 border border-background/10 hover:scale-105"
-          aria-label="পরের স্লাইড"
-        >
-          <ChevronRight className="w-5 h-5 text-background" />
-        </button>
-
-        {/* Dots */}
-        <div className="absolute bottom-5 md:bottom-8 left-1/2 -translate-x-1/2 flex gap-2.5" role="tablist" aria-label="স্লাইড নেভিগেশন">
-          {activeSlides.map((_: HeroSlide, i: number) => (
-            <button
-              key={i}
-              onClick={() => setCurrent(i)}
-              role="tab"
-              aria-selected={i === current}
-              className={`rounded-full transition-all duration-700 ${
-                i === current
-                  ? 'bg-background w-8 h-2'
-                  : 'bg-background/25 w-2 h-2 hover:bg-background/50'
-              }`}
-              aria-label={`স্লাইড ${i + 1}`}
-            />
-          ))}
+          />
+          <div
+            className="absolute inset-0 md:hidden"
+            style={{ background: `linear-gradient(to top, rgb(0 0 0 / ${scrim}) 0%, rgb(0 0 0 / ${scrim * 0.4}) 55%, transparent 100%)` }}
+            aria-hidden="true"
+          />
+          <div
+            className="absolute inset-0 hidden md:block"
+            style={{ background: `linear-gradient(to right, rgb(0 0 0 / ${scrim}) 0%, rgb(0 0 0 / ${scrim * 0.45}) 45%, transparent 75%)` }}
+            aria-hidden="true"
+          />
+          <div className="absolute inset-x-0 bottom-0 p-4 pb-12 text-white md:inset-y-0 md:flex md:max-w-[55%] md:flex-col md:justify-center md:p-10 lg:p-14">
+            {slide.title && <h2 className="text-xl font-bold leading-snug md:text-3xl lg:text-4xl">{slide.title}</h2>}
+            {slide.subtitle && <p className="mt-1.5 line-clamp-2 text-sm text-white/90 md:mt-3 md:text-lg">{slide.subtitle}</p>}
+            <Cta slide={slide} />
+          </div>
         </div>
+
+        {count > 1 && (
+          <>
+            <button type="button" onClick={() => { go(-1); setUserPaused(true); }} aria-label={t('hero.prev')}
+              className="absolute left-3 top-1/2 hidden h-11 w-11 -translate-y-1/2 items-center justify-center rounded-lg bg-background/90 text-foreground hover:bg-background md:inline-flex">
+              <ChevronLeft className="h-5 w-5" aria-hidden="true" />
+            </button>
+            <button type="button" onClick={() => { go(1); setUserPaused(true); }} aria-label={t('hero.next')}
+              className="absolute right-3 top-1/2 hidden h-11 w-11 -translate-y-1/2 items-center justify-center rounded-lg bg-background/90 text-foreground hover:bg-background md:inline-flex">
+              <ChevronRight className="h-5 w-5" aria-hidden="true" />
+            </button>
+            <div className="absolute bottom-1 right-2 flex items-center">
+              {slides.map((s, i) => (
+                <button key={s.id ?? i} type="button" onClick={() => { setCurrent(i); setUserPaused(true); }}
+                  aria-label={t('hero.goTo', { n: fmt.number(i + 1) })} aria-current={i === current ? 'true' : undefined}
+                  className="inline-flex h-10 w-7 items-center justify-center">
+                  <span className={`block h-2 rounded-full transition-all ${i === current ? 'w-5 bg-white' : 'w-2 bg-white/60'}`} />
+                </button>
+              ))}
+              {autoplay && (
+                <button type="button" onClick={() => setUserPaused((p) => !p)} aria-label={userPaused ? t('hero.play') : t('hero.pause')}
+                  className="ml-1 inline-flex h-10 w-10 items-center justify-center rounded-lg text-white hover:bg-white/15">
+                  {userPaused ? <Play className="h-4 w-4" aria-hidden="true" /> : <Pause className="h-4 w-4" aria-hidden="true" />}
+                </button>
+              )}
+            </div>
+          </>
+        )}
       </div>
     </section>
   );

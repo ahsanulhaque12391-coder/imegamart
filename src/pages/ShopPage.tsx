@@ -1,234 +1,307 @@
-import { useState, useMemo, useEffect } from 'react';
-import { useSiteSettings } from '@/lib/siteSettings';
+import { useState, useMemo, useEffect, useRef } from 'react';
 import { useSearchParams, Link } from 'react-router-dom';
 import { Helmet } from 'react-helmet-async';
-import { Filter, X, ChevronRight, SlidersHorizontal, ChevronDown } from 'lucide-react';
-import BackButton from '@/components/ui/back-button';
+import { SlidersHorizontal, X, ChevronRight } from 'lucide-react';
+import { useSiteSettings } from '@/lib/siteSettings';
 import { useProducts } from '@/hooks/useProducts';
 import { useCategories } from '@/hooks/useCategories';
+import { useReviewSummaries } from '@/hooks/useReviewSummary';
+import { useModalA11y } from '@/hooks/useModalA11y';
 import ProductGrid from '@/components/product/ProductGrid';
+import StatusNotice from '@/components/common/StatusNotice';
 import { Button } from '@/components/ui/button';
 import { dlViewItemList, toGA4Item } from '@/lib/pixelEvents';
 import { useShareImage } from '@/lib/shareImage';
+import { useI18n } from '@/lib/i18n';
+import { useFormat } from '@/lib/format';
 
-type SortOption = 'default' | 'price_asc' | 'price_desc' | 'newest' | 'popular';
-
-const sortLabels: Record<SortOption, string> = {
-  default: 'ডিফল্ট',
-  price_asc: 'দাম: কম → বেশি',
-  price_desc: 'দাম: বেশি → কম',
-  newest: 'নতুন আগে',
-  popular: 'জনপ্রিয়',
+type SortOption = 'default' | 'price_asc' | 'price_desc' | 'popular';
+const SORTS: SortOption[] = ['default', 'price_asc', 'price_desc', 'popular'];
+const SORT_LABEL: Record<SortOption, string> = {
+  default: 'shop.sortDefault', price_asc: 'shop.sortPriceAsc', price_desc: 'shop.sortPriceDesc', popular: 'shop.sortPopular',
 };
+const PAGE_SIZE = 12;
+
+const toNum = (v: string | null) => (v !== null && v !== '' && Number.isFinite(Number(v)) && Number(v) >= 0 ? Number(v) : null);
+
+/** Stock + price filters; used in the desktop sidebar and the mobile sheet. */
+function FilterFields({ idPrefix, inStock, onStock, draft, setDraft, onApply }: {
+  idPrefix: string; inStock: boolean; onStock: (v: boolean) => void;
+  draft: { min: string; max: string }; setDraft: (d: { min: string; max: string }) => void; onApply: () => void;
+}) {
+  const { t } = useI18n();
+  return (
+    <div className="space-y-6">
+      <fieldset>
+        <legend className="mb-2 text-base font-semibold">{t('shop.stock')}</legend>
+        <label className="flex min-h-11 cursor-pointer items-center gap-3 text-[15px]">
+          <input type="checkbox" checked={inStock} onChange={(e) => onStock(e.target.checked)} className="h-5 w-5 accent-primary" />
+          {t('shop.inStockOnly')}
+        </label>
+      </fieldset>
+      <form onSubmit={(e) => { e.preventDefault(); onApply(); }}>
+        <fieldset>
+          <legend className="mb-2 text-base font-semibold">{t('shop.priceRange')}</legend>
+          <div className="flex items-end gap-2">
+            <div className="flex-1">
+              <label htmlFor={`${idPrefix}-min`} className="mb-1 block text-sm text-muted-foreground">{t('shop.min')}</label>
+              <input id={`${idPrefix}-min`} type="number" inputMode="numeric" min={0} value={draft.min} onChange={(e) => setDraft({ ...draft, min: e.target.value })} className="field-control min-h-11" />
+            </div>
+            <span className="pb-3 text-muted-foreground" aria-hidden="true">–</span>
+            <div className="flex-1">
+              <label htmlFor={`${idPrefix}-max`} className="mb-1 block text-sm text-muted-foreground">{t('shop.max')}</label>
+              <input id={`${idPrefix}-max`} type="number" inputMode="numeric" min={0} value={draft.max} onChange={(e) => setDraft({ ...draft, max: e.target.value })} className="field-control min-h-11" />
+            </div>
+          </div>
+          <Button type="submit" variant="outline" className="mt-3 w-full">{t('shop.apply')}</Button>
+        </fieldset>
+      </form>
+    </div>
+  );
+}
 
 export default function ShopPage() {
   const { paginationStyle } = useSiteSettings();
   const shareImage = useShareImage();
-  const [searchParams, setSearchParams] = useSearchParams();
-  const selectedCat = searchParams.get('cat') || '';
-  const searchQuery = searchParams.get('search') || '';
-  const [sortBy, setSortBy] = useState<SortOption>('default');
-  const [filterOpen, setFilterOpen] = useState(false);
-  const [sortOpen, setSortOpen] = useState(false);
-  const [inStockOnly, setInStockOnly] = useState(false);
-  const [priceRange, setPriceRange] = useState<[number, number]>([0, 10000]);
+  const { t } = useI18n();
+  const fmt = useFormat();
+  const [params, setParams] = useSearchParams();
+  const selectedCat = params.get('cat') || '';
+  const searchQuery = params.get('search') || '';
+  const sortParam = params.get('sort') as SortOption;
+  const sortBy: SortOption = SORTS.includes(sortParam) ? sortParam : 'default';
+  const inStockOnly = params.get('stock') === '1';
+  const minPrice = toNum(params.get('min'));
+  const maxPrice = toNum(params.get('max'));
+  const page = Math.max(1, Number(params.get('page')) || 1);
 
-  const { data: products = [] } = useProducts();
+  const [sheetOpen, setSheetOpen] = useState(false);
+  const sheetRef = useRef<HTMLDivElement>(null);
+  const [draft, setDraft] = useState({ min: minPrice?.toString() ?? '', max: maxPrice?.toString() ?? '' });
+  useEffect(() => { setDraft({ min: minPrice?.toString() ?? '', max: maxPrice?.toString() ?? '' }); }, [minPrice, maxPrice]);
+  useModalA11y(sheetOpen, sheetRef, () => setSheetOpen(false));
+
+  const { data: products = [], isLoading, isError, refetch } = useProducts();
   const { data: categories = [] } = useCategories();
+  const summaries = useReviewSummaries();
+
+  /** Every filter change is a new history entry (reversible with Back) and resets to page 1. */
+  const update = (changes: Record<string, string | null>, keepPage = false) => {
+    const next = new URLSearchParams(params);
+    Object.entries(changes).forEach(([k, v]) => (v === null || v === '' ? next.delete(k) : next.set(k, v)));
+    if (!keepPage) next.delete('page');
+    setParams(next);
+  };
+
+  const applyPrice = () => {
+    let lo = toNum(draft.min);
+    let hi = toNum(draft.max);
+    if (lo !== null && hi !== null && lo > hi) [lo, hi] = [hi, lo];
+    update({ min: lo?.toString() ?? null, max: hi?.toString() ?? null });
+    setSheetOpen(false);
+  };
+
+  const categoryCounts = useMemo(() => {
+    const m = new Map<string, number>();
+    products.forEach((p) => m.set(p.categorySlug, (m.get(p.categorySlug) ?? 0) + 1));
+    return m;
+  }, [products]);
+  const shopCategories = categories.filter((c) => c.isActive && (categoryCounts.get(c.slug) ?? 0) > 0);
 
   const filtered = useMemo(() => {
     let result = [...products];
-    if (selectedCat) result = result.filter(p => p.categorySlug === selectedCat);
+    if (selectedCat) result = result.filter((p) => p.categorySlug === selectedCat);
     if (searchQuery) {
       const q = searchQuery.toLowerCase();
-      result = result.filter(p => (p.name || '').toLowerCase().includes(q) || (Array.isArray(p.tags) ? p.tags : []).some(t => (t || '').toLowerCase().includes(q)) || (p.category || '').toLowerCase().includes(q));
+      result = result.filter((p) => (p.name || '').toLowerCase().includes(q) || (p.tags || []).some((tag) => (tag || '').toLowerCase().includes(q)) || (p.category || '').toLowerCase().includes(q));
     }
-    if (inStockOnly) result = result.filter(p => p.stock > 0);
-    if (priceRange[0] > 0 || priceRange[1] < 10000) {
-      result = result.filter(p => p.price >= priceRange[0] && p.price <= priceRange[1]);
-    }
+    if (inStockOnly) result = result.filter((p) => p.stock > 0);
+    if (minPrice !== null) result = result.filter((p) => p.price >= minPrice);
+    if (maxPrice !== null) result = result.filter((p) => p.price <= maxPrice);
     switch (sortBy) {
       case 'price_asc': result.sort((a, b) => a.price - b.price); break;
       case 'price_desc': result.sort((a, b) => b.price - a.price); break;
-      case 'newest': result.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()); break;
-      case 'popular': result.sort((a, b) => b.reviewCount - a.reviewCount); break;
+      case 'popular': result.sort((a, b) => (summaries.get(b.id)?.count ?? 0) - (summaries.get(a.id)?.count ?? 0)); break;
     }
     return result;
-  }, [products, selectedCat, searchQuery, sortBy, inStockOnly, priceRange]);
+  }, [products, selectedCat, searchQuery, sortBy, inStockOnly, minPrice, maxPrice, summaries]);
 
-  const catName = categories.find(c => c.slug === selectedCat)?.name;
+  const catName = categories.find((c) => c.slug === selectedCat)?.name;
   const listId = selectedCat || 'all_products';
   const listName = catName || 'সব পণ্য';
-  const activeFilterCount = (inStockOnly ? 1 : 0) + (priceRange[0] > 0 || priceRange[1] < 10000 ? 1 : 0);
 
   useEffect(() => {
     if (filtered.length > 0) {
-      const ga4Items = filtered.slice(0, 20).map((p, idx) => toGA4Item(p, 1, { index: idx }));
-      dlViewItemList(listId, listName, ga4Items);
+      dlViewItemList(listId, listName, filtered.slice(0, 20).map((p, idx) => toGA4Item(p, 1, { index: idx })));
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [listId, filtered.length]);
 
-  const setCat = (slug: string) => {
-    if (slug) { searchParams.set('cat', slug); } else { searchParams.delete('cat'); }
-    setSearchParams(searchParams);
-  };
+  const chips: { key: string; label: string; clear: Record<string, null> }[] = [];
+  if (searchQuery) chips.push({ key: 'search', label: `“${searchQuery}”`, clear: { search: null } });
+  if (catName) chips.push({ key: 'cat', label: catName, clear: { cat: null } });
+  if (inStockOnly) chips.push({ key: 'stock', label: t('shop.inStockOnly'), clear: { stock: null } });
+  if (minPrice !== null || maxPrice !== null) {
+    chips.push({ key: 'price', label: t('shop.priceChip', { min: fmt.price(minPrice ?? 0), max: maxPrice !== null ? fmt.price(maxPrice) : '∞' }), clear: { min: null, max: null } });
+  }
+  const filterCount = (inStockOnly ? 1 : 0) + (minPrice !== null || maxPrice !== null ? 1 : 0);
+  const clearAll = () => setParams(new URLSearchParams(sortBy !== 'default' ? { sort: sortBy } : {}));
+
+  const heading = catName || (searchQuery ? t('shop.searchResults', { q: searchQuery }) : t('shop.allProducts'));
+  const canonical = `https://imegamartbd.com/shop${selectedCat ? `?cat=${selectedCat}` : ''}`;
+
+  const sortSelect = (
+    <div className="flex items-center gap-2">
+      <label htmlFor="shop-sort" className="shrink-0 text-sm font-medium text-muted-foreground">{t('shop.sort')}</label>
+      <select id="shop-sort" value={sortBy} onChange={(e) => update({ sort: e.target.value === 'default' ? null : e.target.value })}
+        className="field-control min-h-11 w-auto py-2 pr-8 text-[15px] md:text-[15px]">
+        {SORTS.map((s) => <option key={s} value={s}>{t(SORT_LABEL[s])}</option>)}
+      </select>
+    </div>
+  );
 
   return (
     <>
       <Helmet>
-        <title>{catName ? `${catName} | I Mega Mart` : `সব পণ্য | I Mega Mart`}</title>
-        <meta name="description" content={catName ? `${catName} ক্যাটাগরির সেরা পণ্য সেরা দামে। ক্যাশ অন ডেলিভারি, দ্রুত শিপিং।` : 'I Mega Mart এর সব পণ্য দেখুন। সেরা দামে কিনুন, ক্যাশ অন ডেলিভারি।'} />
-        <link rel="canonical" href={`https://imegamartbd.com/shop${selectedCat ? `?cat=${selectedCat}` : ''}`} />
+        <title>{catName ? `${catName} | I Mega Mart` : 'সব পণ্য | I Mega Mart'}</title>
+        <meta name="description" content={catName ? `${catName} ক্যাটাগরির পণ্য দেখুন। ক্যাশ অন ডেলিভারি, সারাদেশে ডেলিভারি।` : 'I Mega Mart এর সব পণ্য দেখুন। ক্যাশ অন ডেলিভারি।'} />
+        <link rel="canonical" href={canonical} />
+        {(searchQuery || inStockOnly || minPrice !== null || maxPrice !== null || page > 1 || sortBy !== 'default') && <meta name="robots" content="noindex, follow" />}
         <meta property="og:title" content={catName ? `${catName} | I Mega Mart` : 'সব পণ্য | I Mega Mart'} />
-        <meta property="og:description" content={catName ? `${catName} ক্যাটাগরির সেরা পণ্য` : 'সব পণ্য দেখুন'} />
-        <meta property="og:url" content={`https://imegamartbd.com/shop${selectedCat ? `?cat=${selectedCat}` : ''}`} />
+        <meta property="og:url" content={canonical} />
         <meta property="og:image" content={shareImage} />
         <meta property="og:type" content="website" />
         <meta name="twitter:card" content="summary" />
       </Helmet>
 
-      <main className="pb-20 md:pb-8">
-        {/* Breadcrumb */}
-        <div className="container py-4 md:py-5">
-          <nav className="flex items-center gap-1.5 text-xs text-muted-foreground/60">
-            <BackButton className="md:hidden mr-1" />
-            <Link to="/" className="hover:text-primary transition-colors duration-500 hidden md:inline">হোম</Link>
-            <ChevronRight className="w-3 h-3 hidden md:inline" />
-            <span className="text-foreground font-medium">{catName || 'সব পণ্য'}</span>
-          </nav>
-        </div>
+      <div className="container py-4 md:py-6">
+        <nav aria-label="Breadcrumb" className="mb-3 flex items-center gap-1.5 text-sm text-muted-foreground">
+          <Link to="/" className="hover:text-foreground">{t('nav.home')}</Link>
+          <ChevronRight className="h-4 w-4" aria-hidden="true" />
+          {catName ? <Link to="/shop" className="hover:text-foreground">{t('nav.shop')}</Link> : <span aria-current="page" className="text-foreground">{t('nav.shop')}</span>}
+          {catName && <><ChevronRight className="h-4 w-4" aria-hidden="true" /><span aria-current="page" className="text-foreground">{catName}</span></>}
+        </nav>
 
-        {/* Category pills — sticky */}
-        <div className="bg-background/80 backdrop-blur-2xl backdrop-saturate-[1.8] sticky top-[64px] md:top-[76px] z-20 border-b border-border/10">
-          <div className="container">
-            <div className="flex gap-2.5 overflow-x-auto scrollbar-hide py-3 -mx-1 px-1">
-              <button onClick={() => setCat('')}
-                className={`shrink-0 px-4 py-2 rounded-full text-xs font-medium transition-all duration-500 ${!selectedCat ? 'bg-primary text-primary-foreground shadow-sm' : 'bg-secondary/40 hover:bg-secondary/70 text-muted-foreground'}`}>
-                সব ({products.length})
-              </button>
-              {categories.map(c => {
-                const count = products.filter(p => p.categorySlug === c.slug).length;
-                return (
-                  <button key={c.slug} onClick={() => setCat(c.slug)}
-                    className={`shrink-0 px-4 py-2 rounded-full text-xs font-medium transition-all duration-500 ${selectedCat === c.slug ? 'bg-primary text-primary-foreground shadow-sm' : 'bg-secondary/40 hover:bg-secondary/70 text-muted-foreground'}`}>
-                    {c.name} ({count})
-                  </button>
-                );
-              })}
-            </div>
+        <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <h1>{heading}</h1>
+            {!isLoading && !isError && <p className="mt-1 text-[15px] text-muted-foreground" aria-live="polite">{t('shop.results', { count: fmt.number(filtered.length) })}</p>}
           </div>
+          <div className="hidden lg:block">{sortSelect}</div>
         </div>
 
-        {/* Toolbar */}
-        <div className="container">
-          <div className="flex items-center justify-between py-4 md:py-5">
-            <p className="text-xs text-muted-foreground/60">
-              <span className="font-semibold text-foreground">{filtered.length}</span> টি পণ্য
-            </p>
-            <div className="flex items-center gap-2.5">
-              <div className="hidden md:block">
-                <select value={sortBy} onChange={e => setSortBy(e.target.value as SortOption)}
-                  aria-label="পণ্য সাজান"
-                  className="text-xs border border-border/20 rounded-full px-4 py-2.5 bg-secondary/20 focus:outline-none focus:ring-2 focus:ring-primary/10 transition-all duration-500">
-                  {Object.entries(sortLabels).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
-                </select>
-              </div>
-              <button onClick={() => setSortOpen(true)} className="md:hidden flex items-center gap-1.5 text-xs rounded-full px-4 py-2.5 bg-secondary/30 hover:bg-secondary/50 transition-all duration-500">
-                <ChevronDown className="w-3.5 h-3.5" /> {sortLabels[sortBy]}
+        {shopCategories.length > 0 && (
+          <div className="-mx-4 mb-4 overflow-x-auto px-4 scrollbar-hide lg:hidden">
+            <div className="flex gap-2" role="group" aria-label={t('shop.categoryNav')}>
+              <button type="button" className="chip" aria-pressed={!selectedCat} onClick={() => update({ cat: null })}>
+                {t('shop.all')} <span className="text-xs opacity-75">{fmt.number(products.length)}</span>
               </button>
-              <button onClick={() => setFilterOpen(true)}
-                className="flex items-center gap-1.5 text-xs rounded-full px-4 py-2.5 bg-secondary/30 hover:bg-secondary/50 transition-all duration-500 relative md:hidden">
-                <SlidersHorizontal className="w-3.5 h-3.5" /> ফিল্টার
-                {activeFilterCount > 0 && (
-                  <span className="absolute -top-1 -right-1 w-4 h-4 bg-primary text-primary-foreground text-[8px] font-bold rounded-full flex items-center justify-center ring-2 ring-background">{activeFilterCount}</span>
-                )}
-              </button>
-            </div>
-          </div>
-        </div>
-
-        <div className="container">
-          <ProductGrid
-            products={filtered}
-            pageSize={12}
-            listId={listId}
-            listName={listName}
-            paginationStyle={paginationStyle}
-            emptyTitle="কোনো পণ্য পাওয়া যায়নি"
-            emptyDescription="ফিল্টার পরিবর্তন করে আবার চেষ্টা করুন"
-            emptyAction={
-              <Button variant="outline" onClick={() => { setCat(''); setInStockOnly(false); setPriceRange([0, 10000]); }}>সব ফিল্টার মুছুন</Button>
-            }
-          />
-        </div>
-
-        {/* Sort sheet */}
-        {sortOpen && (
-          <div className="fixed inset-0 z-50 md:hidden">
-            <div className="absolute inset-0 bg-foreground/30 backdrop-blur-sm" onClick={() => setSortOpen(false)} />
-            <div className="absolute bottom-0 left-0 right-0 bg-background rounded-t-3xl animate-in slide-in-from-bottom duration-300">
-              <div className="flex justify-center pt-3 pb-1"><div className="w-10 h-1 rounded-full bg-border/40" /></div>
-              <div className="px-6 pb-3 pt-2">
-                <div className="flex items-center justify-between mb-4">
-                  <h3 className="font-heading font-bold text-base">সর্ট করুন</h3>
-                  <button onClick={() => setSortOpen(false)} className="p-2 rounded-full hover:bg-secondary/50 transition-all duration-500"><X className="w-4 h-4" /></button>
-                </div>
-                <div className="space-y-1 pb-4">
-                  {Object.entries(sortLabels).map(([key, label]) => (
-                    <button key={key} onClick={() => { setSortBy(key as SortOption); setSortOpen(false); }}
-                      className={`w-full text-left px-4 py-3.5 rounded-2xl text-sm font-medium transition-all duration-500 ${sortBy === key ? 'bg-primary/8 text-primary' : 'hover:bg-secondary/50'}`}>
-                      {label}
-                    </button>
-                  ))}
-                </div>
-              </div>
+              {shopCategories.map((c) => (
+                <button key={c.slug} type="button" className="chip" aria-pressed={selectedCat === c.slug} onClick={() => update({ cat: c.slug })}>
+                  {c.name} <span className="text-xs opacity-75">{fmt.number(categoryCounts.get(c.slug) ?? 0)}</span>
+                </button>
+              ))}
             </div>
           </div>
         )}
 
-        {/* Filter sheet */}
-        {filterOpen && (
-          <div className="fixed inset-0 z-50 md:hidden">
-            <div className="absolute inset-0 bg-foreground/30 backdrop-blur-sm" onClick={() => setFilterOpen(false)} />
-            <div className="absolute bottom-0 left-0 right-0 bg-background rounded-t-3xl max-h-[80vh] overflow-y-auto animate-in slide-in-from-bottom duration-300">
-              <div className="flex justify-center pt-3 pb-1"><div className="w-10 h-1 rounded-full bg-border/40" /></div>
-              <div className="px-6 pb-6 pt-2">
-                <div className="flex items-center justify-between mb-5">
-                  <h3 className="font-heading font-bold text-base">ফিল্টার</h3>
-                  <button onClick={() => setFilterOpen(false)} className="p-2 rounded-full hover:bg-secondary/50 transition-all duration-500"><X className="w-4 h-4" /></button>
-                </div>
-                <div className="mb-6">
-                  <p className="text-[10px] font-semibold text-muted-foreground/50 uppercase tracking-[0.2em] mb-3">স্টক</p>
-                  <label className="flex items-center gap-3.5 px-4 py-3.5 rounded-2xl bg-secondary/20 cursor-pointer hover:bg-secondary/40 transition-all duration-500">
-                    <input type="checkbox" checked={inStockOnly} onChange={e => setInStockOnly(e.target.checked)} className="w-4 h-4 rounded accent-primary" />
-                    <span className="text-sm font-medium">শুধু স্টকে আছে এমন পণ্য</span>
-                  </label>
-                </div>
-                <div className="mb-8">
-                  <p className="text-[10px] font-semibold text-muted-foreground/50 uppercase tracking-[0.2em] mb-3">মূল্য সীমা</p>
-                  <div className="flex items-center gap-3">
-                    <div className="flex-1">
-                      <label htmlFor="price-min" className="text-[10px] text-muted-foreground/50 mb-1.5 block">সর্বনিম্ন</label>
-                      <input id="price-min" type="number" value={priceRange[0]} onChange={e => setPriceRange([Number(e.target.value), priceRange[1]])}
-                        className="w-full border border-border/20 rounded-xl px-4 py-3 text-sm bg-secondary/20 focus:outline-none focus:ring-2 focus:ring-primary/10 transition-all duration-500" placeholder="৳০" />
-                    </div>
-                    <span className="text-muted-foreground/30 mt-5">—</span>
-                    <div className="flex-1">
-                      <label htmlFor="price-max" className="text-[10px] text-muted-foreground/50 mb-1.5 block">সর্বোচ্চ</label>
-                      <input id="price-max" type="number" value={priceRange[1]} onChange={e => setPriceRange([priceRange[0], Number(e.target.value)])}
-                        className="w-full border border-border/20 rounded-xl px-4 py-3 text-sm bg-secondary/20 focus:outline-none focus:ring-2 focus:ring-primary/10 transition-all duration-500" placeholder="৳১০,০০০" />
-                    </div>
-                  </div>
-                </div>
-                <div className="flex gap-3">
-                  <Button variant="outline" className="flex-1 h-12" onClick={() => { setInStockOnly(false); setPriceRange([0, 10000]); }}>রিসেট</Button>
-                  <Button className="flex-1 h-12" onClick={() => setFilterOpen(false)}>{filtered.length} টি পণ্য দেখুন</Button>
-                </div>
-              </div>
-            </div>
+        <div className="mb-4 flex items-center justify-between gap-3 lg:hidden">
+          <Button variant="outline" onClick={() => setSheetOpen(true)} aria-haspopup="dialog">
+            <SlidersHorizontal aria-hidden="true" />{t('shop.filter')}
+            {filterCount > 0 && <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-primary px-1 text-xs text-primary-foreground">{fmt.number(filterCount)}</span>}
+          </Button>
+          {sortSelect}
+        </div>
+
+        {chips.length > 0 && (
+          <div className="mb-5 flex flex-wrap items-center gap-2" aria-label={t('shop.filter')}>
+            {chips.map((c) => (
+              <button key={c.key} type="button" onClick={() => update(c.clear)} className="chip gap-2 bg-secondary" aria-label={t('shop.removeFilter', { label: c.label })}>
+                {c.label}<X className="h-4 w-4" aria-hidden="true" />
+              </button>
+            ))}
+            <button type="button" onClick={clearAll} className="inline-flex min-h-10 items-center px-2 text-sm font-semibold text-foreground underline underline-offset-4 hover:text-primary">
+              {t('shop.clearFilters')}
+            </button>
           </div>
         )}
-      </main>
+
+        <div className="lg:grid lg:grid-cols-[240px_minmax(0,1fr)] lg:gap-8">
+          <aside className="hidden lg:block" aria-label={t('shop.filter')}>
+            <div className="sticky top-24 space-y-6">
+              {shopCategories.length > 0 && (
+                <nav aria-label={t('shop.categoryNav')}>
+                  <p className="mb-2 text-base font-semibold">{t('nav.categories')}</p>
+                  <ul>
+                    <li>
+                      <button type="button" onClick={() => update({ cat: null })} aria-current={!selectedCat ? 'true' : undefined}
+                        className={`flex min-h-10 w-full items-center justify-between rounded-lg px-2.5 text-left text-[15px] hover:bg-secondary ${!selectedCat ? 'bg-secondary font-semibold' : ''}`}>
+                        {t('shop.all')}<span className="text-sm text-muted-foreground">{fmt.number(products.length)}</span>
+                      </button>
+                    </li>
+                    {shopCategories.map((c) => (
+                      <li key={c.slug}>
+                        <button type="button" onClick={() => update({ cat: c.slug })} aria-current={selectedCat === c.slug ? 'true' : undefined}
+                          className={`flex min-h-10 w-full items-center justify-between rounded-lg px-2.5 text-left text-[15px] hover:bg-secondary ${selectedCat === c.slug ? 'bg-secondary font-semibold' : ''}`}>
+                          {c.name}<span className="text-sm text-muted-foreground">{fmt.number(categoryCounts.get(c.slug) ?? 0)}</span>
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                </nav>
+              )}
+              <FilterFields idPrefix="desk" inStock={inStockOnly} onStock={(v) => update({ stock: v ? '1' : null })} draft={draft} setDraft={setDraft} onApply={applyPrice} />
+            </div>
+          </aside>
+
+          <div className="min-w-0">
+            {isError ? (
+              <StatusNotice tone="error" title={t('status.catalogTitle')} description={t('status.catalogDesc')}
+                action={<Button onClick={() => void refetch()}>{t('common.retry')}</Button>} />
+            ) : isLoading ? (
+              <div className="grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3 xl:grid-cols-4" aria-hidden="true">
+                {Array.from({ length: 8 }).map((_, i) => <div key={i} className="skeleton aspect-[3/4] rounded-xl" />)}
+              </div>
+            ) : (
+              <ProductGrid
+                products={filtered}
+                pageSize={PAGE_SIZE}
+                listId={listId}
+                listName={listName}
+                paginationStyle={paginationStyle}
+                page={page}
+                onPageChange={(p) => update({ page: p > 1 ? String(p) : null }, true)}
+                gridClassName="grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3 xl:grid-cols-4"
+                emptyTitle={t('shop.noProducts')}
+                emptyDescription={t('shop.noProductsDesc')}
+                emptyAction={chips.length > 0 ? <Button variant="outline" onClick={clearAll}>{t('shop.clearFilters')}</Button> : undefined}
+              />
+            )}
+          </div>
+        </div>
+      </div>
+
+      {sheetOpen && (
+        <div className="fixed inset-0 z-[70] lg:hidden">
+          <div className="absolute inset-0 bg-foreground/50" onClick={() => setSheetOpen(false)} aria-hidden="true" />
+          <div ref={sheetRef} role="dialog" aria-modal="true" aria-labelledby="shop-filter-title"
+            className="absolute inset-x-0 bottom-0 flex max-h-[85dvh] flex-col rounded-t-xl bg-background shadow-overlay animate-in slide-in-from-bottom-6 duration-200">
+            <div className="flex items-center justify-between border-b border-border px-4 py-2">
+              <h2 id="shop-filter-title" className="text-lg font-semibold">{t('shop.filter')}</h2>
+              <button type="button" onClick={() => setSheetOpen(false)} className="inline-flex h-11 w-11 items-center justify-center rounded-lg hover:bg-secondary" aria-label={t('common.close')}>
+                <X className="h-5 w-5" aria-hidden="true" />
+              </button>
+            </div>
+            <div className="overflow-y-auto px-4 py-5">
+              <FilterFields idPrefix="sheet" inStock={inStockOnly} onStock={(v) => update({ stock: v ? '1' : null })} draft={draft} setDraft={setDraft} onApply={applyPrice} />
+            </div>
+            <div className="flex gap-3 border-t border-border px-4 pt-3 pb-[max(env(safe-area-inset-bottom),12px)]">
+              <Button variant="outline" className="flex-1" onClick={() => { update({ stock: null, min: null, max: null }); }}>{t('shop.reset')}</Button>
+              <Button className="flex-1" onClick={() => setSheetOpen(false)}>{t('shop.showProducts', { count: fmt.number(filtered.length) })}</Button>
+            </div>
+          </div>
+        </div>
+      )}
     </>
   );
 }

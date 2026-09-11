@@ -1,21 +1,32 @@
-import { Helmet } from 'react-helmet-async';
-import { Link } from 'react-router-dom';
-import { ChevronRight, ChevronDown } from 'lucide-react';
 import { useState } from 'react';
+import { Helmet } from 'react-helmet-async';
+import { ChevronDown } from 'lucide-react';
 import { useShareImage } from '@/lib/shareImage';
-
-const faqs = [
-  { q: 'কিভাবে অর্ডার করবো?', a: 'পণ্য নির্বাচন করে "কার্টে যোগ করুন" বা "এখনই কিনুন" বাটনে ক্লিক করুন। এরপর আপনার তথ্য দিয়ে অর্ডার কনফার্ম করুন।' },
-  { q: 'ডেলিভারি কত দিনে পাবো?', a: 'ঢাকার ভিতরে ২-৩ কর্মদিবস এবং ঢাকার বাইরে ৩-৫ কর্মদিবসের মধ্যে ডেলিভারি করা হয়।' },
-  { q: 'পেমেন্ট কিভাবে করবো?', a: 'ক্যাশ অন ডেলিভারি (COD), bKash, এবং Nagad এ পেমেন্ট করতে পারবেন।' },
-  { q: 'রিটার্ন কি সম্ভব?', a: 'হ্যাঁ, পণ্য প্রাপ্তির ৭ দিনের মধ্যে রিটার্ন করতে পারবেন। পণ্য অবশ্যই অব্যবহৃত হতে হবে।' },
-  { q: 'ডেলিভারি চার্জ কত?', a: 'ঢাকায় ৳৬০ এবং ঢাকার বাইরে ৳১২০। ৳২,০০০+ অর্ডারে ফ্রি ডেলিভারি।' },
-  { q: 'অর্ডার ট্র্যাক করবো কিভাবে?', a: 'অর্ডার শিপমেন্ট হলে আপনার ফোনে ট্র্যাকিং নম্বর পাঠানো হবে।' },
-];
+import { useDeliveryCharges, usePaymentGateways, availablePaymentMethods } from '@/hooks/useSettings';
+import { formatPrice } from '@/lib/format';
+import PolicyLayout from '@/components/common/PolicyLayout';
 
 export default function FAQPage() {
-  const [openIdx, setOpenIdx] = useState<number | null>(null);
+  const [openIdx, setOpenIdx] = useState<number | null>(0);
   const shareImage = useShareImage();
+  const { data: delivery } = useDeliveryCharges();
+  const { data: gateways, isSuccess } = usePaymentGateways();
+
+  // Answers that depend on settings are generated from the same values checkout uses.
+  const methodNames = (isSuccess ? availablePaymentMethods(gateways) : ['cod', 'bkash', 'nagad'] as const)
+    .map((m) => (m === 'cod' ? 'ক্যাশ অন ডেলিভারি (COD)' : m === 'bkash' ? 'bKash' : 'Nagad'));
+  const deliveryAnswer = delivery
+    ? `ঢাকা জেলায় ${formatPrice(delivery.insideDhaka, 'bn')} এবং ঢাকার বাইরে ${formatPrice(delivery.outsideDhaka, 'bn')}।${delivery.freeDeliveryMinAmount ? ` ${formatPrice(delivery.freeDeliveryMinAmount, 'bn')} বা বেশি অর্ডারে ডেলিভারি ফ্রি।` : ''}`
+    : 'চেকআউটে জেলা নির্বাচন করলে ডেলিভারি চার্জ দেখানো হয়।';
+
+  const faqs = [
+    { q: 'কিভাবে অর্ডার করবো?', a: 'পণ্য নির্বাচন করে "এখনই কিনুন" বা "কার্টে যোগ করুন" বাটনে চাপুন। এরপর নাম, মোবাইল নম্বর, জেলা ও ঠিকানা দিয়ে অর্ডার নিশ্চিত করুন।' },
+    { q: 'ডেলিভারি কত দিনে পাবো?', a: 'ঢাকার ভিতরে ২-৩ কর্মদিবস এবং ঢাকার বাইরে ৩-৫ কর্মদিবসের মধ্যে ডেলিভারি করা হয়।' },
+    { q: 'পেমেন্ট কিভাবে করবো?', a: `${methodNames.join(', ')} — চেকআউটে যেগুলো দেখানো হয় সেগুলোর যেকোনোটি ব্যবহার করতে পারবেন।` },
+    { q: 'রিটার্ন কি সম্ভব?', a: 'হ্যাঁ, পণ্য প্রাপ্তির ৭ দিনের মধ্যে রিটার্ন করতে পারবেন। পণ্য অবশ্যই অব্যবহৃত হতে হবে। বিস্তারিত রিটার্ন পলিসিতে দেখুন।' },
+    { q: 'ডেলিভারি চার্জ কত?', a: deliveryAnswer },
+    { q: 'অর্ডার ট্র্যাক করবো কিভাবে?', a: '"অর্ডার ট্র্যাক" পেজে অর্ডারের সময় দেওয়া মোবাইল নম্বর দিয়ে অবস্থা দেখতে পারবেন। শিপমেন্ট হলে ট্র্যাকিং নম্বরও সেখানে দেখা যাবে।' },
+  ];
 
   return (
     <>
@@ -29,29 +40,37 @@ export default function FAQPage() {
         <meta property="og:image" content={shareImage} />
         <meta name="twitter:card" content="summary" />
         <script type="application/ld+json">{JSON.stringify({
-          "@context": "https://schema.org", "@type": "FAQPage",
-          mainEntity: faqs.map(f => ({ "@type": "Question", name: f.q, acceptedAnswer: { "@type": "Answer", text: f.a } }))
+          '@context': 'https://schema.org', '@type': 'FAQPage',
+          mainEntity: faqs.map((f) => ({ '@type': 'Question', name: f.q, acceptedAnswer: { '@type': 'Answer', text: f.a } })),
         })}</script>
       </Helmet>
-      <main className="container py-6 md:py-10 max-w-3xl">
-        <nav className="flex items-center gap-1 text-xs text-muted-foreground mb-4">
-          <Link to="/" className="hover:text-primary">হোম</Link><ChevronRight className="w-3 h-3" /><span className="text-foreground font-medium">FAQ</span>
-        </nav>
-        <h1 className="text-2xl font-heading font-bold mb-6">সচরাচর জিজ্ঞাসা</h1>
-        <div className="space-y-2">
-          {faqs.map((faq, i) => (
-            <div key={i} className="border rounded-lg overflow-hidden">
-              <button onClick={() => setOpenIdx(openIdx === i ? null : i)} className="w-full flex items-center justify-between p-4 text-left hover:bg-secondary/50 transition-colors">
-                <span className="text-sm font-medium pr-4">{faq.q}</span>
-                <ChevronDown className={`w-4 h-4 shrink-0 transition-transform ${openIdx === i ? 'rotate-180' : ''}`} />
-              </button>
-              {openIdx === i && (
-                <div className="px-4 pb-4"><p className="text-sm text-muted-foreground">{faq.a}</p></div>
-              )}
-            </div>
-          ))}
+      <PolicyLayout title="সচরাচর জিজ্ঞাসা">
+        <div className="divide-y divide-border rounded-xl border border-border">
+          {faqs.map((faq, i) => {
+            const open = openIdx === i;
+            return (
+              <div key={faq.q}>
+                <h2 className="!mb-0 !text-base">
+                  <button
+                    type="button"
+                    id={`faq-q-${i}`}
+                    aria-expanded={open}
+                    aria-controls={`faq-a-${i}`}
+                    onClick={() => setOpenIdx(open ? null : i)}
+                    className="flex min-h-14 w-full items-center justify-between gap-4 px-4 py-3 text-left font-semibold text-foreground hover:bg-secondary/60"
+                  >
+                    {faq.q}
+                    <ChevronDown className={`h-5 w-5 shrink-0 transition-transform ${open ? 'rotate-180' : ''}`} aria-hidden="true" />
+                  </button>
+                </h2>
+                <div id={`faq-a-${i}`} role="region" aria-labelledby={`faq-q-${i}`} hidden={!open} className="px-4 pb-4 text-[15px] text-foreground/85">
+                  {faq.a}
+                </div>
+              </div>
+            );
+          })}
         </div>
-      </main>
+      </PolicyLayout>
     </>
   );
 }

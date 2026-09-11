@@ -12,6 +12,11 @@ dist
 dist-ssr
 *.local
 
+# Staging QA (e2e/) artefacts
+.staging-build
+e2e/test-results
+e2e/playwright-report
+
 # Editor directories and files
 .vscode/*
 !.vscode/extensions.json

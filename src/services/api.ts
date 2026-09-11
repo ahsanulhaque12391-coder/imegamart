@@ -1,12 +1,15 @@
 /**
  * Central API Service Layer
  * Connects React frontend to PHP/MySQL backend
- * All data flows through backend API — no localStorage fallbacks
+ * All data flows through backend API — no localStorage fallbacks.
+ *
+ * Storefront reads never substitute invented data: when the API is unavailable
+ * the call throws (or returns "not configured") and the UI shows an honest
+ * unavailable/empty state instead of demo products, ratings or countdowns.
  */
 
 import type { Product, Category, Coupon, Review, HeroSlide, DeliveryCharges, ContactInfo, PromoBanner } from '@/types';
-import { demoProducts, demoCategories, demoHeroSlides, demoReviews, demoTrustBar, demoFlashSaleConfig } from '@/lib/demoData';
-import { defaultPromoBanners, mergePromoBanners } from '@/lib/promoBanners';
+import { parseConfiguredPromoBanners } from '@/lib/promoBanners';
 import { authFetch } from '@/lib/apiFetch';
 
 const API_BASE = '/api';
@@ -263,21 +266,12 @@ function mapApiCategory(c: RawCategory): Category {
 // ─── Products ───
 
 export async function getProducts(opts?: { category?: string; search?: string; slug?: string }): Promise<Product[]> {
-  try {
-    const params = new URLSearchParams();
-    if (opts?.category) params.set('category', opts.category);
-    if (opts?.search) params.set('search', opts.search);
-    if (opts?.slug) params.set('slug', opts.slug);
-    const res = await apiCall<unknown>(`products.php?${params}`);
-    return extractList(res).map((item) => mapApiProduct(item as RawProduct));
-  } catch (error) {
-    console.warn('Products API unavailable, using demo data:', error instanceof Error ? error.message : error);
-    let products = demoProducts;
-    if (opts?.category) products = products.filter(p => p.categorySlug === opts.category);
-    if (opts?.search) products = products.filter(p => p.name.toLowerCase().includes(opts.search!.toLowerCase()));
-    if (opts?.slug) products = products.filter(p => p.slug === opts.slug);
-    return products;
-  }
+  const params = new URLSearchParams();
+  if (opts?.category) params.set('category', opts.category);
+  if (opts?.search) params.set('search', opts.search);
+  if (opts?.slug) params.set('slug', opts.slug);
+  const res = await apiCall<unknown>(`products.php?${params}`);
+  return extractList(res).map((item) => mapApiProduct(item as RawProduct));
 }
 
 export async function getProductBySlug(slug: string): Promise<Product | null> {
@@ -300,12 +294,8 @@ export async function deleteProduct(id: number | string): Promise<ApiMutationRes
 // ─── Categories ───
 
 export async function getCategories(): Promise<Category[]> {
-  try {
-    const res = await apiCall<unknown>('categories.php');
-    return extractList(res).map((item) => mapApiCategory(item as RawCategory));
-  } catch {
-    return demoCategories;
-  }
+  const res = await apiCall<unknown>('categories.php');
+  return extractList(res).map((item) => mapApiCategory(item as RawCategory));
 }
 
 export async function createCategory(data: Record<string, unknown>): Promise<ApiMutationResult> {
@@ -466,69 +456,76 @@ export async function saveSetting(key: string, value: unknown): Promise<ApiMutat
 }
 
 // ─── Convenience Settings Getters ───
+// Each getter returns only what an admin actually configured. A failed settings
+// request propagates as an error so the caller can show an unavailable state.
+
+function parseSetting(value: unknown): unknown {
+  if (typeof value !== 'string') return value ?? null;
+  try { return JSON.parse(value); } catch { return null; }
+}
 
 export async function getHeroSlides(): Promise<HeroSlide[]> {
-  try {
-    const settings = await getSettings();
-    const slides = settings.hero_slides;
-    if (typeof slides === 'string') return JSON.parse(slides);
-    return Array.isArray(slides) ? slides : demoHeroSlides;
-  } catch {
-    return demoHeroSlides;
-  }
+  const settings = await getSettings();
+  const slides = parseSetting(settings.hero_slides);
+  return Array.isArray(slides) ? (slides as HeroSlide[]) : [];
 }
 
+/** Storefront banners: admin-configured only (no built-in promotional defaults). */
 export async function getPromoBanners(): Promise<PromoBanner[]> {
-  try {
-    const settings = await getSettings();
-    return mergePromoBanners(settings.promo_banners);
-  } catch {
-    return defaultPromoBanners.map((banner) => ({ ...banner }));
-  }
+  const settings = await getSettings();
+  return parseConfiguredPromoBanners(settings.promo_banners);
 }
 
+/**
+ * Delivery charges exactly as orders.php will apply them: the saved
+ * `delivery_charges` setting, or — when none is saved — the server's own
+ * fallback of ৳60 inside Dhaka / ৳120 outside with no free-delivery threshold.
+ * Throws when settings cannot be loaded; callers must then treat delivery as unknown.
+ */
 export async function getDeliveryCharges(): Promise<DeliveryCharges> {
-  try {
-    const settings = await getSettings();
-    const dc = settings.delivery_charges;
-    const parsed = typeof dc === 'string' ? JSON.parse(dc) : dc;
-    return parsed || { insideDhaka: 60, outsideDhaka: 120, freeDeliveryMinAmount: 2000 };
-  } catch {
-    return { insideDhaka: 60, outsideDhaka: 120, freeDeliveryMinAmount: 2000 };
-  }
+  const settings = await getSettings();
+  const dc = (parseSetting(settings.delivery_charges) || {}) as Partial<Record<keyof DeliveryCharges, unknown>>;
+  const free = Number(dc.freeDeliveryMinAmount ?? 0);
+  return {
+    insideDhaka: Number(dc.insideDhaka ?? 60),
+    outsideDhaka: Number(dc.outsideDhaka ?? 120),
+    freeDeliveryMinAmount: free > 0 ? free : undefined,
+  };
 }
 
-export async function getContactInfo(): Promise<ContactInfo> {
-  try {
-    const settings = await getSettings();
-    const ci = settings.contact_info;
-    const parsed = typeof ci === 'string' ? JSON.parse(ci) : ci;
-    return parsed || { phone: '+880 1318-736644', email: 'info@imegamartbd.com', address: 'ঢাকা, বাংলাদেশ', whatsapp: '8801318736644' };
-  } catch {
-    return { phone: '+880 1318-736644', email: 'info@imegamartbd.com', address: 'ঢাকা, বাংলাদেশ', whatsapp: '8801318736644' };
-  }
+/** Business contact details saved in admin → Content → Contact. `null` when not configured. */
+export async function getContactInfo(): Promise<ContactInfo | null> {
+  const settings = await getSettings();
+  const parsed = parseSetting(settings.contact_info) as Partial<ContactInfo> | null;
+  if (!parsed || typeof parsed !== 'object') return null;
+  const info: ContactInfo = {
+    phone: String(parsed.phone || '').trim(),
+    email: String(parsed.email || '').trim(),
+    address: String(parsed.address || '').trim(),
+    whatsapp: String(parsed.whatsapp || '').trim(),
+    facebook: parsed.facebook ? String(parsed.facebook).trim() : undefined,
+    instagram: parsed.instagram ? String(parsed.instagram).trim() : undefined,
+    youtube: parsed.youtube ? String(parsed.youtube).trim() : undefined,
+  };
+  return info.phone || info.email || info.whatsapp || info.address ? info : null;
 }
 
-export async function getFlashSaleConfig(): Promise<{ title: string; endDate: string; isActive: boolean } | null> {
-  try {
-    const settings = await getSettings();
-    const fs = settings.flash_sale;
-    if (typeof fs === 'string') return JSON.parse(fs);
-    return (fs as { title: string; endDate: string; isActive: boolean } | null) || demoFlashSaleConfig;
-  } catch {
-    return demoFlashSaleConfig;
-  }
+export interface FlashSaleConfig { title: string; endDate: string; isActive: boolean }
+
+/** Admin-configured flash sale, or null. Countdown UIs must also check the end date is in the future. */
+export async function getFlashSaleConfig(): Promise<FlashSaleConfig | null> {
+  const settings = await getSettings();
+  const fs = parseSetting(settings.flash_sale) as Partial<FlashSaleConfig> | null;
+  if (!fs || typeof fs !== 'object') return null;
+  return { title: String(fs.title || ''), endDate: String(fs.endDate || ''), isActive: fs.isActive === true };
 }
 
 export async function getTrustBarItems(): Promise<{ icon: string; text: string }[]> {
-  try {
-    const settings = await getSettings();
-    const tb = settings.trust_bar;
-    const parsed = typeof tb === 'string' ? JSON.parse(tb) : tb;
-    return Array.isArray(parsed) ? parsed : demoTrustBar;
-  } catch {
-    return demoTrustBar;
-  }
+  const settings = await getSettings();
+  const parsed = parseSetting(settings.trust_bar);
+  return Array.isArray(parsed)
+    ? (parsed as { icon: string; text: string }[]).filter((i) => i && typeof i.text === 'string' && i.text.trim())
+    : [];
 }
 
 export async function getCoupons(): Promise<Coupon[]> {
@@ -563,24 +560,25 @@ interface RawReview {
   created_at?: string;
 }
 
+/**
+ * Approved reviews (reviews.php only returns status = 'approved' publicly).
+ * This list is the single source for every rating summary on the storefront;
+ * the admin-editable products.rating / review_count columns are not shown.
+ */
 export async function getReviews(): Promise<Review[]> {
-  try {
-    const raw = await apiCall<RawReview[]>('reviews.php');
-    if (Array.isArray(raw) && raw.length > 0) {
-      return raw.map((r) => ({
-        id: String(r.id),
-        productId: r.product_id || '',
-        customerName: r.customer_name || '',
-        rating: Number(r.rating) || 5,
-        comment: r.comment || '',
-        isVerified: !!r.is_verified || Number(r.is_verified) === 1,
-        createdAt: r.created_at || new Date().toISOString(),
-      }));
-    }
-    return demoReviews;
-  } catch {
-    return demoReviews;
-  }
+  const raw = await apiCall<unknown>('reviews.php');
+  return extractList(raw)
+    .map((item) => item as RawReview)
+    .map((r) => ({
+      id: String(r.id),
+      productId: String(r.product_id ?? ''),
+      customerName: r.customer_name || '',
+      rating: Math.round(Number(r.rating)),
+      comment: r.comment || '',
+      isVerified: Number(r.is_verified) === 1 || r.is_verified === true,
+      createdAt: r.created_at || '',
+    }))
+    .filter((r) => r.rating >= 1 && r.rating <= 5);
 }
 
 export async function submitReview(data: { productId: string; customerName: string; email: string; rating: number; comment: string }): Promise<ApiMutationResult> {

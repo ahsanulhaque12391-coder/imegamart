@@ -1,49 +1,55 @@
-import { forwardRef } from 'react';
-import { Star, CheckCircle, Quote } from 'lucide-react';
+import { forwardRef, useMemo } from 'react';
+import { Link } from 'react-router-dom';
+import { Star, BadgeCheck } from 'lucide-react';
 import { useReviews } from '@/hooks/useSettings';
+import { useProducts } from '@/hooks/useProducts';
+import { useI18n } from '@/lib/i18n';
+import SectionHeader from '@/components/common/SectionHeader';
 import type { Review } from '@/types';
 
+/** Recent approved product reviews (from reviews.php) — never invented testimonials. */
 const CustomerReviews = forwardRef<HTMLElement>(function CustomerReviews(_, ref) {
-  const { data: reviewsList = [] } = useReviews();
-  const topReviews = reviewsList.slice(0, 3);
+  const { data: reviews = [] } = useReviews();
+  const { data: products = [] } = useProducts();
+  const { t } = useI18n();
 
-  if (topReviews.length === 0) return null;
+  const top = useMemo(() => [...reviews]
+    .filter((r) => r.comment.trim())
+    .sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''))
+    .slice(0, 3), [reviews]);
+
+  if (top.length === 0) return null;
+  const productOf = (r: Review) => products.find((p) => p.id === r.productId);
 
   return (
-    <section ref={ref} className="py-12 md:py-20">
-      <div className="container">
-        <div className="text-center mb-10 md:mb-14">
-          <h2 className="!mb-0 text-xl md:text-3xl tracking-tight">কাস্টমার রিভিউ</h2>
-          <p className="text-xs md:text-sm text-muted-foreground/60 mt-3 tracking-wide">আমাদের সন্তুষ্ট কাস্টমাররা কি বলছেন</p>
-          <div className="w-10 h-0.5 bg-primary/40 rounded-full mt-4 mx-auto" />
-        </div>
-        <div className="flex gap-5 overflow-x-auto scrollbar-hide snap-x snap-mandatory pb-2 -mx-4 px-4 md:mx-0 md:px-0 md:grid md:grid-cols-3 md:gap-8 md:overflow-visible">
-          {topReviews.map((r: Review) => (
-            <div key={r.id} className="shrink-0 w-[300px] md:w-auto snap-start bg-card rounded-3xl p-7 md:p-8 relative hover:shadow-[0_16px_50px_-12px_hsl(0_0%_0%/0.08)] transition-all duration-700 group">
-              <Quote className="w-10 h-10 text-primary/5 absolute top-6 right-6 group-hover:text-primary/8 transition-colors duration-700" />
-              <div className="flex items-center gap-0.5 mb-5">
-                {[...Array(5)].map((_, i) => (
-                  <Star key={i} className={`w-4 h-4 ${i < r.rating ? 'fill-accent text-accent' : 'text-border/40'}`} />
+    <section ref={ref} className="container section" aria-labelledby="home-reviews">
+      <SectionHeader id="home-reviews" title={t('home.reviewsTitle')} description={t('home.reviewsSubtitle')} />
+      <ul className="grid gap-4 md:grid-cols-3">
+        {top.map((r) => {
+          const product = productOf(r);
+          return (
+            <li key={r.id} className="surface flex flex-col gap-3 p-5">
+              <span className="flex gap-0.5" role="img" aria-label={t('review.star', { n: r.rating })}>
+                {[1, 2, 3, 4, 5].map((i) => (
+                  <Star key={i} className={`h-4 w-4 ${i <= r.rating ? 'fill-accent text-accent' : 'fill-secondary text-border'}`} aria-hidden="true" />
                 ))}
+              </span>
+              <p className="line-clamp-4 text-[15px] text-foreground">{r.comment}</p>
+              <div className="mt-auto flex flex-wrap items-center gap-x-2 gap-y-1 border-t border-border pt-3 text-sm">
+                <span className="font-semibold text-foreground">{r.customerName}</span>
+                {r.isVerified && (
+                  <span className="inline-flex items-center gap-1 text-success"><BadgeCheck className="h-4 w-4" aria-hidden="true" />{t('home.verifiedBuyer')}</span>
+                )}
+                {product && (
+                  <Link to={`/product/${product.slug}`} className="w-full truncate text-muted-foreground underline-offset-4 hover:text-foreground hover:underline">
+                    {product.name}
+                  </Link>
+                )}
               </div>
-              <p className="text-sm text-foreground/60 mb-7 leading-[1.7] line-clamp-3">"{r.comment}"</p>
-              <div className="flex items-center gap-3.5 pt-5 border-t border-border/20">
-                <div className="w-11 h-11 rounded-full bg-primary/6 flex items-center justify-center shrink-0">
-                  <span className="text-sm font-bold text-primary">{r.customerName.charAt(0)}</span>
-                </div>
-                <div>
-                  <p className="text-sm font-semibold">{r.customerName}</p>
-                  {r.isVerified && (
-                    <span className="inline-flex items-center gap-1 text-[10px] text-success/80 font-medium mt-0.5">
-                      <CheckCircle className="w-3 h-3" /> ভেরিফাইড
-                    </span>
-                  )}
-                </div>
-              </div>
-            </div>
-          ))}
-        </div>
-      </div>
+            </li>
+          );
+        })}
+      </ul>
     </section>
   );
 });

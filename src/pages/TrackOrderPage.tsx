@@ -1,10 +1,14 @@
 import { useState } from 'react';
 import { Helmet } from 'react-helmet-async';
-import { Link, useSearchParams } from 'react-router-dom';
-import BackButton from '@/components/ui/back-button';
-import { Search, Package, Truck, CheckCircle, Clock, XCircle, MapPin, CreditCard, ChevronRight, Loader2, AlertTriangle } from 'lucide-react';
+import { useSearchParams } from 'react-router-dom';
+import { Search, Package, Truck, CheckCircle, Clock, XCircle, MapPin, CreditCard, ChevronRight, Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { FieldError } from '@/components/checkout/CheckoutFields';
+import PolicyLayout from '@/components/common/PolicyLayout';
 import { useI18n } from '@/lib/i18n';
+import { useFormat } from '@/lib/format';
+import { cn } from '@/lib/utils';
+import { normalizeBdPhone } from '@/lib/checkoutDraft';
 
 interface TrackedOrder {
   orderId: string;
@@ -22,69 +26,43 @@ interface TrackedOrder {
   items: { product_name: string; variant: string | null; quantity: number; price: number; total: number }[];
 }
 
-const STATUS_ICONS: Record<string, React.ReactNode> = {
-  pending: <Clock className="w-5 h-5" />,
-  confirmed: <CheckCircle className="w-5 h-5" />,
-  processing: <Package className="w-5 h-5" />,
-  shipped: <Truck className="w-5 h-5" />,
-  delivered: <CheckCircle className="w-5 h-5" />,
-  cancelled: <XCircle className="w-5 h-5" />,
-  returned: <XCircle className="w-5 h-5" />,
+const STATUS_TONE: Record<string, string> = {
+  delivered: 'border-success/40 bg-success/5 text-success',
+  cancelled: 'border-destructive/40 bg-destructive/5 text-destructive',
+  returned: 'border-destructive/40 bg-destructive/5 text-destructive',
 };
-
-const STATUS_COLORS: Record<string, string> = {
-  pending: 'text-yellow-600 bg-yellow-50 border-yellow-200',
-  confirmed: 'text-blue-600 bg-blue-50 border-blue-200',
-  processing: 'text-purple-600 bg-purple-50 border-purple-200',
-  shipped: 'text-indigo-600 bg-indigo-50 border-indigo-200',
-  delivered: 'text-green-600 bg-green-50 border-green-200',
-  cancelled: 'text-red-600 bg-red-50 border-red-200',
-  returned: 'text-orange-600 bg-orange-50 border-orange-200',
-};
-
-const STATUS_STEPS: Record<string, number> = {
-  pending: 1, confirmed: 2, processing: 3, shipped: 4, delivered: 5, cancelled: 0, returned: 0,
-};
-
+const NEUTRAL_TONE = 'border-border bg-secondary text-foreground';
+const STATUS_STEPS: Record<string, number> = { pending: 1, confirmed: 2, processing: 3, shipped: 4, delivered: 5, cancelled: 0, returned: 0 };
 const STEP_KEYS = ['pending', 'confirmed', 'processing', 'shipped', 'delivered'];
 const STEP_ICONS = [Clock, CheckCircle, Package, Truck, CheckCircle];
 const STEP_LABEL_KEYS = ['track.stepReceived', 'track.confirmed', 'track.processing', 'track.shipped', 'track.delivered'];
 
 export default function TrackOrderPage() {
   const { t, lang } = useI18n();
+  const fmt = useFormat();
   const [searchParams] = useSearchParams();
   const [orderId, setOrderId] = useState(searchParams.get('oid') || '');
   const [phone, setPhone] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [order, setOrder] = useState<TrackedOrder | null>(null);
-  const [searched, setSearched] = useState(false);
   const [orders, setOrders] = useState<TrackedOrder[]>([]);
 
+  // Server rules are unchanged: track-order.php validates the number and matches orders by phone.
   const handleTrack = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!phone.trim()) {
-      setError(t('track.phoneRequired'));
-      return;
-    }
-    setLoading(true);
-    setError('');
-    setOrder(null);
-    setOrders([]);
-    setSearched(true);
-
+    if (loading) return;
+    const clean = normalizeBdPhone(phone);
+    if (!clean) { setError(t('track.phoneRequired')); return; }
+    setLoading(true); setError(''); setOrder(null); setOrders([]);
     try {
-      const params = new URLSearchParams({ phone: phone.trim() });
+      const params = new URLSearchParams({ phone: clean });
       if (orderId.trim()) params.set('order_id', orderId.trim());
       const res = await fetch(`/api/track-order.php?${params}`);
-      const data = await res.json();
-      if (!res.ok || !data.success) {
-        setError(data.error || t('track.notFound'));
-      } else if (data.order) {
-        setOrder(data.order);
-      } else if (data.orders) {
-        setOrders(data.orders);
-      }
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.success) setError(data.error || t('track.notFound'));
+      else if (data.order) setOrder(data.order);
+      else if (data.orders) setOrders(data.orders);
     } catch {
       setError(t('track.serverError'));
     } finally {
@@ -92,18 +70,8 @@ export default function TrackOrderPage() {
     }
   };
 
-  const selectOrder = (o: TrackedOrder) => {
-    setOrder(o);
-    setOrders([]);
-    setOrderId(o.orderId);
-  };
-
   const currentStep = order ? (STATUS_STEPS[order.status] ?? 0) : 0;
   const isCancelled = order?.status === 'cancelled' || order?.status === 'returned';
-  const statusLabel = order ? t(`track.${order.status}`) : '';
-  const statusColor = order ? (STATUS_COLORS[order.status] || STATUS_COLORS.pending) : '';
-  const statusIcon = order ? (STATUS_ICONS[order.status] || STATUS_ICONS.pending) : null;
-
   const paymentLabel = order?.payment === 'cod' ? t('track.cod') : order?.payment === 'bkash' ? 'bKash' : order?.payment === 'nagad' ? 'Nagad' : order?.payment;
   const dateLang = lang === 'en' ? 'en-US' : 'bn-BD';
 
@@ -114,170 +82,127 @@ export default function TrackOrderPage() {
         <meta name="description" content={t('track.metaDesc')} />
         <link rel="canonical" href="https://imegamartbd.com/track-order" />
       </Helmet>
-      <main className="container max-w-2xl py-6 md:py-10 px-4">
-        <nav className="flex items-center gap-1 text-xs text-muted-foreground mb-6">
-          <BackButton className="md:hidden mr-1" fallback="/" />
-          <Link to="/" className="hover:text-primary hidden md:inline">{t('nav.home')}</Link>
-          <ChevronRight className="w-3 h-3 hidden md:inline" />
-          <span className="text-foreground font-medium">{t('track.breadcrumb')}</span>
-        </nav>
-
-        <div className="text-center mb-8">
-          <div className="w-16 h-16 rounded-2xl bg-primary/10 flex items-center justify-center mx-auto mb-4">
-            <Truck className="w-8 h-8 text-primary" />
-          </div>
-          <h1 className="text-2xl md:text-3xl font-heading font-bold mb-2">{t('track.title')}</h1>
-          <p className="text-muted-foreground text-sm">{t('track.subtitle')}</p>
-        </div>
-
-        <form onSubmit={handleTrack} className="border rounded-2xl p-5 mb-6 space-y-3">
-          <div>
-            <label htmlFor="track-phone" className="text-sm font-medium mb-1 block">{t('track.phone')} <span className="text-destructive">*</span></label>
-            <input id="track-phone" type="tel" value={phone} onChange={e => { setPhone(e.target.value); setError(''); }}
-              className="w-full px-4 py-3 text-sm border rounded-xl focus:outline-none focus:ring-2 focus:ring-primary/30"
-              placeholder={t('track.phonePlaceholder')} />
-          </div>
-          <div>
-            <label htmlFor="track-oid" className="text-sm font-medium mb-1 block">{t('track.orderId')} <span className="text-muted-foreground text-xs">({t('track.optional')})</span></label>
-            <input id="track-oid" value={orderId} onChange={e => { setOrderId(e.target.value); setError(''); }}
-              className="w-full px-4 py-3 text-sm border rounded-xl focus:outline-none focus:ring-2 focus:ring-primary/30 font-mono"
-              placeholder={t('track.orderIdPlaceholder')} />
-          </div>
-          {error && (
-            <div className="flex items-center gap-2 text-sm text-destructive bg-destructive/5 border border-destructive/20 rounded-xl p-3">
-              <AlertTriangle className="w-4 h-4 shrink-0" />
-              <span>{error}</span>
+      <PolicyLayout title={t('track.title')}>
+        <form onSubmit={handleTrack} noValidate className="surface space-y-4 p-4 md:p-6">
+          <p className="text-[15px] text-muted-foreground">{t('track.subtitle')}</p>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div>
+              <label htmlFor="track-phone" className="field-label">{t('track.phone')}</label>
+              <input id="track-phone" type="tel" inputMode="tel" autoComplete="tel" placeholder={t('track.phonePlaceholder')}
+                value={phone} onChange={(e) => { setPhone(e.target.value); setError(''); }}
+                aria-invalid={error && !phone ? true : undefined} aria-describedby={error ? 'track-error' : undefined}
+                className="field-control tabular-nums" />
             </div>
-          )}
-          <Button type="submit" className="w-full h-12 text-base gap-2" disabled={loading}>
-            {loading ? <><Loader2 className="w-4 h-4 animate-spin" /> {t('track.searching')}</> : <><Search className="w-4 h-4" /> {t('track.trackBtn')}</>}
+            <div>
+              <label htmlFor="track-oid" className="field-label">{t('track.orderId')} <span className="font-normal text-muted-foreground">({t('track.optional')})</span></label>
+              <input id="track-oid" autoCapitalize="characters" spellCheck={false} placeholder={t('track.orderIdPlaceholder')}
+                value={orderId} onChange={(e) => { setOrderId(e.target.value); setError(''); }} className="field-control font-mono" />
+            </div>
+          </div>
+          <div aria-live="polite"><FieldError id="track-error" message={error} /></div>
+          <Button type="submit" size="lg" className="w-full sm:w-auto" disabled={loading}>
+            {loading ? <><Loader2 className="animate-spin" aria-hidden="true" />{t('track.searching')}</> : <><Search aria-hidden="true" />{t('track.trackBtn')}</>}
           </Button>
         </form>
 
         {order && (
-          <div className="space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-500">
-            <div className={`flex items-center gap-3 border rounded-2xl p-4 ${statusColor}`}>
-              {statusIcon}
+          <section className="space-y-4" aria-label={`${t('track.orderHash')}${order.orderId}`}>
+            <div className={cn('flex items-center gap-3 rounded-xl border p-4', STATUS_TONE[order.status] || NEUTRAL_TONE)}>
+              {isCancelled ? <XCircle className="h-6 w-6 shrink-0" aria-hidden="true" /> : <Package className="h-6 w-6 shrink-0" aria-hidden="true" />}
               <div>
-                <p className="font-bold text-base">{t('track.orderHash')}{order.orderId}</p>
-                <p className="text-sm font-medium">{t('track.status')}: {statusLabel}</p>
+                <p className="font-mono text-base font-bold">{t('track.orderHash')}{order.orderId}</p>
+                <p className="text-[15px] font-medium">{t('track.status')}: {t(`track.${order.status}`)}</p>
               </div>
             </div>
 
             {!isCancelled && (
-              <div className="border rounded-2xl p-5">
-                <h3 className="font-heading font-bold text-sm mb-4">{t('track.deliveryProgress')}</h3>
-                <div className="flex items-center justify-between relative">
-                  <div className="absolute top-5 left-[10%] right-[10%] h-0.5 bg-border" />
-                  <div className="absolute top-5 left-[10%] h-0.5 bg-primary transition-all duration-500" style={{ width: `${Math.max(0, (currentStep - 1) / 4) * 80}%` }} />
+              <div className="surface p-4">
+                <h2 className="!text-base">{t('track.deliveryProgress')}</h2>
+                <ol className="mt-3 grid grid-cols-5 gap-1">
                   {STEP_KEYS.map((key, i) => {
                     const StepIcon = STEP_ICONS[i];
-                    const isActive = currentStep >= i + 1;
-                    const isCurrent = currentStep === i + 1;
+                    const done = currentStep >= i + 1;
                     return (
-                      <div key={key} className="flex flex-col items-center relative z-10">
-                        <div className={`w-10 h-10 rounded-full flex items-center justify-center border-2 transition-all ${
-                          isCurrent ? 'bg-primary text-primary-foreground border-primary scale-110 shadow-md' :
-                          isActive ? 'bg-primary text-primary-foreground border-primary' :
-                          'bg-background text-muted-foreground border-border'
-                        }`}>
-                          <StepIcon className="w-4 h-4" />
-                        </div>
-                        <span className={`text-[10px] md:text-xs mt-2 font-medium text-center ${isActive ? 'text-primary' : 'text-muted-foreground'}`}>
-                          {t(STEP_LABEL_KEYS[i])}
+                      <li key={key} className="flex flex-col items-center gap-1.5 text-center" aria-current={currentStep === i + 1 ? 'step' : undefined}>
+                        <span className={cn('inline-flex h-10 w-10 items-center justify-center rounded-full border-2', done ? 'border-foreground bg-foreground text-background' : 'border-border text-muted-foreground')}>
+                          <StepIcon className="h-4 w-4" aria-hidden="true" />
                         </span>
-                      </div>
+                        <span className={cn('text-xs leading-tight md:text-sm', done ? 'font-semibold text-foreground' : 'text-muted-foreground')}>{t(STEP_LABEL_KEYS[i])}</span>
+                      </li>
                     );
                   })}
-                </div>
+                </ol>
               </div>
             )}
 
             {order.trackingNumber && (
-              <div className="border rounded-2xl p-4 flex items-center gap-3 bg-secondary/30">
-                <Truck className="w-5 h-5 text-primary shrink-0" />
-                <div>
-                  <p className="text-sm font-medium">{order.courierName || t('track.courier')}</p>
-                  <p className="text-xs text-muted-foreground">{t('track.tracking')}: <span className="font-mono font-bold text-foreground">{order.trackingNumber}</span></p>
-                </div>
+              <div className="surface flex items-center gap-3 p-4">
+                <Truck className="h-5 w-5 shrink-0 text-muted-foreground" aria-hidden="true" />
+                <p className="text-[15px]">{order.courierName || t('track.courier')} — {t('track.tracking')}: <span className="font-mono font-bold">{order.trackingNumber}</span></p>
               </div>
             )}
 
-            <div className="border rounded-2xl overflow-hidden">
-              <div className="bg-secondary/50 px-4 py-3 border-b">
-                <h3 className="font-heading font-bold text-sm flex items-center gap-2">
-                  <Package className="w-4 h-4" /> {t('track.orderedItems')}
-                </h3>
-              </div>
-              <div className="divide-y">
+            <div className="surface overflow-hidden">
+              <h2 className="!mb-0 border-b border-border px-4 py-3 !text-base">{t('track.orderedItems')}</h2>
+              <ul className="divide-y divide-border">
                 {order.items.map((item, i) => (
-                  <div key={i} className="flex items-center justify-between p-4">
+                  <li key={i} className="flex items-start justify-between gap-3 p-4 text-[15px]">
                     <div>
-                      <p className="text-sm font-medium">{item.product_name}</p>
-                      {item.variant && <p className="text-xs text-muted-foreground">{item.variant}</p>}
-                      <p className="text-xs text-muted-foreground">{t('track.qty')}: {item.quantity}</p>
+                      <p className="font-medium">{item.product_name}</p>
+                      {item.variant && <p className="text-sm text-muted-foreground">{item.variant}</p>}
+                      <p className="text-sm text-muted-foreground">{t('track.qty')}: {fmt.number(item.quantity)}</p>
                     </div>
-                    <p className="text-sm font-bold">৳{Number(item.total).toLocaleString()}</p>
-                  </div>
+                    <p className="font-semibold tabular-nums">{fmt.price(Number(item.total))}</p>
+                  </li>
                 ))}
-              </div>
+              </ul>
             </div>
 
-            <div className="border rounded-2xl p-4">
-              <h3 className="font-heading font-bold text-sm mb-3">{t('track.paymentSummary')}</h3>
-              <div className="space-y-2 text-sm">
-                <div className="flex justify-between"><span className="text-muted-foreground">{t('track.subtotal')}</span><span>৳{order.subtotal.toLocaleString()}</span></div>
-                {order.discount > 0 && <div className="flex justify-between text-green-600"><span>{t('track.discount')}</span><span>-৳{order.discount.toLocaleString()}</span></div>}
-                <div className="flex justify-between"><span className="text-muted-foreground">{t('track.delivery')}</span><span>{order.delivery === 0 ? t('track.free') : `৳${order.delivery}`}</span></div>
-                <div className="flex justify-between font-bold text-base border-t pt-2"><span>{t('track.total')}</span><span className="text-primary">৳{order.total.toLocaleString()}</span></div>
-                <div className="flex items-center gap-2 mt-2 pt-2 border-t text-muted-foreground">
-                  <CreditCard className="w-4 h-4" /><span>{paymentLabel}</span>
-                </div>
-              </div>
+            <div className="surface p-4">
+              <h2 className="!text-base">{t('track.paymentSummary')}</h2>
+              <dl className="mt-2 space-y-2 text-[15px]">
+                <div className="flex justify-between"><dt className="text-muted-foreground">{t('track.subtotal')}</dt><dd className="tabular-nums">{fmt.price(order.subtotal)}</dd></div>
+                {order.discount > 0 && <div className="flex justify-between text-success"><dt>{t('track.discount')}</dt><dd className="tabular-nums">−{fmt.price(order.discount)}</dd></div>}
+                <div className="flex justify-between"><dt className="text-muted-foreground">{t('track.delivery')}</dt><dd className="tabular-nums">{order.delivery === 0 ? t('track.free') : fmt.price(order.delivery)}</dd></div>
+                <div className="flex justify-between border-t border-border pt-2 text-lg font-bold"><dt>{t('track.total')}</dt><dd className="tabular-nums">{fmt.price(order.total)}</dd></div>
+                <div className="flex items-center gap-2 border-t border-border pt-2 text-muted-foreground"><CreditCard className="h-4 w-4" aria-hidden="true" /><dd>{paymentLabel}</dd></div>
+              </dl>
             </div>
 
-            <div className="flex items-start gap-3 text-sm text-muted-foreground border rounded-2xl p-4">
-              <MapPin className="w-4 h-4 shrink-0 mt-0.5" />
+            <div className="surface flex items-start gap-3 p-4 text-[15px]">
+              <MapPin className="mt-0.5 h-5 w-5 shrink-0 text-muted-foreground" aria-hidden="true" />
               <div>
-                <p><span className="font-medium text-foreground">{order.customerName}</span></p>
-                <p>{order.district}</p>
-                <p className="text-xs mt-1">{t('track.orderDate')}: {new Date(order.createdAt).toLocaleDateString(dateLang, { year: 'numeric', month: 'long', day: 'numeric' })}</p>
+                <p className="font-medium">{order.customerName}</p>
+                <p className="text-muted-foreground">{order.district}</p>
+                <p className="mt-1 text-sm text-muted-foreground">{t('track.orderDate')}: {new Date(order.createdAt).toLocaleDateString(dateLang, { year: 'numeric', month: 'long', day: 'numeric' })}</p>
               </div>
             </div>
-          </div>
+          </section>
         )}
 
         {orders.length > 0 && (
-          <div className="space-y-3 animate-in fade-in slide-in-from-bottom-4 duration-500">
-            <h3 className="font-heading font-bold text-sm text-muted-foreground">{t('track.ordersFound', { count: orders.length })}</h3>
-            {orders.map(o => {
-              const sc = STATUS_COLORS[o.status] || STATUS_COLORS.pending;
-              return (
-                <button key={o.orderId} onClick={() => selectOrder(o)}
-                  className="w-full text-left border rounded-2xl p-4 hover:border-primary/40 hover:shadow-sm transition-all flex items-center justify-between">
-                  <div>
-                    <p className="text-sm font-mono font-bold">#{o.orderId}</p>
-                    <p className="text-xs text-muted-foreground mt-0.5">
-                      {new Date(o.createdAt).toLocaleDateString(dateLang)} — ৳{o.total.toLocaleString()}
-                    </p>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <span className={`px-2.5 py-1 rounded-full text-[11px] font-medium border ${sc}`}>{t(`track.${o.status}`)}</span>
-                    <ChevronRight className="w-4 h-4 text-muted-foreground" />
-                  </div>
-                </button>
-              );
-            })}
-          </div>
+          <section className="space-y-3">
+            <h2 className="!text-base">{t('track.ordersFound', { count: fmt.number(orders.length) })}</h2>
+            <ul className="space-y-2">
+              {orders.map((o) => (
+                <li key={o.orderId}>
+                  <button type="button" onClick={() => { setOrder(o); setOrders([]); setOrderId(o.orderId); }}
+                    className="surface flex min-h-16 w-full items-center justify-between gap-3 p-4 text-left transition-colors hover:border-foreground/30">
+                    <span>
+                      <span className="block font-mono font-bold">#{o.orderId}</span>
+                      <span className="block text-sm text-muted-foreground">{new Date(o.createdAt).toLocaleDateString(dateLang)} — {fmt.price(o.total)}</span>
+                    </span>
+                    <span className="flex items-center gap-2">
+                      <span className={cn('rounded-md border px-2 py-1 text-sm font-medium', STATUS_TONE[o.status] || NEUTRAL_TONE)}>{t(`track.${o.status}`)}</span>
+                      <ChevronRight className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
+                    </span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </section>
         )}
-
-        {searched && !loading && !order && orders.length === 0 && !error && (
-          <div className="text-center py-8 text-muted-foreground">
-            <Search className="w-12 h-12 mx-auto mb-3 opacity-30" />
-            <p>{t('track.noOrders')}</p>
-          </div>
-        )}
-      </main>
+      </PolicyLayout>
     </>
   );
 }

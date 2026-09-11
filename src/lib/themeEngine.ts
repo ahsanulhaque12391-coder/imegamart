@@ -45,25 +45,26 @@ export const THEME_PRESETS: Record<string, ThemeConfig> = {
     nameBn: 'মডার্ন মিনিমাল',
     description: 'Clean whites, soft colors, spacious layout focused on product imagery',
     descriptionBn: 'পরিষ্কার সাদা, নরম রঙ, পণ্যের ছবিতে ফোকাস',
+    // Storefront default — mirrors the tokens in src/index.css.
     colors: {
       background: '0 0% 100%',
-      foreground: '220 15% 13%',
+      foreground: '222 24% 12%',
       card: '0 0% 100%',
-      cardForeground: '220 15% 13%',
+      cardForeground: '222 24% 12%',
       primary: '0 82% 48%',
       primaryForeground: '0 0% 100%',
-      secondary: '220 14% 96%',
-      secondaryForeground: '220 15% 13%',
-      muted: '220 14% 96%',
-      mutedForeground: '220 8% 46%',
-      accent: '45 100% 51%',
-      accentForeground: '220 15% 13%',
-      border: '220 13% 91%',
+      secondary: '220 16% 96%',
+      secondaryForeground: '222 24% 12%',
+      muted: '220 16% 96%',
+      mutedForeground: '220 9% 38%',
+      accent: '40 96% 50%',
+      accentForeground: '222 24% 12%',
+      border: '220 13% 89%',
       ring: '0 82% 48%',
-      radius: '0.5rem',
+      radius: '0.625rem',
     },
-    fontHeading: "'Plus Jakarta Sans', sans-serif",
-    fontBody: "'Inter', sans-serif",
+    fontHeading: "'Inter', 'Noto Sans Bengali', system-ui, sans-serif",
+    fontBody: "'Inter', 'Noto Sans Bengali', system-ui, sans-serif",
     cardStyle: 'rounded',
     buttonStyle: 'rounded',
     headerStyle: 'standard',
@@ -153,6 +154,43 @@ const COLOR_MAP: Record<keyof ThemeColors, string> = {
   radius: '--radius',
 };
 
+// ─── Fonts ───
+
+/** Every stack gets Noto Sans Bengali before its generic family so Bangla never falls back to a system font. */
+function withBangla(stack: string): string {
+  if (stack.includes('Noto Sans Bengali')) return stack;
+  const generic = /,\s*(sans-serif|serif|system-ui)\s*$/;
+  return generic.test(stack)
+    ? stack.replace(generic, ", 'Noto Sans Bengali', $1")
+    : `${stack}, 'Noto Sans Bengali', sans-serif`;
+}
+
+/** Fonts not loaded by index.html are fetched only when a preset that uses them is applied. */
+const PRESET_FONT_CSS: Record<string, string> = {
+  'Playfair Display': 'family=Playfair+Display:wght@700',
+  'DM Sans': 'family=DM+Sans:wght@400;500;600',
+  'Plus Jakarta Sans': 'family=Plus+Jakarta+Sans:wght@600;700',
+};
+
+function ensureFontsLoaded(stacks: string[]): void {
+  const needed = Object.entries(PRESET_FONT_CSS)
+    .filter(([name]) => stacks.some((s) => s.includes(name)))
+    .map(([, q]) => q);
+  if (needed.length === 0) return;
+  const href = `https://fonts.googleapis.com/css2?${needed.join('&')}&display=swap`;
+  if (document.querySelector(`link[data-theme-fonts="${href}"]`)) return;
+  const link = document.createElement('link');
+  link.rel = 'stylesheet';
+  link.href = href;
+  link.setAttribute('data-theme-fonts', href);
+  document.head.appendChild(link);
+}
+
+/** Form-control borders need more contrast than decorative dividers. */
+const INPUT_BORDER: Record<string, string> = {
+  modern_minimal: '220 9% 62%',
+};
+
 // ─── Apply theme to DOM ───
 
 export function applyTheme(theme: ThemeConfig): void {
@@ -167,10 +205,10 @@ export function applyTheme(theme: ThemeConfig): void {
   // Derived variables that mirror primary
   root.style.setProperty('--popover', theme.colors.background);
   root.style.setProperty('--popover-foreground', theme.colors.foreground);
-  root.style.setProperty('--input', theme.colors.border);
-  root.style.setProperty('--destructive', '0 85% 50%');
+  root.style.setProperty('--input', INPUT_BORDER[theme.id] ?? theme.colors.border);
+  root.style.setProperty('--destructive', '0 74% 44%');
   root.style.setProperty('--destructive-foreground', '0 0% 100%');
-  root.style.setProperty('--success', '142 76% 36%');
+  root.style.setProperty('--success', '152 62% 30%');
   root.style.setProperty('--success-foreground', '0 0% 100%');
 
   // Sidebar variables
@@ -184,8 +222,9 @@ export function applyTheme(theme: ThemeConfig): void {
   root.style.setProperty('--sidebar-ring', theme.colors.ring);
 
   // Fonts
-  root.style.setProperty('--font-heading', theme.fontHeading);
-  root.style.setProperty('--font-body', theme.fontBody);
+  ensureFontsLoaded([theme.fontHeading, theme.fontBody]);
+  root.style.setProperty('--font-heading', withBangla(theme.fontHeading));
+  root.style.setProperty('--font-body', withBangla(theme.fontBody));
 
   // Add theme data attribute for component-level styling
   root.setAttribute('data-theme', theme.id);

@@ -1,200 +1,158 @@
-import { useState, useMemo, memo, forwardRef, lazy, Suspense, useCallback } from 'react';
-import { Link } from 'react-router-dom';
+import { useState, memo, forwardRef, lazy, Suspense } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
+import { Eye, ShoppingCart } from 'lucide-react';
+import { toast } from 'sonner';
 import type { Product } from '@/types';
-import { Star, ShoppingCart, Zap, Eye } from 'lucide-react';
 import { useCart } from '@/contexts/CartContext';
-const BuyNowCheckout = lazy(() => import('@/components/checkout/BuyNowCheckout'));
-const QuickViewModal = lazy(() => import('@/components/product/QuickViewModal'));
 import OptimizedImage from '@/components/ui/optimized-image';
-import { dlSelectItem, toGA4Item } from '@/lib/pixelEvents';
+import Price from '@/components/common/Price';
+import RatingInline from '@/components/common/RatingInline';
+import { dlSelectItem, toGA4Item, trackAddToCart } from '@/lib/pixelEvents';
 import { flyToCart } from '@/lib/flyToCart';
 import { useI18n } from '@/lib/i18n';
+import { getDiscountPercent, useFormat } from '@/lib/format';
+import { useReviewSummaries } from '@/hooks/useReviewSummary';
+import { hasRequiredOptions } from '@/lib/product';
+
+const BuyNowCheckout = lazy(() => import('@/components/checkout/BuyNowCheckout'));
+const QuickViewModal = lazy(() => import('@/components/product/QuickViewModal'));
 
 interface ProductCardProps {
   product: Product;
+  /** Kept for API compatibility; cards size to their container. */
   compact?: boolean;
   listId?: string;
   listName?: string;
   index?: number;
 }
 
-/** Collect all displayable images: main images + variant images (deduplicated) */
-function getAllImages(product: Product): string[] {
-  const seen = new Set<string>();
-  const result: string[] = [];
-  const add = (url: string) => {
-    if (url && !seen.has(url)) { seen.add(url); result.push(url); }
-  };
-  product.images.forEach(add);
-  product.variants?.forEach(v => {
-    if (v.image) add(v.image);
-    v.images?.forEach(add);
-  });
-  return result;
-}
-
-const ProductCard = forwardRef<HTMLDivElement, ProductCardProps>(function ProductCard({ product, compact, listId, listName, index }, ref) {
+const ProductCard = forwardRef<HTMLElement, ProductCardProps>(function ProductCard({ product, listId, listName, index }, ref) {
   const { addToCart } = useCart();
+  const navigate = useNavigate();
   const [buyNowOpen, setBuyNowOpen] = useState(false);
   const [quickViewOpen, setQuickViewOpen] = useState(false);
-  const [activeImg, setActiveImg] = useState(0);
   const { t } = useI18n();
-  const discount = product.originalPrice
-    ? Math.round(((product.originalPrice - product.price) / product.originalPrice) * 100)
-    : 0;
-  const outOfStock = product.stock === 0;
+  const fmt = useFormat();
+  const summary = useReviewSummaries().get(product.id);
 
-  const allImages = useMemo(() => getAllImages(product), [product]);
-  const hasMultiple = allImages.length > 1;
+  const discount = getDiscountPercent(product.price, product.originalPrice);
+  const outOfStock = product.stock <= 0;
+  const needsOptions = hasRequiredOptions(product);
+  const href = `/product/${product.slug}`;
+  const secondImage = product.images[1];
 
   const handleSelectItem = () => {
     if (listId && listName) {
-      const item = toGA4Item(product, 1, { index, item_list_id: listId, item_list_name: listName });
-      dlSelectItem(listId, listName, item);
+      dlSelectItem(listId, listName, toGA4Item(product, 1, { index, item_list_id: listId, item_list_name: listName }));
     }
   };
 
-  const handleMouseLeave = useCallback(() => setActiveImg(0), []);
+  const handleAdd = (e: React.MouseEvent<HTMLButtonElement>) => {
+    const origin = e.currentTarget;
+    if (!addToCart(product)) {
+      toast.error(t('toast.stockLimit'));
+      return;
+    }
+    trackAddToCart({ id: product.id, name: product.name, price: product.price, category: product.category }, 1);
+    flyToCart({ origin, imageUrl: product.images[0] });
+    toast.success(t('toast.added'), { action: { label: t('toast.viewCart'), onClick: () => navigate('/cart') } });
+  };
 
   return (
     <>
       <article
         ref={ref}
-        className="group relative bg-card rounded-3xl overflow-hidden flex flex-col h-full transition-all duration-700 ease-out shadow-[0_2px_12px_-4px_hsl(0_0%_0%/0.04)] hover:shadow-[0_20px_60px_-15px_hsl(0_0%_0%/0.1)] hover:-translate-y-1.5"
+        className="group relative flex h-full flex-col overflow-hidden rounded-xl border border-border bg-card transition-colors hover:border-foreground/25"
       >
-        {/* Image */}
-        <Link
-          to={`/product/${product.slug}`}
-          onClick={handleSelectItem}
-          className="block relative overflow-hidden bg-secondary/20 aspect-[4/5]"
-          tabIndex={-1}
-          aria-hidden="true"
-          onMouseLeave={hasMultiple ? handleMouseLeave : undefined}
-        >
-          {/* All images stacked */}
-          {allImages.map((src, i) => (
-            <div
-              key={src}
-              className={`absolute inset-0 transition-opacity duration-700 ${i === activeImg ? 'opacity-100 z-[1]' : 'opacity-0 z-0'}`}
-            >
-              {(i === 0 || i === activeImg) && (
-                <OptimizedImage
-                  src={src}
-                  alt={`${product.name}${i > 0 ? ` - ${i + 1}` : ''}`}
-                  widths={[300, 600]}
-                  className="w-full h-full group-hover:scale-105 transition-transform duration-[900ms] ease-out"
-                />
-              )}
-            </div>
-          ))}
-
-          {/* Hover zones */}
-          {hasMultiple && (
-            <div className="absolute inset-0 z-[2] hidden group-hover:flex">
-              {allImages.slice(0, 5).map((_, i) => (
-                <div key={i} className="flex-1 h-full" onMouseEnter={() => setActiveImg(i)} />
-              ))}
-            </div>
+        <Link to={href} onClick={handleSelectItem} tabIndex={-1} aria-hidden="true" className="relative block aspect-square bg-white">
+          <OptimizedImage
+            src={product.images[0]}
+            alt=""
+            widths={[320, 480]}
+            fit="contain"
+            fallbackLabel
+            className="absolute inset-0 p-3"
+          />
+          {secondImage && !outOfStock && (
+            <OptimizedImage
+              src={secondImage}
+              alt=""
+              widths={[320, 480]}
+              fit="contain"
+              placeholder={false}
+              className="absolute inset-0 hidden bg-white p-3 opacity-0 transition-opacity duration-200 group-hover:opacity-100 md:block"
+            />
           )}
-
-          {/* Image dots */}
-          {hasMultiple && (
-            <div className="absolute bottom-3 left-1/2 -translate-x-1/2 z-[3] hidden group-hover:flex gap-1.5">
-              {allImages.slice(0, 5).map((_, i) => (
-                <span
-                  key={i}
-                  className={`rounded-full transition-all duration-500 ${i === activeImg ? 'bg-foreground w-5 h-1.5' : 'bg-foreground/20 w-1.5 h-1.5'}`}
-                />
-              ))}
-            </div>
-          )}
-
-          {outOfStock && (
-            <div className="absolute inset-0 z-[4] bg-background/60 backdrop-blur-sm flex items-center justify-center">
-              <span className="text-foreground font-heading font-semibold text-xs tracking-wider uppercase px-5 py-2 rounded-full bg-background/80 backdrop-blur-md">{t('card.outOfStock')}</span>
-            </div>
-          )}
-          {discount > 0 && !outOfStock && (
-            <span className="absolute top-3 left-3 z-[4] bg-primary text-primary-foreground text-[10px] font-bold px-3 py-1.5 rounded-full tracking-wide" aria-label={`${discount}% ${t('product.discount')}`}>
-              -{discount}%
+          {outOfStock ? (
+            <span className="absolute left-2 top-2 rounded-md bg-foreground/85 px-2 py-1 text-xs font-semibold text-background">
+              {t('card.outOfStock')}
             </span>
-          )}
+          ) : discount > 0 ? (
+            <span className="absolute left-2 top-2 rounded-md bg-primary px-2 py-1 text-xs font-semibold text-primary-foreground">
+              {t('price.off', { pct: fmt.number(discount) })}
+            </span>
+          ) : null}
         </Link>
 
-        {/* Quick View button — top-right of image, always visible on mobile, fades in on desktop hover */}
-        {!outOfStock && (
+        {!outOfStock && !needsOptions && (
           <button
-            onClick={(e) => { e.preventDefault(); e.stopPropagation(); setQuickViewOpen(true); }}
-            aria-label={`${product.name} — দ্রুত দেখুন`}
-            className="absolute top-3 right-3 z-[5] w-9 h-9 rounded-full bg-card/90 backdrop-blur-md border border-border/40 shadow-sm hidden md:flex items-center justify-center text-foreground hover:bg-primary hover:text-primary-foreground hover:border-transparent hover:scale-110 active:scale-95 transition-all duration-300 md:opacity-0 md:group-hover:opacity-100 focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-primary/30 focus-visible:outline-none"
+            type="button"
+            onClick={() => setQuickViewOpen(true)}
+            aria-label={t('card.quickView', { name: product.name })}
+            className="absolute right-2 top-2 hidden h-10 w-10 items-center justify-center rounded-lg border border-border bg-background text-foreground opacity-0 transition-opacity hover:border-foreground/30 focus-visible:opacity-100 group-hover:opacity-100 md:inline-flex"
           >
-            <Eye className="w-4 h-4" />
+            <Eye className="h-4 w-4" aria-hidden="true" />
           </button>
         )}
 
-        {/* Content */}
-        <div className={`flex flex-col flex-1 ${compact ? 'p-3.5 md:p-5' : 'p-4 md:p-6'}`}>
-          <Link to={`/product/${product.slug}`} onClick={handleSelectItem}>
-            <h3 className={`font-medium line-clamp-2 hover:text-primary transition-colors duration-500 leading-snug mb-2 min-h-[2.5em] ${compact ? 'text-xs' : 'text-[13px] md:text-sm'}`}>
+        <div className="flex flex-1 flex-col gap-1.5 p-3 md:p-4">
+          <h3 className="text-[15px] font-medium leading-[1.45] text-foreground md:text-base">
+            <Link to={href} onClick={handleSelectItem} className="line-clamp-2 min-h-[2.9em] hover:text-primary">
               {product.name}
-            </h3>
-          </Link>
+            </Link>
+          </h3>
+          {summary && <RatingInline average={summary.average} count={summary.count} />}
 
-          {!compact && product.rating > 0 && (
-            <div className="flex items-center gap-1.5 mb-3" aria-label={`${product.rating} / 5, ${product.reviewCount} ${t('product.reviews')}`}>
-              <Star className="w-3.5 h-3.5 fill-accent text-accent shrink-0" aria-hidden="true" />
-              <span className="text-[11px] font-semibold">{product.rating}</span>
-              <span className="text-[11px] text-muted-foreground/60">({product.reviewCount})</span>
-            </div>
-          )}
+          <div className="mt-auto flex flex-col gap-3 pt-1">
+            <Price price={product.price} originalPrice={product.originalPrice} size="sm" showDiscount={false} className="md:[&>span:first-child]:text-lg" />
 
-          <div className="mt-auto">
-            {/* Price */}
-            <div className="flex items-baseline gap-2.5 mb-4">
-              <span className={`font-bold text-foreground ${compact ? 'text-sm' : 'text-base md:text-lg'}`}>
-                ৳{product.price.toLocaleString()}
-              </span>
-              {product.originalPrice && (
-                <span className="text-[10px] md:text-xs text-muted-foreground/50 line-through">
-                  ৳{product.originalPrice.toLocaleString()}
-                </span>
-              )}
-            </div>
-
-            {/* Action buttons — always visible under price */}
-            <div className="flex gap-2 transition-all duration-500 ease-out">
-              <button
-                disabled={outOfStock}
-                onClick={(e) => {
-                  e.preventDefault();
-                  addToCart(product);
-                  flyToCart({
-                    origin: e.currentTarget,
-                    imageUrl: product.images[0],
-                  });
-                }}
-                aria-label={`${product.name} ${t('product.addToCart')}`}
-                className="flex-1 inline-flex items-center justify-center gap-1.5 h-10 md:h-11 text-[11px] md:text-xs font-medium border border-border/40 rounded-full hover:bg-secondary/50 hover:border-primary/15 active:scale-[0.97] transition-all duration-500 disabled:opacity-30 focus-visible:ring-2 focus-visible:ring-primary/20 focus-visible:outline-none"
+            {needsOptions && !outOfStock ? (
+              <Link
+                to={href}
+                onClick={handleSelectItem}
+                className="inline-flex h-11 items-center justify-center rounded-lg border border-primary px-3 text-sm font-semibold text-primary transition-colors hover:bg-primary/5"
               >
-                <ShoppingCart className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                <span className="hidden sm:inline">{t('card.cart')}</span>
-              </button>
-              <button
-                disabled={outOfStock}
-                onClick={(e) => { e.preventDefault(); setBuyNowOpen(true); }}
-                aria-label={`${product.name} ${t('product.buyNow')}`}
-                className="flex-1 inline-flex items-center justify-center gap-1.5 h-10 md:h-11 text-[11px] md:text-xs font-semibold bg-primary text-primary-foreground rounded-full hover:bg-primary/90 active:scale-[0.97] transition-all duration-500 disabled:opacity-30 focus-visible:ring-2 focus-visible:ring-primary/20 focus-visible:outline-none"
-              >
-                <Zap className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                {t('card.buy')}
-              </button>
-            </div>
+                {t('card.chooseOptions')}
+              </Link>
+            ) : (
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  disabled={outOfStock}
+                  onClick={() => setBuyNowOpen(true)}
+                  aria-label={t('card.buyNowAria', { name: product.name })}
+                  className="inline-flex h-11 min-w-0 flex-1 items-center justify-center rounded-lg bg-primary px-3 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary/90 disabled:bg-secondary disabled:text-muted-foreground"
+                >
+                  {outOfStock ? t('card.outOfStock') : t('card.buy')}
+                </button>
+                <button
+                  type="button"
+                  disabled={outOfStock}
+                  onClick={handleAdd}
+                  aria-label={t('card.addToCartAria', { name: product.name })}
+                  className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-input text-foreground transition-colors hover:border-foreground/40 hover:bg-secondary disabled:cursor-not-allowed disabled:text-muted-foreground/50"
+                >
+                  <ShoppingCart className="h-[18px] w-[18px]" aria-hidden="true" />
+                </button>
+              </div>
+            )}
           </div>
         </div>
       </article>
+
       {buyNowOpen && (
         <Suspense fallback={null}>
-          <BuyNowCheckout open={buyNowOpen} onClose={() => setBuyNowOpen(false)} product={product} layout="quick" />
+          <BuyNowCheckout open={buyNowOpen} onClose={() => setBuyNowOpen(false)} product={product} />
         </Suspense>
       )}
       {quickViewOpen && (
@@ -213,4 +171,5 @@ const ProductCard = forwardRef<HTMLDivElement, ProductCardProps>(function Produc
     </>
   );
 });
+
 export default memo(ProductCard);

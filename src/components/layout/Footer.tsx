@@ -1,21 +1,87 @@
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Phone, Mail, MapPin, ChevronRight, Facebook, Instagram, Youtube } from 'lucide-react';
-import { useContactInfo } from '@/hooks/useSettings';
+import { Phone, Mail, MapPin, Facebook, Instagram, Youtube, Loader2, Banknote } from 'lucide-react';
+import { useContactInfo, usePaymentGateways, availablePaymentMethods } from '@/hooks/useSettings';
 import { useSiteSettings } from '@/lib/siteSettings';
 import { useI18n } from '@/lib/i18n';
+import { resolveWhatsAppNumber, whatsappLink, formatBdPhoneForDisplay } from '@/lib/whatsapp';
 import SiteLogo from '@/components/layout/SiteLogo';
+import { Button } from '@/components/ui/button';
 import bkashIcon from '@/assets/bkash.webp';
 import nagadIcon from '@/assets/nagad.webp';
 
+const linkClass = 'inline-flex min-h-10 items-center text-[15px] text-foreground/80 transition-colors hover:text-primary';
+const headingClass = 'mb-3 text-sm font-semibold text-foreground';
+
+function NewsletterForm() {
+  const { t } = useI18n();
+  const [email, setEmail] = useState('');
+  const [state, setState] = useState<'idle' | 'sending' | 'done' | 'error'>('idle');
+
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!email.trim() || state === 'sending') return;
+    setState('sending');
+    try {
+      const res = await fetch('/api/subscribers.php', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: email.trim() }),
+      });
+      if (!res.ok) throw new Error(String(res.status));
+      setState('done');
+      setEmail('');
+    } catch {
+      setState('error');
+    }
+  };
+
+  if (state === 'done') {
+    return <p role="status" className="text-[15px] font-medium text-success">{t('footer.subscribed')}</p>;
+  }
+
+  return (
+    <form onSubmit={submit} className="w-full max-w-md" noValidate>
+      <label htmlFor="footer-newsletter" className={headingClass}>{t('footer.newsletterTitle')}</label>
+      <div className="mt-2 flex gap-2">
+        <input
+          id="footer-newsletter"
+          type="email"
+          inputMode="email"
+          autoComplete="email"
+          required
+          value={email}
+          onChange={(e) => { setEmail(e.target.value); if (state === 'error') setState('idle'); }}
+          aria-label={t('footer.newsletterLabel')}
+          aria-invalid={state === 'error' || undefined}
+          aria-describedby={state === 'error' ? 'footer-newsletter-error' : undefined}
+          placeholder="name@example.com"
+          className="field-control min-h-11 flex-1"
+        />
+        <Button type="submit" disabled={state === 'sending'} className="shrink-0">
+          {state === 'sending' && <Loader2 className="animate-spin" aria-hidden="true" />}
+          {t('footer.subscribe')}
+        </Button>
+      </div>
+      {state === 'error' && <p id="footer-newsletter-error" className="field-error">{t('footer.subscribeError')}</p>}
+    </form>
+  );
+}
+
 export default function Footer() {
-  const { data: contactInfo } = useContactInfo();
+  const { data: contact } = useContactInfo();
+  const { data: gateways } = usePaymentGateways();
   const settings = useSiteSettings();
   const { t } = useI18n();
 
-  const quickLinks = [
-    { label: t('nav.home'), href: '/' }, { label: t('nav.shop'), href: '/shop' },
-    { label: t('nav.contact'), href: '/contact' }, { label: 'অর্ডার ট্র্যাক', href: '/track-order' },
+  const whatsapp = resolveWhatsAppNumber(contact, settings.whatsappUrl);
+  const methods = availablePaymentMethods(gateways);
+
+  const shopping = [
+    { label: t('nav.shop'), href: '/shop' },
+    { label: t('nav.trackOrder'), href: '/track-order' },
     { label: t('nav.faq'), href: '/faq' },
+    { label: t('nav.contact'), href: '/contact' },
   ];
   const policies = [
     { label: t('footer.shippingPolicy'), href: '/shipping-policy' },
@@ -23,65 +89,25 @@ export default function Footer() {
     { label: t('footer.refundPolicy'), href: '/refund-policy' },
   ];
 
-  const ci = contactInfo || { phone: '', email: '', address: '', whatsapp: '' };
-
   const socialIcons = { facebook: Facebook, instagram: Instagram, youtube: Youtube } as const;
   const socialLabels = { facebook: 'Facebook', instagram: 'Instagram', youtube: 'YouTube' } as const;
-  const visibleSocials = (settings.socialLinks || []).filter(s => s.enabled && s.url.trim());
+  const socials = (settings.socialLinks || []).filter((s) => s.enabled && s.url.trim());
 
   return (
-    <footer className="bg-foreground text-background/90 pb-20 md:pb-0 min-h-[320px] md:min-h-[400px]" style={{ contentVisibility: 'auto', containIntrinsicSize: '0 400px' }}>
-      <div className="container py-16 md:py-24">
-        {/* Mobile logo */}
-        <div className="mb-10 md:hidden">
-          <SiteLogo
-            alt={settings.siteName}
-            className="h-auto w-auto max-h-9 max-w-[160px] object-contain object-left brightness-0 invert mb-4"
-          />
-          <p className="text-xs text-background/30 leading-relaxed max-w-[260px] mb-4">{t('footer.tagline')}</p>
-          {visibleSocials.length > 0 && (
-            <div className="flex items-center gap-2.5">
-              {visibleSocials.map(s => {
-                const Icon = socialIcons[s.platform];
-                return (
-                  <a
-                    key={s.platform}
-                    href={s.url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    aria-label={socialLabels[s.platform]}
-                    className="w-9 h-9 rounded-full bg-background/6 flex items-center justify-center text-background/50 hover:bg-background/15 hover:text-background transition-colors"
-                  >
-                    <Icon className="w-4 h-4" />
-                  </a>
-                );
-              })}
-            </div>
-          )}
-        </div>
-
-        <div className="grid grid-cols-2 gap-x-8 gap-y-12 md:grid-cols-4 md:gap-16">
-          {/* Desktop logo */}
-          <div className="hidden md:block">
-            <SiteLogo
-              alt={settings.siteName}
-              className="h-auto w-auto max-h-10 max-w-[200px] object-contain object-left brightness-0 invert mb-5"
-            />
-            <p className="text-sm text-background/35 leading-relaxed mb-5">{t('footer.tagline')}</p>
-            {visibleSocials.length > 0 && (
-              <div className="flex items-center gap-2.5">
-                {visibleSocials.map(s => {
+    <footer className="border-t border-border bg-secondary/60 pb-[calc(4rem+env(safe-area-inset-bottom))] md:pb-0">
+      <div className="container py-10 md:py-12">
+        <div className="grid gap-8 md:grid-cols-[1.3fr_1fr_1fr_1.3fr] md:gap-10">
+          <div>
+            <SiteLogo loading="lazy" fetchPriority="low" />
+            <p className="mt-3 max-w-xs text-[15px] text-muted-foreground">{t('footer.tagline')}</p>
+            {socials.length > 0 && (
+              <div className="mt-4 flex gap-1">
+                {socials.map((s) => {
                   const Icon = socialIcons[s.platform];
                   return (
-                    <a
-                      key={s.platform}
-                      href={s.url}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      aria-label={socialLabels[s.platform]}
-                      className="w-9 h-9 rounded-full bg-background/6 flex items-center justify-center text-background/50 hover:bg-background/15 hover:text-background transition-colors"
-                    >
-                      <Icon className="w-4 h-4" />
+                    <a key={s.platform} href={s.url} target="_blank" rel="noopener noreferrer" aria-label={socialLabels[s.platform]}
+                      className="inline-flex h-11 w-11 items-center justify-center rounded-lg text-foreground/80 transition-colors hover:bg-background hover:text-primary">
+                      <Icon className="h-5 w-5" aria-hidden="true" />
                     </a>
                   );
                 })}
@@ -89,80 +115,71 @@ export default function Footer() {
             )}
           </div>
 
-          {/* Quick Links */}
-          <div>
-            <h4 className="font-heading font-bold text-[10px] md:text-xs mb-6 md:mb-8 text-background/40 uppercase tracking-[0.2em]">{t('footer.quickLinks')}</h4>
-            <ul className="space-y-4">
-              {quickLinks.map(l => (
-                <li key={l.href}>
-                  <Link to={l.href} className="inline-flex items-center gap-2 text-xs md:text-sm text-background/35 hover:text-background transition-colors duration-500">
-                    <ChevronRight className="w-3 h-3 md:hidden shrink-0 opacity-30" />{l.label}
-                  </Link>
-                </li>
-              ))}
-            </ul>
+          <div className="grid grid-cols-2 gap-8 md:contents">
+            <nav aria-label={t('footer.quickLinks')}>
+              <h2 className={headingClass}>{t('footer.quickLinks')}</h2>
+              <ul>{shopping.map((l) => <li key={l.href}><Link to={l.href} className={linkClass}>{l.label}</Link></li>)}</ul>
+            </nav>
+            <nav aria-label={t('footer.policies')}>
+              <h2 className={headingClass}>{t('footer.policies')}</h2>
+              <ul>{policies.map((l) => <li key={l.href}><Link to={l.href} className={linkClass}>{l.label}</Link></li>)}</ul>
+            </nav>
           </div>
 
-          {/* Policies */}
           <div>
-            <h4 className="font-heading font-bold text-[10px] md:text-xs mb-6 md:mb-8 text-background/40 uppercase tracking-[0.2em]">{t('footer.policies')}</h4>
-            <ul className="space-y-4">
-              {policies.map(l => (
-                <li key={l.href}>
-                  <Link to={l.href} className="inline-flex items-center gap-2 text-xs md:text-sm text-background/35 hover:text-background transition-colors duration-500">
-                    <ChevronRight className="w-3 h-3 md:hidden shrink-0 opacity-30" />{l.label}
-                  </Link>
-                </li>
-              ))}
-            </ul>
+            <h2 className={headingClass}>{t('footer.contact')}</h2>
+            {contact ? (
+              <ul className="space-y-1">
+                {contact.phone && (
+                  <li><a href={`tel:${contact.phone.replace(/[^\d+]/g, '')}`} className={`${linkClass} gap-2.5`}><Phone className="h-4 w-4 shrink-0" aria-hidden="true" />{contact.phone}</a></li>
+                )}
+                {whatsapp && (
+                  <li><a href={whatsappLink(whatsapp)} target="_blank" rel="noopener noreferrer" className={`${linkClass} gap-2.5`}>
+                    <span className="inline-flex h-4 w-4 shrink-0 items-center justify-center text-[10px] font-bold" aria-hidden="true">WA</span>
+                    WhatsApp {formatBdPhoneForDisplay(whatsapp)}
+                  </a></li>
+                )}
+                {contact.email && (
+                  <li><a href={`mailto:${contact.email}`} className={`${linkClass} gap-2.5 break-all`}><Mail className="h-4 w-4 shrink-0" aria-hidden="true" />{contact.email}</a></li>
+                )}
+                {contact.address && (
+                  <li className="flex min-h-10 items-start gap-2.5 pt-2 text-[15px] text-foreground/80"><MapPin className="mt-1 h-4 w-4 shrink-0" aria-hidden="true" />{contact.address}</li>
+                )}
+              </ul>
+            ) : (
+              <p className="text-[15px] text-muted-foreground">
+                {t('footer.contactUnavailable')}{' '}
+                <Link to="/contact" className="font-medium text-foreground underline underline-offset-4">{t('nav.contact')}</Link>
+              </p>
+            )}
           </div>
+        </div>
 
-          {/* Contact */}
-          <div className="col-span-2 md:col-span-1">
-            <h4 className="font-heading font-bold text-[10px] md:text-xs mb-6 md:mb-8 text-background/40 uppercase tracking-[0.2em]">{t('footer.contact')}</h4>
-            <ul className="space-y-5">
-              <li>
-                <a href={`tel:${ci.phone}`} className="inline-flex items-center gap-4 text-xs md:text-sm text-background/35 hover:text-background transition-colors duration-500">
-                  <div className="w-10 h-10 rounded-full bg-background/6 flex items-center justify-center shrink-0">
-                    <Phone className="w-4 h-4" />
-                  </div>
-                  {ci.phone}
-                </a>
-              </li>
-              <li>
-                <a href={`mailto:${ci.email}`} className="inline-flex items-center gap-4 text-xs md:text-sm text-background/35 hover:text-background transition-colors duration-500">
-                  <div className="w-10 h-10 rounded-full bg-background/6 flex items-center justify-center shrink-0">
-                    <Mail className="w-4 h-4" />
-                  </div>
-                  {ci.email}
-                </a>
-              </li>
-              <li className="inline-flex items-center gap-4 text-xs md:text-sm text-background/35">
-                <div className="w-10 h-10 rounded-full bg-background/6 flex items-center justify-center shrink-0">
-                  <MapPin className="w-4 h-4" />
-                </div>
-                {ci.address}
-              </li>
+        <div className="mt-10 flex flex-col gap-8 border-t border-border pt-8 md:flex-row md:items-end md:justify-between">
+          <NewsletterForm />
+          <div>
+            <h2 className={headingClass}>{t('footer.payment')}</h2>
+            <ul className="flex flex-wrap gap-2">
+              {methods.includes('cod') && (
+                <li className="inline-flex h-10 items-center gap-2 rounded-lg border border-border bg-background px-3 text-sm font-medium">
+                  <Banknote className="h-4 w-4" aria-hidden="true" />{t('checkout.cod')}
+                </li>
+              )}
+              {methods.includes('bkash') && (
+                <li className="inline-flex h-10 items-center gap-2 rounded-lg border border-border bg-background px-3 text-sm font-medium">
+                  <img src={bkashIcon} alt="" className="h-5 w-5 object-contain" loading="lazy" width={20} height={20} />bKash
+                </li>
+              )}
+              {methods.includes('nagad') && (
+                <li className="inline-flex h-10 items-center gap-2 rounded-lg border border-border bg-background px-3 text-sm font-medium">
+                  <img src={nagadIcon} alt="" className="h-5 w-5 object-contain" loading="lazy" width={20} height={20} />Nagad
+                </li>
+              )}
             </ul>
           </div>
         </div>
 
-        {/* Bottom bar */}
-        <div className="border-t border-background/5 mt-16 md:mt-20 pt-8 flex flex-col md:flex-row items-center justify-between gap-5">
-          <div className="flex items-center gap-3">
-            <span className="text-[10px] md:text-xs text-background/25">{t('footer.payment')}</span>
-            <div className="flex items-center gap-2.5">
-              <span className="text-[10px] md:text-xs font-medium px-3.5 py-2 rounded-full bg-background/5 text-background/40">💵 COD</span>
-              <span className="inline-flex items-center gap-1.5 text-[10px] md:text-xs font-medium px-3.5 py-2 rounded-full bg-background/5 text-background/40">
-                <img src={bkashIcon} alt="bKash" className="w-4 h-4 object-contain" loading="lazy" width="16" height="16" /> bKash
-              </span>
-              <span className="inline-flex items-center gap-1.5 text-[10px] md:text-xs font-medium px-3.5 py-2 rounded-full bg-background/5 text-background/40">
-                <img src={nagadIcon} alt="Nagad" className="w-4 h-4 object-contain" loading="lazy" width="16" height="16" /> Nagad
-              </span>
-            </div>
-          </div>
-          <p className="text-[10px] md:text-xs text-background/15">© 2026 {settings.siteName}. All rights reserved.</p>
-        </div>
+        <p className="mt-8 text-sm text-muted-foreground">© {new Date().getFullYear()} {settings.siteName}. {t('footer.rights')}</p>
       </div>
     </footer>
   );

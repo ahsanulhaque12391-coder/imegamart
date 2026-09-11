@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useRef } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { BrowserRouter, Route, Routes, useLocation } from 'react-router-dom';
+import { BrowserRouter, Route, Routes, useLocation, useNavigationType } from 'react-router-dom';
 import { HelmetProvider } from 'react-helmet-async';
 import { Toaster as SonnerToaster } from '@/components/ui/sonner';
 import { TooltipProvider } from '@/components/ui/tooltip';
@@ -15,7 +15,6 @@ import WhatsAppButton from '@/components/layout/WhatsAppButton';
 import MobileMenuDrawer from '@/components/layout/MobileMenuDrawer';
 import TrackingScripts from '@/components/TrackingScripts';
 import ErrorBoundary from '@/components/ErrorBoundary';
-import LivePurchaseNotification from '@/components/conversion/LivePurchaseNotification';
 import { ADMIN_PATH } from '@/lib/adminPath';
 import { useSiteSettingsStore } from '@/lib/siteSettings';
 
@@ -74,29 +73,63 @@ const queryClient = new QueryClient({
 
 function PageLoader() {
   return (
-    <div className="container py-10">
-      <div className="animate-pulse space-y-4">
-        <div className="h-8 bg-secondary rounded-lg w-1/3" />
-        <div className="h-64 bg-secondary rounded-xl" />
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-          {[1,2,3,4].map(i => <div key={i} className="h-48 bg-secondary rounded-xl" />)}
+    <div className="container py-8" aria-hidden="true">
+      <div className="space-y-4">
+        <div className="skeleton h-8 w-1/3" />
+        <div className="skeleton h-56 rounded-xl" />
+        <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+          {[1, 2, 3, 4].map(i => <div key={i} className="skeleton h-48 rounded-xl" />)}
         </div>
       </div>
     </div>
   );
 }
 
-function ScrollToTop() {
-  const { pathname } = useLocation();
-  const prevPath = useRef(pathname);
+/**
+ * New pages start at the top; Back/Forward restores the previous scroll position
+ * (e.g. returning from a product to the same place in the shop grid).
+ * Query-string changes on the same page (filters, sort) keep the position.
+ */
+function ScrollManager() {
+  const location = useLocation();
+  const navType = useNavigationType();
+  const positions = useRef(new Map<string, number>());
+  const prevPath = useRef(location.pathname);
+
   useEffect(() => {
-    // Only scroll when the actual route path changes (not on search/hash updates,
-    // and not on layout-induced re-renders during scroll).
-    if (prevPath.current !== pathname) {
-      prevPath.current = pathname;
-      window.scrollTo(0, 0);
+    if ('scrollRestoration' in window.history) window.history.scrollRestoration = 'manual';
+  }, []);
+
+  useEffect(() => {
+    const key = location.key;
+    let raf = 0;
+    const onScroll = () => {
+      cancelAnimationFrame(raf);
+      raf = requestAnimationFrame(() => positions.current.set(key, window.scrollY));
+    };
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => { window.removeEventListener('scroll', onScroll); cancelAnimationFrame(raf); };
+  }, [location.key]);
+
+  useEffect(() => {
+    const pathChanged = prevPath.current !== location.pathname;
+    prevPath.current = location.pathname;
+    if (navType === 'POP') {
+      const y = positions.current.get(location.key);
+      if (y === undefined) return;
+      let tries = 0;
+      let timer = 0;
+      const restore = () => {
+        const reachable = document.documentElement.scrollHeight - window.innerHeight >= y;
+        if (reachable || tries++ > 40) { window.scrollTo(0, y); return; }
+        timer = window.setTimeout(restore, 50); // wait for lazy content to render
+      };
+      restore();
+      return () => window.clearTimeout(timer);
     }
-  }, [pathname]);
+    if (pathChanged) window.scrollTo(0, 0);
+  }, [location, navType]);
+
   return null;
 }
 
@@ -116,10 +149,11 @@ function useLoadSettings() {
 
 function PublicLayout({ children }: { children: React.ReactNode }) {
   return (
-    <div className="flex flex-col min-h-screen overflow-x-hidden">
+    <div className="flex min-h-screen flex-col overflow-x-clip">
       <TrackingScripts />
       <Header />
-      <main id="main-content" className="flex-1 pb-20 md:pb-0">
+      {/* Full-viewport minimum keeps the footer below the fold while a page loads (no layout shift). */}
+      <main id="main-content" tabIndex={-1} className="min-h-[100dvh] flex-1 outline-none">
         <Suspense fallback={<PageLoader />}>{children}</Suspense>
       </main>
       <Footer />
@@ -127,7 +161,6 @@ function PublicLayout({ children }: { children: React.ReactNode }) {
       <MobileMenuDrawer />
       <FloatingCart />
       <WhatsAppButton />
-      <LivePurchaseNotification />
     </div>
   );
 }
@@ -196,13 +229,13 @@ const App = () => (
           <CartProvider>
             <MobileMenuProvider>
               <TooltipProvider>
-              <BrowserRouter>
-                <SonnerToaster />
-                <ScrollToTop />
-                <Suspense fallback={<PageLoader />}>
-                  <AppRoutes />
-                </Suspense>
-              </BrowserRouter>
+                <BrowserRouter>
+                  <SonnerToaster position="top-center" />
+                  <ScrollManager />
+                  <Suspense fallback={<PageLoader />}>
+                    <AppRoutes />
+                  </Suspense>
+                </BrowserRouter>
               </TooltipProvider>
             </MobileMenuProvider>
           </CartProvider>

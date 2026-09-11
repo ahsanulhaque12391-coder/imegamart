@@ -1,74 +1,75 @@
+import { useMemo } from 'react';
 import { Link } from 'react-router-dom';
-import { useCategories } from '@/hooks/useCategories';
-import { useI18n } from '@/lib/i18n';
-import OptimizedImage from '@/components/ui/optimized-image';
 import { Smartphone, Shirt, Home, Sparkles, Dumbbell, BookOpen, ShoppingBasket, Baby } from 'lucide-react';
+import { useCategories } from '@/hooks/useCategories';
+import { useProducts } from '@/hooks/useProducts';
+import { useSiteSettings } from '@/lib/siteSettings';
+import { useI18n } from '@/lib/i18n';
+import { useFormat } from '@/lib/format';
+import OptimizedImage from '@/components/ui/optimized-image';
+import SectionHeader from '@/components/common/SectionHeader';
 
 const iconMap: Record<string, React.FC<{ className?: string }>> = { Smartphone, Shirt, Home, Sparkles, Dumbbell, BookOpen, ShoppingBasket, Baby };
 
-const bgColors = ['bg-primary/6', 'bg-blue-500/6', 'bg-emerald-500/6', 'bg-pink-500/6', 'bg-orange-500/6', 'bg-violet-500/6', 'bg-teal-500/6', 'bg-amber-500/6'];
-const iconColors = ['text-primary', 'text-blue-600', 'text-emerald-600', 'text-pink-600', 'text-orange-600', 'text-violet-600', 'text-teal-600', 'text-amber-600'];
-
+/**
+ * Category counts are computed from the same product list the shop uses, so
+ * the numbers here always match /shop. Empty categories are not shown.
+ */
 export default function CategorySlider() {
-  const { data: categories = [] } = useCategories();
+  const { data: categories, isLoading: catLoading } = useCategories();
+  const { data: products, isLoading: prodLoading } = useProducts();
+  const { categoryImages } = useSiteSettings();
   const { t } = useI18n();
-  const active = categories.filter(c => c.isActive);
+  const fmt = useFormat();
 
-  if (active.length === 0) return null;
+  const visible = useMemo(() => {
+    if (!categories || !products) return [];
+    const counts = new Map<string, number>();
+    products.forEach((p) => counts.set(p.categorySlug, (counts.get(p.categorySlug) ?? 0) + 1));
+    return categories
+      .filter((c) => c.isActive && (counts.get(c.slug) ?? 0) > 0)
+      .sort((a, b) => a.sortOrder - b.sortOrder)
+      .map((c) => ({ ...c, count: counts.get(c.slug) ?? 0, image: c.image || categoryImages?.[c.slug] }));
+  }, [categories, products, categoryImages]);
+
+  if (catLoading || prodLoading) {
+    return (
+      <section className="container section" aria-hidden="true">
+        <div className="skeleton mb-5 h-7 w-48" />
+        <div className="flex gap-3 overflow-hidden">
+          {[0, 1, 2, 3, 4].map((i) => <div key={i} className="skeleton h-[124px] w-[104px] shrink-0 rounded-xl" />)}
+        </div>
+      </section>
+    );
+  }
+  if (visible.length === 0) return null;
 
   return (
-    <section className="py-10 md:py-16">
-      <div className="container">
-        <div className="mb-8 md:mb-12">
-          <h2 className="!mb-0 text-xl md:text-3xl tracking-tight">{t('home.categories')}</h2>
-          <div className="w-10 h-0.5 bg-primary/40 rounded-full mt-3" />
-        </div>
-
-        {/* Mobile: compact grid */}
-        <div className="grid grid-cols-4 gap-5 md:hidden">
-          {active.map((c, i) => {
-            const Icon = iconMap[c.icon] || ShoppingBasket;
-            return (
-              <Link key={c.slug} to={`/shop?cat=${c.slug}`} className="flex flex-col items-center gap-3 group">
-                <div className={`w-16 h-16 rounded-2xl ${bgColors[i % bgColors.length]} flex items-center justify-center group-hover:scale-105 transition-all duration-500 overflow-hidden`}>
-                  {c.image ? (
-                    <OptimizedImage src={c.image} alt={c.name} widths={[64, 128]} placeholder={false} className="w-full h-full rounded-2xl" />
-                  ) : (
-                    <Icon className={`w-6 h-6 ${iconColors[i % iconColors.length]} transition-colors`} />
-                  )}
-                </div>
-                <span className="text-[11px] font-medium text-center leading-tight line-clamp-2 text-muted-foreground">{c.name}</span>
-              </Link>
-            );
-          })}
-        </div>
-
-        {/* Desktop: card grid */}
-        <div className="hidden md:grid md:grid-cols-4 lg:grid-cols-8 gap-6">
-          {active.map((c, i) => {
-            const Icon = iconMap[c.icon] || ShoppingBasket;
-            return (
+    <section className="container section" aria-labelledby="home-categories">
+      <SectionHeader id="home-categories" title={t('home.categories')} action={{ href: '/shop', label: t('common.viewAll') }} />
+      <ul className="-mx-4 flex gap-3 overflow-x-auto px-4 pb-1 scrollbar-hide md:mx-0 md:grid md:grid-cols-[repeat(auto-fill,minmax(150px,1fr))] md:overflow-visible md:px-0">
+        {visible.map((c) => {
+          const Icon = iconMap[c.icon] || ShoppingBasket;
+          return (
+            <li key={c.slug} className="w-[104px] shrink-0 md:w-auto">
               <Link
-                key={c.slug}
-                to={`/shop?cat=${c.slug}`}
-                className="group flex flex-col items-center gap-4 p-7 rounded-3xl bg-card hover:shadow-[0_12px_40px_-10px_hsl(0_0%_0%/0.08)] transition-all duration-500"
+                to={`/shop?cat=${encodeURIComponent(c.slug)}`}
+                className="flex h-full flex-col items-center gap-2 rounded-xl border border-border bg-card px-2 py-3 text-center transition-colors hover:border-foreground/30"
               >
-                <div className={`w-14 h-14 rounded-2xl ${bgColors[i % bgColors.length]} flex items-center justify-center group-hover:scale-110 transition-transform duration-500 overflow-hidden`}>
-                  {c.image ? (
-                    <OptimizedImage src={c.image} alt={c.name} widths={[56, 112]} placeholder={false} className="w-full h-full rounded-2xl" />
-                  ) : (
-                    <Icon className={`w-7 h-7 ${iconColors[i % iconColors.length]} transition-colors`} />
-                  )}
-                </div>
-                <div className="text-center">
-                  <span className="text-sm font-medium group-hover:text-primary transition-colors duration-500">{c.name}</span>
-                  <p className="text-[11px] text-muted-foreground/60 mt-1.5">{c.productCount} {t('home.products')}</p>
-                </div>
+                {c.image ? (
+                  <OptimizedImage src={c.image} alt="" widths={[112, 224]} placeholder={false} className="h-14 w-14 rounded-lg" />
+                ) : (
+                  <span className="inline-flex h-14 w-14 items-center justify-center rounded-lg bg-secondary text-foreground/75">
+                    <Icon className="h-6 w-6" aria-hidden="true" />
+                  </span>
+                )}
+                <span className="line-clamp-2 text-sm font-medium leading-snug text-foreground">{c.name}</span>
+                <span className="text-xs text-muted-foreground">{t('home.productCount', { count: fmt.number(c.count) })}</span>
               </Link>
-            );
-          })}
-        </div>
-      </div>
+            </li>
+          );
+        })}
+      </ul>
     </section>
   );
 }
