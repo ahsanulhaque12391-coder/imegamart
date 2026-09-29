@@ -685,6 +685,28 @@ function leadRenderMessage(PDO $pdo, array $attempt, string $convertedOrderId = 
 
 const TELEGRAM_PAYMENT_LABELS = ['cod' => 'ক্যাশ অন ডেলিভারি', 'bkash' => 'bKash', 'nagad' => 'Nagad', 'rocket' => 'Rocket', 'upay' => 'upay'];
 
+/** Wallet methods whose payment a human has to verify before dispatch. */
+const TELEGRAM_MFS_METHODS = ['bkash', 'nagad', 'rocket', 'upay'];
+
+/**
+ * A send-money value shown exactly as stored, or null when it is unusable.
+ *
+ * Deliberately NOT telegramNeutralize(): that swaps lookalikes in for "." and
+ * ":" so Telegram will not auto-link them, which would silently corrupt a value
+ * the shop owner has to type into their wallet app to find the payment.
+ * orders.php already constrains both fields, so re-asserting the charset here
+ * means a legacy or admin-entered row still cannot inject anything, and
+ * anything that fails is reported as missing rather than shown mangled.
+ */
+function telegramMfsValue($raw, string $pattern): ?string
+{
+    $value = trim((string) $raw);
+    if ($value === '') {
+        return null;
+    }
+    return preg_match($pattern, $value) === 1 ? $value : null;
+}
+
 /** Confirmation text from the immutable order snapshot and final total. */
 function orderConfirmedMessage(PDO $pdo, string $orderId, ?string $leadRef): ?string
 {
@@ -706,7 +728,7 @@ function orderConfirmedMessage(PDO $pdo, string $orderId, ?string $leadRef): ?st
     // COD confirmation never means paid.
     $status = $paid ? 'পরিশোধিত' : ($method === 'cod' ? 'ডেলিভারির সময় সংগ্রহ করা হবে' : 'পরিশোধ যাচাই বাকি');
 
-    return telegramBound(implode("\n", [
+    $parts = [
         'I Mega Mart — অর্ডার নিশ্চিত হয়েছে',
         'অর্ডার: ' . $order['order_id'],
         'নাম: ' . telegramNeutralize(html_entity_decode((string) $order['customer_name'], ENT_QUOTES | ENT_HTML5, 'UTF-8'), 60),
@@ -715,9 +737,28 @@ function orderConfirmedMessage(PDO $pdo, string $orderId, ?string $leadRef): ?st
         telegramItemLines($lines, true),
         'মোট: ' . telegramMoney((float) $order['total']),
         'পেমেন্ট: ' . (TELEGRAM_PAYMENT_LABELS[$method] ?? telegramNeutralize($method, 20)) . ' — ' . $status,
-        'সময়: ' . telegramDhakaTime($pdo, $order['confirmed_at'] ?? $order['created_at'] ?? null),
-        'সংশ্লিষ্ট লিড: ' . ($leadRef ?: 'নেই'),
-    ]));
+    ];
+
+    // MFS send-money evidence. These payments are verified by hand in the
+    // wallet app, so the alert is not actionable without them — and an MFS
+    // order that arrived with nothing to check says so loudly instead of
+    // looking complete.
+    if (in_array($method, TELEGRAM_MFS_METHODS, true)) {
+        $sender = telegramMfsValue($order['payment_phone'] ?? null, '/^01[3-9][0-9]{8}$/');
+        $txn = telegramMfsValue($order['payment_txn_id'] ?? null, '/^[A-Z0-9]{6,20}$/');
+        $parts[] = 'প্রেরকের নম্বর: ' . ($sender ?? '⚠️ দেওয়া হয়নি');
+        $parts[] = 'ট্রানজেকশন আইডি: ' . ($txn ?? '⚠️ দেওয়া হয়নি');
+        if ($sender === null || $txn === null) {
+            $parts[] = '⚠️ যাচাইয়ের তথ্য অসম্পূর্ণ — পাঠানোর আগে গ্রাহকের সাথে কথা বলুন।';
+        } elseif (!$paid) {
+            $parts[] = '🔎 ' . (TELEGRAM_PAYMENT_LABELS[$method] ?? $method) . ' অ্যাপে ট্রানজেকশনটি মিলিয়ে নিন।';
+        }
+    }
+
+    $parts[] = 'সময়: ' . telegramDhakaTime($pdo, $order['confirmed_at'] ?? $order['created_at'] ?? null);
+    $parts[] = 'সংশ্লিষ্ট লিড: ' . ($leadRef ?: 'নেই');
+
+    return telegramBound(implode("\n", $parts));
 }
 
 function telegramTestMessage(PDO $pdo, string $destAlias, string $botAlias): string

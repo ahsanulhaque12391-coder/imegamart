@@ -31,6 +31,4 @@ e2e/playwright-report
 # Private backend secrets — never commit the real file
 private/.env
 private/.env.*
-# Local-only DB bootstrap for `npm run dev:api` (see private/dev-bootstrap.php).
-private/dev-bootstrap.php
 !private/.env.example
