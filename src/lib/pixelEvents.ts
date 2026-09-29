@@ -448,7 +448,7 @@ export function trackAddPaymentInfo(totalValue: number, paymentType: string, ite
 export function trackPurchase(
   orderId: string,
   totalValue: number,
-  items: { id: string; quantity: number; name?: string; price?: number; category?: string }[],
+  items: { id: string; quantity: number; name?: string; price?: number; category?: string; variant?: string }[],
   shipping = 0,
   coupon?: string,
   userData?: { name?: string; phone?: string; email?: string; district?: string },
@@ -468,11 +468,18 @@ export function trackPurchase(
     item_id: i.id,
     item_name: i.name || i.id,
     item_category: i.category || '',
+    // add_to_cart already reports the variant; without it here the funnel can
+    // show which option was added but not which one was actually bought.
+    ...(i.variant ? { item_variant: i.variant } : {}),
     price: i.price || 0,
     quantity: i.quantity,
   }));
 
-  dlPurchase(orderId, ga4Items, totalValue, shipping, 0, coupon, userData);
+  // ga4Value, not totalValue: the gtag path below sends the item subtotal with
+  // shipping as its own field, so sending the shipping-inclusive total here
+  // would make GA4 report two different revenues for one order depending on
+  // whether the event arrived via GTM or gtag.
+  dlPurchase(orderId, ga4Items, ga4Value, shipping, 0, coupon, userData);
 
   if (config.fbPixelEnabled && config.fbPixelId) {
     fbq('track', 'Purchase', {

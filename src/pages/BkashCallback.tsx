@@ -56,7 +56,7 @@ export default function BkashCallback() {
         trackPurchase(
           serverOrderId,
           pending.total,
-          pending.items?.map((i) => ({ id: i.productId || '', quantity: i.quantity, name: i.productName, price: i.price, category: '' })) || [],
+          pending.items?.map((i) => ({ id: i.productId || '', quantity: i.quantity, name: i.productName, price: i.price, category: '', variant: i.variant || undefined })) || [],
           pending.delivery,
           pending.couponCode,
           { name: pending.customerName, phone: pending.customerPhone, district: pending.district },

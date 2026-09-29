@@ -390,7 +390,14 @@ export default function CheckoutPage() {
       // deduplicate. Without it Meta/TikTok count this purchase twice.
       trackPurchase(
         confirmedOrderId, confirmedTotal,
-        items.map((i) => ({ id: i.product.id, quantity: i.quantity, name: i.product.name, price: i.product.price, category: i.product.category })),
+        items.map((i) => ({
+          id: i.product.id, quantity: i.quantity, name: i.product.name,
+          price: i.product.price, category: i.product.category,
+          // Same label add_to_cart and the order line already use.
+          variant: i.selectedVariant
+            ? [i.selectedVariant.size, i.selectedVariant.color].filter(Boolean).join(' / ') || undefined
+            : undefined,
+        })),
         confirmedDelivery, appliedCoupon?.code,
         { name: f.name, phone: f.phone, district: f.district },
         typeof apiResult?.eventId === 'string' ? apiResult.eventId : undefined,
