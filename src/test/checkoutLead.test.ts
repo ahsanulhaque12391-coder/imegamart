@@ -163,3 +163,82 @@ describe('draft saver (automatic capture, no checkbox)', () => {
     clearAttemptRef();
   });
 });
+
+/**
+ * Exit flush: the debounce is what makes the saver cheap, and also what loses a
+ * customer who types their details and closes the tab a second later. These
+ * cover the one path that runs when the page is already going away.
+ */
+describe('draft saver exit flush (sendBeacon)', () => {
+  beforeEach(() => { localStorage.clear(); clearAttemptRef(); });
+
+  const setup = () => {
+    const transport = vi.fn(async (): Promise<DraftResponse> => ({ saved: true, attemptRef: REF_A }));
+    const beacon = vi.fn((_body: Record<string, unknown>) => true);
+    const t = manualTimers();
+    const saver = createDraftSaver({ transport, beacon, setTimer: t.setTimer, clearTimer: t.clearTimer });
+    return { transport, beacon, t, saver };
+  };
+
+  it('sends details the debounce never got to send', () => {
+    const { beacon, t, saver } = setup();
+    saver.request(snap());        // debounce scheduled, nothing sent yet
+    expect(t.size()).toBe(1);
+
+    expect(saver.flush(snap())).toBe(true);
+    expect(beacon).toHaveBeenCalledTimes(1);
+    const body = beacon.mock.calls[0][0];
+    expect(body).toMatchObject({ action: 'save', mode: 'automatic', name: 'রহিম', phone: '01712345678' });
+    // The pending timer is dropped: the page is leaving, it can never fire.
+    expect(t.size()).toBe(0);
+  });
+
+  it('never sends the same details twice', async () => {
+    const { transport, beacon, t, saver } = setup();
+    saver.request(snap());
+    t.flush();
+    await vi.waitFor(() => expect(transport).toHaveBeenCalledTimes(1));
+
+    // Already saved by the debounced path — the beacon must stay silent.
+    expect(saver.flush(snap())).toBe(false);
+    expect(beacon).not.toHaveBeenCalled();
+
+    // Changed details are new information, so they do go out.
+    expect(saver.flush(snap({ name: 'করিম' }))).toBe(true);
+    expect(beacon).toHaveBeenCalledTimes(1);
+  });
+
+  it('is idempotent across pagehide and visibilitychange firing together', () => {
+    const { beacon, saver } = setup();
+    expect(saver.flush(snap())).toBe(true);
+    expect(saver.flush(snap())).toBe(false);
+    expect(beacon).toHaveBeenCalledTimes(1);
+  });
+
+  it('sends nothing for details that are not eligible', () => {
+    const { beacon, saver } = setup();
+    expect(saver.flush(snap({ phone: '0171' }))).toBe(false);
+    expect(saver.flush(snap({ name: ' ' }))).toBe(false);
+    expect(saver.flush(snap({ items: [] }))).toBe(false);
+    expect(beacon).not.toHaveBeenCalled();
+  });
+
+  it('stays silent after the order is placed', () => {
+    const { beacon, saver } = setup();
+    saver.finish();
+    // finish() clears the attempt, but a late pagehide must not re-create it
+    // from a cart that has already been converted.
+    saver.dispose();
+    expect(saver.flush(snap())).toBe(false);
+    expect(beacon).not.toHaveBeenCalled();
+  });
+
+  it('carries an increasing clientSeq so a beacon cannot overtake newer details', () => {
+    const { beacon, saver } = setup();
+    saver.flush(snap());
+    saver.flush(snap({ name: 'করিম' }));
+    const first = Number((beacon.mock.calls[0][0] as { clientSeq: number }).clientSeq);
+    const second = Number((beacon.mock.calls[1][0] as { clientSeq: number }).clientSeq);
+    expect(second).toBeGreaterThan(first);
+  });
+});

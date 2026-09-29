@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { getErrorMessage } from "@/lib/errors";
 import { Button } from '@/components/ui/button';
-import { Save, Eye, EyeOff, BarChart3, Globe, Palette, Image, CreditCard, MessageCircle, RefreshCw, Loader2, Shield, UserPlus, Pencil, Trash2, Sheet, Copy, Check, ExternalLink, ShoppingBag, Facebook, Instagram, Youtube, Share2 } from 'lucide-react';
+import { Save, Eye, EyeOff, BarChart3, Globe, Palette, Image, CreditCard, MessageCircle, RefreshCw, Loader2, Shield, UserPlus, Pencil, Trash2, Sheet, Copy, Check, ExternalLink, ShoppingBag, Facebook, Instagram, Youtube, Share2, Bell } from 'lucide-react';
 import { getTrackingConfig, saveTrackingConfig, persistTrackingConfig, loadTrackingConfigForAdmin, adminDefaults, type TrackingConfigAdmin } from '@/lib/trackingConfig';
 import { getSiteSettings, saveSiteSettings, persistSiteSettings, loadSiteSettingsFromApi, applyFavicon, type SiteSettings } from '@/lib/siteSettings';
 import { useToast } from '@/hooks/use-toast';
@@ -11,10 +11,11 @@ import { createAdminUser, getAdminUsers, updateAdminUser, deleteAdminUser, type 
 import BrandingTab from "./settings/BrandingTab";
 import PaymentTab from "./settings/PaymentTab";
 import TrackingTab from "./settings/TrackingTab";
+import AlertsTab from "./settings/AlertsTab";
 
 export default function AdminSettings() {
   const [showPassword, setShowPassword] = useState(false);
-  const [activeTab, setActiveTab] = useState<'general' | 'branding' | 'payment' | 'tracking' | 'sync'>('general');
+  const [activeTab, setActiveTab] = useState<'general' | 'branding' | 'payment' | 'tracking' | 'alerts' | 'sync'>('general');
   const [tracking, setTracking] = useState<TrackingConfigAdmin>(adminDefaults);
   const [branding, setBranding] = useState<SiteSettings>(getSiteSettings);
   const [currentPass, setCurrentPass] = useState('');
@@ -122,6 +123,7 @@ export default function AdminSettings() {
     { key: 'branding' as const, label: 'Branding', icon: Palette },
     { key: 'payment' as const, label: 'Payment', icon: CreditCard },
     { key: 'tracking' as const, label: 'Tracking', icon: BarChart3 },
+    { key: 'alerts' as const, label: 'Alerts', icon: Bell },
     { key: 'sync' as const, label: 'Google Sheets', icon: Sheet },
   ];
 
@@ -346,6 +348,7 @@ export default function AdminSettings() {
       {activeTab === 'branding' && <BrandingTab branding={branding} setBranding={setBranding} saving={saving} onSave={handleSaveBranding} />}
       {activeTab === 'payment' && <PaymentTab branding={branding} setBranding={setBranding} saving={saving} onSave={handleSavePayment} />}
       {activeTab === 'tracking' && <TrackingTab tracking={tracking} setTracking={setTracking} saving={saving} onSave={handleSaveTracking} />}
+      {activeTab === 'alerts' && <AlertsTab />}
 
       {/* ─── Google Sheets Sync ─── */}
       {activeTab === 'sync' && (

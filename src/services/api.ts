@@ -499,6 +499,18 @@ export async function saveSetting(key: string, value: unknown): Promise<ApiMutat
   return apiCall('settings.php', { method: 'POST', body: JSON.stringify({ key, value }) });
 }
 
+/**
+ * Read one settings key as an admin.
+ *
+ * getSettings() returns only the keys the storefront is allowed to see; admin
+ * configuration (alert switches, SMS settings) is deliberately not in that
+ * list, so it has to be asked for by key with the admin session attached.
+ */
+export async function getAdminSetting<T>(key: string): Promise<T | null> {
+  const res = await apiCall<{ value?: T | null }>(`settings.php?key=${encodeURIComponent(key)}&_t=${Date.now()}`);
+  return (res?.value ?? null) as T | null;
+}
+
 // ─── Convenience Settings Getters ───
 // Each getter returns only what an admin actually configured. A failed settings
 // request propagates as an error so the caller can show an unavailable state.

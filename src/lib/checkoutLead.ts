@@ -61,8 +61,12 @@ function snapshotKey(s: LeadSnapshot): string {
 
 const CLEARED_KEY = '__cleared__';
 
+export type DraftBeacon = (body: Record<string, unknown>) => boolean;
+
 export interface DraftSaverOptions {
   transport: DraftTransport;
+  /** Unload-safe send. Omit to disable the exit flush (e.g. in tests). */
+  beacon?: DraftBeacon;
   debounceMs?: number;
   now?: () => number;
   setTimer?: (fn: () => void, ms: number) => unknown;
@@ -74,6 +78,7 @@ export function createDraftSaver(opts: DraftSaverOptions) {
   const now = opts.now ?? (() => Date.now());
   const setTimer = opts.setTimer ?? ((fn: () => void, ms: number) => setTimeout(fn, ms));
   const clearTimer = opts.clearTimer ?? ((h: unknown) => clearTimeout(h as ReturnType<typeof setTimeout>));
+  const sendBeacon = opts.beacon;
   let timer: unknown = null;
   let inflight: AbortController | null = null;
   let lastSentKey = '';
@@ -155,6 +160,44 @@ export function createDraftSaver(opts: DraftSaverOptions) {
       clearAttemptRef();
       lastSentKey = '';
     },
+    /**
+     * Last-chance save when the page is going away.
+     *
+     * The debounce exists so a save is not sent per keystroke, but it means a
+     * customer who fills in their details and immediately closes the tab is
+     * lost — the timer never fires and an in-flight fetch is killed with the
+     * page. sendBeacon survives unload because the browser owns it.
+     *
+     * Deduplicated against the same lastSentKey the debounced path uses, so a
+     * save that already went out is not repeated. clientSeq keeps it ordered
+     * with everything else, so a beacon that overtakes a slower fetch cannot
+     * resurrect older details.
+     *
+     * Returns true only when a beacon was actually handed to the browser.
+     */
+    flush(s: LeadSnapshot): boolean {
+      if (disposed || !sendBeacon) return false;
+      if (!isEligibleSnapshot(s)) return false;
+      const key = snapshotKey(s);
+      if (key === lastSentKey) return false;
+      // Nothing is scheduled any more: the page is leaving.
+      stopTimer();
+      const sent = sendBeacon({
+        action: 'save',
+        attemptRef: readAttemptRef() || undefined,
+        name: s.name.trim(),
+        phone: normalizeBdPhone(s.phone),
+        items: s.items.map((i) => ({ productId: i.productId, variant: i.variant ?? '', quantity: i.quantity })),
+        source: s.source,
+        mode: 'automatic',
+        clientSeq: nextSeq(),
+      });
+      // The response cannot be read, so the attemptRef this creates is not
+      // stored. The server dedupes on the session cookie, so the worst case is
+      // one extra save of identical details, never a duplicate alert.
+      if (sent) lastSentKey = key;
+      return sent;
+    },
     dispose(): void {
       disposed = true;
       stopTimer();
@@ -168,6 +211,23 @@ export function createDraftSaver(opts: DraftSaverOptions) {
 }
 
 export type DraftSaver = ReturnType<typeof createDraftSaver>;
+
+/**
+ * navigator.sendBeacon with an application/json Blob.
+ *
+ * The content type matters: checkout-draft.php rejects anything that is not
+ * application/json (it is what forces a preflight on a cross-site attempt), so
+ * a default text/plain beacon would be refused with 415.
+ */
+export const beaconDraftTransport: DraftBeacon = (body) => {
+  try {
+    if (typeof navigator === 'undefined' || typeof navigator.sendBeacon !== 'function') return false;
+    const blob = new Blob([JSON.stringify(body)], { type: 'application/json' });
+    return navigator.sendBeacon('/api/checkout-draft.php', blob);
+  } catch {
+    return false;
+  }
+};
 
 export const fetchDraftTransport: DraftTransport = async (body, signal) => {
   const res = await fetch('/api/checkout-draft.php', {

@@ -1,12 +1,29 @@
 <?php
 /**
- * Settings API — Performance Optimized
- * GET: Public — cached 5 min (settings rarely change)
+ * Settings API
+ * GET: public keys only (allowlist, cached 5 min); any other key needs admin
  * POST: Admin only — with cache invalidation
  */
 require_once __DIR__ . '/config.php';
 require_once __DIR__ . '/middleware/auth.php';
 require_once __DIR__ . '/middleware/cache.php';
+
+/**
+ * The ONLY settings the storefront may read without authentication.
+ *
+ * An allowlist, never a denylist: a denylist has to predict every future key,
+ * and the one that shipped here previously published customer password-reset
+ * codes because `customer_reset_<email>` matched none of its patterns.
+ */
+function settingsPublicKeys(): array
+{
+    return [
+        'site_branding', 'delivery_charges', 'contact_info', 'trust_bar',
+        'hero_slides', 'promo_banners', 'flash_sale', 'tracking_config',
+        'payment_settings_public', 'announcement', 'policies', 'seo_meta',
+        'social_links', 'home_sections', 'theme_config', 'store_status',
+    ];
+}
 
 $pdo = getDB();
 $method = $_SERVER['REQUEST_METHOD'];
@@ -16,8 +33,19 @@ if ($method === 'GET') {
     $key = sanitize($_GET['key'] ?? '', 100);
     
     if ($key) {
+        // SECURITY: the allowlist below guards the "all settings" branch, but
+        // this single-key branch used to return ANY row to anyone. That is the
+        // same hole the comment further down describes — it was only ever fixed
+        // for the listing. site_settings holds live gateway tokens
+        // (`bkash_token`, `pathao_token`), customer session payloads
+        // (`customer_token_<token>`) and mail settings, so an unauthenticated
+        // ?key= read was an exfiltration path. Anything not explicitly public
+        // now requires an admin session.
+        if (!in_array($key, settingsPublicKeys(), true)) {
+            requireAdmin();
+        }
         $cacheKey = "settings:key:$key";
-        $cached = cacheGet($cacheKey);
+        $cached = in_array($key, settingsPublicKeys(), true) ? cacheGet($cacheKey) : null;
         if ($cached !== null) {
             header('X-Cache: HIT');
             header('Cache-Control: public, max-age=300');
@@ -35,9 +63,14 @@ if ($method === 'GET') {
             unset($value['fbAccessToken'], $value['tiktokAccessToken']);
         }
         
-        cacheSet($cacheKey, $value, 300);
-        header('X-Cache: MISS');
-        header('Cache-Control: public, max-age=300');
+        if (in_array($key, settingsPublicKeys(), true)) {
+            cacheSet($cacheKey, $value, 300);
+            header('X-Cache: MISS');
+            header('Cache-Control: public, max-age=300');
+        } else {
+            // Admin-only: never shared-cached, and never stale after a change.
+            header('Cache-Control: no-store, private');
+        }
         jsonResponse(['value' => $value]);
     }
 
@@ -62,12 +95,7 @@ if ($method === 'GET') {
      * A denylist cannot be safe here: it has to predict every future key. Only
      * the keys named below are public; everything else requires admin auth.
      */
-    $publicSettingKeys = [
-        'site_branding', 'delivery_charges', 'contact_info', 'trust_bar',
-        'hero_slides', 'promo_banners', 'flash_sale', 'tracking_config',
-        'payment_settings_public', 'announcement', 'policies', 'seo_meta',
-        'social_links', 'home_sections', 'theme_config', 'store_status',
-    ];
+    $publicSettingKeys = settingsPublicKeys();
     $placeholders = implode(',', array_fill(0, count($publicSettingKeys), '?'));
     $stmt = $pdo->prepare("SELECT setting_key, setting_value FROM site_settings WHERE setting_key IN ($placeholders)");
     $stmt->execute($publicSettingKeys);

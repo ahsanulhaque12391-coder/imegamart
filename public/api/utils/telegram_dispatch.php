@@ -129,8 +129,60 @@ function telegramActiveDestinations(PDO $pdo, array $registry, string $type, ?st
  * one delivery per active destination. DB writes only — safe inside a caller's
  * transaction. Re-enabling a destination later never replays old events.
  */
+/**
+ * Master on/off for Telegram alerting, stored in site_settings under
+ * `telegram_alert_settings` and edited from Admin -> Settings -> Alerts.
+ *
+ * These are KILL-SWITCHES layered above the per-destination subLead/subOrder
+ * flags: turning one off stops that alert type reaching every destination,
+ * whatever each destination is individually subscribed to. Turning it back on
+ * restores exactly the previous per-destination behaviour, because nothing
+ * about those rows is changed.
+ *
+ * Both default to ON. A kill-switch that defaulted to OFF would silently stop
+ * alerts the moment this code shipped, on installations that are working today.
+ */
+function telegramAlertSettings(PDO $pdo): array
+{
+    $lead = true;
+    $order = true;
+    try {
+        $stmt = $pdo->prepare("SELECT setting_value FROM site_settings WHERE setting_key = 'telegram_alert_settings' LIMIT 1");
+        $stmt->execute();
+        $saved = json_decode((string) $stmt->fetchColumn(), true);
+        if (is_array($saved)) {
+            $lead = !array_key_exists('leadAlertsEnabled', $saved) || (bool) $saved['leadAlertsEnabled'];
+            $order = !array_key_exists('orderAlertsEnabled', $saved) || (bool) $saved['orderAlertsEnabled'];
+        }
+    } catch (PDOException $e) {
+        /* settings unreadable: fail OPEN, matching the shipped default */
+    }
+    return ['leadAlertsEnabled' => $lead, 'orderAlertsEnabled' => $order];
+}
+
+/** Whether this event type may be queued at all right now. */
+function telegramAlertTypeEnabled(PDO $pdo, string $type): bool
+{
+    // A test message is the admin proving their own setup works, so it is not
+    // gated — otherwise "is this configured?" becomes untestable while off.
+    if ($type === 'test') {
+        return true;
+    }
+    $settings = telegramAlertSettings($pdo);
+    if ($type === 'lead') {
+        return $settings['leadAlertsEnabled'];
+    }
+    return $settings['orderAlertsEnabled'];
+}
+
 function telegramEnqueue(PDO $pdo, string $eventKey, string $type, ?int $attemptId, ?string $orderId, ?string $onlyAlias = null): array
 {
+    // Master kill-switch, checked before anything is written: an event that is
+    // switched off leaves no event row and no deliveries behind, so switching
+    // it back on cannot flush a backlog of stale alerts at the shop owner.
+    if (!telegramAlertTypeEnabled($pdo, $type)) {
+        return ['eventId' => 0, 'created' => false, 'deliveries' => 0, 'disabled' => true];
+    }
     $insert = $pdo->prepare(
         'INSERT IGNORE INTO telegram_events (event_key, event_type, attempt_id, order_id) VALUES (?, ?, ?, ?)'
     );
