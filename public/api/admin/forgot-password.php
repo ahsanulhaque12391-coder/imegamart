@@ -6,6 +6,7 @@
  */
 require_once __DIR__ . '/../config.php';
 require_once __DIR__ . '/../middleware/rate_limit.php';
+require_once __DIR__ . '/../utils/reset_tokens.php';
 require_once __DIR__ . '/../utils/admin_schema.php';
 
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
@@ -65,8 +66,13 @@ $expiresAt = date('Y-m-d H:i:s', strtotime('+15 minutes'));
 $hashedCode = password_hash($resetCode, PASSWORD_DEFAULT);
 
 // Build reset link
-$domain = defined('SITE_DOMAIN') && SITE_DOMAIN !== '*' ? SITE_DOMAIN : ('https://' . ($_SERVER['HTTP_HOST'] ?? 'localhost'));
-$resetLink = rtrim($domain, '/') . "/manage-imx9k2v/reset-password?token=" . $resetToken;
+// Never build a reset link from the incoming Host header, and never hardcode
+// the admin path — it is ADMIN_LOGIN_PATH in the private .env now.
+$domain = resetAppUrl();
+$adminBase = rtrim((string) envGet('ADMIN_LOGIN_PATH', ''), '/');
+$resetLink = ($domain !== '' && $adminBase !== '')
+    ? $domain . $adminBase . '/reset-password?token=' . rawurlencode($resetToken)
+    : '';
 
 // Build email
 $siteName = defined('SMTP_FROM_NAME') ? SMTP_FROM_NAME : 'iMegaMart';
@@ -113,7 +119,8 @@ try {
     markAdminPasswordResetsUsedByEmail($pdo, $email);
 
     $stmt = $pdo->prepare("INSERT INTO admin_password_resets (email, reset_token, reset_code, expires_at) VALUES (?, ?, ?, ?)");
-    $stmt->execute([$email, $resetToken, $hashedCode, $expiresAt]);
+    // Store the SHA-256, never the token itself.
+    $stmt->execute([$email, resetHashToken($resetToken), $hashedCode, $expiresAt]);
 
     $mailSent = sendEmail($email, "Password Reset Code - {$siteName}", $htmlBody, $fromEmail, $siteName);
 

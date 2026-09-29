@@ -12,6 +12,7 @@ import StatusNotice from '@/components/common/StatusNotice';
 import { Button } from '@/components/ui/button';
 import { dlViewItemList, toGA4Item } from '@/lib/pixelEvents';
 import { useShareImage } from '@/lib/shareImage';
+import { SITE_ORIGIN } from '@/lib/siteOrigin';
 import { useI18n } from '@/lib/i18n';
 import { useFormat } from '@/lib/format';
 
@@ -148,13 +149,13 @@ export default function ShopPage() {
   const clearAll = () => setParams(new URLSearchParams(sortBy !== 'default' ? { sort: sortBy } : {}));
 
   const heading = catName || (searchQuery ? t('shop.searchResults', { q: searchQuery }) : t('shop.allProducts'));
-  const canonical = `https://imegamartbd.com/shop${selectedCat ? `?cat=${selectedCat}` : ''}`;
+  const canonical = `${SITE_ORIGIN}/shop${selectedCat ? `?cat=${selectedCat}` : ''}`;
 
   const sortSelect = (
     <div className="flex items-center gap-2">
       <label htmlFor="shop-sort" className="shrink-0 text-sm font-medium text-muted-foreground">{t('shop.sort')}</label>
       <select id="shop-sort" value={sortBy} onChange={(e) => update({ sort: e.target.value === 'default' ? null : e.target.value })}
-        className="field-control min-h-11 w-auto py-2 pr-8 text-[15px] md:text-[15px]">
+        className="field-control min-h-11 w-auto py-2 pr-8">
         {SORTS.map((s) => <option key={s} value={s}>{t(SORT_LABEL[s])}</option>)}
       </select>
     </div>
@@ -176,9 +177,9 @@ export default function ShopPage() {
 
       <div className="container py-4 md:py-6">
         <nav aria-label="Breadcrumb" className="mb-3 flex items-center gap-1.5 text-sm text-muted-foreground">
-          <Link to="/" className="hover:text-foreground">{t('nav.home')}</Link>
+          <Link to="/" className="inline-flex min-h-6 min-w-6 items-center justify-center hover:text-foreground">{t('nav.home')}</Link>
           <ChevronRight className="h-4 w-4" aria-hidden="true" />
-          {catName ? <Link to="/shop" className="hover:text-foreground">{t('nav.shop')}</Link> : <span aria-current="page" className="text-foreground">{t('nav.shop')}</span>}
+          {catName ? <Link to="/shop" className="inline-flex min-h-6 min-w-6 items-center justify-center hover:text-foreground">{t('nav.shop')}</Link> : <span aria-current="page" className="text-foreground">{t('nav.shop')}</span>}
           {catName && <><ChevronRight className="h-4 w-4" aria-hidden="true" /><span aria-current="page" className="text-foreground">{catName}</span></>}
         </nav>
 

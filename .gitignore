@@ -27,3 +27,10 @@ e2e/playwright-report
 *.njsproj
 *.sln
 *.sw?
+
+# Private backend secrets — never commit the real file
+private/.env
+private/.env.*
+# Local-only DB bootstrap for `npm run dev:api` (see private/dev-bootstrap.php).
+private/dev-bootstrap.php
+!private/.env.example

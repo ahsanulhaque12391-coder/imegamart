@@ -5,6 +5,8 @@
  */
 require_once __DIR__ . '/config.php';
 require_once __DIR__ . '/middleware/rate_limit.php';
+require_once __DIR__ . '/utils/reset_tokens.php';
+require_once __DIR__ . '/utils/client_ip.php';
 require_once __DIR__ . '/middleware/cache.php';
 require_once __DIR__ . '/utils/admin_schema.php';
 require_once __DIR__ . '/utils/mailer.php';
@@ -91,6 +93,9 @@ if ($action === 'send_code') {
 
     $user = getActiveAdminByEmail($pdo, $email);
     if (!$user) {
+        // Same reply and comparable work as the success path, so neither the
+        // body nor the timing reveals whether the account exists.
+        resetDummyWork();
         jsonResponse(['success' => true, 'message' => 'If this email is registered, a reset code has been sent.']);
     }
 
@@ -99,11 +104,27 @@ if ($action === 'send_code') {
     $expiresAt = date('Y-m-d H:i:s', strtotime('+15 minutes'));
     $hashedCode = password_hash($resetCode, PASSWORD_DEFAULT);
 
-    $domain = defined('SITE_DOMAIN') && SITE_DOMAIN !== '*' ? SITE_DOMAIN : ('https://' . ($_SERVER['HTTP_HOST'] ?? 'localhost'));
-    $resetLink = rtrim($domain, '/') . '/manage-imx9k2v/reset-password?token=' . $resetToken;
+    // The link base must NEVER come from the incoming Host header: an attacker
+    // who controls it can mail a victim a reset link pointing at their own
+    // server. resetAppUrl() uses APP_URL/SITE_DOMAIN and returns '' if neither
+    // is a trusted https:// value, in which case we send a code-only email.
+    $domain = resetAppUrl();
+    // The admin entry path lives in ADMIN_LOGIN_PATH now, so it is resolved at
+    // request time rather than hardcoded (the old literal was also stale).
+    $adminBase = rtrim((string) envGet('ADMIN_LOGIN_PATH', ''), '/');
+    $resetLink = ($domain !== '' && $adminBase !== '')
+        ? $domain . $adminBase . '/reset-password?token=' . rawurlencode($resetToken)
+        : '';
     $siteName = defined('SMTP_FROM_NAME') ? SMTP_FROM_NAME : 'iMegaMart';
     $safeName = htmlspecialchars((string)($user['name'] ?? 'Admin'), ENT_QUOTES | ENT_HTML5, 'UTF-8');
     $safeSiteName = htmlspecialchars((string)$siteName, ENT_QUOTES | ENT_HTML5, 'UTF-8');
+    $linkBlock = $resetLink === '' ? '' : (
+        "<div style='text-align: center; margin: 20px 0;'>"
+        . "<p style='color: #666; font-size: 13px; margin-bottom: 10px;'>Or click the button below:</p>"
+        . "<a href='" . htmlspecialchars($resetLink, ENT_QUOTES, 'UTF-8') . "' style='display: inline-block; background: #dc2626; color: #fff; padding: 12px 30px; border-radius: 8px; text-decoration: none; font-weight: bold; font-size: 14px;'>Reset Password</a>"
+        . "</div>"
+    );
+
     $htmlBody = "
     <html>
     <body style='font-family: Arial, sans-serif; background: #f4f4f4; padding: 20px; margin: 0;'>
@@ -118,10 +139,7 @@ if ($action === 'send_code') {
                 <p style='color: #666; font-size: 13px; margin-bottom: 8px;'>Your 6-digit reset code:</p>
                 <span style='font-size: 32px; font-weight: bold; letter-spacing: 8px; background: #fef2f2; padding: 15px 30px; border-radius: 10px; color: #dc2626; display: inline-block; border: 2px dashed #fca5a5;'>{$resetCode}</span>
             </div>
-            <div style='text-align: center; margin: 20px 0;'>
-                <p style='color: #666; font-size: 13px; margin-bottom: 10px;'>Or click the button below:</p>
-                <a href='{$resetLink}' style='display: inline-block; background: #dc2626; color: #fff; padding: 12px 30px; border-radius: 8px; text-decoration: none; font-weight: bold; font-size: 14px;'>Reset Password</a>
-            </div>
+            {$linkBlock}
             <hr style='border: none; border-top: 1px solid #eee; margin: 25px 0;'>
             <p style='color: #999; font-size: 12px; text-align: center;'>⏱️ This code expires in <strong>15 minutes</strong>.</p>
             <p style='color: #999; font-size: 11px; text-align: center;'>If you didn't request this, ignore this email. Your password will remain unchanged.</p>
@@ -134,8 +152,10 @@ if ($action === 'send_code') {
     try {
         $pdo->beginTransaction();
         markAdminPasswordResetsUsedByEmail($pdo, $email);
+        // Store the SHA-256 of the token, never the token. A database read must
+        // not hand over live reset links.
         $stmt = $pdo->prepare("INSERT INTO admin_password_resets (email, reset_token, reset_code, expires_at) VALUES (?, ?, ?, ?)");
-        $stmt->execute([$email, $resetToken, $hashedCode, $expiresAt]);
+        $stmt->execute([$email, resetHashToken($resetToken), $hashedCode, $expiresAt]);
 
         if (!sendEmail($email, "Password Reset Code - {$siteName}", $htmlBody, $fromEmail, $siteName)) {
             $pdo->rollBack();
@@ -162,7 +182,7 @@ if ($action === 'verify_code') {
     $token = sanitize((string)($data['token'] ?? $data['resetToken'] ?? ''), 128);
     if ($token !== '') {
         $stmt = $pdo->prepare("SELECT * FROM admin_password_resets WHERE reset_token = ? AND used = 0");
-        $stmt->execute([$token]);
+        $stmt->execute([resetHashToken($token)]);
         $reset = $stmt->fetch();
 
         if (!$reset) {
@@ -214,7 +234,9 @@ if ($action === 'verify_code') {
     }
 
     serverLog("Legacy reset code verified for: {$email}", 'INFO');
-    jsonResponse(['success' => true, 'resetToken' => $reset['reset_token'], 'message' => 'Code verified. You can now set a new password.']);
+    // Do NOT echo the stored verifier. The caller proves the code again at
+    // reset time, so nothing secret needs to travel back here.
+    jsonResponse(['success' => true, 'verified' => true, 'message' => 'Code verified. You can now set a new password.']);
 }
 
 if ($action === 'reset_password') {
@@ -235,8 +257,9 @@ if ($action === 'reset_password') {
         jsonResponse(['error' => 'Password must contain both letters and numbers'], 400);
     }
 
+    // Look up by hash — the raw token is never stored.
     $stmt = $pdo->prepare("SELECT * FROM admin_password_resets WHERE reset_token = ? AND used = 0");
-    $stmt->execute([$resetToken]);
+    $stmt->execute([resetHashToken($resetToken)]);
     $reset = $stmt->fetch();
 
     if (!$reset) {
@@ -246,6 +269,14 @@ if ($action === 'reset_password') {
     if (strtotime($reset['expires_at']) < time()) {
         $pdo->prepare("UPDATE admin_password_resets SET used = 1 WHERE id = ?")->execute([$reset['id']]);
         jsonResponse(['error' => 'Reset token has expired. Please start over.'], 400);
+    }
+
+    // Claim the challenge atomically. Two concurrent requests with the same
+    // token must not both go on to change a password.
+    $claim = $pdo->prepare("UPDATE admin_password_resets SET used = 1 WHERE id = ? AND used = 0");
+    $claim->execute([$reset['id']]);
+    if ($claim->rowCount() !== 1) {
+        jsonResponse(['error' => 'Invalid or already used reset token'], 400);
     }
 
     $user = getActiveAdminByEmail($pdo, $reset['email']);

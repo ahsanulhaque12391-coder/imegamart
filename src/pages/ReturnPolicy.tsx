@@ -1,6 +1,7 @@
 import { Helmet } from 'react-helmet-async';
 import { Link } from 'react-router-dom';
 import { useShareImage } from '@/lib/shareImage';
+import { SITE_ORIGIN } from '@/lib/siteOrigin';
 import PolicyLayout from '@/components/common/PolicyLayout';
 
 export default function ReturnPolicy() {
@@ -10,9 +11,9 @@ export default function ReturnPolicy() {
       <Helmet>
         <title>রিটার্ন পলিসি | I Mega Mart</title>
         <meta name="description" content="I Mega Mart এর রিটার্ন পলিসি। ৭ দিনে রিটার্ন, শর্তাবলী ও প্রক্রিয়া জানুন।" />
-        <link rel="canonical" href="https://imegamartbd.com/return-policy" />
+        <link rel="canonical" href={`${SITE_ORIGIN}/return-policy`} />
         <meta property="og:title" content="রিটার্ন পলিসি | I Mega Mart" />
-        <meta property="og:url" content="https://imegamartbd.com/return-policy" />
+        <meta property="og:url" content={`${SITE_ORIGIN}/return-policy`} />
         <meta property="og:description" content="I Mega Mart এর রিটার্ন পলিসি। ৭ দিনে রিটার্ন, শর্তাবলী ও প্রক্রিয়া জানুন।" />
         <meta property="og:image" content={shareImage} />
         <meta name="twitter:card" content="summary" />

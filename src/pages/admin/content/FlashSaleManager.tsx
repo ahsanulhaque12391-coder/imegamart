@@ -41,8 +41,8 @@ export default function FlashSaleManager() {
 
   return (
     <div className="space-y-3">
-      <div><label className="text-sm font-medium mb-1 block">Title</label><input value={flash.title} onChange={e => setFlash(p => ({ ...p, title: e.target.value }))} className="w-full px-3 py-2 text-sm border rounded-lg" /></div>
-      <div><label className="text-sm font-medium mb-1 block">End Date</label><input type="datetime-local" value={flash.endDate?.slice(0, 16) || ''} onChange={e => setFlash(p => ({ ...p, endDate: e.target.value }))} className="w-full px-3 py-2 text-sm border rounded-lg" /></div>
+      <div><label className="text-sm font-medium mb-1 block">Title</label><input aria-label="Title" value={flash.title} onChange={e => setFlash(p => ({ ...p, title: e.target.value }))} className="w-full px-3 py-2 text-sm border rounded-lg" /></div>
+      <div><label className="text-sm font-medium mb-1 block">End Date</label><input aria-label="End Date" type="datetime-local" value={flash.endDate?.slice(0, 16) || ''} onChange={e => setFlash(p => ({ ...p, endDate: e.target.value }))} className="w-full px-3 py-2 text-sm border rounded-lg" /></div>
       <label className="flex items-center gap-2 text-sm">
         <input type="checkbox" checked={flash.isActive} onChange={e => setFlash(p => ({ ...p, isActive: e.target.checked }))} className="rounded" /> Active
       </label>

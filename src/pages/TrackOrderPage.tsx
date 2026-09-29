@@ -1,4 +1,6 @@
 import { useState } from 'react';
+import { paymentMethodLabel } from '@/lib/paymentMethods';
+import { PaymentMethodName } from '@/components/payment/PaymentLogo';
 import { Helmet } from 'react-helmet-async';
 import { useSearchParams } from 'react-router-dom';
 import { Search, Package, Truck, CheckCircle, Clock, XCircle, MapPin, CreditCard, ChevronRight, Loader2 } from 'lucide-react';
@@ -9,6 +11,7 @@ import { useI18n } from '@/lib/i18n';
 import { useFormat } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { normalizeBdPhone } from '@/lib/checkoutDraft';
+import { SITE_ORIGIN } from '@/lib/siteOrigin';
 
 interface TrackedOrder {
   orderId: string;
@@ -72,7 +75,7 @@ export default function TrackOrderPage() {
 
   const currentStep = order ? (STATUS_STEPS[order.status] ?? 0) : 0;
   const isCancelled = order?.status === 'cancelled' || order?.status === 'returned';
-  const paymentLabel = order?.payment === 'cod' ? t('track.cod') : order?.payment === 'bkash' ? 'bKash' : order?.payment === 'nagad' ? 'Nagad' : order?.payment;
+  const paymentLabel = order?.payment ? paymentMethodLabel(order.payment, t('track.cod')) : undefined;
   const dateLang = lang === 'en' ? 'en-US' : 'bn-BD';
 
   return (
@@ -80,7 +83,7 @@ export default function TrackOrderPage() {
       <Helmet>
         <title>{t('track.metaTitle')}</title>
         <meta name="description" content={t('track.metaDesc')} />
-        <link rel="canonical" href="https://imegamartbd.com/track-order" />
+        <link rel="canonical" href={`${SITE_ORIGIN}/track-order`} />
       </Helmet>
       <PolicyLayout title={t('track.title')}>
         <form onSubmit={handleTrack} noValidate className="surface space-y-4 p-4 md:p-6">
@@ -165,7 +168,7 @@ export default function TrackOrderPage() {
                 {order.discount > 0 && <div className="flex justify-between text-success"><dt>{t('track.discount')}</dt><dd className="tabular-nums">−{fmt.price(order.discount)}</dd></div>}
                 <div className="flex justify-between"><dt className="text-muted-foreground">{t('track.delivery')}</dt><dd className="tabular-nums">{order.delivery === 0 ? t('track.free') : fmt.price(order.delivery)}</dd></div>
                 <div className="flex justify-between border-t border-border pt-2 text-lg font-bold"><dt>{t('track.total')}</dt><dd className="tabular-nums">{fmt.price(order.total)}</dd></div>
-                <div className="flex items-center gap-2 border-t border-border pt-2 text-muted-foreground"><CreditCard className="h-4 w-4" aria-hidden="true" /><dd>{paymentLabel}</dd></div>
+                <div className="flex items-center gap-2 border-t border-border pt-2 text-muted-foreground"><CreditCard className="h-4 w-4" aria-hidden="true" /><dt className="sr-only">{t('checkout.paymentMethod')}</dt><dd><PaymentMethodName method={order.payment} label={paymentLabel} /></dd></div>
               </dl>
             </div>
 

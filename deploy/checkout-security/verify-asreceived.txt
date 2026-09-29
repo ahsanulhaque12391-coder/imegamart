@@ -1,0 +1,12 @@
+Checkout-security verification against http://localhost:8091 (product #102, ৳1150.00)
+
+VULNERABLE  price forgery (no productId, ৳1)             HTTP 201, total ৳71
+VULNERABLE  name forgery on a real product                 stored name: FORGED iPhone 15, unit price ৳1150.00
+VULNERABLE  fractional quantity (2.5)                      HTTP 201
+VULNERABLE  negative quantity (-3)                         HTTP 201
+N/A         /api/bkash/create.php opens payments           no: token.php answers every include with the token (pre-existing defect)
+VULNERABLE  ৳1 bKash payment confirms another order      execute HTTP 200; COD order IM4FA1421E5240 (৳1220.00): now bkash/confirmed, txn VERIFY9A7273
+VULNERABLE  underpaid bKash order looks paid to staff      execute HTTP 200; order total ৳1220.00, paid ৳1.00 — staff note: (none)
+
+6 vulnerable, 0 safe, 1 not applicable
+exit=1

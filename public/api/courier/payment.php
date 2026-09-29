@@ -9,6 +9,7 @@ require_once __DIR__ . '/../config.php';
 require_once __DIR__ . '/../middleware/auth.php';
 require_once __DIR__ . '/../utils/crypto.php';
 require_once __DIR__ . '/bKashCheckout.php';
+require_once __DIR__ . '/../utils/order_guard.php';
 
 try {
     $pdo = getDB();
@@ -118,7 +119,7 @@ if ($method === 'POST') {
             $mode = sanitize($data['mode'] ?? 'live', 20);
             $paymentType = sanitize($data['payment_type'] ?? 'number', 20);
 
-            if (!$gateway || !in_array($gateway, ['bkash', 'cod', 'nagad'], true)) {
+            if (!$gateway || !in_array($gateway, ALLOWED_PAYMENT_METHODS, true)) {
                 logAndError('Invalid gateway name: ' . $gateway, 400);
             }
 
@@ -183,13 +184,35 @@ if ($method === 'POST') {
             break;
 
         case 'create_payment':
-            $amount = floatval($data['amount'] ?? 0);
-            $orderId = sanitize($data['order_id'] ?? '', 50);
-            $callbackURL = sanitize($data['callback_url'] ?? '', 500);
-
-            if ($amount <= 0) logAndError('Invalid amount', 400);
+            // Same binding as bkash/create.php: an existing unpaid bKash order,
+            // its server total, and a server-built callback. The client's
+            // amount and callback_url used to be taken as given.
+            require_once __DIR__ . '/../utils/bkash_binding.php';
+            $orderId = substr(preg_replace('/[^A-Za-z0-9_-]/', '', (string) ($data['order_id'] ?? '')), 0, 50);
             if (!$orderId) logAndError('order_id required', 400);
-            if (!$callbackURL) logAndError('callback_url required', 400);
+            $binding = bkashBindOrder($pdo, $orderId);
+            if (!$binding['ok']) {
+                jsonResponse(['success' => false, 'error' => $binding['error'], 'code' => $binding['code']], 422);
+            }
+            $amount = round((float) $binding['order']['total'], 2);
+            $callbackURL = bkashCallbackUrl();
+
+            // ── AUTHORITATIVE ORDER GATE, before any payment session ──
+            // This action has no admin check, so a direct request could
+            // otherwise start a payment for a number the shop has blocked.
+            $payGate = guardEvaluateOrder($pdo, [
+                'phone' => (string) $binding['order']['customer_phone'],
+                'sessionId' => (string) ($data['session_id'] ?? ''),
+            ]);
+            if ($payGate['decision'] !== GUARD_DECISION_ACCEPT) {
+                jsonResponse([
+                    'success' => false,
+                    'error'   => $payGate['decision'] === GUARD_DECISION_INVALID
+                        ? bdPhoneFormatMessage() : bdPhoneSuspiciousMessage(),
+                    'code'    => $payGate['decision'] === GUARD_DECISION_INVALID ? 'invalid_phone' : 'phone_blocked',
+                    'field'   => 'phone',
+                ], 422);
+            }
 
             if (!function_exists('curl_init')) {
                 serverLog('bKash payment failed: cURL extension not loaded', 'ERROR');
@@ -238,6 +261,8 @@ if ($method === 'POST') {
                     if ($orderId) {
                         $pdo->prepare("UPDATE orders SET payment = 'bkash', payment_txn_id = ?, status = 'confirmed' WHERE order_id = ?")
                             ->execute([$result['trxID'] ?? '', $orderId]);
+                        require_once __DIR__ . '/../utils/checkout_leads.php';
+                        telegramOrderConfirmed($pdo, (string) $orderId);
                     }
 
                     serverLog("bKash payment completed: $paymentID, TrxID: " . ($result['trxID'] ?? ''));
@@ -311,6 +336,8 @@ if ($method === 'POST') {
                             if ($txnOrderId) {
                                 $pdo->prepare("UPDATE orders SET payment = 'bkash', payment_txn_id = ?, status = 'confirmed' WHERE order_id = ?")
                                     ->execute([$result['trxID'] ?? '', $txnOrderId]);
+                                require_once __DIR__ . '/../utils/checkout_leads.php';
+                                telegramOrderConfirmed($pdo, (string) $txnOrderId);
                             }
 
                             jsonResponse(['success' => true, 'message' => 'Payment completed', 'data' => $result]);

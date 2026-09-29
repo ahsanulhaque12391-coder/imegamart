@@ -41,6 +41,29 @@ export function whatsappLink(number: string, message?: string): string {
   return `https://wa.me/${number}${message ? `?text=${encodeURIComponent(message)}` : ''}`;
 }
 
+/**
+ * The message a shopper sends when they order a specific product on WhatsApp.
+ * Only fields the product actually has are included — an empty SKU or variant
+ * line reads as a mistake to the shop owner reading it on their phone.
+ */
+export function productOrderMessage(product: {
+  name: string;
+  sku?: string;
+  price: string;
+  variant?: string;
+  url: string;
+}): string {
+  const lines = [
+    'আমি এই প্রোডাক্টটি অর্ডার করতে চাই:',
+    '',
+    `পণ্য: ${product.name}`,
+  ];
+  if (product.variant) lines.push(`ভ্যারিয়েন্ট: ${product.variant}`);
+  if (product.sku) lines.push(`SKU: ${product.sku}`);
+  lines.push(`মূল্য: ${product.price}`, `লিংক: ${product.url}`);
+  return lines.join('\n');
+}
+
 /** +880 1XXX-XXXXXX for display. */
 export function formatBdPhoneForDisplay(number: string): string {
   const d = number.replace(/\D/g, '');

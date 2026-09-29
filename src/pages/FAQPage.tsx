@@ -2,7 +2,10 @@ import { useState } from 'react';
 import { Helmet } from 'react-helmet-async';
 import { ChevronDown } from 'lucide-react';
 import { useShareImage } from '@/lib/shareImage';
+import { SITE_ORIGIN } from '@/lib/siteOrigin';
 import { useDeliveryCharges, usePaymentGateways, availablePaymentMethods } from '@/hooks/useSettings';
+import { ALL_PAYMENT_METHODS, walletLabel } from '@/lib/paymentMethods';
+import { useSiteSettings } from '@/lib/siteSettings';
 import { formatPrice } from '@/lib/format';
 import PolicyLayout from '@/components/common/PolicyLayout';
 
@@ -11,10 +14,11 @@ export default function FAQPage() {
   const shareImage = useShareImage();
   const { data: delivery } = useDeliveryCharges();
   const { data: gateways, isSuccess } = usePaymentGateways();
+  const siteSettings = useSiteSettings();
 
   // Answers that depend on settings are generated from the same values checkout uses.
-  const methodNames = (isSuccess ? availablePaymentMethods(gateways) : ['cod', 'bkash', 'nagad'] as const)
-    .map((m) => (m === 'cod' ? 'ক্যাশ অন ডেলিভারি (COD)' : m === 'bkash' ? 'bKash' : 'Nagad'));
+  const methodNames = (isSuccess ? availablePaymentMethods(gateways, siteSettings.payment) : ALL_PAYMENT_METHODS)
+    .map((m) => (m === 'cod' ? 'ক্যাশ অন ডেলিভারি (COD)' : walletLabel(m)));
   const deliveryAnswer = delivery
     ? `ঢাকা জেলায় ${formatPrice(delivery.insideDhaka, 'bn')} এবং ঢাকার বাইরে ${formatPrice(delivery.outsideDhaka, 'bn')}।${delivery.freeDeliveryMinAmount ? ` ${formatPrice(delivery.freeDeliveryMinAmount, 'bn')} বা বেশি অর্ডারে ডেলিভারি ফ্রি।` : ''}`
     : 'চেকআউটে জেলা নির্বাচন করলে ডেলিভারি চার্জ দেখানো হয়।';
@@ -33,10 +37,10 @@ export default function FAQPage() {
       <Helmet>
         <title>সচরাচর জিজ্ঞাসা (FAQ) | I Mega Mart</title>
         <meta name="description" content="I Mega Mart এর সচরাচর জিজ্ঞাসা। অর্ডার, ডেলিভারি, পেমেন্ট, রিটার্ন সম্পর্কে জানুন।" />
-        <link rel="canonical" href="https://imegamartbd.com/faq" />
+        <link rel="canonical" href={`${SITE_ORIGIN}/faq`} />
         <meta property="og:title" content="FAQ | I Mega Mart" />
         <meta property="og:description" content="সচরাচর জিজ্ঞাসা — অর্ডার, ডেলিভারি, রিটার্ন" />
-        <meta property="og:url" content="https://imegamartbd.com/faq" />
+        <meta property="og:url" content={`${SITE_ORIGIN}/faq`} />
         <meta property="og:image" content={shareImage} />
         <meta name="twitter:card" content="summary" />
         <script type="application/ld+json">{JSON.stringify({

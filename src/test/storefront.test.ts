@@ -7,6 +7,7 @@ import { normalizeBdWhatsApp, resolveWhatsAppNumber, numberFromWhatsAppUrl } fro
 import { normalizeBdPhone, BD_MOBILE_RE } from '@/lib/checkoutDraft';
 import { summarizeReviews } from '@/hooks/useReviewSummary';
 import { availablePaymentMethods } from '@/hooks/useSettings';
+import { walletSendAmount, TXN_ID_RE, normalizeTxnId, paymentMethodLabel } from '@/lib/paymentMethods';
 import { isLiveEndDate, isFlashSaleLive } from '@/lib/offers';
 import { validateDelivery, payableAmount, friendlyOrderError } from '@/components/checkout/CheckoutFields';
 import type { Review } from '@/types';
@@ -94,16 +95,32 @@ describe('checkout input handling', () => {
 
   it('validates each delivery field separately', () => {
     const t = (k: string) => k;
-    expect(validateDelivery({ name: '', phone: '123', district: '', address: ' ' }, t)).toEqual({
-      name: 'error.nameRequired', phone: 'error.phoneInvalid', district: 'error.districtRequired', address: 'error.addressRequired',
+    // The phone message is the literal Bangla string rather than an i18n key:
+    // it must match what orders.php returns byte-for-byte, so a server
+    // rejection reads identically to the inline hint.
+    expect(validateDelivery({ name: '', phone: '123', area: '', district: '', zone: '', address: ' ' }, t)).toEqual({
+      name: 'error.nameRequired',
+      phone: 'সঠিক ১১ সংখ্যার মোবাইল নম্বর দিন।',
+      area: 'error.areaRequired',
+      zone: 'error.zoneRequired',
+      address: 'error.addressRequired',
     });
-    expect(validateDelivery({ name: 'রহিম', phone: '০১৭১২৩৪৫৬৭৮', district: 'ঢাকা', address: 'বাসা ১, রোড ২' }, t)).toEqual({});
+    // Free text is not an answer: a thana we do not recognise cannot price a
+    // delivery, so it must fail here rather than silently bill outside-Dhaka.
+    expect(validateDelivery(
+      { name: 'রহিম', phone: '০১৭১২৮৪৫৬৩০', area: 'not-a-real-thana', district: 'ঢাকা', zone: 'inside_dhaka', address: 'বাসা ১' }, t,
+    )).toEqual({ area: 'error.areaRequired' });
+    // Bangla digits still pass; note 01712345678 would now be flagged as a
+    // sequential pattern, so this fixture uses an ordinary number.
+    expect(validateDelivery(
+      { name: 'রহিম', phone: '০১৭১২৮৪৫৬৩০', area: 'dhanmondi-dhaka', district: 'ঢাকা', zone: 'inside_dhaka', address: 'বাসা ১, রোড ২' }, t,
+    )).toEqual({});
   });
 
   it('labels totals as excluding delivery until the charge is known', () => {
-    expect(payableAmount({ subtotal: 1000, delivery: null, district: '', deliveryKnown: true })).toEqual({ includesDelivery: false, amount: 1000 });
-    expect(payableAmount({ subtotal: 1000, delivery: 70, district: 'ঢাকা', deliveryKnown: true })).toEqual({ includesDelivery: true, amount: 1070 });
-    expect(payableAmount({ subtotal: 1000, discount: 100, delivery: null, district: 'ঢাকা', deliveryKnown: false })).toEqual({ includesDelivery: false, amount: 900 });
+    expect(payableAmount({ subtotal: 1000, delivery: null, zone: '', deliveryKnown: true })).toEqual({ includesDelivery: false, amount: 1000 });
+    expect(payableAmount({ subtotal: 1000, delivery: 70, zone: 'inside_dhaka', deliveryKnown: true })).toEqual({ includesDelivery: true, amount: 1070 });
+    expect(payableAmount({ subtotal: 1000, discount: 100, delivery: null, zone: 'inside_dhaka', deliveryKnown: false })).toEqual({ includesDelivery: false, amount: 900 });
   });
 
   it('keeps Bangla server errors and replaces technical English ones', () => {
@@ -125,8 +142,47 @@ describe('verified data only', () => {
   });
 
   it('hides payment methods an admin explicitly disabled', () => {
-    expect(availablePaymentMethods({ cod: { enabled: true }, bkash: { enabled: true }, nagad: { enabled: false } })).toEqual(['cod', 'bkash']);
-    expect(availablePaymentMethods({})).toEqual(['cod', 'bkash', 'nagad']);
+    expect(availablePaymentMethods({ cod: { enabled: true }, bkash: { enabled: true }, nagad: { enabled: false } })).toEqual(['cod', 'bkash', 'rocket', 'upay']);
+    expect(availablePaymentMethods({})).toEqual(['cod', 'bkash', 'nagad', 'rocket', 'upay']);
+  });
+
+  it('hides a wallet with no receiving number, so no one is shown a blank number', () => {
+    const charges = { bkashChargePercent: 1.49, nagadChargeFlat: 11.49, rocketChargePercent: 1.8, upayChargePercent: 0 };
+    const payment = { paymentNumber: '', bkashNumber: '01711111111', nagadNumber: '', rocketNumber: '', upayNumber: '', ...charges };
+    expect(availablePaymentMethods({}, payment)).toEqual(['cod', 'bkash']);
+    // COD never depends on a number.
+    expect(availablePaymentMethods({}, { ...payment, bkashNumber: '' })).toEqual(['cod']);
+    // bKash merchant mode is settled by the gateway, so it needs no number of its own.
+    expect(
+      availablePaymentMethods({ bkash: { enabled: true, payment_type: 'merchant' } }, { ...payment, bkashNumber: '' }),
+    ).toEqual(['cod', 'bkash']);
+  });
+
+  it('adds each wallet transfer charge and rounds up so the shop is never short', () => {
+    const p = { paymentNumber: '', bkashNumber: '01', nagadNumber: '01', rocketNumber: '01', upayNumber: '01',
+      bkashChargePercent: 1.49, nagadChargeFlat: 11.49, rocketChargePercent: 1.8, upayChargePercent: 0 };
+    expect(walletSendAmount('bkash', 1000, p)).toBe(1015);
+    expect(walletSendAmount('nagad', 1000, p)).toBe(1012);
+    expect(walletSendAmount('rocket', 1000, p)).toBe(1018);
+  });
+
+  it('labels every payment method as itself, never as another wallet', () => {
+    expect(paymentMethodLabel('cod', 'ক্যাশ অন ডেলিভারি')).toBe('ক্যাশ অন ডেলিভারি');
+    expect(paymentMethodLabel('bkash', 'COD')).toBe('bKash');
+    expect(paymentMethodLabel('nagad', 'COD')).toBe('Nagad');
+    expect(paymentMethodLabel('rocket', 'COD')).toBe('Rocket');
+    // An order stored under a method the shop no longer offers keeps its own name.
+    expect(paymentMethodLabel('card', 'COD')).toBe('card');
+  });
+
+  // A format check, not a proof of payment: the shop still verifies the TxnID by hand.
+  it('accepts a pasted transaction ID and rejects malformed ones', () => {
+    expect(TXN_ID_RE.test(normalizeTxnId(' 9fd8a1bc72 '))).toBe(true);
+    expect(TXN_ID_RE.test(normalizeTxnId('9FD8 A1BC 72'))).toBe(true);
+    expect(TXN_ID_RE.test(normalizeTxnId('BKH12345'))).toBe(true);
+    expect(TXN_ID_RE.test(normalizeTxnId('abc'))).toBe(false);
+    expect(TXN_ID_RE.test(normalizeTxnId('pay-later!'))).toBe(false);
+    expect(TXN_ID_RE.test(normalizeTxnId(''))).toBe(false);
   });
 
   it('runs a countdown only for a configured, future end date', () => {

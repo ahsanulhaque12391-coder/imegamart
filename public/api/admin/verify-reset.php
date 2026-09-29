@@ -5,6 +5,7 @@
  * Returns: { success: true, resetToken: string }
  */
 require_once __DIR__ . '/../config.php';
+require_once __DIR__ . '/../utils/reset_tokens.php';
 require_once __DIR__ . '/../middleware/rate_limit.php';
 require_once __DIR__ . '/../utils/admin_schema.php';
 
@@ -23,7 +24,7 @@ if (!empty($data['token']) || !empty($data['resetToken'])) {
     $token = sanitize((string)($data['token'] ?? $data['resetToken']), 128);
     
     $stmt = $pdo->prepare("SELECT * FROM admin_password_resets WHERE reset_token = ? AND used = 0");
-    $stmt->execute([$token]);
+    $stmt->execute([resetHashToken($token)]);
     $reset = $stmt->fetch();
     
     if (!$reset) {
@@ -83,6 +84,8 @@ serverLog("Reset code verified for: {$email}", 'INFO');
 
 jsonResponse([
     'success' => true,
-    'resetToken' => $reset['reset_token'],
+    // The stored value is a hash; returning it would be useless and
+    // publishing a verifier is never right. The caller keeps its own token.
+    'verified' => true,
     'message' => 'Code verified. You can now set a new password.'
 ]);

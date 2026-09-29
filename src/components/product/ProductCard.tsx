@@ -13,8 +13,8 @@ import { useI18n } from '@/lib/i18n';
 import { getDiscountPercent, useFormat } from '@/lib/format';
 import { useReviewSummaries } from '@/hooks/useReviewSummary';
 import { hasRequiredOptions } from '@/lib/product';
+import { setBuyNowItem } from '@/lib/buyNowItem';
 
-const BuyNowCheckout = lazy(() => import('@/components/checkout/BuyNowCheckout'));
 const QuickViewModal = lazy(() => import('@/components/product/QuickViewModal'));
 
 interface ProductCardProps {
@@ -29,13 +29,21 @@ interface ProductCardProps {
 const ProductCard = forwardRef<HTMLElement, ProductCardProps>(function ProductCard({ product, listId, listName, index }, ref) {
   const { addToCart } = useCart();
   const navigate = useNavigate();
-  const [buyNowOpen, setBuyNowOpen] = useState(false);
   const [quickViewOpen, setQuickViewOpen] = useState(false);
   const { t } = useI18n();
   const fmt = useFormat();
   const summary = useReviewSummaries().get(product.id);
 
   const discount = getDiscountPercent(product.price, product.originalPrice);
+
+  /**
+   * Cards only show Buy Now for products with no options to choose, so there
+   * is no variant to carry — anything with options links to the PDP instead.
+   */
+  const handleBuyNow = () => {
+    setBuyNowItem({ productId: product.id, quantity: 1 });
+    navigate('/checkout?mode=buynow');
+  };
   const outOfStock = product.stock <= 0;
   const needsOptions = hasRequiredOptions(product);
   const href = `/product/${product.slug}`;
@@ -69,6 +77,7 @@ const ProductCard = forwardRef<HTMLElement, ProductCardProps>(function ProductCa
             src={product.images[0]}
             alt=""
             widths={[320, 480]}
+            sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 300px"
             fit="contain"
             fallbackLabel
             className="absolute inset-0 p-3"
@@ -78,6 +87,7 @@ const ProductCard = forwardRef<HTMLElement, ProductCardProps>(function ProductCa
               src={secondImage}
               alt=""
               widths={[320, 480]}
+              sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 300px"
               fit="contain"
               placeholder={false}
               className="absolute inset-0 hidden bg-white p-3 opacity-0 transition-opacity duration-200 group-hover:opacity-100 md:block"
@@ -129,7 +139,7 @@ const ProductCard = forwardRef<HTMLElement, ProductCardProps>(function ProductCa
                 <button
                   type="button"
                   disabled={outOfStock}
-                  onClick={() => setBuyNowOpen(true)}
+                  onClick={handleBuyNow}
                   aria-label={t('card.buyNowAria', { name: product.name })}
                   className="inline-flex h-11 min-w-0 flex-1 items-center justify-center rounded-lg bg-primary px-3 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary/90 disabled:bg-secondary disabled:text-muted-foreground"
                 >
@@ -150,18 +160,13 @@ const ProductCard = forwardRef<HTMLElement, ProductCardProps>(function ProductCa
         </div>
       </article>
 
-      {buyNowOpen && (
-        <Suspense fallback={null}>
-          <BuyNowCheckout open={buyNowOpen} onClose={() => setBuyNowOpen(false)} product={product} />
-        </Suspense>
-      )}
       {quickViewOpen && (
         <Suspense fallback={null}>
           <QuickViewModal
             product={product}
             open={quickViewOpen}
             onClose={() => setQuickViewOpen(false)}
-            onBuyNow={() => setBuyNowOpen(true)}
+            onBuyNow={handleBuyNow}
             listId={listId}
             listName={listName}
             index={index}

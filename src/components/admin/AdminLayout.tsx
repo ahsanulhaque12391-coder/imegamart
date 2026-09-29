@@ -2,13 +2,15 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link, useLocation, Outlet, useNavigate } from 'react-router-dom';
 import { Helmet } from 'react-helmet-async';
 import { getAdminRoutes } from '@/lib/adminPath';
+import { toast } from 'sonner';
 import { adminLogout, getAdminSession } from '@/lib/adminAuth';
+import { authFetch } from '@/lib/apiFetch';
 import { getSiteSettings, useSiteSettingsStore } from '@/lib/siteSettings';
 import {
   LayoutDashboard, Package, ShoppingCart, FolderOpen, Ticket,
   Truck, ShieldAlert, FileText, Settings, LogOut, Menu, X,
   Activity, HardDrive, CreditCard, ScrollText, Palette, MessageSquare, Mail,
-  ChevronLeft,
+  ChevronLeft, ShieldCheck, Inbox, Database,
 } from 'lucide-react';
 import adminLogo from '@/assets/admin-logo.png';
 
@@ -31,15 +33,18 @@ export default function AdminLayout() {
     { label: 'Dashboard', icon: LayoutDashboard, href: routes.dashboard },
     { label: 'Products', icon: Package, href: routes.products },
     { label: 'Orders', icon: ShoppingCart, href: routes.orders },
+    { label: 'Leads', icon: Inbox, href: routes.leads },
     { label: 'Categories', icon: FolderOpen, href: routes.categories },
     { label: 'Coupons', icon: Ticket, href: routes.coupons },
     { label: 'Courier & Payment', icon: Truck, href: routes.courier },
     { label: 'Transactions', icon: CreditCard, href: routes.payments },
     { label: 'Fraud Checker', icon: ShieldAlert, href: routes.fraud },
+    { label: 'Order Guard & SMS', icon: ShieldCheck, href: routes.orderGuard },
     { label: 'Content', icon: FileText, href: routes.content },
     { label: 'Reviews', icon: MessageSquare, href: routes.reviews },
     { label: 'Subscribers', icon: Mail, href: routes.subscribers },
     { label: 'System Monitor', icon: Activity, href: routes.systemMonitor },
+    { label: 'Database', icon: Database, href: routes.database },
     { label: 'System Logs', icon: ScrollText, href: routes.systemLogs },
     { label: 'Backups', icon: HardDrive, href: routes.backups },
     { label: 'Themes', icon: Palette, href: routes.themes },
@@ -48,7 +53,7 @@ export default function AdminLayout() {
 
   const visibleNavItems = useMemo(() => navItems.filter(item => {
     if (role === 'admin') return true;
-    if (role === 'moderator') return ![routes.settings, routes.backups, routes.systemLogs, routes.systemMonitor, routes.themes].includes(item.href);
+    if (role === 'moderator') return ![routes.settings, routes.backups, routes.systemLogs, routes.systemMonitor, routes.database, routes.themes].includes(item.href);
     return [routes.dashboard, routes.orders].includes(item.href);
   }), [role, navItems, routes]);
 
@@ -58,6 +63,28 @@ export default function AdminLayout() {
       navigate(routes.dashboard, { replace: true });
     }
   }, [location.pathname, navigate, visibleNavItems, routes]);
+
+  // Once per sign-in, an admin's panel adds any table, column or index the code
+  // expects but the database lacks. Admin → Database shows the details.
+  useEffect(() => {
+    if (role !== 'admin') return;
+    try {
+      if (sessionStorage.getItem('im_schema_autoheal') === '1') return;
+      sessionStorage.setItem('im_schema_autoheal', '1');
+    } catch {
+      // Storage blocked: the check still runs, once per page load.
+    }
+    authFetch('/api/admin/database.php', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'autoheal' }),
+    })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((body) => {
+        const d = body?.data;
+        if (d?.repaired && d.added > 0) toast.success(`Database: ${d.added} missing item(s) were added automatically`);
+        if (d?.remaining > 0) toast.error('Database: some items could not be added. Open Database for details.');
+      })
+      .catch(() => { /* the Database page reports problems itself */ });
+  }, [role]);
 
   const handleLogout = () => {
     void adminLogout();
@@ -90,7 +117,7 @@ export default function AdminLayout() {
             {collapsed && (
               <img src={adminLogo} alt="Admin" className="w-8 h-8 rounded-xl object-contain" />
             )}
-            <button onClick={() => setSidebarOpen(false)} className="md:hidden p-1.5 rounded-xl hover:bg-secondary/50 transition-all duration-500">
+            <button type="button" onClick={() => setSidebarOpen(false)} aria-label="মেনু বন্ধ করুন" className="md:hidden p-1.5 rounded-xl hover:bg-secondary/50 transition-all duration-500">
               <X className="w-4 h-4" />
             </button>
           </div>
@@ -147,7 +174,7 @@ export default function AdminLayout() {
         {/* Main */}
         <div className="flex-1 flex flex-col min-w-0">
           <header className="h-14 md:h-16 border-b border-border/10 bg-background/80 backdrop-blur-2xl flex items-center px-4 md:px-6 gap-3 shrink-0">
-            <button onClick={() => setSidebarOpen(true)} className="md:hidden p-2 rounded-xl hover:bg-secondary/50 transition-all duration-500">
+            <button type="button" onClick={() => setSidebarOpen(true)} aria-label="মেনু খুলুন" className="md:hidden p-2 rounded-xl hover:bg-secondary/50 transition-all duration-500">
               <Menu className="w-5 h-5" />
             </button>
             <h1 className="!text-sm !mb-0 font-heading font-bold truncate tracking-tight">{settings.siteName} Admin</h1>

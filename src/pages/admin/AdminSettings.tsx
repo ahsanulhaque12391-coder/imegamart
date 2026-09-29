@@ -147,7 +147,7 @@ export default function AdminSettings() {
               <div className="relative">
                 <input id="settings-current-pass" type={showPassword ? 'text' : 'password'} value={currentPass} onChange={e => setCurrentPass(e.target.value)}
                   className="w-full px-3 py-2 text-sm border rounded-lg pr-10 bg-background" />
-                <button onClick={() => setShowPassword(!showPassword)} aria-label={showPassword ? 'Hide password' : 'Show password'} className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground">
+                <button type="button" onClick={() => setShowPassword(!showPassword)} aria-label={showPassword ? 'Hide password' : 'Show password'} className="absolute right-2 top-1/2 inline-flex h-6 w-6 -translate-y-1/2 items-center justify-center text-muted-foreground">
                   {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                 </button>
               </div>
@@ -193,15 +193,15 @@ export default function AdminSettings() {
               <div className="grid md:grid-cols-2 gap-3">
                 <div>
                   <label className="text-sm font-medium mb-1 block">Name</label>
-                  <input value={adminForm.name} onChange={e => setAdminForm(prev => ({ ...prev, name: e.target.value }))} className="w-full px-3 py-2 text-sm border rounded-lg bg-background" placeholder="যেমন: Hridoy" />
+                  <input aria-label="অ্যাডমিনের নাম" value={adminForm.name} onChange={e => setAdminForm(prev => ({ ...prev, name: e.target.value }))} className="w-full px-3 py-2 text-sm border rounded-lg bg-background" placeholder="যেমন: Hridoy" />
                 </div>
                 <div>
                   <label className="text-sm font-medium mb-1 block">Email</label>
-                  <input type="email" value={adminForm.email} onChange={e => setAdminForm(prev => ({ ...prev, email: e.target.value }))} className="w-full px-3 py-2 text-sm border rounded-lg bg-background" placeholder="user@domain.com" />
+                  <input type="email" aria-label="অ্যাডমিনের ইমেইল" value={adminForm.email} onChange={e => setAdminForm(prev => ({ ...prev, email: e.target.value }))} className="w-full px-3 py-2 text-sm border rounded-lg bg-background" placeholder="user@domain.com" />
                 </div>
                 <div>
                   <label className="text-sm font-medium mb-1 block">Role</label>
-                  <select value={adminForm.role} onChange={e => setAdminForm(prev => ({ ...prev, role: e.target.value as AdminRole }))} className="w-full px-3 py-2 text-sm border rounded-lg bg-background">
+                  <select aria-label="অ্যাডমিনের রোল" value={adminForm.role} onChange={e => setAdminForm(prev => ({ ...prev, role: e.target.value as AdminRole }))} className="w-full px-3 py-2 text-sm border rounded-lg bg-background">
                     <option value="admin">Admin</option>
                     <option value="moderator">Moderator</option>
                     <option value="viewer">Viewer</option>
@@ -209,7 +209,7 @@ export default function AdminSettings() {
                 </div>
                 <div>
                   <label className="text-sm font-medium mb-1 block">Password {editingAdminId ? '(optional)' : '(optional)'}</label>
-                  <input type="text" value={adminForm.password} onChange={e => setAdminForm(prev => ({ ...prev, password: e.target.value }))} className="w-full px-3 py-2 text-sm border rounded-lg bg-background" placeholder="Blank রাখলে temp password generate হবে" />
+                  <input type="text" aria-label="অ্যাডমিনের পাসওয়ার্ড" value={adminForm.password} onChange={e => setAdminForm(prev => ({ ...prev, password: e.target.value }))} className="w-full px-3 py-2 text-sm border rounded-lg bg-background" placeholder="Blank রাখলে temp password generate হবে" />
                 </div>
               </div>
 
@@ -314,18 +314,20 @@ export default function AdminSettings() {
                 compact
               />
             </div>
-            <div>
-              <label htmlFor="admin-path" className="text-sm font-medium mb-1 block">Admin Login URL Path</label>
-              <div className="flex items-center gap-2">
-                <span className="text-xs text-muted-foreground shrink-0">domain.com</span>
-                <input id="admin-path" value={branding.adminPath || '/loginto@dmin'} onChange={e => {
-                  let val = e.target.value;
-                  if (!val.startsWith('/')) val = '/' + val;
-                  setBranding({ ...branding, adminPath: val });
-                }}
-                  className="w-full px-3 py-2 text-sm border rounded-lg bg-background font-mono" placeholder="/loginto@dmin" />
-              </div>
-              <p className="text-[11px] text-muted-foreground mt-1">এই URL পাথ দিয়ে Admin Login পেজে যাওয়া যাবে। পরিবর্তন করলে নতুন URL দিয়ে লগইন করতে হবে।</p>
+            <div className="rounded-lg border border-amber-300 bg-amber-50 p-3">
+              <p className="text-sm font-medium">Admin Login URL Path</p>
+              {/* Deliberately not editable here. Storing the path in the database
+                  published it through the public settings API and baked it into
+                  the storefront bundle. It now lives only in the private .env. */}
+              <p className="text-[12px] text-muted-foreground mt-1 leading-relaxed">
+                অ্যাডমিন লগইন পাথ এখন সার্ভারের প্রাইভেট <code className="font-mono">.env</code> ফাইলে
+                <code className="font-mono"> ADMIN_LOGIN_PATH</code> হিসেবে রাখা হয় — ডেটাবেসে নয়।
+                এতে পাথটি আর পাবলিক সেটিংস API বা স্টোরফ্রন্ট বান্ডলে যায় না।
+              </p>
+              <p className="text-[12px] text-muted-foreground mt-2 leading-relaxed">
+                নতুন পাথ তৈরি করতে সার্ভারে চালান:
+                <code className="font-mono block mt-1">php bin/generate_admin_path.php</code>
+              </p>
             </div>
             <Button size="sm" onClick={handleSaveBranding} disabled={saving}>
               {saving ? <Loader2 className="w-4 h-4 mr-1 animate-spin" /> : <Save className="w-4 h-4 mr-1" />} Save

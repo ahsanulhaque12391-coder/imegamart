@@ -10,6 +10,7 @@
  *   - product 109 has no photo → neutral "no image" state, never a stock photo.
  *   - "grocery" and "beauty-health" categories contain 0 products → hidden on home.
  *   - Nagad is explicitly disabled in payment settings → must not be offered.
+ *   - Rocket is enabled and has a receiving number → must be offered and payable.
  * Photos in ./images were checked by eye to depict the named product
  * (source: Unsplash, test use only).
  */
@@ -32,6 +33,9 @@ const base = {
   is_featured: 0, is_trending: 0, is_best_seller: 0, is_new_arrival: 0, is_flash_sale: 0,
   flash_sale_end_date: null, rating: 0, review_count: 0, tags: [], variants: null,
   attributes: [], specifications: null,
+  // Phase 2 columns: absent by default, so most fixtures exercise the
+  // "nothing saved → render no section" path.
+  faqs: [], box_contents: [], allow_preorder: 0,
 };
 
 export const products = [
@@ -55,8 +59,29 @@ export const products = [
     price: 1150, original_price: null, images: [img('desk-lamp.jpg')],
     category: 'হোম ও লাইফস্টাইল', category_slug: 'home-lifestyle', stock: 3, sku: 'IM-DL-102',
     is_new_arrival: 1,
+    // Canonical form, exactly as products.php now stores and serves it. The ID
+    // is the sample video from the YouTube IFrame API documentation.
+    media: [{ type: 'youtube', videoId: 'M7lc1UVf-VE', format: 'video', url: 'https://www.youtube.com/watch?v=M7lc1UVf-VE' }],
     attributes: [{ name: 'উপাদান', value: 'মেটাল' }, { name: 'বাল্ব সকেট', value: 'E27' }],
+    // Phase 2 PDP content. Only this product has them, so the same fixtures
+    // also cover the "no FAQ, no box contents → no section" case.
+    box_contents: ['১ × ডেস্ক ল্যাম্প', '১ × ইউএসবি চার্জিং ক্যাবল', '১ × ইউজার ম্যানুয়াল'],
+    faqs: [
+      { question: 'ডেলিভারিতে কত দিন লাগে?', answer: 'ঢাকার ভিতরে ২৪–৪৮ ঘণ্টা, ঢাকার বাইরে ২–৪ দিন।' },
+      { question: 'ওয়ারেন্টি আছে কি?', answer: '৭ দিনের রিপ্লেসমেন্ট ওয়ারেন্টি রয়েছে।' },
+    ],
     created_at: '2026-09-01 10:00:00',
+  },
+  {
+    ...base, id: 110, slug: 'preorder-gadget', name: 'প্রি-অর্ডার গ্যাজেট',
+    description: 'স্টকে নেই — প্রি-অর্ডারের জন্য।\n(টেস্ট ফিক্সচার — প্রকৃত পণ্যের তথ্য নয়)',
+    price: 990, original_price: null, images: [img('preorder.jpg')],
+    category: 'ইলেকট্রনিক্স', category_slug: 'electronics', stock: 0, sku: 'IM-PO-110',
+    // Out of stock AND open for pre-order: the only combination that turns the
+    // CTA into "Pre-Order Now". Every other fixture has stock, so the same
+    // suite also proves an ordinary product is unaffected.
+    allow_preorder: 1,
+    created_at: '2026-09-02 10:00:00',
   },
   {
     ...base, id: 103, slug: 'smart-watch-fitness', name: 'স্মার্ট ওয়াচ (সাদা স্ট্র্যাপ)',
@@ -142,7 +167,10 @@ export const settings = {
     logoUrl: '/logo.png',
     faviconUrl: '/favicon.png',
     categoryImages: {},
-    payment: { paymentNumber: '01000000000', bkashChargePercent: 1.49, nagadChargeFlat: 11.49 },
+    payment: {
+      paymentNumber: '', bkashNumber: '01000000000', nagadNumber: '', rocketNumber: '01900000000', upayNumber: '01800000000',
+      bkashChargePercent: 1.49, nagadChargeFlat: 11.49, rocketChargePercent: 1.8, upayChargePercent: 0,
+    },
     // The placeholder number that shipped as the code default — the storefront must not use it.
     whatsappUrl: 'https://wa.me/8801700000000',
     whatsappEnabled: true,
@@ -175,6 +203,8 @@ export const paymentGateways = {
   cod: { enabled: true, payment_type: 'number' },
   bkash: { enabled: true, payment_type: 'number' },
   nagad: { enabled: false, payment_type: 'number' },
+  rocket: { enabled: true, payment_type: 'number' },
+  upay: { enabled: true, payment_type: 'number' },
 };
 
 export const coupons = {

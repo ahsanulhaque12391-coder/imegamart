@@ -216,6 +216,7 @@ export default function AdminSystemLogs() {
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
             <label htmlFor="log-search" className="sr-only">Search logs</label>
             <input id="log-search" value={search} onChange={e => setSearch(e.target.value)}
+              aria-label="লগ খুঁজুন"
               className="w-full pl-9 pr-3 py-2 text-sm border rounded-lg focus:outline-none focus:ring-1 focus:ring-primary bg-background"
               placeholder="Search logs..." />
           </div>

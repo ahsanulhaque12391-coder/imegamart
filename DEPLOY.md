@@ -1,5 +1,10 @@
 # Deploying `immbd07.zip` — I Mega Mart
 
+> ⚠️ **Superseded — do not use this process.** Zipping the contents of `dist/`
+> also picks up `public/api/config.local.php` (real credentials), `api/dev-login.php`
+> and `logs/server.log`. Build releases with `php deploy/release/build_release.php`
+> and follow `DEPLOYMENT_BN.md` inside the archive.
+
 `immbd07.zip` is the production build (contents of `dist/`): the compiled SPA + the
 PHP API under `api/**` + `.htaccess`. Extract it **into your web root** (e.g.
 `public_html/`) so that `index.html` and the `api/` folder sit at the site root.

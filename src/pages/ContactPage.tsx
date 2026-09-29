@@ -5,6 +5,7 @@ import { useContactInfo } from '@/hooks/useSettings';
 import { useSiteSettings } from '@/lib/siteSettings';
 import { resolveWhatsAppNumber, whatsappLink, formatBdPhoneForDisplay } from '@/lib/whatsapp';
 import { useShareImage } from '@/lib/shareImage';
+import { SITE_ORIGIN } from '@/lib/siteOrigin';
 import { Button } from '@/components/ui/button';
 import { FieldError } from '@/components/checkout/CheckoutFields';
 import PolicyLayout from '@/components/common/PolicyLayout';
@@ -52,10 +53,10 @@ export default function ContactPage() {
       <Helmet>
         <title>যোগাযোগ | I Mega Mart</title>
         <meta name="description" content="I Mega Mart এ যোগাযোগ করুন। ফোন, ইমেইল, WhatsApp এ আমাদের সাথে কথা বলুন।" />
-        <link rel="canonical" href="https://imegamartbd.com/contact" />
+        <link rel="canonical" href={`${SITE_ORIGIN}/contact`} />
         <meta property="og:title" content="যোগাযোগ | I Mega Mart" />
         <meta property="og:description" content="I Mega Mart এ যোগাযোগ করুন। ফোন, ইমেইল, WhatsApp এ আমাদের সাথে কথা বলুন।" />
-        <meta property="og:url" content="https://imegamartbd.com/contact" />
+        <meta property="og:url" content={`${SITE_ORIGIN}/contact`} />
         <meta property="og:image" content={shareImage} />
         <meta name="twitter:card" content="summary" />
       </Helmet>

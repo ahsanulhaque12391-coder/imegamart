@@ -1,0 +1,12 @@
+Checkout-security verification against http://localhost:8092 (product #108, ৳399.00)
+
+SAFE        price forgery (no productId, ৳1)             HTTP 422
+SAFE        name forgery on a real product                 stored name: স্টেইনলেস স্টিল পানির বোতল ৫০০ মি.লি., unit price ৳399.00
+SAFE        fractional quantity (2.5)                      HTTP 422
+SAFE        negative quantity (-3)                         HTTP 422
+N/A         /api/bkash/create.php opens payments           no: token.php answers every include with the token (pre-existing defect)
+SAFE        ৳1 bKash payment confirms another order      execute HTTP 200; COD order IM72E4B3205240 (৳469.00): now cod/pending, txn —
+SAFE        underpaid bKash order looks paid to staff      execute HTTP 200; order total ৳469.00, paid ৳1.00 — staff note: সতর্কতা: bKash-এ ৳1.00 পরিশোধ হয়েছে, কিন্তু অর্ডারের মোট ৳469.00 — মেলেনি। যাচাই না করে পাঠাবেন না।
+
+0 vulnerable, 6 safe, 1 not applicable
+exit=0

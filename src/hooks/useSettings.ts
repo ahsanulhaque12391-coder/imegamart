@@ -1,6 +1,8 @@
 import { useQuery } from '@tanstack/react-query';
 import { getHeroSlides, getPromoBanners, getTrustBarItems, getDeliveryCharges, getContactInfo, getFlashSaleConfig, getCoupons, getReviews } from '@/services/api';
 import { getPaymentGatewayConfig } from '@/services/paymentConfig';
+import { paymentOptions, type GatewayConfig, type PaymentMethodId } from '@/lib/paymentMethods';
+import type { PaymentSettings } from '@/lib/siteSettings';
 
 export function useHeroSlides() {
   return useQuery({ queryKey: ['heroSlides'], queryFn: getHeroSlides, staleTime: 5 * 60_000 });
@@ -36,8 +38,7 @@ export function useReviews() {
   return useQuery({ queryKey: ['reviews'], queryFn: getReviews, staleTime: 5 * 60_000 });
 }
 
-export type PaymentMethodId = 'cod' | 'bkash' | 'nagad';
-const ALL_METHODS: PaymentMethodId[] = ['cod', 'bkash', 'nagad'];
+export type { PaymentMethodId } from '@/lib/paymentMethods';
 
 /** Public gateway switches from admin → Settings → Payment (courier/payment.php?public=1). */
 export function usePaymentGateways() {
@@ -45,10 +46,10 @@ export function usePaymentGateways() {
 }
 
 /**
- * Methods a customer may choose. A gateway an admin has explicitly switched off
- * is hidden; gateways with no saved row keep the previous behaviour (offered).
+ * Methods a customer can actually use right now (see paymentOptions for the
+ * rule). Checkouts show the unavailable ones too, marked as such; places that
+ * only list what the shop accepts (footer, FAQ, product page) use this.
  */
-export function availablePaymentMethods(config?: Record<string, { enabled?: boolean }> | null): PaymentMethodId[] {
-  if (!config) return ALL_METHODS;
-  return ALL_METHODS.filter((id) => config[id]?.enabled !== false);
+export function availablePaymentMethods(config?: GatewayConfig, payment?: PaymentSettings | null): PaymentMethodId[] {
+  return paymentOptions(config, payment).filter((o) => o.available).map((o) => o.id);
 }

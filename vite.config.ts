@@ -2,6 +2,10 @@ import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react-swc";
 import path from "path";
 
+// Public origin for canonical/Open Graph URLs. index.html gets it here; the app
+// reads the same VITE_SITE_URL through import.meta.env (src/lib/siteOrigin.ts).
+const siteOrigin = (process.env.VITE_SITE_URL || "https://imegamartbd.com").replace(/\/+$/, "");
+
 export default defineConfig(() => ({
   // Use absolute asset paths so deep-route refresh works on cPanel/root hosting
   base: "/",
@@ -11,8 +15,28 @@ export default defineConfig(() => ({
     hmr: {
       overlay: false,
     },
+    // Vite cannot execute the PHP backend, so /api is proxied to a real one.
+    //
+    //   npm run dev:api   -> this project's own PHP + local MySQL (default)
+    //   npm run dev:mockapi + VITE_API_TARGET=http://127.0.0.1:4180
+    //                     -> the e2e mock, same contracts from fixtures, no DB
+    //
+    // Set VITE_API_TARGET to point somewhere else (a XAMPP vhost, say).
+    proxy: {
+      "/api": {
+        target: process.env.VITE_API_TARGET || "http://127.0.0.1:8099",
+        changeOrigin: true,
+      },
+      "/uploads": {
+        target: process.env.VITE_API_TARGET || "http://127.0.0.1:8099",
+        changeOrigin: true,
+      },
+    },
   },
-  plugins: [react()],
+  plugins: [
+    react(),
+    { name: "site-origin", transformIndexHtml: (html: string) => html.split("__SITE_ORIGIN__").join(siteOrigin) },
+  ],
   resolve: {
     alias: {
       "@": path.resolve(__dirname, "./src"),

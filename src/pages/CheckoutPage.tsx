@@ -1,35 +1,82 @@
-import { useState, useEffect, useRef, useCallback } from 'react';
+import { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import { getErrorMessage } from '@/lib/errors';
-import { useNavigate, Link } from 'react-router-dom';
+import { useNavigate, useSearchParams, Link } from 'react-router-dom';
 import { Helmet } from 'react-helmet-async';
 import { toast } from 'sonner';
 import { ChevronRight, AlertTriangle, Loader2 } from 'lucide-react';
-import { createOrder as createOrderApi } from '@/services/api';
-import { useCart } from '@/contexts/CartContext';
+import { createOrder as createOrderApi, ApiError } from '@/services/api';
+import { useCart, getAvailableStock, computeCouponDiscount } from '@/contexts/CartContext';
 import { useProducts } from '@/hooks/useProducts';
-import { useDeliveryCharges, usePaymentGateways, availablePaymentMethods, type PaymentMethodId } from '@/hooks/useSettings';
+import { useDeliveryCharges, usePaymentGateways, type PaymentMethodId } from '@/hooks/useSettings';
 import { Button } from '@/components/ui/button';
 import OptimizedImage from '@/components/ui/optimized-image';
 import CheckoutUpsell from '@/components/conversion/CheckoutUpsell';
-import { DeliveryFields, PaymentMethodPicker, OrderTotals, FIELD_ORDER, validateDelivery, friendlyOrderError, payableAmount, type FieldErrors } from '@/components/checkout/CheckoutFields';
+import { DeliveryFields, PaymentMethodPicker, OrderTotals, WalletPaymentPanel, FIELD_ORDER, validateDelivery, validateWalletPayment, friendlyOrderError, payableAmount, type FieldErrors, type WalletPaymentValues, type WalletFieldErrors } from '@/components/checkout/CheckoutFields';
+import { isWalletMethod, normalizeTxnId, paymentOptions } from '@/lib/paymentMethods';
+import { evaluatePhoneField } from '@/lib/phone';
+import { useSiteSettings } from '@/lib/siteSettings';
 import { trackPurchase, trackInitiateCheckout, trackAddPaymentInfo, trackAddShippingInfo, toGA4Item } from '@/lib/pixelEvents';
 import { trackFormStarted, trackFormCompleted, trackCheckoutError } from '@/lib/funnelTracking';
 import { sanitizeHTML, sanitizePhone, isHoneypotFilled } from '@/lib/security';
 import { checkPhone, shouldBlockCOD, recordOrder, type FraudRecord } from '@/lib/fraudChecker';
 import { createBkashPayment, storePendingOrder } from '@/services/bkashService';
 import { getBkashPaymentType } from '@/services/paymentConfig';
-import { isDhakaDistrict } from '@/lib/districts';
+import { zoneForArea, type Area, type DeliveryZone } from '@/lib/areas';
+import { loadBuyNowItem, clearBuyNowItem } from '@/lib/buyNowItem';
+import { getClickIds } from '@/lib/clickIds';
+import CouponField from '@/components/checkout/CouponField';
 import { useI18n } from '@/lib/i18n';
 import { useFormat } from '@/lib/format';
 import { loadCheckoutDraft, saveCheckoutDraft, clearCheckoutDraft, normalizeBdPhone, BD_MOBILE_RE, type CheckoutDraft } from '@/lib/checkoutDraft';
-import type { Product } from '@/types';
+import { useCheckoutLeadCapture } from '@/hooks/useCheckoutLeadCapture';
+import type { CartItem, Product } from '@/types';
 
 export default function CheckoutPage() {
-  const { items, subtotal, couponDiscount, getDeliveryCharge, deliveryKnown, clearCart, itemCount, appliedCoupon, addToCart } = useCart();
+  const {
+    items: cartItems, subtotal: cartSubtotal, couponDiscount: cartCouponDiscount,
+    getDeliveryCharge, deliveryKnown, clearCart, appliedCoupon, addToCart,
+  } = useCart();
   const { data: allProducts = [] } = useProducts();
-  const { data: gateways } = usePaymentGateways();
+  const [searchParams] = useSearchParams();
+  // Buy Now is this same page priced for one line instead of the cart, so the
+  // form, validation, fraud checks and payment handling stay in one place.
+  const buyNowMode = searchParams.get('mode') === 'buynow';
   useDeliveryCharges();
-  const methods = availablePaymentMethods(gateways);
+
+  // Only the identity is stored; price, name and stock come from the catalogue
+  // on every render, so a tab left open cannot check out at a stale price.
+  const buyNowLine = useMemo<CartItem | null>(() => {
+    if (!buyNowMode) return null;
+    const stored = loadBuyNowItem();
+    if (!stored) return null;
+    const product = allProducts.find((p) => p.id === stored.productId);
+    if (!product) return null;
+    const variant = stored.size || stored.color
+      ? { ...(stored.size ? { size: stored.size } : {}), ...(stored.color ? { color: stored.color } : {}) }
+      : undefined;
+    const available = getAvailableStock(product, variant);
+    if (available <= 0) return null;
+    return { product, quantity: Math.min(stored.quantity, available), selectedVariant: variant };
+  }, [buyNowMode, allProducts]);
+
+  // Memoised: this array is an effect dependency, and a fresh one each render
+  // would re-fire the begin_checkout tracking on every keystroke.
+  const items = useMemo(
+    () => (buyNowMode ? (buyNowLine ? [buyNowLine] : []) : cartItems),
+    [buyNowMode, buyNowLine, cartItems],
+  );
+  const itemCount = items.reduce((sum, i) => sum + i.quantity, 0);
+  const subtotal = buyNowMode
+    ? items.reduce((sum, i) => sum + i.product.price * i.quantity, 0)
+    : cartSubtotal;
+  const couponDiscount = buyNowMode ? computeCouponDiscount(appliedCoupon, subtotal) : cartCouponDiscount;
+  // The catalogue has to arrive before a missing product means "gone".
+  const catalogueReady = allProducts.length > 0;
+  const { data: gateways } = usePaymentGateways();
+  const siteSettings = useSiteSettings();
+  // Every brand is shown; unavailable ones are marked and cannot be chosen.
+  const paymentChoices = paymentOptions(gateways, siteSettings.payment);
+  const methods = paymentChoices.filter((o) => o.available).map((o) => o.id);
   const navigate = useNavigate();
   const { t } = useI18n();
   const fmt = useFormat();
@@ -43,16 +90,38 @@ export default function CheckoutPage() {
   const [codBlocked, setCodBlocked] = useState(false);
   const [bkashMerchantMode, setBkashMerchantMode] = useState(false);
   const [bkashLoading, setBkashLoading] = useState(false);
+  const [wallet, setWallet] = useState<WalletPaymentValues>({ paymentPhone: '', paymentTxnId: '' });
+  const [walletErrors, setWalletErrors] = useState<WalletFieldErrors>({});
+  // Quiet while the number is still being typed; judged on blur and on submit.
+  const [phoneTouched, setPhoneTouched] = useState(false);
+  // A rejection from the PHP gate outranks the local hint and stays put until
+  // the customer actually changes the number.
+  const [serverPhoneError, setServerPhoneError] = useState('');
+  const phoneVerdict = evaluatePhoneField(form.phone, phoneTouched);
+  const phoneBlocksSubmit = serverPhoneError !== ''
+    || phoneVerdict.verdict === 'invalid' || phoneVerdict.verdict === 'blocked';
   const trackedCheckout = useRef(false);
   const formStarted = useRef(false);
   const submittingRef = useRef(false);
   const placedRef = useRef(false);
   const errorSummaryRef = useRef<HTMLDivElement>(null);
 
-  // Empty cart → back to cart (but not after a successful order is being shown).
+  // Automatic draft capture: only name, phone and product/option/quantity leave the browser.
+  const leadItems = items.map((i) => ({
+    productId: i.product.id,
+    variant: i.selectedVariant ? [i.selectedVariant.size, i.selectedVariant.color].filter(Boolean).join(' / ') : '',
+    quantity: i.quantity,
+  }));
+  const lead = useCheckoutLeadCapture({ source: buyNowMode ? 'buy_now' : 'cart', name: form.name, phone: form.phone, items: leadItems, active: !placedRef.current });
+
+  // Nothing to buy → back where it came from (but not while a success screen
+  // is being shown). Buy Now waits for the catalogue before deciding the
+  // product is gone, otherwise a slow load would bounce the customer out.
   useEffect(() => {
-    if (items.length === 0 && !placedRef.current) navigate('/cart', { replace: true });
-  }, [items.length, navigate]);
+    if (items.length > 0 || placedRef.current) return;
+    if (buyNowMode && !catalogueReady) return;
+    navigate(buyNowMode ? '/shop' : '/cart', { replace: true });
+  }, [items.length, buyNowMode, catalogueReady, navigate]);
 
   useEffect(() => { saveCheckoutDraft(form); }, [form]);
 
@@ -73,8 +142,16 @@ export default function CheckoutPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [methodsKey, codBlocked, payment]);
 
-  const delivery = form.district ? getDeliveryCharge(form.district) : null;
-  const { amount: payable, includesDelivery } = payableAmount({ subtotal, discount: couponDiscount, delivery, district: form.district, deliveryKnown });
+  const delivery = getDeliveryCharge(form.zone);
+  // What each card actually costs *this* order — getDeliveryCharge() applies the
+  // free-delivery threshold, so a qualifying cart shows ৳0 on both cards rather
+  // than advertising a charge the total then contradicts.
+  const insideDhakaPrice = getDeliveryCharge('inside_dhaka');
+  const outsideDhakaPrice = getDeliveryCharge('outside_dhaka');
+  const zonePrices = insideDhakaPrice !== null && outsideDhakaPrice !== null
+    ? { insideDhaka: insideDhakaPrice, outsideDhaka: outsideDhakaPrice }
+    : null;
+  const { amount: payable, includesDelivery } = payableAmount({ subtotal, discount: couponDiscount, delivery, zone: form.zone, deliveryKnown });
   const orderTotal = Math.max(0, subtotal - couponDiscount + (delivery ?? 0));
 
   const cartIds = new Set(items.map((i) => i.product.id));
@@ -89,10 +166,14 @@ export default function CheckoutPage() {
 
   const handleChange = (field: keyof CheckoutDraft, value: string) => {
     setForm((f) => ({ ...f, [field]: value }));
-    setErrors((e) => ({ ...e, [field]: undefined }));
+    // The phone error is owned by the verdict effect below — clearing it here
+    // would wipe a still-valid warning whenever the message text happens to be
+    // the same before and after an edit.
+    if (field !== 'phone') setErrors((e) => ({ ...e, [field]: undefined }));
     setApiError('');
-    if (field === 'district' && value) trackAddShippingInfo(ecomItems(), subtotal, isDhakaDistrict(value) ? 'inside_dhaka' : 'outside_dhaka');
     if (field === 'phone') {
+      setPhoneTouched(false);     // stop judging until they finish or leave the field
+      setServerPhoneError('');    // a changed number deserves a fresh verdict
       const clean = normalizeBdPhone(value);
       if (BD_MOBILE_RE.test(clean)) {
         setFraudRecord(checkPhone(clean));
@@ -107,6 +188,31 @@ export default function CheckoutPage() {
     }
   };
 
+  /**
+   * Choosing a thana fills the district and pre-selects its zone. The zone is
+   * still a separate, editable field: auto-detection the customer cannot
+   * correct is worse than none.
+   */
+  const handleAreaSelect = useCallback((area: Area) => {
+    const zone = zoneForArea(area.id);
+    setForm((f) => ({ ...f, area: area.id, district: area.districtBn, zone }));
+    setErrors((e) => ({ ...e, area: undefined, zone: undefined }));
+    setApiError('');
+    trackAddShippingInfo(ecomItems(), subtotal, zone);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [subtotal, items]);
+
+  const handleAreaClear = useCallback(() => {
+    setForm((f) => (f.area ? { ...f, area: '', district: '', zone: '' } : f));
+  }, []);
+
+  const handleZoneChange = useCallback((zone: DeliveryZone) => {
+    setForm((f) => ({ ...f, zone }));
+    setErrors((e) => ({ ...e, zone: undefined }));
+    trackAddShippingInfo(ecomItems(), subtotal, zone);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [subtotal, items]);
+
   const handleUpsellAdd = (product: Product) => {
     if (addToCart(product)) toast.success(t('toast.added'));
     else toast.error(t('toast.stockLimit'));
@@ -114,15 +220,43 @@ export default function CheckoutPage() {
 
   const fail = (fieldErrors: FieldErrors) => {
     setErrors(fieldErrors);
-    const first = FIELD_ORDER.find((f) => fieldErrors[f]);
+    // A bad phone number takes focus even when other fields are also empty:
+    // it is the one the server will refuse outright.
+    const target = fieldErrors.phone ? 'phone' : FIELD_ORDER.find((f) => fieldErrors[f]);
+    // The zone is a radio group, so there is no element with the field's own
+    // id — focus its first option instead of silently focusing nothing.
+    const targetId = target === 'zone' ? 'co-zone-inside_dhaka' : target ? `co-${target}` : '';
     window.requestAnimationFrame(() => {
       errorSummaryRef.current?.focus();
-      if (first) document.getElementById(`co-${first}`)?.focus();
+      if (targetId) document.getElementById(targetId)?.focus();
     });
   };
 
+  // evaluatePhoneField() already stays quiet on an incomplete entry until it is
+  // judged eagerly, so its message can be mirrored straight onto the field.
+  useEffect(() => {
+    setErrors((cur) => ({ ...cur, phone: serverPhoneError || phoneVerdict.message || undefined }));
+  }, [serverPhoneError, phoneVerdict.message, form.phone, phoneTouched]);
+
+  const focusPhone = useCallback(() => {
+    window.requestAnimationFrame(() => document.getElementById('co-phone')?.focus());
+  }, []);
+
+  const copyNumber = useCallback(async (number: string) => {
+    try {
+      await navigator.clipboard.writeText(number);
+      toast.success(t('checkout.numberCopied'));
+    } catch { /* clipboard unavailable — the number stays visible on screen */ }
+  }, [t]);
+
   const handleSubmit = async () => {
     if (isHoneypotFilled(honeypot) || submittingRef.current || loading || bkashLoading) return;
+
+    // On submit an incomplete number IS an error, so judge eagerly from here on.
+    // validateDelivery() below applies the same rule, which keeps every other
+    // field's error visible instead of short-circuiting on the phone alone.
+    setPhoneTouched(true);
+
     if (fraudRecord?.isBlacklisted) {
       fail({ phone: t('checkout.blacklisted') });
       trackCheckoutError('fraud_blocked', 'Blacklisted phone', orderTotal);
@@ -141,12 +275,31 @@ export default function CheckoutPage() {
       return;
     }
 
+    // Wallet orders must carry send-money evidence; bKash merchant mode is settled by the gateway instead.
+    const payByWallet = isWalletMethod(payment) && !(payment === 'bkash' && bkashMerchantMode);
+    if (payByWallet) {
+      const walletFieldErrors = validateWalletPayment(wallet, t);
+      if (Object.keys(walletFieldErrors).length) {
+        setWalletErrors(walletFieldErrors);
+        setApiError('');
+        trackCheckoutError('validation', Object.values(walletFieldErrors).join(', '), orderTotal);
+        window.requestAnimationFrame(() => {
+          const first = walletFieldErrors.paymentPhone ? 'payment-phone' : 'payment-txn';
+          document.getElementById(`co-${first}`)?.focus();
+        });
+        return;
+      }
+      setWalletErrors({});
+    }
+
     trackAddPaymentInfo(orderTotal, payment, ecomItems());
 
     const f: CheckoutDraft = {
       name: sanitizeHTML(form.name.trim()),
       phone: sanitizePhone(normalizeBdPhone(form.phone)),
+      area: form.area,
       district: sanitizeHTML(form.district),
+      zone: form.zone,
       address: sanitizeHTML(form.address.trim()),
     };
     // Client reference — orders.php generates the real unique order ID.
@@ -159,24 +312,52 @@ export default function CheckoutPage() {
       variant: i.selectedVariant ? [i.selectedVariant.size, i.selectedVariant.color].filter(Boolean).join(' / ') : undefined,
     }));
     const orderData = {
-      orderId: clientRef, customerName: f.name, customerPhone: f.phone, district: f.district, address: f.address,
+      orderId: clientRef, customerName: f.name, customerPhone: f.phone,
+      district: f.district, area: f.area, address: f.address,
       items: lineItems, subtotal, delivery: delivery ?? 0, discount: couponDiscount, total: orderTotal, payment,
       couponCode: appliedCoupon?.code, status: 'pending', createdAt: new Date().toISOString(),
+      // Attribution for the server-side Purchase event. Absent keys are simply
+      // not sent — an order with no ad click carries nothing.
+      ...getClickIds(),
+      ...(lead.attemptRef() ? { checkoutAttemptRef: lead.attemptRef() } : {}),
+      ...(payByWallet ? {
+        paymentPhone: sanitizePhone(normalizeBdPhone(wallet.paymentPhone)),
+        paymentTxnId: sanitizeHTML(normalizeTxnId(wallet.paymentTxnId)),
+      } : {}),
     };
 
     if (payment === 'bkash' && bkashMerchantMode) {
+      // Order first, then a bKash session for exactly that order's server total.
       setBkashLoading(true);
       setApiError('');
       try {
-        const result = await createBkashPayment(orderTotal, clientRef);
+        const created = await createOrderApi({ ...orderData, paymentMode: 'gateway' });
+        if (!created || created.success === false || !created.orderId) {
+          setApiError(String((created as Record<string, unknown> | undefined)?.error ?? '') || t('error.orderFailed'));
+          setBkashLoading(false);
+          return;
+        }
+        const serverOrderId = String(created.orderId);
+        lead.finish(); // the order exists now; this draft is complete
+        const result = await createBkashPayment(serverOrderId);
         if (result.data?.bkashURL) {
-          storePendingOrder({ ...orderData, couponCode: appliedCoupon?.code });
+          storePendingOrder({
+            ...orderData,
+            orderId: serverOrderId,
+            total: Number(created.total ?? orderTotal),
+            delivery: Number(created.delivery ?? delivery ?? 0),
+            discount: Number(created.discount ?? couponDiscount),
+          });
           window.location.href = result.data.bkashURL;
           return;
         }
         throw new Error('bKash URL missing');
       } catch (err) {
-        setApiError(friendlyOrderError(getErrorMessage(err), t));
+        if (err instanceof ApiError && err.field === 'phone') {
+          setServerPhoneError(err.message);
+        } else {
+          setApiError(friendlyOrderError(getErrorMessage(err), t));
+        }
         trackCheckoutError('payment', getErrorMessage(err) || 'bKash failed', orderTotal);
         setBkashLoading(false);
       }
@@ -188,26 +369,42 @@ export default function CheckoutPage() {
     setApiError('');
     try {
       const apiResult = await createOrderApi(orderData);
+
+      // 202: the submission is held for a human decision. This is NOT an order,
+      // so we stay in checkout and say so honestly.
+      if (apiResult && apiResult.success === false) {
+        const held = String((apiResult as Record<string, unknown>).code ?? '') === 'needs_review';
+        setApiError(String((apiResult as Record<string, unknown>).error ?? '') || t('error.orderFailed'));
+        trackCheckoutError('api', held ? 'needs_review' : 'rejected', orderTotal);
+        window.requestAnimationFrame(() => errorSummaryRef.current?.focus());
+        return;
+      }
+
       const confirmedOrderId = String(apiResult?.orderId || clientRef);
       const confirmedTotal = Number(apiResult?.total ?? orderTotal);
       const confirmedDelivery = Number(apiResult?.delivery ?? delivery ?? 0);
       const confirmedDiscount = Number(apiResult?.discount ?? couponDiscount);
 
       recordOrder(f.phone, confirmedTotal);
+      // Reuse the backend's event identity so the browser and server copies
+      // deduplicate. Without it Meta/TikTok count this purchase twice.
       trackPurchase(
         confirmedOrderId, confirmedTotal,
         items.map((i) => ({ id: i.product.id, quantity: i.quantity, name: i.product.name, price: i.product.price, category: i.product.category })),
         confirmedDelivery, appliedCoupon?.code,
         { name: f.name, phone: f.phone, district: f.district },
+        typeof apiResult?.eventId === 'string' ? apiResult.eventId : undefined,
+        typeof apiResult?.itemsValue === 'number' ? apiResult.itemsValue : undefined,
       );
 
       placedRef.current = true;
+      lead.finish(); // before clearCart(), so an empty cart is not read as "discard"
       const summaryItems = items.map((i) => ({
         productName: i.product.name, quantity: i.quantity, price: i.product.price,
         variant: i.selectedVariant ? [i.selectedVariant.size, i.selectedVariant.color].filter(Boolean).join(' / ') : undefined,
         image: i.product.images[0],
       }));
-      clearCart();
+      if (buyNowMode) clearBuyNowItem(); else clearCart();
       clearCheckoutDraft();
       navigate('/order-confirmed', {
         state: {
@@ -217,6 +414,17 @@ export default function CheckoutPage() {
         },
       });
     } catch (err) {
+      // The PHP gate is authoritative. If it rejects a number the browser let
+      // through, show the identical inline warning on the phone field and keep
+      // the customer in checkout — never a success or order-received screen.
+      if (err instanceof ApiError && err.field === 'phone') {
+        setServerPhoneError(err.message);
+        setPhoneTouched(true);
+        setApiError('');
+        trackCheckoutError('validation', 'server:' + (err.code || 'phone'), orderTotal);
+        focusPhone();
+        return;
+      }
       setApiError(friendlyOrderError(getErrorMessage(err), t));
       trackCheckoutError('api', getErrorMessage(err) || 'Order creation failed', orderTotal);
       window.requestAnimationFrame(() => errorSummaryRef.current?.focus());
@@ -229,8 +437,14 @@ export default function CheckoutPage() {
   if (items.length === 0) return null;
 
   const busy = loading || bkashLoading;
+  // Submission stays disabled while the phone field is known-bad; the rest of
+  // checkout keeps working so nothing the customer typed is lost.
+  const submitDisabled = busy || phoneBlocksSubmit;
+  // The amount goes on the button itself: the last thing read before the tap
+  // should be what it costs, not a total that lives further up the page.
+  const baseCta = payment === 'bkash' && bkashMerchantMode ? t('checkout.bkashPay') : t('checkout.confirm');
   const ctaLabel = bkashLoading ? t('checkout.bkashProcessing') : loading ? t('checkout.processing')
-    : payment === 'bkash' && bkashMerchantMode ? t('checkout.bkashPay') : t('checkout.confirm');
+    : `${baseCta} · ${fmt.price(payable)}`;
   const hasFieldErrors = Object.values(errors).some(Boolean);
 
   return (
@@ -242,7 +456,9 @@ export default function CheckoutPage() {
 
       <div className="container py-4 pb-44 md:py-8 lg:pb-12">
         <nav aria-label="Breadcrumb" className="mb-4 flex items-center gap-1.5 text-sm text-muted-foreground">
-          <Link to="/cart" className="hover:text-foreground">{t('nav.cart')}</Link>
+          <Link to={buyNowMode ? '/shop' : '/cart'} className="inline-flex min-h-6 min-w-6 items-center justify-center hover:text-foreground">
+            {buyNowMode ? t('nav.shop') : t('nav.cart')}
+          </Link>
           <ChevronRight className="h-4 w-4" aria-hidden="true" />
           <span className="font-medium text-foreground" aria-current="page">{t('checkout.title')}</span>
         </nav>
@@ -268,7 +484,18 @@ export default function CheckoutPage() {
                   <span className="inline-flex h-7 w-7 items-center justify-center rounded-full bg-foreground text-sm font-bold text-background" aria-hidden="true">{fmt.number(1)}</span>
                   {t('checkout.stepDetails')}
                 </h2>
-                <DeliveryFields idPrefix="co" form={form} errors={errors} onChange={handleChange} onFocus={handleFormFocus} />
+                <div onBlur={lead.onFieldBlur}>
+                  <DeliveryFields
+                    idPrefix="co" form={form} errors={errors} onChange={handleChange}
+                    onFocus={handleFormFocus} onPhoneBlur={() => setPhoneTouched(true)}
+                    onAreaSelect={handleAreaSelect} onAreaClear={handleAreaClear}
+                    onZoneChange={handleZoneChange} deliveryCharges={zonePrices}
+                  />
+                </div>
+              </section>
+
+              <section className="surface p-4 md:p-6">
+                <CouponField idPrefix="co" />
               </section>
 
               <section className="surface p-4 md:p-6" aria-labelledby="co-step-2">
@@ -276,7 +503,28 @@ export default function CheckoutPage() {
                   <span className="inline-flex h-7 w-7 items-center justify-center rounded-full bg-foreground text-sm font-bold text-background" aria-hidden="true">{fmt.number(2)}</span>
                   {t('checkout.stepPayment')}
                 </h2>
-                <PaymentMethodPicker name="co-payment" methods={methods} value={payment} onChange={setPayment} codBlocked={codBlocked} />
+                <PaymentMethodPicker
+                  name="co-payment" options={paymentChoices} value={payment} codBlocked={codBlocked}
+                  bkashGateway={bkashMerchantMode}
+                  onChange={(m) => { setPayment(m); setWalletErrors({}); }}
+                />
+                {isWalletMethod(payment) && !(payment === 'bkash' && bkashMerchantMode) && (
+                  <div className="mt-4">
+                    <WalletPaymentPanel
+                      idPrefix="co"
+                      method={payment}
+                      settings={siteSettings.payment}
+                      orderTotal={orderTotal}
+                      values={wallet}
+                      errors={walletErrors}
+                      onChange={(patch) => {
+                        setWallet((cur) => ({ ...cur, ...patch }));
+                        setWalletErrors((cur) => ({ ...cur, ...Object.fromEntries(Object.keys(patch).map((k) => [k, ''])) }));
+                      }}
+                      onCopyNumber={copyNumber}
+                    />
+                  </div>
+                )}
               </section>
             </form>
 
@@ -291,7 +539,7 @@ export default function CheckoutPage() {
               <ul className="mb-4 max-h-[320px] space-y-3 overflow-y-auto">
                 {items.map((item, idx) => (
                   <li key={`${item.product.id}-${idx}`} className="flex gap-3">
-                    <OptimizedImage src={item.product.images[0]} alt="" widths={[128]} fit="contain" placeholder={false} className="h-16 w-16 shrink-0 rounded-md border border-border bg-white" />
+                    <OptimizedImage src={item.product.images[0]} alt="" widths={[128]} sizes="64px" fit="contain" placeholder={false} className="h-16 w-16 shrink-0 rounded-md border border-border bg-white" />
                     <div className="min-w-0 flex-1">
                       <p className="line-clamp-2 text-[15px] font-medium leading-snug">{item.product.name}</p>
                       {(item.selectedVariant?.size || item.selectedVariant?.color) && (
@@ -304,9 +552,9 @@ export default function CheckoutPage() {
                 ))}
               </ul>
               {appliedCoupon && <p className="mb-2 text-sm font-medium text-success">{t('cart.couponApplied', { code: appliedCoupon.code })}</p>}
-              <OrderTotals subtotal={subtotal} discount={couponDiscount} delivery={delivery} district={form.district} deliveryKnown={deliveryKnown} className="border-t border-border pt-4" />
+              <OrderTotals subtotal={subtotal} discount={couponDiscount} delivery={delivery} zone={form.zone} deliveryKnown={deliveryKnown} className="border-t border-border pt-4" />
               <p className="mt-3 text-sm text-muted-foreground">{t('checkout.serverConfirm')}</p>
-              <Button type="submit" form="checkout-form" size="lg" className="mt-5 hidden w-full lg:inline-flex" disabled={busy} aria-busy={busy || undefined}>
+              <Button type="submit" form="checkout-form" size="lg" className="mt-5 hidden w-full lg:inline-flex" disabled={submitDisabled} aria-busy={busy || undefined}>
                 {busy && <Loader2 className="animate-spin" aria-hidden="true" />}{ctaLabel}
               </Button>
             </div>
@@ -321,7 +569,7 @@ export default function CheckoutPage() {
             <span className="text-sm text-muted-foreground">{includesDelivery ? t('checkout.total') : t('checkout.totalExclDelivery')}</span>
             <span className="text-lg font-bold tabular-nums">{fmt.price(payable)}</span>
           </div>
-          <Button type="submit" form="checkout-form" size="lg" className="w-full" disabled={busy} aria-busy={busy || undefined}>
+          <Button type="submit" form="checkout-form" size="lg" className="w-full" disabled={submitDisabled} aria-busy={busy || undefined}>
             {busy && <Loader2 className="animate-spin" aria-hidden="true" />}{ctaLabel}
           </Button>
         </div>

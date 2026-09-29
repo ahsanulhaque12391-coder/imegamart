@@ -5,6 +5,8 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "dev:api": "node bin/dev-api.mjs",
+    "dev:mockapi": "node e2e/mock-server.mjs --dist .staging-build --port 4180",
     "build": "vite build",
     "build:dev": "vite build --mode development",
     "lint": "eslint .",

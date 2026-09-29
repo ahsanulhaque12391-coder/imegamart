@@ -7,6 +7,57 @@
 require_once __DIR__ . '/config.php';
 require_once __DIR__ . '/middleware/auth.php';
 require_once __DIR__ . '/middleware/cache.php';
+require_once __DIR__ . '/utils/product_media.php';
+
+/**
+ * Product FAQs: a list of {question, answer}. Blank rows are dropped so an
+ * admin who adds a row and leaves it empty does not publish an empty accordion.
+ */
+function productNormalizeFaqs($raw): array
+{
+    if (!is_array($raw)) {
+        return [];
+    }
+    $out = [];
+    foreach ($raw as $row) {
+        if (!is_array($row)) {
+            continue;
+        }
+        $q = trim((string) ($row['question'] ?? ''));
+        $a = trim((string) ($row['answer'] ?? ''));
+        if ($q === '' || $a === '') {
+            continue;
+        }
+        $out[] = ['question' => mb_substr($q, 0, 300), 'answer' => mb_substr($a, 0, 2000)];
+        if (count($out) >= 30) {
+            break;
+        }
+    }
+    return $out;
+}
+
+/** Box contents: a list of non-empty strings ("1 x USB cable"). */
+function productNormalizeBoxContents($raw): array
+{
+    if (!is_array($raw)) {
+        return [];
+    }
+    $out = [];
+    foreach ($raw as $line) {
+        if (is_array($line)) {
+            continue;
+        }
+        $text = trim((string) $line);
+        if ($text === '') {
+            continue;
+        }
+        $out[] = mb_substr($text, 0, 200);
+        if (count($out) >= 40) {
+            break;
+        }
+    }
+    return $out;
+}
 
 $pdo = getDB();
 
@@ -50,6 +101,9 @@ function ensureProductColumns(PDO $pdo): void {
         'variants' => 'JSON',
         'attributes' => 'JSON',
         'specifications' => 'JSON',
+        'faqs' => 'JSON',
+        'box_contents' => 'JSON',
+        'allow_preorder' => 'TINYINT(1) DEFAULT 0',
     ];
 
     foreach ($required as $col => $definition) {
@@ -63,6 +117,30 @@ function ensureProductColumns(PDO $pdo): void {
         }
     }
 }
+
+/**
+ * Send a product response with a validator. `no-cache` still lets a browser keep
+ * a copy, but it must revalidate every time (a cheap 304 when nothing changed).
+ * It used to be `public, max-age=60`, which let a browser reuse a pre-save copy
+ * for a minute: an admin re-opening a product after saving saw the old videos,
+ * and saving again wrote them back; a shopper's reload kept showing the old media.
+ */
+function productsRespond(array $response, string $cacheState): void {
+    $etag = '"' . sha1(json_encode($response, JSON_UNESCAPED_UNICODE)) . '"';
+    header('X-Cache: ' . $cacheState);
+    header('Cache-Control: no-cache');
+    header('ETag: ' . $etag);
+    foreach (explode(',', (string) ($_SERVER['HTTP_IF_NONE_MATCH'] ?? '')) as $candidate) {
+        // mod_deflate appends -gzip to the ETag of a compressed response.
+        $candidate = preg_replace('/-(gzip|br)"$/', '"', preg_replace('#^W/#', '', trim($candidate)));
+        if ($candidate === $etag) {
+            http_response_code(304);
+            exit;
+        }
+    }
+    jsonResponse($response);
+}
+
 $method = $_SERVER['REQUEST_METHOD'];
 
 // Read raw input once and cache it (php://input can only be read once)
@@ -92,16 +170,24 @@ if ($method === 'GET') {
     $cached = cacheGet($cacheKey);
 
     if ($cached !== null) {
-        // Cache HIT — add header for debugging
-        header('X-Cache: HIT');
-        header('Cache-Control: public, max-age=60');
-        jsonResponse($cached);
+        productsRespond($cached, 'HIT');
     }
 
-    // Cache MISS — query DB
-    header('X-Cache: MISS');
-
     $selectCols = "id, name, slug, short_description, price, original_price, images, media, category, category_slug, category_id, stock, sku, weight, brand, is_featured, is_trending, is_best_seller, is_new_arrival, is_flash_sale, flash_sale_end_date, rating, review_count, tags, variants, attributes, specifications, created_at";
+    // Columns added after an install may not exist yet, and GET must never run
+    // DDL (ensureProductColumns() is a write-path concern). Select the optional
+    // ones only where they are present, so an un-migrated database serves the
+    // catalogue as before instead of 500-ing the whole storefront.
+    $productCols = [];
+    $colRes = $pdo->query('SHOW COLUMNS FROM products');
+    while ($c = $colRes->fetch()) {
+        $productCols[] = $c['Field'];
+    }
+    foreach (['faqs', 'box_contents', 'allow_preorder'] as $optional) {
+        if (in_array($optional, $productCols, true)) {
+            $selectCols .= ", $optional";
+        }
+    }
 
     $sql = "SELECT $selectCols FROM products WHERE 1=1";
     $countSql = "SELECT COUNT(*) FROM products WHERE 1=1";
@@ -148,8 +234,17 @@ if ($method === 'GET') {
         $p['variants'] = json_decode($p['variants'] ?? 'null', true);
         $p['attributes'] = json_decode($p['attributes'] ?? '[]', true) ?: [];
         $p['specifications'] = json_decode($p['specifications'] ?? 'null', true);
-        $p['media'] = json_decode($p['media'] ?? '[]', true) ?: [];
+        // Optional PDP content: absent stays absent so the storefront can skip
+        // the whole section rather than render an empty heading. The keys may
+        // be missing entirely on a database that has not been migrated yet.
+        $p['faqs'] = json_decode($p['faqs'] ?? '[]', true) ?: [];
+        $p['boxContents'] = json_decode($p['box_contents'] ?? '[]', true) ?: [];
+        $p['allowPreorder'] = (bool) ($p['allow_preorder'] ?? 0);
+        // Only validated, canonical media ever leaves the server — a legacy or
+        // tampered row is cleaned here rather than trusted by the storefront.
+        $p['media'] = productMediaSanitizeStored(json_decode($p['media'] ?? '[]', true));
     }
+    unset($p);
 
     $response = [
         'data' => $products,
@@ -161,23 +256,22 @@ if ($method === 'GET') {
         ],
     ];
 
-    // Cache for 2 minutes (products change occasionally)
+    // Cache for 2 minutes (products change occasionally); every write invalidates it.
     cacheSet($cacheKey, $response, 120);
-    header('Cache-Control: public, max-age=60');
-    jsonResponse($response);
+    productsRespond($response, 'MISS');
 }
 
 // ─── POST: Create product (Admin only) ───
 if ($method === 'POST') {
     requireAdmin(['admin', 'moderator']);
-    
+
     try {
         ensureProductColumns($pdo);
     } catch (Exception $e) {
         serverLog("ensureProductColumns failed: " . $e->getMessage(), 'ERROR');
         // Continue anyway — columns may already exist
     }
-    
+
     $data = getInput();
 
     if (empty($data['name']) || empty($data['slug'])) {
@@ -186,6 +280,11 @@ if ($method === 'POST') {
             logAndError('No data received. Check Content-Type header and request body.', 400);
         }
         logAndError('Product name and slug are required. Received: ' . json_encode(array_keys($data)), 400);
+    }
+
+    $mediaResult = productMediaNormalizeInput($data['media'] ?? []);
+    if (!$mediaResult['ok']) {
+        jsonResponse(['success' => false, 'error' => $mediaResult['error'], 'field' => 'media'], 422);
     }
 
     try {
@@ -209,7 +308,7 @@ if ($method === 'POST') {
             'price' => floatval($data['price'] ?? 0),
             'original_price' => isset($data['originalPrice']) ? floatval($data['originalPrice']) : (isset($data['original_price']) ? floatval($data['original_price']) : null),
             'images' => json_encode($data['images'] ?? [], JSON_UNESCAPED_UNICODE),
-            'media' => json_encode($data['media'] ?? [], JSON_UNESCAPED_UNICODE),
+            'media' => json_encode($mediaResult['items'], JSON_UNESCAPED_UNICODE),
             'category' => $data['category'] ?? '',
             'category_slug' => $data['categorySlug'] ?? $data['category_slug'] ?? '',
             'category_id' => intval($data['categoryId'] ?? $data['category_id'] ?? 0) ?: null,
@@ -227,6 +326,9 @@ if ($method === 'POST') {
             'variants' => json_encode($data['variants'] ?? null, JSON_UNESCAPED_UNICODE),
             'attributes' => json_encode($data['attributes'] ?? [], JSON_UNESCAPED_UNICODE),
             'specifications' => json_encode($data['specifications'] ?? null, JSON_UNESCAPED_UNICODE),
+            'faqs' => json_encode(productNormalizeFaqs($data['faqs'] ?? []), JSON_UNESCAPED_UNICODE),
+            'box_contents' => json_encode(productNormalizeBoxContents($data['boxContents'] ?? $data['box_contents'] ?? []), JSON_UNESCAPED_UNICODE),
+            'allow_preorder' => intval($data['allowPreorder'] ?? $data['allow_preorder'] ?? 0),
         ];
 
         foreach ($fieldMap as $col => $val) {
@@ -263,6 +365,15 @@ if ($method === 'PUT') {
     $id = intval($data['id'] ?? 0);
     if (!$id) logAndError('Product id is required', 400);
 
+    if (array_key_exists('media', $data)) {
+        $mediaResult = productMediaNormalizeInput($data['media']);
+        if (!$mediaResult['ok']) {
+            jsonResponse(['success' => false, 'error' => $mediaResult['error'], 'field' => 'media'], 422);
+        }
+        // [] is a real value here: it is how an admin removes every video.
+        $data['media'] = $mediaResult['items'];
+    }
+
     // Get actual table columns
     $existingCols = [];
     $result = $pdo->query("SHOW COLUMNS FROM products");
@@ -270,12 +381,13 @@ if ($method === 'PUT') {
         $existingCols[] = $col['Field'];
     }
 
-    $allowed = ['name','slug','description','short_description','price','original_price','category','category_slug','category_id','stock','sku','weight','brand','is_featured','is_trending','is_best_seller','is_new_arrival','is_flash_sale','flash_sale_end_date'];
+    $allowed = ['name','slug','description','short_description','price','original_price','category','category_slug','category_id','stock','sku','weight','brand','is_featured','is_trending','is_best_seller','is_new_arrival','is_flash_sale','flash_sale_end_date','allow_preorder'];
     $fields = [];
     $params = [];
 
     $camelMap = [
         'shortDescription' => 'short_description', 'originalPrice' => 'original_price',
+        'allowPreorder' => 'allow_preorder',
         'categorySlug' => 'category_slug', 'categoryId' => 'category_id',
         'isFeatured' => 'is_featured', 'isTrending' => 'is_trending',
         'isBestSeller' => 'is_best_seller', 'isNewArrival' => 'is_new_arrival',
@@ -287,7 +399,20 @@ if ($method === 'PUT') {
         $col = $camelMap[$k] ?? $k;
         if (in_array($col, $allowed) && in_array($col, $existingCols)) { $fields[] = "$col = ?"; $params[] = $v; }
     }
-    $jsonFields = ['images', 'tags', 'variants', 'attributes', 'specifications', 'media'];
+    // FAQ and box-contents arrive camelCase from the admin form; normalise both
+    // shape and key before they reach the JSON writer below. An empty array is
+    // a real value — it is how an admin removes every entry.
+    if (array_key_exists('boxContents', $data)) {
+        $data['box_contents'] = $data['boxContents'];
+    }
+    if (array_key_exists('faqs', $data)) {
+        $data['faqs'] = productNormalizeFaqs($data['faqs']);
+    }
+    if (array_key_exists('box_contents', $data)) {
+        $data['box_contents'] = productNormalizeBoxContents($data['box_contents']);
+    }
+
+    $jsonFields = ['images', 'tags', 'variants', 'attributes', 'specifications', 'media', 'faqs', 'box_contents'];
     foreach ($jsonFields as $jf) {
         if (isset($data[$jf]) && in_array($jf, $existingCols)) {
             $fields[] = "$jf = ?";
@@ -296,7 +421,7 @@ if ($method === 'PUT') {
     }
 
     if (empty($fields)) logAndError('No fields to update', 400);
-    
+
     try {
         $params[] = $id;
         $pdo->prepare("UPDATE products SET " . implode(', ', $fields) . " WHERE id = ?")->execute($params);
@@ -312,13 +437,13 @@ if ($method === 'PUT') {
 // ─── DELETE: Remove product(s) (Admin only) ───
 if ($method === 'DELETE') {
     requireAdmin(['admin', 'moderator']);
-    
+
     // Support bulk delete via comma-separated ids
     $idParam = $_GET['id'] ?? '';
     $ids = array_filter(array_map('intval', explode(',', $idParam)));
-    
+
     if (empty($ids)) logAndError('Product id is required', 400);
-    
+
     $placeholders = implode(',', array_fill(0, count($ids), '?'));
     $pdo->prepare("DELETE FROM products WHERE id IN ($placeholders)")->execute($ids);
     cacheInvalidate('products:');

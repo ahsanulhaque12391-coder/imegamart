@@ -1,6 +1,5 @@
 import { useSiteSettings } from '@/lib/siteSettings';
-
-const SITE_ORIGIN = 'https://imegamartbd.com';
+import { SITE_ORIGIN } from '@/lib/siteOrigin';
 
 /** Resolve an asset URL (relative or absolute) to an absolute share-safe URL. */
 export function resolveShareImage(url: string | undefined, origin: string = SITE_ORIGIN): string {

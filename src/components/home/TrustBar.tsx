@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { Star, Truck, Shield, Clock, Heart, Award, Gift, Zap, Package, ShieldCheck, BadgeCheck, Headphones, CreditCard, RefreshCw, ThumbsUp, CheckCircle, Lock, Banknote, MapPin } from 'lucide-react';
 import type { LucideProps } from 'lucide-react';
 import { useTrustBar, useDeliveryCharges, usePaymentGateways, availablePaymentMethods } from '@/hooks/useSettings';
+import { useSiteSettings } from '@/lib/siteSettings';
 import { useI18n } from '@/lib/i18n';
 import { useFormat } from '@/lib/format';
 
@@ -27,6 +28,7 @@ export default function TrustBar() {
   const { data: gateways, isSuccess: gatewaysLoaded, isLoading: gatewaysLoading } = usePaymentGateways();
   const { t } = useI18n();
   const fmt = useFormat();
+  const settings = useSiteSettings();
 
   // Hold the strip's one-line height while its sources load, so nothing below shifts when it fills in.
   if (trustLoading || deliveryLoading || gatewaysLoading) {
@@ -44,7 +46,7 @@ export default function TrustBar() {
       if (delivery.freeDeliveryMinAmount) items.push({ icon: Gift, text: t('trust.freeOver', { amount: fmt.price(delivery.freeDeliveryMinAmount) }) });
     }
     if (gatewaysLoaded) {
-      const methods = availablePaymentMethods(gateways);
+      const methods = availablePaymentMethods(gateways, settings.payment);
       if (methods.includes('cod')) items.push({ icon: Banknote, text: t('trust.cod') });
       else if (methods.includes('bkash')) items.push({ icon: CreditCard, text: t('trust.bkash') });
     }
@@ -59,7 +61,7 @@ export default function TrustBar() {
         {items.map(({ icon: Icon, text, href }) => (
           <li key={text} className="flex shrink-0 items-center gap-2 text-sm font-medium text-foreground">
             <Icon className="h-[18px] w-[18px] shrink-0 text-muted-foreground" aria-hidden="true" />
-            {href ? <Link to={href} className="underline-offset-4 hover:underline">{text}</Link> : text}
+            {href ? <Link to={href} className="inline-flex min-h-6 items-center underline-offset-4 hover:underline">{text}</Link> : text}
           </li>
         ))}
       </ul>

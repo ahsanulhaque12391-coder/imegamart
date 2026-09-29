@@ -5,9 +5,18 @@ import type { PaginationStyle } from '@/components/product/ProductGrid';
 const SETTINGS_KEY = 'imegamart_site_settings';
 
 export interface PaymentSettings {
+  /** @deprecated One number shared by bKash and Nagad. Migrated into the per-wallet numbers below. */
   paymentNumber: string;
+  /** Receiving numbers, one per wallet. Blank means "not configured" — the wallet is hidden at checkout. */
+  bkashNumber: string;
+  nagadNumber: string;
+  rocketNumber: string;
+  upayNumber: string;
   bkashChargePercent: number;
   nagadChargeFlat: number;
+  rocketChargePercent: number;
+  /** upay's transfer charge passed on to the customer, in %. 0 until the shop sets it. */
+  upayChargePercent: number;
 }
 
 export interface HeaderLogoSettings {
@@ -84,7 +93,8 @@ export interface SiteSettings {
   paginationStyle: PaginationStyle;
   headerLogo: HeaderLogoSettings;
   socialLinks: SocialLink[];
-  /** Custom admin route slug (e.g. "/loginto@dmin"); falls back to ADMIN_PATH. */
+  /** @deprecated The admin path now comes from ADMIN_LOGIN_PATH in the private .env.
+   *  Kept only so older saved settings still parse; it is no longer read. */
   adminPath?: string;
 }
 
@@ -116,9 +126,15 @@ const defaults: SiteSettings = {
   faviconUrl: '/favicon.png',
   categoryImages: {},
   payment: {
-    paymentNumber: '01318736644',
+    paymentNumber: '',
+    bkashNumber: '',
+    nagadNumber: '',
+    rocketNumber: '',
+    upayNumber: '',
     bkashChargePercent: 1.49,
     nagadChargeFlat: 11.49,
+    rocketChargePercent: 1.8,
+    upayChargePercent: 0,
   },
   whatsappUrl: 'https://wa.me/8801700000000',
   whatsappEnabled: true,
@@ -151,13 +167,27 @@ function normalizeAssetUrl(url: unknown): string {
   return `/${trimmed.replace(/^\.\//, '')}`;
 }
 
+/**
+ * Older installs saved one `paymentNumber` used for both bKash and Nagad.
+ * Carry it into the per-wallet fields so an upgrade never blanks a live number.
+ */
+function migratePayment(raw?: Partial<PaymentSettings>): PaymentSettings {
+  const merged = { ...defaults.payment, ...(raw || {}) };
+  const legacy = (merged.paymentNumber || '').trim();
+  if (legacy) {
+    if (!merged.bkashNumber.trim()) merged.bkashNumber = legacy;
+    if (!merged.nagadNumber.trim()) merged.nagadNumber = legacy;
+  }
+  return merged;
+}
+
 function normalizeSettings(raw?: Partial<SiteSettings>): SiteSettings {
   return {
     ...defaults,
     ...raw,
     logoUrl: normalizeAssetUrl(raw?.logoUrl),
     faviconUrl: normalizeAssetUrl(raw?.faviconUrl),
-    payment: { ...defaults.payment, ...(raw?.payment || {}) },
+    payment: migratePayment(raw?.payment),
     heroOverlay: { ...defaultHeroOverlay, ...(raw?.heroOverlay || {}) },
     headerLogo: { ...defaultHeaderLogo, ...((raw?.headerLogo as Partial<HeaderLogoSettings>) || {}) },
     homeSections: raw?.homeSections?.length ? raw.homeSections : defaultHomeSections,
@@ -313,6 +343,15 @@ export function applyFavicon(url?: string) {
   if (!faviconUrl || typeof document === 'undefined') return;
 
   latestFaviconUrl = faviconUrl;
+  // The default icon is already declared in index.html; drawing it again through
+  // a canvas downloaded the same file a second time on every page load.
+  try {
+    const staticIcon = document.querySelector<HTMLLinkElement>('link[rel="icon"]:not([data-dynamic-favicon])');
+    if (staticIcon && new URL(staticIcon.href, location.href).pathname === new URL(faviconUrl, location.href).pathname) {
+      document.querySelectorAll('link[data-dynamic-favicon="true"]').forEach((el) => el.remove());
+      return;
+    }
+  } catch { /* unusual URL: fall through to the normal path */ }
   const fallback = { href: faviconUrl, type: getFaviconType(faviconUrl) };
 
   void createSquareFavicon(faviconUrl)

@@ -1,158 +1,73 @@
 <?php
 /**
  * bKash Callback Handler
- * Receives redirect from bKash after customer approval/cancel
- * Executes payment server-side then redirects to frontend
+ * bKash redirects the customer here after approval/cancel. The payment is
+ * executed server-side and applied to its order only if bKash reports a
+ * completed payment for exactly the order's total; then the customer is sent
+ * to the storefront result page. A cancelled or failed payment cancels the
+ * unpaid order it was for and returns the stock.
  * PHP 7.4 compatible
  */
 require_once __DIR__ . '/config.php';
 require_once __DIR__ . '/token.php';
-require_once __DIR__ . '/../utils/server_tracking.php';
+require_once __DIR__ . '/../utils/bkash_binding.php';
 
-$paymentID = isset($_GET['paymentID']) ? $_GET['paymentID'] : (isset($_POST['paymentID']) ? $_POST['paymentID'] : '');
-$status = isset($_GET['status']) ? $_GET['status'] : (isset($_POST['status']) ? $_POST['status'] : '');
+$paymentID = isset($_GET['paymentID']) ? (string) $_GET['paymentID'] : (isset($_POST['paymentID']) ? (string) $_POST['paymentID'] : '');
+$status = isset($_GET['status']) ? (string) $_GET['status'] : (isset($_POST['status']) ? (string) $_POST['status'] : '');
+$validId = $paymentID !== '' && preg_match('/^[A-Za-z0-9]{1,100}$/', $paymentID);
 
-// Determine frontend base URL
-$protocol = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') ? 'https' : 'http';
-$host = isset($_SERVER['HTTP_HOST']) ? $_SERVER['HTTP_HOST'] : 'localhost';
-$frontendBase = $protocol . '://' . $host;
+/** Send the customer to the storefront result page with only known, safe values. */
+function bkashRedirect(array $query): void
+{
+    header('Location: ' . bkashFrontendBase() . '/bkash/callback?' . http_build_query($query));
+    exit;
+}
 
-// Cancelled by user
+$pdo = getDB();
+
 if ($status === 'cancel') {
-    $pdo = getDB();
-    if ($paymentID && preg_match('/^[A-Za-z0-9]+$/', $paymentID)) {
-        try {
-            $pdo->prepare("UPDATE payment_transactions SET status = 'cancelled' WHERE payment_id = ?")
-                ->execute(array($paymentID));
-        } catch (PDOException $e) {}
+    if ($validId) {
+        bkashAbandon($pdo, $paymentID, 'cancelled');
     }
-    header('Location: ' . $frontendBase . '/bkash/callback?status=cancel&paymentID=' . urlencode($paymentID));
-    exit;
+    bkashRedirect(array('status' => 'cancel', 'paymentID' => $validId ? $paymentID : ''));
 }
 
-// Failed
-if ($status === 'failure' || empty($paymentID) || !preg_match('/^[A-Za-z0-9]+$/', $paymentID)) {
-    $pdo = getDB();
-    if ($paymentID && preg_match('/^[A-Za-z0-9]+$/', $paymentID)) {
-        try {
-            $pdo->prepare("UPDATE payment_transactions SET status = 'failed' WHERE payment_id = ?")
-                ->execute(array($paymentID));
-        } catch (PDOException $e) {}
+if ($status === 'failure' || !$validId) {
+    if ($validId) {
+        bkashAbandon($pdo, $paymentID, 'failed');
     }
-    header('Location: ' . $frontendBase . '/bkash/callback?status=failure&paymentID=' . urlencode($paymentID));
-    exit;
+    bkashRedirect(array('status' => 'failure', 'paymentID' => $validId ? $paymentID : ''));
 }
 
-// Success — execute payment server-side
 $credentials = getBkashCredentials();
 if (!$credentials) {
-    header('Location: ' . $frontendBase . '/bkash/callback?status=failure&paymentID=' . urlencode($paymentID) . '&error=not_configured');
-    exit;
+    bkashRedirect(array('status' => 'failure', 'paymentID' => $paymentID, 'error' => 'not_configured'));
 }
 
 try {
     $token = grantBkashToken($credentials);
-    $pdo = getDB();
-
-    $url = $credentials['base_url'] . '/tokenized/checkout/execute';
-    $body = json_encode(array('paymentID' => $paymentID));
-    $headers = array(
+    $response = bkashCurlPost($credentials['base_url'] . '/tokenized/checkout/execute', json_encode(array('paymentID' => $paymentID)), array(
         'Content-Type: application/json',
         'Accept: application/json',
         'Authorization: ' . $token,
         'X-APP-Key: ' . $credentials['app_key'],
-    );
+    ));
 
-    $response = bkashCurlPost($url, $body, $headers);
-
-    $statusCode = isset($response['statusCode']) ? $response['statusCode'] : '';
-    $txnStatus = isset($response['transactionStatus']) ? $response['transactionStatus'] : '';
-    $trxID = isset($response['trxID']) ? $response['trxID'] : '';
-    $paidAmount = isset($response['amount']) ? floatval($response['amount']) : 0;
-
-    if ($statusCode === '0000' && $txnStatus === 'Completed') {
-        // Verify amount
-        $stmt = $pdo->prepare("SELECT order_id, amount FROM payment_transactions WHERE payment_id = ?");
-        $stmt->execute(array($paymentID));
-        $txnRow = $stmt->fetch(PDO::FETCH_ASSOC);
-
-        $amountValid = true;
-        $orderId = '';
-        if ($txnRow) {
-            $expectedAmount = floatval($txnRow['amount']);
-            $orderId = $txnRow['order_id'];
-            if ($expectedAmount > 0 && abs($expectedAmount - $paidAmount) > 1) {
-                $amountValid = false;
-                if (function_exists('serverLog')) {
-                    serverLog("bKash callback AMOUNT MISMATCH: expected=$expectedAmount, paid=$paidAmount", 'ERROR');
-                }
-                $pdo->prepare("UPDATE payment_transactions SET status = 'amount_mismatch', raw_response = ? WHERE payment_id = ?")
-                    ->execute(array(json_encode($response), $paymentID));
-            }
-        }
-
-        if ($amountValid) {
-            // Update transaction
-            $pdo->prepare("UPDATE payment_transactions SET status = 'completed', trx_id = ?, amount = ?, raw_response = ? WHERE payment_id = ?")
-                ->execute(array($trxID, $paidAmount, json_encode($response), $paymentID));
-
-            // Update order
-            if ($orderId) {
-                $pdo->prepare("UPDATE orders SET payment = 'bkash', payment_txn_id = ?, status = 'confirmed' WHERE order_id = ?")
-                    ->execute(array($trxID, $orderId));
-            }
-
-            if (function_exists('serverLog')) {
-                serverLog("bKash callback success: paymentID=$paymentID, trxID=$trxID, amount=$paidAmount");
-            }
-
-            // ── Server-side Purchase tracking for bKash ──
-            if ($orderId) {
-                try {
-                    $orderStmt = $pdo->prepare("SELECT customer_name, customer_phone, district FROM orders WHERE order_id = ?");
-                    $orderStmt->execute([$orderId]);
-                    $orderInfo = $orderStmt->fetch(PDO::FETCH_ASSOC);
-
-                    $itemsStmt = $pdo->prepare("SELECT oi.product_id, oi.product_name, oi.quantity, oi.price FROM order_items oi JOIN orders o ON oi.order_id = o.id WHERE o.order_id = ?");
-                    $itemsStmt->execute([$orderId]);
-                    $orderItems = $itemsStmt->fetchAll(PDO::FETCH_ASSOC);
-
-                    fireServerPurchaseEvent([
-                        'order_id' => $orderId,
-                        'total' => $paidAmount,
-                        'items' => $orderItems,
-                        'customer_name' => $orderInfo['customer_name'] ?? '',
-                        'customer_phone' => $orderInfo['customer_phone'] ?? '',
-                        'district' => $orderInfo['district'] ?? '',
-                    ]);
-                } catch (Exception $trackErr) {
-                    if (function_exists('serverLog')) {
-                        serverLog("bKash tracking failed (non-critical): " . $trackErr->getMessage(), 'WARN');
-                    }
-                }
-            }
-
-            header('Location: ' . $frontendBase . '/bkash/callback?status=success&paymentID=' . urlencode($paymentID) . '&trxID=' . urlencode($trxID));
-            exit;
-        }
-
-        // Amount mismatch
-        header('Location: ' . $frontendBase . '/bkash/callback?status=failure&paymentID=' . urlencode($paymentID) . '&error=amount_mismatch');
-        exit;
+    $result = bkashFinalize($pdo, $paymentID, is_array($response) ? $response : array());
+    if ($result['ok']) {
+        bkashRedirect(array(
+            'status' => 'success',
+            'paymentID' => $paymentID,
+            'trxID' => isset($response['trxID']) ? preg_replace('/[^A-Za-z0-9]/', '', (string) $response['trxID']) : '',
+            'orderId' => $result['orderId'],
+            'eventId' => $result['eventId'],
+        ));
     }
-
-    // Execution failed
-    $pdo->prepare("UPDATE payment_transactions SET status = 'failed', raw_response = ? WHERE payment_id = ?")
-        ->execute(array(json_encode($response), $paymentID));
-
-    $errorMsg = isset($response['statusMessage']) ? $response['statusMessage'] : 'execution_failed';
-    header('Location: ' . $frontendBase . '/bkash/callback?status=failure&paymentID=' . urlencode($paymentID) . '&error=' . urlencode($errorMsg));
-    exit;
-
+    if ($result['status'] === 'not_completed') {
+        bkashAbandon($pdo, $paymentID, 'failed');
+    }
+    bkashRedirect(array('status' => 'failure', 'paymentID' => $paymentID, 'error' => $result['status'], 'orderId' => $result['orderId']));
 } catch (Exception $e) {
-    if (function_exists('serverLog')) {
-        serverLog('bKash callback exception: ' . $e->getMessage(), 'ERROR');
-    }
-    header('Location: ' . $frontendBase . '/bkash/callback?status=failure&paymentID=' . urlencode($paymentID) . '&error=' . urlencode($e->getMessage()));
-    exit;
+    serverLog('bKash callback exception: ' . $e->getMessage(), 'ERROR');
+    bkashRedirect(array('status' => 'failure', 'paymentID' => $paymentID, 'error' => 'server_error'));
 }

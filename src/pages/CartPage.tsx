@@ -85,10 +85,10 @@ export default function CartPage() {
                 return (
                   <li key={`${item.product.id}-${item.selectedVariant?.size || ''}-${item.selectedVariant?.color || ''}-${idx}`} className="flex gap-3 p-3 md:gap-4 md:p-4">
                     <Link to={`/product/${item.product.slug}`} className="shrink-0" tabIndex={-1} aria-hidden="true">
-                      <OptimizedImage src={item.product.images[0]} alt="" widths={[160, 240]} fit="contain" placeholder={false} className="h-20 w-20 rounded-lg border border-border bg-white md:h-24 md:w-24" />
+                      <OptimizedImage src={item.product.images[0]} alt="" widths={[160, 240]} sizes="(min-width: 768px) 96px, 80px" fit="contain" placeholder={false} className="h-20 w-20 rounded-lg border border-border bg-white md:h-24 md:w-24" />
                     </Link>
                     <div className="flex min-w-0 flex-1 flex-col gap-1">
-                      <Link to={`/product/${item.product.slug}`} className="line-clamp-2 text-[15px] font-medium leading-snug hover:text-primary md:text-base">{item.product.name}</Link>
+                      <Link to={`/product/${item.product.slug}`} className="line-clamp-2 min-h-6 text-[15px] font-medium leading-snug hover:text-primary md:text-base">{item.product.name}</Link>
                       {variantText && <p className="text-sm text-muted-foreground">{variantText}</p>}
                       <p className="text-sm text-muted-foreground tabular-nums">{fmt.price(item.product.price)} {t('cart.each')}</p>
                       <div className="mt-2 flex flex-wrap items-center justify-between gap-2">

@@ -38,9 +38,9 @@ export default function DeliveryManager() {
 
   return (
     <div className="space-y-3">
-      <div><label className="text-sm font-medium mb-1 block">Inside Dhaka (৳)</label><input type="number" value={charges.insideDhaka} onChange={e => setCharges(p => ({ ...p, insideDhaka: parseInt(e.target.value) || 0 }))} className="w-full px-3 py-2 text-sm border rounded-lg" /></div>
-      <div><label className="text-sm font-medium mb-1 block">Outside Dhaka (৳)</label><input type="number" value={charges.outsideDhaka} onChange={e => setCharges(p => ({ ...p, outsideDhaka: parseInt(e.target.value) || 0 }))} className="w-full px-3 py-2 text-sm border rounded-lg" /></div>
-      <div><label className="text-sm font-medium mb-1 block">Free Delivery Min Amount (৳)</label><input type="number" value={charges.freeDeliveryMinAmount || ''} onChange={e => setCharges(p => ({ ...p, freeDeliveryMinAmount: parseInt(e.target.value) || undefined }))} className="w-full px-3 py-2 text-sm border rounded-lg" /></div>
+      <div><label className="text-sm font-medium mb-1 block">Inside Dhaka (৳)</label><input aria-label="Inside Dhaka (৳)" type="number" value={charges.insideDhaka} onChange={e => setCharges(p => ({ ...p, insideDhaka: parseInt(e.target.value) || 0 }))} className="w-full px-3 py-2 text-sm border rounded-lg" /></div>
+      <div><label className="text-sm font-medium mb-1 block">Outside Dhaka (৳)</label><input aria-label="Outside Dhaka (৳)" type="number" value={charges.outsideDhaka} onChange={e => setCharges(p => ({ ...p, outsideDhaka: parseInt(e.target.value) || 0 }))} className="w-full px-3 py-2 text-sm border rounded-lg" /></div>
+      <div><label className="text-sm font-medium mb-1 block">Free Delivery Min Amount (৳)</label><input aria-label="Free Delivery Min Amount (৳)" type="number" value={charges.freeDeliveryMinAmount || ''} onChange={e => setCharges(p => ({ ...p, freeDeliveryMinAmount: parseInt(e.target.value) || undefined }))} className="w-full px-3 py-2 text-sm border rounded-lg" /></div>
       <Button size="sm" onClick={handleSave} disabled={saving}>
         {saving && <Loader2 className="w-4 h-4 mr-1 animate-spin" />}
         <Save className="w-4 h-4 mr-1" /> Save

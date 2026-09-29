@@ -15,17 +15,60 @@
     <meta property="og:title" content="I Mega Mart — বাংলাদেশের সেরা অনলাইন শপ" />
     <meta property="og:description" content="বাংলাদেশের বিশ্বস্ত অনলাইন শপ। সেরা দামে পণ্য কিনুন, ক্যাশ অন ডেলিভারি, দ্রুত ডেলিভারি।" />
     <meta property="og:type" content="website" />
-    <meta property="og:url" content="https://imegamartbd.com" />
+    <meta property="og:url" content="__SITE_ORIGIN__" />
     <meta property="og:locale" content="bn_BD" />
     <meta property="og:site_name" content="I Mega Mart" />
-    <meta property="og:image" content="https://imegamartbd.com/logo.png" />
+    <meta property="og:image" content="__SITE_ORIGIN__/logo.png" />
     <meta property="og:image:alt" content="I Mega Mart — বাংলাদেশের সেরা অনলাইন শপ" />
     <meta name="twitter:card" content="summary" />
     <meta name="twitter:title" content="I Mega Mart — বাংলাদেশের সেরা অনলাইন শপ" />
     <meta name="twitter:description" content="বাংলাদেশের বিশ্বস্ত অনলাইন শপ। সেরা দামে পণ্য কিনুন।" />
-    <meta name="twitter:image" content="https://imegamartbd.com/logo.png" />
-    <link rel="canonical" href="https://imegamartbd.com" />
-    <link rel="icon" type="image/png" href="/favicon.png?v=4" />
+    <meta name="twitter:image" content="__SITE_ORIGIN__/logo.png" />
+    <link rel="canonical" href="__SITE_ORIGIN__" />
+    <link rel="icon" type="image/png" href="/favicon.png?v=5" />
+    <!-- Boot: fetch the public settings while the app bundle downloads (the app reuses this
+         one request), and on the home page preload the first hero image — the usual largest
+         paint — with the same srcset/sizes its <img> uses. Any failure here is harmless. -->
+    <script>
+      (function () {
+        try {
+          var boot = fetch("/api/settings.php", { credentials: "include", headers: { "Content-Type": "application/json" } })
+            .then(function (r) { return r.ok ? r.json() : null; })
+            .catch(function () { return null; });
+          window.__imBootSettings = boot;
+          if (location.pathname !== "/") return;
+          boot.then(function (s) {
+            var slides = s && s.hero_slides;
+            if (typeof slides === "string") slides = JSON.parse(slides);
+            if (!Array.isArray(slides)) return;
+            var first = null;
+            for (var i = 0; i < slides.length; i++) {
+              if (slides[i] && slides[i].isActive && slides[i].image) { first = slides[i]; break; }
+            }
+            if (!first) return;
+            var src = String(first.image);
+            if (src.indexOf("unsplash.com") !== -1 || src.indexOf("data:") === 0) return;
+            var link = document.createElement("link");
+            link.rel = "preload";
+            link.as = "image";
+            link.setAttribute("fetchpriority", "high");
+            var q = src.indexOf("?");
+            var described = new RegExp("^(/(?:[^/?#]+/)*)([^/?#]+?)(?:\\.ll)?\\.(?:jpe?g|png|gif|webp)$", "i");
+            var m = q > 0 && src.charAt(0) === "/" ? src.slice(0, q).match(described) : null;
+            var params = q > 0 ? new URLSearchParams(src.slice(q + 1)) : null;
+            var iw = params ? Number(params.get("iw")) : 0;
+            var widths = params && params.get("v") ? params.get("v").split(",").map(Number).filter(function (w) { return w > 0 && w < iw; }).sort(function (a, b) { return a - b; }) : [];
+            if (m && iw > 0 && widths.length) {
+              link.setAttribute("imagesrcset", widths.map(function (w) { return m[1] + m[2] + ".w" + w + ".webp " + w + "w"; }).concat([src.slice(0, q) + " " + iw + "w"]).join(", "));
+              link.setAttribute("imagesizes", "100vw");
+            } else {
+              link.href = src;
+            }
+            document.head.appendChild(link);
+          });
+        } catch (e) { /* the app loads settings itself */ }
+      })();
+    </script>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <!-- Storefront type: Inter (Latin) + Noto Sans Bengali (Bangla). Other theme presets load their own fonts on demand (themeEngine). -->

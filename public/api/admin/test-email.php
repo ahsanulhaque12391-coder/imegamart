@@ -5,14 +5,19 @@
  * Tests SMTP connectivity and sends a test email
  */
 require_once __DIR__ . '/../config.php';
+require_once __DIR__ . '/../middleware/auth.php';
+require_once __DIR__ . '/../middleware/rate_limit.php';
 require_once __DIR__ . '/../utils/mailer.php';
 
-$providedKey = $_GET['key'] ?? '';
-$requiredKey = defined('SETUP_KEY') ? SETUP_KEY : '';
-
-if (!$requiredKey || $providedKey !== $requiredKey) {
-    jsonResponse(['error' => 'Invalid setup key'], 403);
-}
+/**
+ * Hardened. This endpoint previously authorised on ?key=SETUP_KEY in the query
+ * string — which lands in web-server access logs, browser history and Referer
+ * headers — and then echoed the SMTP host, username and sender back in the
+ * response. It now requires a real authenticated admin and reports presence
+ * only, never configuration values.
+ */
+requireAdminUser(['admin']);
+rateLimit('admin_test_email', 5, 3600);
 
 $to = $_GET['to'] ?? '';
 if (!$to || !filter_var($to, FILTER_VALIDATE_EMAIL)) {
@@ -20,18 +25,16 @@ if (!$to || !filter_var($to, FILTER_VALIDATE_EMAIL)) {
 }
 
 // Gather config info (without exposing passwords)
+// Presence booleans only. The host, username and sender are configuration and
+// have no business in a diagnostic response.
 $config = [
-    'smtp_host' => defined('SMTP_HOST') ? SMTP_HOST : 'NOT SET',
-    'smtp_port' => defined('SMTP_PORT') ? SMTP_PORT : 'NOT SET',
-    'smtp_user' => defined('SMTP_USER') ? SMTP_USER : 'NOT SET',
-    'smtp_pass' => defined('SMTP_PASS') ? (strlen(SMTP_PASS) > 0 ? '***SET***' : 'EMPTY') : 'NOT SET',
-    'smtp_encryption' => defined('SMTP_ENCRYPTION') ? SMTP_ENCRYPTION : 'NOT SET',
-    'smtp_from_email' => defined('SMTP_FROM_EMAIL') ? SMTP_FROM_EMAIL : 'NOT SET',
-    'smtp_from_name' => defined('SMTP_FROM_NAME') ? SMTP_FROM_NAME : 'NOT SET',
-    'site_domain' => defined('SITE_DOMAIN') ? SITE_DOMAIN : 'NOT SET',
-    'php_version' => phpversion(),
-    'openssl_loaded' => extension_loaded('openssl') ? 'YES' : 'NO',
-    'allow_url_fopen' => ini_get('allow_url_fopen') ? 'YES' : 'NO',
+    'smtp_host_set'       => defined('SMTP_HOST') && SMTP_HOST !== '',
+    'smtp_user_set'       => defined('SMTP_USER') && SMTP_USER !== '',
+    'smtp_pass_set'       => defined('SMTP_PASS') && strlen((string) SMTP_PASS) > 0,
+    'smtp_encryption_set' => defined('SMTP_ENCRYPTION') && SMTP_ENCRYPTION !== '',
+    'smtp_from_set'       => defined('SMTP_FROM_EMAIL') && SMTP_FROM_EMAIL !== '',
+    'php_version'         => phpversion(),
+    'openssl_loaded'      => extension_loaded('openssl'),
 ];
 
 $htmlBody = "<html><body style='font-family: Arial; padding: 20px;'>

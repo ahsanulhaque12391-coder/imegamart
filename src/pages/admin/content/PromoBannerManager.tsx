@@ -85,7 +85,7 @@ export default function PromoBannerManager() {
               <button onClick={() => setEditId(editId === banner.id ? null : banner.id)} className="p-1 text-muted-foreground hover:text-primary rounded">
                 <Save className="w-4 h-4" />
               </button>
-              <button onClick={() => removeBanner(banner.id)} className="p-1 text-muted-foreground hover:text-destructive rounded">
+              <button type="button" onClick={() => removeBanner(banner.id)} aria-label="ব্যানার মুছুন" className="p-1.5 text-muted-foreground hover:text-destructive rounded">
                 <Trash2 className="w-4 h-4" />
               </button>
             </div>

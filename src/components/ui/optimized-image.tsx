@@ -36,6 +36,52 @@ function buildSrcSet(src: string, widths: number[]): string | undefined {
     .join(', ');
 }
 
+/**
+ * A self-describing local image written by the lossless WebP pipeline
+ * (bin/convert_images.php, upload.php): /dir/name(.ll)?.ext?iw=W&ih=H&v=480,960
+ * means /dir/name.w480.webp and /dir/name.w960.webp exist next to it. Plain URLs
+ * (no descriptor) are rendered exactly as before.
+ */
+export function describedVariants(src: string): { srcSet?: string; width?: number; height?: number } {
+  const q = src.indexOf('?');
+  if (q < 0 || !src.startsWith('/') || src.startsWith('//')) return {};
+  const params = new URLSearchParams(src.slice(q + 1));
+  const iw = Number(params.get('iw'));
+  const ih = Number(params.get('ih'));
+  if (!Number.isInteger(iw) || !Number.isInteger(ih) || iw <= 0 || ih <= 0) return {};
+  const path = src.slice(0, q);
+  const m = path.match(/^(\/(?:[^/?#]+\/)*)([^/?#]+?)(?:\.ll)?\.(?:jpe?g|png|gif|webp)$/i);
+  const widths = (params.get('v') || '').split(',').map(Number).filter((w) => Number.isInteger(w) && w > 0 && w < iw).sort((a, b) => a - b);
+  if (!m || widths.length === 0) return { width: iw, height: ih };
+  const [, dir, stem] = m;
+  return { srcSet: [...widths.map((w) => `${dir}${stem}.w${w}.webp ${w}w`), `${path} ${iw}w`].join(', '), width: iw, height: ih };
+}
+
+/**
+ * Start downloading the image that will be the largest paint (a hero or the
+ * product photo) as soon as its URL is known, instead of when React commits
+ * the <img>. The preload uses the same srcset/sizes as the image, so the
+ * browser picks the same candidate and reuses the download.
+ */
+export function preloadImage(src: string | undefined, sizes: string): void {
+  if (typeof document === 'undefined' || !src || isDataUri(src) || src === PLACEHOLDER_SRC) return;
+  const described = describedVariants(src);
+  const key = described.srcSet ?? src;
+  if (document.head.querySelector(`link[rel="preload"][as="image"][data-key="${CSS.escape(key)}"]`)) return;
+  const link = document.createElement('link');
+  link.rel = 'preload';
+  link.as = 'image';
+  link.setAttribute('data-key', key);
+  link.setAttribute('fetchpriority', 'high');
+  if (described.srcSet) {
+    link.setAttribute('imagesrcset', described.srcSet);
+    link.setAttribute('imagesizes', sizes);
+  } else {
+    link.href = optimizedSrc(src);
+  }
+  document.head.appendChild(link);
+}
+
 function buildSizes(widths: number[]): string {
   const sorted = [...widths].sort((a, b) => a - b);
   if (sorted.length <= 1) return '100vw';
@@ -106,8 +152,10 @@ const OptimizedImage = forwardRef<HTMLDivElement, OptimizedImageProps>(({
     );
   }
 
-  const srcSet = buildSrcSet(normalizedSrc, widths);
-  const sizes = srcSet ? buildSizes(widths) : undefined;
+  const described = describedVariants(normalizedSrc);
+  const srcSet = described.srcSet ?? buildSrcSet(normalizedSrc, widths);
+  // Callers pass `sizes` for their layout (cards, gallery); this is the fallback.
+  const sizes = described.srcSet ? '(max-width: 768px) 100vw, 50vw' : srcSet ? buildSizes(widths) : undefined;
 
   return (
     <div ref={ref} className={cn('relative overflow-hidden', aspectRatio, className)}>
@@ -119,6 +167,8 @@ const OptimizedImage = forwardRef<HTMLDivElement, OptimizedImageProps>(({
         src={optimizedSrc(normalizedSrc)}
         srcSet={srcSet}
         sizes={sizes}
+        width={described.width}
+        height={described.height}
         alt={alt}
         loading={effectiveLoading}
         decoding={effectiveDecoding as 'sync' | 'async' | 'auto'}

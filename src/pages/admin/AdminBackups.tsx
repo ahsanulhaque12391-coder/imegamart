@@ -141,6 +141,7 @@ export default function AdminBackups() {
               type="file"
               accept=".json,application/json"
               onChange={(e) => setRestoreFile(e.target.files?.[0] || null)}
+              aria-label="রিস্টোর করার ব্যাকআপ ফাইল"
               className="block w-full text-sm"
             />
             <p className="text-xs text-muted-foreground">JSON backup upload করলে products, orders, categories, coupons, settings, admin users/roles আবার restore হবে।</p>
@@ -178,10 +179,10 @@ export default function AdminBackups() {
                     </div>
                     <div className="flex gap-1.5 shrink-0">
                       <Badge variant="outline" className="text-[10px]">{b.type.toUpperCase()}</Badge>
-                      <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => downloadBackup(b.filename)}>
+                      <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => downloadBackup(b.filename)} aria-label={`${b.filename} ডাউনলোড`}>
                         <Download className="w-4 h-4" />
                       </Button>
-                      <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive hover:text-destructive"
+                      <Button variant="ghost" size="icon" aria-label={`${b.filename} মুছুন`} className="h-8 w-8 text-destructive hover:text-destructive"
                         onClick={() => deleteBackup(b.filename)} disabled={deleting === b.filename}>
                         <Trash2 className="w-4 h-4" />
                       </Button>

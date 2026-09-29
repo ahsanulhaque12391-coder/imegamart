@@ -5,6 +5,7 @@
  * Server-side account lockout + token caching
  */
 require_once __DIR__ . '/config.php';
+require_once __DIR__ . '/utils/admin_mfa.php';
 require_once __DIR__ . '/middleware/rate_limit.php';
 require_once __DIR__ . '/middleware/cache.php';
 require_once __DIR__ . '/utils/admin_schema.php';
@@ -80,6 +81,38 @@ if ($action === 'login') {
     if ((int)$user['is_active'] !== 1) {
         serverLog("Inactive admin login blocked: $email", 'WARNING');
         logAndError('Account is inactive. Contact the main admin.', 403);
+    }
+
+    // ── Second factor, when this admin has completed enrollment ──────────
+    // The password is correct at this point, but no session token is issued
+    // until the factor is satisfied. A pending (unproven) enrollment does not
+    // gate login, so nobody can lock themselves out mid-setup.
+    if (mfaRequired($pdo, (int) $user['id'])) {
+        $mfaCode = trim((string) ($data['mfaCode'] ?? ''));
+        $recoveryCode = trim((string) ($data['recoveryCode'] ?? ''));
+
+        $secondFactorOk = false;
+        if ($recoveryCode !== '') {
+            $secondFactorOk = mfaUseRecoveryCode($pdo, (int) $user['id'], $recoveryCode);
+            if ($secondFactorOk) {
+                serverLog('Admin MFA recovery code used for user id ' . (int) $user['id'], 'WARNING');
+            }
+        } elseif ($mfaCode !== '') {
+            $secondFactorOk = mfaVerify($pdo, (int) $user['id'], $mfaCode)['ok'];
+        }
+
+        if (!$secondFactorOk) {
+            // Deliberately does not clear the failed-attempt counters: a correct
+            // password plus a wrong factor is still a failed login.
+            serverLog('Admin MFA challenge failed for user id ' . (int) $user['id'], 'WARNING');
+            jsonResponse([
+                'success' => false,
+                'mfaRequired' => true,
+                'error' => ($mfaCode === '' && $recoveryCode === '')
+                    ? 'আপনার অথেন্টিকেটর অ্যাপের ৬ সংখ্যার কোড দিন।'
+                    : 'কোডটি ভুল বা মেয়াদোত্তীর্ণ। আবার চেষ্টা করুন।',
+            ], 401);
+        }
     }
 
     // Clear failed attempts and successful-login throttle state

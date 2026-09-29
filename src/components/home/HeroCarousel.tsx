@@ -108,6 +108,7 @@ export default function HeroCarousel() {
             src={slide.image}
             alt={slide.title || ''}
             widths={[640, 960, 1280, 1920]}
+            sizes="100vw"
             priority={current === 0}
             placeholder={false}
             className="absolute inset-0"

@@ -70,10 +70,13 @@ AddType font/woff2 .woff2
 
 # ── Cache-Control Headers (CDN-Friendly) ──
 <IfModule mod_headers.c>
-  # Hashed assets (Vite) — immutable
-  <FilesMatch "\.[0-9a-f]{8,}\.(js|css|woff2)$">
+  # Hashed assets (Vite) — immutable. Vite names them name-HASH.ext inside
+  # /assets/ (the hash is base64url, after a dash), which the old
+  # "\.[0-9a-f]{8,}\." pattern never matched, so they were sent with no
+  # Cache-Control at all. Everything in /assets/ is content-hashed.
+  <If "%{REQUEST_URI} =~ m#^/assets/#">
     Header set Cache-Control "public, max-age=31536000, immutable"
-  </FilesMatch>
+  </If>
   
   # Product images — long cache with stale-while-revalidate
   <If "%{REQUEST_URI} =~ m#^/uploads/#">
@@ -85,9 +88,14 @@ AddType font/woff2 .woff2
     Header set Cache-Control "no-cache, must-revalidate"
   </FilesMatch>
   
-  # API responses — let PHP control caching
+  # API responses — let PHP control caching.
+  # NOTE: this previously used `Header unset Cache-Control`, which DELETED the
+  # header PHP had already set, so every /api/ response (including admin and
+  # auth endpoints that send no-store) went out with no cache directive at all.
+  # Leaving the header alone is what "let PHP control caching" actually requires;
+  # `setifempty` only fills in a default when PHP sent nothing.
   <If "%{REQUEST_URI} =~ m#^/api/#">
-    Header unset Cache-Control
+    Header setifempty Cache-Control "no-store, no-cache, must-revalidate"
   </If>
   
   # Vary header for CDN
@@ -121,13 +129,18 @@ AddType font/woff2 .woff2
   Header always set Cross-Origin-Embedder-Policy "unsafe-none"
 
   # Permissions-Policy — disable all unnecessary browser APIs
-  Header always set Permissions-Policy "camera=(), microphone=(), geolocation=(), accelerometer=(), gyroscope=(), magnetometer=(), payment=(), usb=(), midi=(), bluetooth=(), serial=(), hid=(), ambient-light-sensor=(), autoplay=(), display-capture=(), document-domain=(), encrypted-media=(), fullscreen=(self), picture-in-picture=(self), screen-wake-lock=(), xr-spatial-tracking=()"
+  # Product video players (YouTube privacy-enhanced embed, Vimeo) are the only
+  # third parties delegated autoplay, encrypted-media, fullscreen and
+  # picture-in-picture. Everything else stays disabled; the iframe still has to
+  # ask for each feature with its own allow attribute.
+  Header always set Permissions-Policy 'camera=(), microphone=(), geolocation=(), accelerometer=(), gyroscope=(), magnetometer=(), payment=(), usb=(), midi=(), bluetooth=(), serial=(), hid=(), autoplay=(self "https://www.youtube-nocookie.com" "https://www.youtube.com" "https://player.vimeo.com"), display-capture=(), encrypted-media=(self "https://www.youtube-nocookie.com" "https://www.youtube.com" "https://player.vimeo.com"), fullscreen=(self "https://www.youtube-nocookie.com" "https://www.youtube.com" "https://player.vimeo.com"), picture-in-picture=(self "https://www.youtube-nocookie.com" "https://www.youtube.com" "https://player.vimeo.com"), screen-wake-lock=(), xr-spatial-tracking=()'
 
   # Content-Security-Policy — strict XSS protection
+  # https://www.youtube.com serves the official IFrame Player API script.
   Header always set Content-Security-Policy "\
     default-src 'self'; \
-    script-src 'self' 'unsafe-inline' 'unsafe-eval' https://www.googletagmanager.com https://www.google-analytics.com https://connect.facebook.net https://static.cloudflareinsights.com https://cdn.jsdelivr.net https://analytics.tiktok.com; \
-    script-src-elem 'self' 'unsafe-inline' https://www.googletagmanager.com https://www.google-analytics.com https://connect.facebook.net https://static.cloudflareinsights.com https://cdn.jsdelivr.net https://analytics.tiktok.com; \
+    script-src 'self' 'unsafe-inline' 'unsafe-eval' https://www.googletagmanager.com https://www.google-analytics.com https://connect.facebook.net https://static.cloudflareinsights.com https://cdn.jsdelivr.net https://analytics.tiktok.com https://www.youtube.com; \
+    script-src-elem 'self' 'unsafe-inline' https://www.googletagmanager.com https://www.google-analytics.com https://connect.facebook.net https://static.cloudflareinsights.com https://cdn.jsdelivr.net https://analytics.tiktok.com https://www.youtube.com; \
     style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; \
     img-src 'self' data: https: blob:; \
     font-src 'self' https://fonts.gstatic.com data:; \

@@ -17,6 +17,10 @@ let savedScrollY = 0;
 function lockScroll() {
   if (lockCount++ > 0) return;
   savedScrollY = window.scrollY;
+  // Hiding the page scrollbar would widen the page and shift everything
+  // sideways (the "shake" on open/close); keep its width reserved instead.
+  const scrollbar = window.innerWidth - document.documentElement.clientWidth;
+  if (scrollbar > 0) document.body.style.paddingRight = `${scrollbar}px`;
   document.body.classList.add('modal-open');
   document.body.style.top = `-${savedScrollY}px`;
 }
@@ -26,7 +30,15 @@ function unlockScroll() {
   lockCount = 0;
   document.body.classList.remove('modal-open');
   document.body.style.top = '';
+  document.body.style.paddingRight = '';
+  // The site uses `scroll-behavior: smooth`, which turned this restore into a
+  // visible scroll from the top back down on every modal close (and left the
+  // page moving under the next tap). Restore instantly instead.
+  const root = document.documentElement;
+  const previousBehavior = root.style.scrollBehavior;
+  root.style.scrollBehavior = 'auto';
   window.scrollTo(0, savedScrollY);
+  root.style.scrollBehavior = previousBehavior;
 }
 
 /**

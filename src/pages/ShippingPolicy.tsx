@@ -1,6 +1,7 @@
 import { Helmet } from 'react-helmet-async';
 import { Link } from 'react-router-dom';
 import { useShareImage } from '@/lib/shareImage';
+import { SITE_ORIGIN } from '@/lib/siteOrigin';
 import { useDeliveryCharges } from '@/hooks/useSettings';
 import { useFormat } from '@/lib/format';
 import PolicyLayout from '@/components/common/PolicyLayout';
@@ -15,9 +16,9 @@ export default function ShippingPolicy() {
       <Helmet>
         <title>শিপিং পলিসি | I Mega Mart</title>
         <meta name="description" content="I Mega Mart এর শিপিং পলিসি। ডেলিভারি সময়, চার্জ ও প্রক্রিয়া জানুন।" />
-        <link rel="canonical" href="https://imegamartbd.com/shipping-policy" />
+        <link rel="canonical" href={`${SITE_ORIGIN}/shipping-policy`} />
         <meta property="og:title" content="শিপিং পলিসি | I Mega Mart" />
-        <meta property="og:url" content="https://imegamartbd.com/shipping-policy" />
+        <meta property="og:url" content={`${SITE_ORIGIN}/shipping-policy`} />
         <meta property="og:description" content="I Mega Mart এর শিপিং পলিসি। ডেলিভারি সময়, চার্জ ও প্রক্রিয়া জানুন।" />
         <meta property="og:image" content={shareImage} />
         <meta name="twitter:card" content="summary" />

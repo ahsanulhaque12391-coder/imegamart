@@ -181,111 +181,43 @@ if ($isVideo) {
     jsonResponse(['success' => true, 'url' => $relativePath, 'filename' => $filename, 'type' => 'video']);
 }
 
-// Image processing below
+// ─── Images ───
+// The upload is stored exactly as sent: never cropped (the whole product must
+// stay visible) and never re-encoded lossily. Where this server's PHP has GD
+// with WebP, a pixel-verified LOSSLESS WebP copy and useful responsive
+// derivatives are added (utils/image_variants.php) and the returned URL
+// describes them. Without that encoder the upload still works; the response
+// says conversion was unavailable instead of pretending it happened.
+require_once __DIR__ . '/utils/image_variants.php';
 $hasGD = function_exists('imagecreatefromjpeg');
-$canWebP = function_exists('imagewebp');
-$ext = strtolower(pathinfo($file['name'], PATHINFO_EXTENSION));
-if (!in_array($ext, ['jpg', 'jpeg', 'png', 'webp', 'gif'])) {
-    $ext = 'jpg'; // safe default
-}
-
-$finalExt = ($hasGD && $canWebP) ? 'webp' : $ext;
-$filename = date('Ymd_His') . '_' . bin2hex(random_bytes(4)) . '.' . $finalExt;
+$canWebP = imgLosslessSupported();
+$extByMime = ['image/jpeg' => 'jpg', 'image/png' => 'png', 'image/webp' => 'webp', 'image/gif' => 'gif'];
+$ext = $extByMime[$mime] ?? 'jpg'; // the extension follows the verified content, not the client's name
+$filename = date('Ymd_His') . '_' . bin2hex(random_bytes(4)) . '.' . $ext;
 $destination = $uploadDir . $filename;
-$processed = false;
-
-// ─── Image Processing (only if GD is available) ───
-if ($hasGD) {
-    try {
-        $srcImage = null;
-        switch ($mime) {
-            case 'image/jpeg': $srcImage = @imagecreatefromjpeg($file['tmp_name']); break;
-            case 'image/png':  $srcImage = @imagecreatefrompng($file['tmp_name']); break;
-            case 'image/webp':
-                if (function_exists('imagecreatefromwebp')) {
-                    $srcImage = @imagecreatefromwebp($file['tmp_name']);
-                }
-                break;
-            case 'image/gif':  $srcImage = @imagecreatefromgif($file['tmp_name']); break;
-        }
-
-        if ($srcImage) {
-            $origW = imagesx($srcImage);
-            $origH = imagesy($srcImage);
-            $maxWidth = 1200;
-            $targetHeight = 1500;
-            $quality = 92;
-
-            // Center-crop to 4:5 ratio then resize
-            $targetRatio = $maxWidth / $targetHeight;
-            $srcRatio = $origW / $origH;
-
-            $sx = 0; $sy = 0; $sw = $origW; $sh = $origH;
-            if ($srcRatio > $targetRatio) {
-                $sw = intval($origH * $targetRatio);
-                $sx = intval(($origW - $sw) / 2);
-            } elseif ($srcRatio < $targetRatio) {
-                $sh = intval($origW / $targetRatio);
-                $sy = intval(($origH - $sh) / 2);
-            }
-
-            $resized = @imagecreatetruecolor($maxWidth, $targetHeight);
-            if ($resized) {
-                if ($mime === 'image/png') {
-                    imagealphablending($resized, false);
-                    imagesavealpha($resized, true);
-                }
-                imagecopyresampled($resized, $srcImage, 0, 0, $sx, $sy, $maxWidth, $targetHeight, $sw, $sh);
-                imagedestroy($srcImage);
-
-                if ($canWebP) {
-                    $processed = @imagewebp($resized, $destination, $quality);
-                } elseif ($mime === 'image/jpeg' || $mime === 'image/gif') {
-                    $processed = @imagejpeg($resized, $destination, $quality);
-                    $finalExt = 'jpg';
-                } elseif ($mime === 'image/png') {
-                    $processed = @imagepng($resized, $destination, 8);
-                    $finalExt = 'png';
-                }
-
-                // If extension changed, rename file
-                if ($processed && $finalExt !== pathinfo($filename, PATHINFO_EXTENSION)) {
-                    $newFilename = pathinfo($filename, PATHINFO_FILENAME) . '.' . $finalExt;
-                    $newDest = $uploadDir . $newFilename;
-                    if (rename($destination, $newDest)) {
-                        $filename = $newFilename;
-                        $destination = $newDest;
-                    }
-                }
-
-                imagedestroy($resized);
-            } else {
-                imagedestroy($srcImage);
-            }
-        }
-    } catch (Exception $e) {
-        // GD processing failed — will fall back to raw file
-        if (function_exists('serverLog')) {
-            serverLog("GD processing failed: " . $e->getMessage(), 'WARNING');
-        }
-    }
-}
-
-// Fallback: just move the raw file as-is
-if (!$processed) {
-    $filename = date('Ymd_His') . '_' . bin2hex(random_bytes(4)) . '.' . $ext;
-    $destination = $uploadDir . $filename;
-    if (!move_uploaded_file($file['tmp_name'], $destination)) {
-        logAndError('Failed to save uploaded file. Check disk space and permissions.', 500);
-    }
+if (!move_uploaded_file($file['tmp_name'], $destination)) {
+    logAndError('Failed to save uploaded file. Check disk space and permissions.', 500);
 }
 
 // Build relative URL (HTTPS-safe, avoids mixed content)
 $url = "/uploads/products/$filename";
+$conversion = ['status' => 'skipped', 'reason' => 'encoder_unavailable', 'exceptions' => []];
+if ($canWebP) {
+    try {
+        $variants = imgBuildVariants($destination);
+        $conversion = ['status' => $variants['status'], 'reason' => $variants['reason'], 'exceptions' => $variants['exceptions']];
+        if ($variants['status'] === 'converted') {
+            $url = imgDeliveryUrl('/uploads/products', $variants) ?? $url;
+        }
+    } catch (Throwable $e) {
+        $conversion = ['status' => 'failed', 'reason' => 'error', 'exceptions' => []];
+        serverLog('Image conversion failed (the original upload is kept): ' . $e->getMessage(), 'WARNING');
+    }
+}
 $finalSize = @filesize($destination) ?: 0;
 
 if (function_exists('serverLog')) {
-    serverLog("Image uploaded: $filename (original: {$file['size']}B → final: {$finalSize}B, GD: " . ($hasGD ? 'yes' : 'no') . ", WebP: " . ($canWebP ? 'yes' : 'no') . ")");
+    serverLog("Image uploaded: $filename ({$file['size']}B kept as sent; lossless WebP: {$conversion['status']}" . ($conversion['reason'] ? " ({$conversion['reason']})" : '') . ')');
 }
 
 header('Content-Type: application/json');
@@ -295,7 +227,8 @@ echo json_encode([
     'filename' => $filename,
     'size' => $finalSize,
     'originalSize' => $file['size'],
-    'optimized' => $processed,
+    'optimized' => $conversion['status'] === 'converted',
+    'conversion' => $conversion,
     'gdAvailable' => $hasGD,
     'webpSupport' => $canWebP,
 ]);

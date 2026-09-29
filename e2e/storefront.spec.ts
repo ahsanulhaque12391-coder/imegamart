@@ -1,4 +1,4 @@
-import { test, expect, type Page } from '@playwright/test';
+import { test, expect, type Page, type Locator } from '@playwright/test';
 
 /**
  * Storefront regression suite. Runs against the mock API (fixtures in
@@ -23,11 +23,29 @@ async function addViaProductPage(page: Page, slug: string) {
   await expect(page.getByText('কার্টে যোগ হয়েছে').first()).toBeVisible();
 }
 
-async function fillDelivery(page: Page, scope: Page | ReturnType<Page['getByRole']>, opts: { district: string; address?: string }) {
+/**
+ * Pick a thana from the area combobox. Typing alone is deliberately not enough:
+ * only a chosen row sets the delivery zone, so the test has to choose one too.
+ */
+async function pickArea(scope: Page | Locator, query: string, option: RegExp) {
+  const input = scope.getByLabel('থানা / এলাকা', { exact: true });
+  await input.click();
+  await input.fill(query);
+  await scope.getByRole('option', { name: option }).first().click();
+}
+
+async function fillDelivery(
+  page: Page,
+  scope: Page | ReturnType<Page['getByRole']>,
+  opts: { area?: { query: string; option: RegExp }; address?: string } = {},
+) {
   await scope.getByLabel('পূর্ণ নাম', { exact: true }).fill('টেস্ট গ্রাহক');
-  await scope.getByLabel('মোবাইল নম্বর', { exact: true }).fill('০১৭১২৩৪৫৬৭৮');
-  await scope.getByLabel('জেলা', { exact: true }).selectOption(opts.district);
+  // Bangla digits are normalized by the shared phone module. NB: 01712345678
+  // is a sequential pattern and would now be blocked, so use an ordinary number.
+  await scope.getByLabel('মোবাইল নম্বর', { exact: true }).fill('০১৭১২৮৪৫৬৩০');
   await scope.getByLabel('সম্পূর্ণ ঠিকানা', { exact: true }).fill(opts.address ?? 'বাসা ১২, রোড ৩, ধানমন্ডি');
+  const area = opts.area ?? { query: 'dhanmondi', option: /^ধানমন্ডি ·/ };
+  await pickArea(scope, area.query, area.option);
 }
 
 test.beforeEach(async ({ page, request }) => {
@@ -42,13 +60,17 @@ test.describe('trustworthy information', () => {
   test('category counts come from the catalogue and empty categories are hidden', async ({ page }) => {
     await page.goto('/');
     const cats = page.locator('section[aria-labelledby="home-categories"]');
-    await expect(cats.getByRole('link', { name: /ইলেকট্রনিক্স/ })).toContainText(`${bn.format(3)}টি পণ্য`);
+    await expect(cats.getByRole('link', { name: /ইলেকট্রনিক্স/ })).toContainText(`${bn.format(4)}টি পণ্য`);
     await expect(cats.getByRole('link', { name: /গ্রোসারি/ })).toHaveCount(0);
     await page.goto('/shop');
-    await expect(page.getByText(`${bn.format(9)}টি পণ্য`)).toBeVisible();
+    await expect(page.getByText(`${bn.format(10)}টি পণ্য`)).toBeVisible();
   });
 
   test('no viewer counters or invented purchase popups, even after waiting', async ({ page }) => {
+    // Nobody else has this page open, so ANY viewer count here would have to be
+    // invented. The live badge added later is driven by real concurrent
+    // sessions (api/product-presence.php) and stays hidden at zero — this test
+    // is what stops it from ever regressing into a timer-driven fake.
     await page.clock.install();
     await page.goto('/product/premium-wireless-earbuds');
     await page.clock.fastForward('00:50');
@@ -86,6 +108,8 @@ test.describe('trustworthy information', () => {
     await page.goto('/');
     await expect(page.getByRole('link', { name: 'WhatsApp-এ চ্যাট করুন' })).toHaveAttribute('href', /8801555000000/);
     await page.goto('/contact');
+    // The contact links render once settings arrive; reading them before that raced.
+    await expect(page.locator('a[href*="wa.me"]').first()).toBeAttached();
     const hrefs = await page.locator('a[href*="wa.me"]').evaluateAll((els) => els.map((e) => e.getAttribute('href') || ''));
     expect(hrefs.length).toBeGreaterThan(0);
     expect(hrefs.every((h) => h.includes('8801555000000'))).toBe(true);
@@ -166,6 +190,20 @@ test.describe('layout, touch targets and accessibility', () => {
     await expect(page.getByRole('button', { name: 'স্লাইড থামান' })).toBeVisible();
   });
 
+  // Runs everywhere, including WebKit and the phone projects, where the
+  // Tab-order test below cannot be driven. Without this, the skip link was
+  // completely untested on Safari — the browser most likely to break it.
+  test('skip link exists and points at the main landmark', async ({ page }) => {
+    await page.goto('/');
+    const skip = page.getByRole('link', { name: 'মূল বিষয়বস্তুতে যান' });
+    await expect(skip).toHaveCount(1);
+    await expect(skip).toHaveAttribute('href', '#main-content');
+    const main = page.locator('#main-content');
+    await expect(main).toHaveCount(1);
+    // The target must be focusable, or activating the link does nothing.
+    await expect(main).toHaveAttribute('tabindex', '-1');
+  });
+
   test('skip link moves focus to the main content', async ({ page, isMobile, browserName }) => {
     test.skip(isMobile || browserName === 'webkit', 'keyboard Tab order test (desktop Chrome/Firefox)');
     await page.goto('/');
@@ -187,6 +225,16 @@ test.describe('layout, touch targets and accessibility', () => {
     await expect(banner).toHaveCount(0);
     expect(await page.evaluate(() => localStorage.getItem('imegamart_cookie_consent'))).toBe('declined');
     await ctx.close();
+  });
+
+  test('language switch works from the phone menu', async ({ page, isMobile }) => {
+    test.skip(!isMobile, 'phone menu only; desktop has the header switch');
+    await page.goto('/');
+    // On phones the switch lives inside the menu, so it was previously
+    // unreachable by any test and the whole path went unverified.
+    await page.getByRole('button', { name: 'মেনু' }).click();
+    await page.getByRole('button', { name: /Switch to English|English/ }).first().click();
+    await expect(page.locator('html')).toHaveAttribute('lang', 'en');
   });
 
   test('language switch updates copy and the document language', async ({ page, isMobile }) => {
@@ -257,14 +305,17 @@ test.describe('shopping flows', () => {
     await addViaProductPage(page, 'smart-watch-fitness');
     await page.goto('/checkout');
     await expect(page.getByText('মোট (ডেলিভারি ছাড়া)').first()).toBeVisible();
-    await expect(page.getByRole('radio', { name: /Nagad/ })).toHaveCount(0);
+    // Nagad is switched off in the fixtures: shown, marked unavailable, not selectable.
+    await expect(page.getByRole('radio', { name: /Nagad/ })).toBeDisabled();
 
     await page.getByRole('button', { name: 'অর্ডার নিশ্চিত করুন' }).click();
     await expect(page.getByText('আপনার নাম লিখুন')).toBeVisible();
-    await expect(page.getByText('সঠিক ১১ সংখ্যার মোবাইল নম্বর দিন (01XXXXXXXXX)')).toBeVisible();
-    await expect(page.locator('#co-name')).toBeFocused();
+    // The phone message is now the exact wording the PHP gate returns.
+    await expect(page.getByText('সঠিক ১১ সংখ্যার মোবাইল নম্বর দিন।')).toBeVisible();
+    // A bad phone takes focus ahead of other empty fields.
+    await expect(page.locator('#co-phone')).toBeFocused();
 
-    await fillDelivery(page, page, { district: 'ঢাকা' });
+    await fillDelivery(page, page);
     await expect(page.getByText('ডেলিভারি (ঢাকা)').first()).toBeVisible();
     await expect(page.getByText(price(70)).first()).toBeVisible();
     const payable = price(2490 + 70);
@@ -277,27 +328,165 @@ test.describe('shopping flows', () => {
     const orders = await (await request.get('/__mock/orders')).json();
     expect(orders).toHaveLength(1);
     expect(orders[0].total).toBe(2490 + 70);
-    expect(orders[0].phone).toBe('01712345678');
+    expect(orders[0].phone).toBe('01712845630');
     await expect(page.getByText(payable).first()).toBeVisible();
+    expect(await dlCount(page, 'purchase')).toBe(1);
+  });
+
+  test('a wallet order cannot be placed without a send-money number and transaction ID', async ({ page, request }) => {
+    await addViaProductPage(page, 'led-desk-lamp');
+    await page.goto('/checkout');
+    await fillDelivery(page, page);
+
+    // Rocket is configured in fixtures; Nagad is switched off and cannot be chosen.
+    await expect(page.getByRole('radio', { name: /Nagad/ })).toBeDisabled();
+    await page.getByRole('radio', { name: /Rocket/ }).check();
+
+    // The shop's receiving number and the amount to send are both shown up front.
+    await expect(page.getByText('01900000000')).toBeVisible();
+    const total = 1150 + 70;
+    await expect(page.getByText(price(Math.ceil(total * 1.018)))).toBeVisible();
+
+    await page.getByRole('button', { name: 'অর্ডার নিশ্চিত করুন' }).click();
+    await expect(page.getByText('সঠিক মোবাইল নম্বর দিন')).toBeVisible();
+    await expect(page.locator('#co-payment-phone')).toBeFocused();
+    expect(await (await request.get('/__mock/orders')).json()).toHaveLength(0);
+
+    // A malformed transaction ID is rejected beside the field, not on the server.
+    await page.locator('#co-payment-phone').fill('01812345678');
+    await page.locator('#co-payment-txn').fill('abc');
+    await page.getByRole('button', { name: 'অর্ডার নিশ্চিত করুন' }).click();
+    await expect(page.getByText(/ট্রানজেকশন আইডি সঠিক নয়/)).toBeVisible();
+    expect(await (await request.get('/__mock/orders')).json()).toHaveLength(0);
+
+    // A real one goes through, and the evidence reaches the order record.
+    await page.locator('#co-payment-txn').fill('9fd8a1bc72');
+    await page.getByRole('button', { name: 'অর্ডার নিশ্চিত করুন' }).click();
+    await expect(page).toHaveURL(/order-confirmed/);
+    const orders = await (await request.get('/__mock/orders')).json();
+    expect(orders).toHaveLength(1);
+    expect(orders[0].payment).toBe('rocket');
+    expect(orders[0].paymentPhone).toBe('01812345678');
+    expect(orders[0].paymentTxnId).toBe('9FD8A1BC72');
+    expect(orders[0].total).toBe(total);
+  });
+
+  test('cash on delivery asks for no payment details at all', async ({ page, request }) => {
+    await addViaProductPage(page, 'led-desk-lamp');
+    await page.goto('/checkout');
+    await fillDelivery(page, page);
+    await page.getByRole('radio', { name: /ক্যাশ অন ডেলিভারি/ }).check();
+    await expect(page.locator('#co-payment-txn')).toHaveCount(0);
+    await page.getByRole('button', { name: 'অর্ডার নিশ্চিত করুন' }).click();
+    await expect(page).toHaveURL(/order-confirmed/);
+    const orders = await (await request.get('/__mock/orders')).json();
+    expect(orders[0].payment).toBe('cod');
+    expect(orders[0].paymentTxnId).toBeNull();
+  });
+
+  test('phone field: quiet while typing, warns on blur, blocks Place Order', async ({ page, request }) => {
+    await addViaProductPage(page, 'led-desk-lamp');
+    await page.goto('/checkout');
+
+    const phone = page.locator('#co-phone');
+    const placeOrder = page.getByRole('button', { name: 'অর্ডার নিশ্চিত করুন' }).first();
+
+    // Nothing may be said while an incomplete number is still being typed —
+    // accusing someone mid-entry is the failure mode we must avoid.
+    await phone.fill('01712');
+    await expect(page.getByText('সঠিক ১১ সংখ্যার মোবাইল নম্বর দিন।')).toHaveCount(0);
+    await expect(placeOrder).toBeEnabled();
+
+    // On blur, an incomplete entry is a real error.
+    await phone.blur();
+    await expect(page.getByText('সঠিক ১১ সংখ্যার মোবাইল নম্বর দিন।')).toBeVisible();
+    await expect(phone).toHaveAttribute('aria-invalid', 'true');
+    const describedBy = await phone.getAttribute('aria-describedby');
+    expect(describedBy).toContain('co-phone-error');
+    await expect(placeOrder).toBeDisabled();
+
+    // A complete but wrong number is judged immediately, without waiting for blur.
+    await phone.fill('013333333333');
+    await expect(page.getByText('সঠিক ১১ সংখ্যার মোবাইল নম্বর দিন।')).toBeVisible();
+    await expect(placeOrder).toBeDisabled();
+
+    // A configured suspicious pattern gets the other required message.
+    await phone.fill('01711111111');
+    await expect(page.getByText('এই নম্বরটি দিয়ে অর্ডার করা যাচ্ছে না। নম্বরটি যাচাই করুন বা সহায়তার জন্য যোগাযোগ করুন।')).toBeVisible();
+    await expect(placeOrder).toBeDisabled();
+
+    // The rest of checkout keeps working and nothing typed is lost.
+    await pickArea(page, 'dhanmondi', /^ধানমন্ডি ·/);
+    await expect(page.getByText('ডেলিভারি (ঢাকা)').first()).toBeVisible();
+    await expect(page.getByLabel('সম্পূর্ণ ঠিকানা', { exact: true })).toBeEditable();
+
+    // Nothing was submitted at any point.
+    expect(await (await request.get('/__mock/orders')).json()).toHaveLength(0);
+
+    // A paste in international form clears the warning without a spurious error.
+    await phone.fill('+880 1712-845630');
+    await expect(page.getByText('সঠিক ১১ সংখ্যার মোবাইল নম্বর দিন।')).toHaveCount(0);
+    await expect(placeOrder).toBeEnabled();
+  });
+
+  test('a server rejection the browser allowed stays inline, never a success page', async ({ page, request }) => {
+    // A blacklist lives only on the server — the browser has no copy and will
+    // happily accept this perfectly ordinary number. This is the real case
+    // where the authoritative gate overrules the inline hint.
+    await request.post('/__mock/blacklist', { data: { phone: '01712845630' } });
+
+    await addViaProductPage(page, 'led-desk-lamp');
+    await page.goto('/checkout');
+    await fillDelivery(page, page);
+
+    // The browser sees nothing wrong, so Place Order is enabled.
+    const placeOrder = page.getByRole('button', { name: 'অর্ডার নিশ্চিত করুন' }).first();
+    await expect(placeOrder).toBeEnabled();
+    await placeOrder.click();
+
+    // Same inline warning, still in checkout, no order created anywhere.
+    await expect(page.getByText('এই নম্বরটি দিয়ে অর্ডার করা যাচ্ছে না। নম্বরটি যাচাই করুন বা সহায়তার জন্য যোগাযোগ করুন।')).toBeVisible();
+    await expect(page.locator('#co-phone')).toHaveAttribute('aria-invalid', 'true');
+    await expect(page).not.toHaveURL(/order-confirmed/);
+    await expect(page.getByRole('heading', { name: 'অর্ডার সফল হয়েছে' })).toHaveCount(0);
+    expect(await (await request.get('/__mock/orders')).json()).toHaveLength(0);
+
+    // No Purchase analytics event fired for a rejected submission.
+    expect(await dlCount(page, 'purchase')).toBe(0);
+
+    // Submission stays blocked until the number is actually changed.
+    await expect(placeOrder).toBeDisabled();
+  });
+
+  test('an accepted order is unaffected by the gate', async ({ page, request }) => {
+    await addViaProductPage(page, 'led-desk-lamp');
+    await page.goto('/checkout');
+    await fillDelivery(page, page);
+    await page.getByRole('button', { name: 'অর্ডার নিশ্চিত করুন' }).first().click();
+    await expect(page).toHaveURL(/order-confirmed/);
+    const orders = await (await request.get('/__mock/orders')).json();
+    expect(orders).toHaveLength(1);
+    expect(orders[0].phone).toBe('01712845630');
     expect(await dlCount(page, 'purchase')).toBe(1);
   });
 
   test('delivery rules follow settings: outside Dhaka and free-delivery threshold', async ({ page }) => {
     await addViaProductPage(page, 'led-desk-lamp');
     await page.goto('/checkout');
-    await page.getByLabel('জেলা', { exact: true }).selectOption('চট্টগ্রাম');
+    await pickArea(page, 'panchlaish', /^পাঁচলাইশ ·/);
     await expect(page.getByText('ডেলিভারি (ঢাকার বাইরে)').first()).toBeVisible();
     await expect(page.getByText(price(130)).first()).toBeVisible();
     await addViaProductPage(page, 'portable-bluetooth-speaker');
     await page.goto('/checkout');
-    await expect(page.getByLabel('জেলা', { exact: true })).toHaveValue('চট্টগ্রাম');
+    // The draft survives the round trip, thana and all.
+    await expect(page.getByLabel('থানা / এলাকা', { exact: true })).toHaveValue('Panchlaish, Chattogram');
     await expect(page.getByText('ফ্রি').first()).toBeVisible();
   });
 
   test('a failed order keeps the customer’s details and explains what happened', async ({ page, request }) => {
     await addViaProductPage(page, 'led-desk-lamp');
     await page.goto('/checkout');
-    await fillDelivery(page, page, { district: 'ঢাকা', address: 'FAIL টেস্ট ঠিকানা' });
+    await fillDelivery(page, page, { address: 'FAIL টেস্ট ঠিকানা' });
     await page.getByRole('button', { name: 'অর্ডার নিশ্চিত করুন' }).click();
     await expect(page.getByRole('alert').filter({ hasText: 'অর্ডার তৈরি করতে সমস্যা হয়েছে' })).toBeVisible();
     await expect(page).toHaveURL(/\/checkout/);
@@ -305,37 +494,31 @@ test.describe('shopping flows', () => {
     expect(await (await request.get('/__mock/orders')).json()).toHaveLength(0);
   });
 
-  test('quick checkout: focus, Escape, scroll lock, kept input and a completed order', async ({ page, isMobile, request }) => {
+  test('Buy Now: its own route, back returns to the product, kept input and a completed order', async ({ page, request }) => {
+    // Buy Now was a bottom sheet; it is now a route, so the focus-trap, Escape
+    // and body-lock assertions this test used to make no longer have a subject.
+    // Back navigation and draft survival are the route-era equivalents.
     await page.goto('/product/premium-wireless-earbuds');
-    const trigger = page.getByRole('button', { name: 'এখনই কিনুন', exact: true });
-    await trigger.click();
-    const dialog = page.getByRole('dialog', { name: 'দ্রুত অর্ডার' });
-    await expect(dialog).toBeVisible();
-    await expect(dialog.getByRole('heading', { name: 'দ্রুত অর্ডার' })).toBeFocused();
-    await expect(page.locator('body')).toHaveClass(/modal-open/);
-    await expect.poll(() => dialog.locator('img').first().evaluate((i) => (i as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
+    await page.getByRole('button', { name: 'এখনই কিনুন', exact: true }).click();
+    await expect(page).toHaveURL(/\/checkout\?mode=buynow/);
+    await expect(page.locator('aside li')).toHaveCount(1);
+    await expect.poll(() => page.locator('aside img').first().evaluate((i) => (i as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
 
-    await dialog.getByLabel('পূর্ণ নাম', { exact: true }).fill('রহিম');
-    if (!isMobile) {
-      for (let i = 0; i < 20; i++) {
-        await page.keyboard.press('Tab');
-        expect(await dialog.evaluate((d) => d.contains(document.activeElement))).toBe(true);
-      }
-    }
-    await page.keyboard.press('Escape');
-    await expect(dialog).toHaveCount(0);
-    await expect(page.locator('body')).not.toHaveClass(/modal-open/);
-    if (!isMobile) await expect(trigger).toBeFocused();
+    await page.getByLabel('পূর্ণ নাম', { exact: true }).fill('রহিম');
+    await page.goBack();
+    await expect(page).toHaveURL(/\/product\/premium-wireless-earbuds/);
 
-    await trigger.click();
-    const again = page.getByRole('dialog', { name: 'দ্রুত অর্ডার' });
-    await expect(again.getByLabel('পূর্ণ নাম', { exact: true })).toHaveValue('রহিম');
-    await fillDelivery(page, again, { district: 'ঢাকা' });
-    await again.getByRole('button', { name: 'অর্ডার নিশ্চিত করুন' }).click();
+    await page.getByRole('button', { name: 'এখনই কিনুন', exact: true }).click();
+    await expect(page.getByLabel('পূর্ণ নাম', { exact: true })).toHaveValue('রহিম');
+    await fillDelivery(page, page);
+    await page.getByRole('button', { name: 'অর্ডার নিশ্চিত করুন' }).first().click();
     await expect(page).toHaveURL(/order-confirmed/);
     const orders = await (await request.get('/__mock/orders')).json();
     expect(orders).toHaveLength(1);
     expect(orders[0].total).toBe(1450 + 70);
+    // Buy Now never touched the cart.
+    await page.goto('/cart');
+    await expect(page.getByText('আপনার কার্ট খালি')).toBeVisible();
   });
 
   test('shop filters live in the URL and survive going back from a product', async ({ page, isMobile }) => {
@@ -370,12 +553,12 @@ test.describe('shopping flows', () => {
   test('order tracking finds an order by phone number', async ({ page, request }) => {
     await request.post('/api/orders.php', {
       data: {
-        customerName: 'টেস্ট গ্রাহক', customerPhone: '01712345678', district: 'ঢাকা', address: 'বাসা ১',
+        customerName: 'টেস্ট গ্রাহক', customerPhone: '01712845630', district: 'ঢাকা', address: 'বাসা ১',
         items: [{ productId: '103', productName: 'x', quantity: 1, price: 1 }], payment: 'cod',
       },
     });
     await page.goto('/track-order');
-    await page.getByLabel('মোবাইল নম্বর').fill('+880 1712-345678');
+    await page.getByLabel('মোবাইল নম্বর').fill('+880 1712-845630');
     await page.getByRole('button', { name: 'অর্ডার খুঁজুন' }).click();
     await page.getByRole('button', { name: /#IM/ }).first().click();
     await expect(page.getByText('স্ট্যাটাস: অপেক্ষমাণ')).toBeVisible();

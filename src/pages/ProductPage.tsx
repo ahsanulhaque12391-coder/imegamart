@@ -1,16 +1,21 @@
 import { useMemo, useState, useEffect, useRef } from 'react';
-import { useParams, Link } from 'react-router-dom';
+import { useParams, useNavigate, Link } from 'react-router-dom';
 import { Helmet } from 'react-helmet-async';
 import { toast } from 'sonner';
-import { ChevronRight, ShoppingCart, Truck, CreditCard, RotateCcw, AlertCircle } from 'lucide-react';
+import { ChevronRight, ShoppingCart, Truck, CreditCard, RotateCcw, AlertCircle, Check, MessageCircle, Clock, Eye } from 'lucide-react';
 import { useProduct, useProducts } from '@/hooks/useProducts';
 import { useProductReviews } from '@/hooks/useReviewSummary';
-import { useDeliveryCharges, usePaymentGateways, availablePaymentMethods } from '@/hooks/useSettings';
+import { useProductPresence } from '@/hooks/useProductPresence';
+import { useDeliveryCharges, usePaymentGateways, availablePaymentMethods, useContactInfo } from '@/hooks/useSettings';
+import { useSiteSettings } from '@/lib/siteSettings';
+import { paymentMethodLabel } from '@/lib/paymentMethods';
+import { PaymentMethodName } from '@/components/payment/PaymentLogo';
 import { useCart } from '@/contexts/CartContext';
 import ProductCard from '@/components/product/ProductCard';
 import ProductMediaGallery from '@/components/product/ProductMediaGallery';
 import ReviewForm from '@/components/product/ReviewForm';
-import BuyNowCheckout from '@/components/checkout/BuyNowCheckout';
+import StickyBuyBar from '@/components/product/StickyBuyBar';
+import { setBuyNowItem } from '@/lib/buyNowItem';
 import Price from '@/components/common/Price';
 import RatingInline from '@/components/common/RatingInline';
 import QuantityStepper from '@/components/common/QuantityStepper';
@@ -18,12 +23,16 @@ import Countdown from '@/components/common/Countdown';
 import StatusNotice from '@/components/common/StatusNotice';
 import ProductRow from '@/components/home/ProductRow';
 import { Button } from '@/components/ui/button';
-import { ProductJsonLd, BreadcrumbJsonLd } from '@/components/seo/JsonLd';
+import { ProductJsonLd, BreadcrumbJsonLd, FaqJsonLd } from '@/components/seo/JsonLd';
 import { trackViewContent, trackAddToCart } from '@/lib/pixelEvents';
+import { trackBeginCheckoutClick } from '@/lib/funnelTracking';
 import { flyToCart } from '@/lib/flyToCart';
+import { SITE_ORIGIN } from '@/lib/siteOrigin';
 import { useI18n } from '@/lib/i18n';
 import { useFormat } from '@/lib/format';
 import { cn } from '@/lib/utils';
+import { resolveWhatsAppNumber, whatsappLink, productOrderMessage } from '@/lib/whatsapp';
+import { Accordion, AccordionItem, AccordionTrigger, AccordionContent } from '@/components/ui/accordion';
 import type { Review } from '@/types';
 
 function ProductSkeleton() {
@@ -47,9 +56,10 @@ export default function ProductPage() {
   const { slug } = useParams<{ slug: string }>();
   const { data: product, isLoading, isError, refetch } = useProduct(slug || '');
   const { data: allProducts = [] } = useProducts();
-  const { reviews, summary } = useProductReviews(product?.id);
+  const { reviews, summary, isLoading: reviewsLoading } = useProductReviews(product?.id);
   const { data: delivery } = useDeliveryCharges();
   const { data: gateways, isSuccess: gatewaysLoaded } = usePaymentGateways();
+  const siteSettings = useSiteSettings();
   const { addToCart } = useCart();
   const { t } = useI18n();
   const fmt = useFormat();
@@ -57,7 +67,10 @@ export default function ProductPage() {
   const [selectedSize, setSelectedSize] = useState<string>();
   const [selectedColor, setSelectedColor] = useState<string>();
   const [optionError, setOptionError] = useState('');
-  const [checkoutOpen, setCheckoutOpen] = useState(false);
+  const navigate = useNavigate();
+  const ctaRef = useRef<HTMLDivElement>(null);
+  const { data: contactInfo } = useContactInfo();
+  const viewersNow = useProductPresence(product?.id);
   const optionsRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -95,10 +108,14 @@ export default function ProductPage() {
   const selectedVariant = variants.find((v) => (!selectedSize || v.size === selectedSize) && (!selectedColor || v.color === selectedColor));
   const hasSelection = Boolean(selectedSize || selectedColor);
   const availableStock = hasSelection && selectedVariant ? selectedVariant.stock : product?.stock ?? 0;
-  const outOfStock = availableStock <= 0;
+  // Pre-order is the shop deliberately selling something it does not have yet.
+  // The CTA changes and the wait is stated up front — it is never presented as
+  // ordinary stock, and order_lines.php applies the same exemption server-side.
+  const preorder = availableStock <= 0 && Boolean(product?.allowPreorder);
+  const outOfStock = availableStock <= 0 && !preorder;
 
   useEffect(() => {
-    setQuantity((q) => Math.min(Math.max(1, q), Math.max(1, availableStock)));
+    setQuantity((q) => (preorder ? Math.max(1, q) : Math.min(Math.max(1, q), Math.max(1, availableStock))));
   }, [availableStock]);
 
   if (isLoading) return <ProductSkeleton />;
@@ -122,7 +139,7 @@ export default function ProductPage() {
     );
   }
 
-  const productUrl = `https://imegamartbd.com/product/${product.slug}`;
+  const productUrl = `${SITE_ORIGIN}/product/${product.slug}`;
   const metaDescription = product.shortDescription || product.description.slice(0, 155);
   const variantLabel = [selectedSize, selectedColor].filter(Boolean).join('/') || undefined;
   const sizeAvailable = (s: string) => variants.some((v) => v.size === s && (!selectedColor || v.color === selectedColor) && v.stock > 0);
@@ -132,7 +149,7 @@ export default function ProductPage() {
     ...(product.attributes ?? []).map((a) => ({ k: a.name, v: a.value })),
     ...(product.weight ? [{ k: 'ওজন', v: product.weight }] : []),
   ].filter((r, i, arr) => r.k && r.v && arr.findIndex((x) => x.k === r.k) === i);
-  const methods = gatewaysLoaded ? availablePaymentMethods(gateways) : [];
+  const methods = gatewaysLoaded ? availablePaymentMethods(gateways, siteSettings.payment) : [];
 
   const ensureOptions = () => {
     const missing = [sizes.length > 0 && !selectedSize ? t('product.size') : '', colors.length > 0 && !selectedColor ? t('product.color') : ''].filter(Boolean);
@@ -155,13 +172,37 @@ export default function ProductPage() {
     toast.success(t('toast.added'));
   };
 
+  /**
+   * The WhatsApp order link. Null when no usable number is configured — a dead
+   * "Order on WhatsApp" button is worse than no button.
+   */
+  const whatsappNumber = resolveWhatsAppNumber(contactInfo, siteSettings.whatsappUrl);
+  const whatsappOrderUrl = whatsappNumber
+    ? whatsappLink(whatsappNumber, productOrderMessage({
+      name: product.name,
+      sku: product.sku,
+      price: fmt.price(product.price),
+      variant: variantLabel,
+      url: `${SITE_ORIGIN}/product/${product.slug}`,
+    }))
+    : null;
+
+  const faqs = product.faqs ?? [];
+  const boxContents = product.boxContents ?? [];
+
   const handleBuyNow = () => {
     if (!ensureOptions()) return;
     trackAddToCart({ id: product.id, name: product.name, price: product.price, category: product.category }, quantity, variantLabel);
-    setCheckoutOpen(true);
+    trackBeginCheckoutClick('buy_now', product.price * quantity, quantity);
+    // A route, not a modal: the checkout survives a reload, a back/forward and
+    // the bKash round trip, and the funnel gets a real URL to measure.
+    setBuyNowItem({ productId: product.id, quantity, size: selectedSize, color: selectedColor });
+    navigate('/checkout?mode=buynow');
   };
 
-  const availability = outOfStock
+  const availability = preorder
+    ? { text: t('product.preorderAvailable'), cls: 'text-warning-foreground' }
+    : outOfStock
     ? { text: t('product.outOfStock'), cls: 'text-destructive' }
     : availableStock <= 5
       ? { text: t('product.onlyLeft', { count: fmt.number(availableStock) }), cls: 'text-warning-foreground' }
@@ -211,21 +252,22 @@ export default function ProductPage() {
         inStock={product.stock > 0} url={productUrl}
       />
       <BreadcrumbJsonLd items={[
-        { name: t('nav.home'), url: 'https://imegamartbd.com' },
-        { name: t('nav.shop'), url: 'https://imegamartbd.com/shop' },
-        { name: product.category, url: `https://imegamartbd.com/shop?cat=${product.categorySlug}` },
+        { name: t('nav.home'), url: SITE_ORIGIN },
+        { name: t('nav.shop'), url: `${SITE_ORIGIN}/shop` },
+        { name: product.category, url: `${SITE_ORIGIN}/shop?cat=${product.categorySlug}` },
         { name: product.name, url: productUrl },
       ]} />
+      <FaqJsonLd faqs={faqs} />
 
       <div className="container py-4 md:py-6">
         <nav aria-label="Breadcrumb" className="mb-4 flex min-w-0 items-center gap-1.5 text-sm text-muted-foreground">
-          <Link to="/" className="shrink-0 hover:text-foreground">{t('nav.home')}</Link>
+          <Link to="/" className="inline-flex min-h-6 min-w-6 shrink-0 items-center justify-center hover:text-foreground">{t('nav.home')}</Link>
           <ChevronRight className="h-4 w-4 shrink-0" aria-hidden="true" />
-          <Link to="/shop" className="shrink-0 hover:text-foreground">{t('nav.shop')}</Link>
+          <Link to="/shop" className="inline-flex min-h-6 min-w-6 shrink-0 items-center justify-center hover:text-foreground">{t('nav.shop')}</Link>
           {product.category && (
             <>
               <ChevronRight className="h-4 w-4 shrink-0" aria-hidden="true" />
-              <Link to={`/shop?cat=${encodeURIComponent(product.categorySlug)}`} className="truncate hover:text-foreground">{product.category}</Link>
+              <Link to={`/shop?cat=${encodeURIComponent(product.categorySlug)}`} className="min-w-0 truncate leading-6 hover:text-foreground">{product.category}</Link>
             </>
           )}
         </nav>
@@ -245,16 +287,28 @@ export default function ProductPage() {
                   {product.sku && <><span>{t('product.sku')}: </span><span className="font-medium text-foreground">{product.sku}</span></>}
                 </p>
               )}
-              {summary.count > 0 && (
+              {summary.count > 0 ? (
                 <a href="#reviews" className="inline-flex min-h-11 items-center rounded-lg hover:underline">
                   <RatingInline average={summary.average} count={summary.count} variant="full" />
                 </a>
-              )}
+              ) : reviewsLoading ? (
+                // Keep the rating row's height while reviews load, so the price and
+                // buttons do not jump down when it appears (measured CLS 0.0148).
+                <div className="min-h-11" aria-hidden="true" />
+              ) : null}
             </div>
 
             <div className="space-y-2">
               <Price price={product.price} originalPrice={product.originalPrice} size="lg" />
               <p className={cn('text-[15px] font-medium', availability.cls)}>{availability.text}</p>
+              {/* Real concurrent viewers, excluding this one. Hidden at 0 —
+                  there is no "1 person" floor and no invented number. */}
+              {viewersNow > 0 && (
+                <p className="inline-flex items-center gap-1.5 rounded-full bg-success/10 px-2.5 py-1 text-sm font-medium text-success">
+                  <Eye className="h-3.5 w-3.5" aria-hidden="true" />
+                  {t('product.viewingNow', { count: fmt.number(viewersNow) })}
+                </p>
+              )}
               {product.shortDescription && <p className="text-base text-foreground/85">{product.shortDescription}</p>}
             </div>
 
@@ -310,15 +364,32 @@ export default function ProductPage() {
             {!outOfStock && (
               <div>
                 <span className="field-label" id="pdp-qty-label">{t('product.quantity')}</span>
-                <QuantityStepper value={quantity} onChange={setQuantity} max={Math.max(1, availableStock)} label={t('product.quantity')} />
+                <QuantityStepper value={quantity} onChange={setQuantity} max={preorder ? 10 : Math.max(1, availableStock)} label={t('product.quantity')} />
               </div>
             )}
 
-            <div className="grid gap-2 sm:grid-cols-2">
-              <Button size="lg" onClick={handleBuyNow} disabled={outOfStock}>{outOfStock ? t('product.outOfStock') : t('product.buyNow')}</Button>
-              <Button size="lg" variant="primaryOutline" onClick={handleAddToCart} disabled={outOfStock}>
-                <ShoppingCart aria-hidden="true" />{t('product.addToCart')}
-              </Button>
+            <div ref={ctaRef} data-pdp-cta className="space-y-2">
+              <div className="grid gap-2 sm:grid-cols-2">
+                <Button size="lg" onClick={handleBuyNow} disabled={outOfStock}>
+                  {outOfStock ? t('product.outOfStock') : preorder ? t('product.preorderNow') : t('product.buyNow')}
+                </Button>
+                <Button size="lg" variant="primaryOutline" onClick={handleAddToCart} disabled={outOfStock}>
+                  <ShoppingCart aria-hidden="true" />{t('product.addToCart')}
+                </Button>
+              </div>
+              {preorder && (
+                <p className="flex gap-2 rounded-lg border border-warning/40 bg-warning/5 p-3 text-sm text-foreground/85">
+                  <Clock className="mt-0.5 h-4 w-4 shrink-0 text-warning-foreground" aria-hidden="true" />
+                  {t('product.preorderNotice')}
+                </p>
+              )}
+              {whatsappOrderUrl && (
+                <Button asChild size="lg" variant="outline" className="w-full border-success/40 text-success hover:bg-success/5 hover:text-success">
+                  <a href={whatsappOrderUrl} target="_blank" rel="noopener noreferrer">
+                    <MessageCircle aria-hidden="true" />{t('product.orderOnWhatsApp')}
+                  </a>
+                </Button>
+              )}
             </div>
 
             <dl className="divide-y divide-border rounded-xl border border-border text-[15px]">
@@ -342,7 +413,7 @@ export default function ProductPage() {
                   <CreditCard className="mt-0.5 h-5 w-5 shrink-0 text-muted-foreground" aria-hidden="true" />
                   <div>
                     <dt className="font-semibold">{t('checkout.paymentMethod')}</dt>
-                    <dd className="mt-1 text-foreground/85">{methods.map((m) => (m === 'cod' ? t('checkout.cod') : m === 'bkash' ? 'bKash' : 'Nagad')).join(' · ')}</dd>
+                    <dd className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-2 text-foreground/85">{methods.map((m) => <PaymentMethodName key={m} method={m} label={paymentMethodLabel(m, t('checkout.cod'))} />)}</dd>
                   </div>
                 </div>
               )}
@@ -352,7 +423,7 @@ export default function ProductPage() {
                   <dt className="font-semibold">{t('product.returnsTitle')}</dt>
                   <dd className="mt-1 text-foreground/85">
                     {t('product.returnsText')}{' '}
-                    <Link to="/return-policy" className="font-medium text-foreground underline underline-offset-4 hover:text-primary">{t('product.returnPolicyLink')}</Link>
+                    <Link to="/return-policy" className="inline-flex min-h-6 items-center font-medium text-foreground underline underline-offset-4 hover:text-primary">{t('product.returnPolicyLink')}</Link>
                   </dd>
                 </div>
               </div>
@@ -362,6 +433,20 @@ export default function ProductPage() {
 
         <div className="mt-10 grid gap-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,520px)] xl:gap-14">
           <div className="min-w-0 space-y-10">
+            {boxContents.length > 0 && (
+              <section aria-labelledby="pdp-box">
+                <h2 id="pdp-box" className="mb-3 text-xl font-bold">{t('product.boxContents')}</h2>
+                <ul className="space-y-2 rounded-xl border border-border p-4 text-[15px]">
+                  {boxContents.map((line, i) => (
+                    <li key={i} className="flex gap-2.5">
+                      <Check className="mt-0.5 h-5 w-5 shrink-0 text-success" aria-hidden="true" />
+                      <span className="min-w-0 text-foreground/90">{line}</span>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            )}
+
             {specRows.length > 0 && (
               <section aria-labelledby="pdp-specs">
                 <h2 id="pdp-specs" className="mb-3 text-xl font-bold">{t('product.specifications')}</h2>
@@ -380,6 +465,23 @@ export default function ProductPage() {
               <section aria-labelledby="pdp-desc">
                 <h2 id="pdp-desc" className="mb-3 text-xl font-bold">{t('product.description')}</h2>
                 <p className="max-w-prose whitespace-pre-line text-base leading-[1.8] text-foreground/90">{product.description}</p>
+              </section>
+            )}
+
+            {/* No FAQs saved → no heading, no empty accordion, no FAQPage markup. */}
+            {faqs.length > 0 && (
+              <section aria-labelledby="pdp-faq">
+                <h2 id="pdp-faq" className="mb-3 text-xl font-bold">{t('product.faqTitle')}</h2>
+                <Accordion type="single" collapsible className="rounded-xl border border-border px-4">
+                  {faqs.map((faq, i) => (
+                    <AccordionItem key={i} value={`faq-${i}`} className="last:border-b-0">
+                      <AccordionTrigger className="text-left text-[15px] font-semibold">{faq.question}</AccordionTrigger>
+                      <AccordionContent className="whitespace-pre-line text-[15px] leading-[1.8] text-foreground/85">
+                        {faq.answer}
+                      </AccordionContent>
+                    </AccordionItem>
+                  ))}
+                </Accordion>
               </section>
             )}
           </div>
@@ -417,7 +519,14 @@ export default function ProductPage() {
         )}
       </div>
 
-      <BuyNowCheckout open={checkoutOpen} onClose={() => setCheckoutOpen(false)} product={product} quantity={quantity} selectedVariant={{ size: selectedSize, color: selectedColor }} />
+      <StickyBuyBar
+        product={product}
+        watchRef={ctaRef}
+        outOfStock={outOfStock}
+        ctaLabel={outOfStock ? t('product.outOfStock') : preorder ? t('product.preorderNow') : t('product.buyNow')}
+        onBuyNow={handleBuyNow}
+        onAddToCart={handleAddToCart}
+      />
     </>
   );
 }

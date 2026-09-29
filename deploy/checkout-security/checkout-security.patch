@@ -1,0 +1,480 @@
+diff -ru --strip-trailing-cr original/public/api/bkash/callback.php patched/public/api/bkash/callback.php
+--- original/public/api/bkash/callback.php	2026-09-15 01:23:27.976476300 +0600
++++ patched/public/api/bkash/callback.php	2026-09-15 01:28:38.372604300 +0600
+@@ -96,18 +96,27 @@
+             $pdo->prepare("UPDATE payment_transactions SET status = 'completed', trx_id = ?, amount = ?, raw_response = ? WHERE payment_id = ?")
+                 ->execute(array($trxID, $paidAmount, json_encode($response), $paymentID));
+ 
+-            // Update order
++            // SECURITY (checkout hardening): confirm only an unpaid, pending
++            // bKash order whose SERVER total equals what bKash collected (see
++            // execute.php). A ৳1 payment used to confirm any order id it named.
++            $orderConfirmed = false;
+             if ($orderId) {
+-                $pdo->prepare("UPDATE orders SET payment = 'bkash', payment_txn_id = ?, status = 'confirmed' WHERE order_id = ?")
+-                    ->execute(array($trxID, $orderId));
++                $confirm = $pdo->prepare("UPDATE orders SET payment_txn_id = ?, status = 'confirmed'
++                    WHERE order_id = ? AND payment = 'bkash' AND status = 'pending'
++                      AND (payment_txn_id IS NULL OR payment_txn_id = '' OR payment_txn_id = ?)
++                      AND ROUND(total * 100) = ROUND(? * 100)");
++                $confirm->execute(array($trxID, $orderId, $trxID, $paidAmount));
++                $orderConfirmed = $confirm->rowCount() > 0;
+             }
+ 
+             if (function_exists('serverLog')) {
+-                serverLog("bKash callback success: paymentID=$paymentID, trxID=$trxID, amount=$paidAmount");
++                serverLog("bKash callback success: paymentID=$paymentID, trxID=$trxID, amount=$paidAmount, order confirmed: " . ($orderConfirmed ? 'yes' : 'no'));
+             }
+ 
+             // ── Server-side Purchase tracking for bKash ──
+-            if ($orderId) {
++            // Only for an order this payment actually confirmed — never a ৳1
++            // "purchase" for an order id the browser invented.
++            if ($orderConfirmed) {
+                 try {
+                     $orderStmt = $pdo->prepare("SELECT customer_name, customer_phone, district FROM orders WHERE order_id = ?");
+                     $orderStmt->execute([$orderId]);
+diff -ru --strip-trailing-cr original/public/api/bkash/create.php patched/public/api/bkash/create.php
+--- original/public/api/bkash/create.php	2026-09-15 01:23:27.741361600 +0600
++++ patched/public/api/bkash/create.php	2026-09-15 01:28:47.697048200 +0600
+@@ -31,6 +31,15 @@
+ if (empty($callbackURL) || !filter_var($callbackURL, FILTER_VALIDATE_URL)) {
+     bkashJsonResponse(array('success' => false, 'error' => 'Valid callback_url is required'), 400);
+ }
++// SECURITY (checkout hardening): bKash may only send the customer back to this
++// site's own callback handler — not to an address the browser chose.
++$callbackParts = parse_url($callbackURL);
++$requestHost = strtolower(preg_replace('/:\d+$/', '', isset($_SERVER['HTTP_HOST']) ? (string) $_SERVER['HTTP_HOST'] : ''));
++if (!is_array($callbackParts)
++    || strtolower(isset($callbackParts['host']) ? $callbackParts['host'] : '') !== $requestHost
++    || (isset($callbackParts['path']) ? $callbackParts['path'] : '') !== '/api/bkash/callback.php') {
++    bkashJsonResponse(array('success' => false, 'error' => 'Invalid callback_url'), 400);
++}
+ 
+ $credentials = getBkashCredentials();
+ if (!$credentials) {
+diff -ru --strip-trailing-cr original/public/api/bkash/execute.php patched/public/api/bkash/execute.php
+--- original/public/api/bkash/execute.php	2026-09-15 01:23:27.875605000 +0600
++++ patched/public/api/bkash/execute.php	2026-09-15 01:28:31.478254000 +0600
+@@ -78,11 +78,21 @@
+             $pdo->prepare("UPDATE payment_transactions SET status = 'completed', trx_id = ?, amount = ?, payer_reference = ?, raw_response = ? WHERE payment_id = ?")
+                 ->execute(array($trxID, $paidAmount, $payerRef, json_encode($response), $paymentID));
+ 
+-            // Update order status
++            // SECURITY (checkout hardening): confirm an order only when it is an
++            // unpaid, pending bKash order whose SERVER total equals — to the
++            // paisa — what bKash collected. The session's order id and amount
++            // were chosen by the browser, so a ৳1 payment used to confirm any
++            // order id it named. Otherwise the order is left untouched.
+             $orderId = $txnRow['order_id'];
+             if ($orderId) {
+-                $pdo->prepare("UPDATE orders SET payment = 'bkash', payment_txn_id = ?, status = 'confirmed' WHERE order_id = ?")
+-                    ->execute(array($trxID, $orderId));
++                $confirm = $pdo->prepare("UPDATE orders SET payment_txn_id = ?, status = 'confirmed'
++                    WHERE order_id = ? AND payment = 'bkash' AND status = 'pending'
++                      AND (payment_txn_id IS NULL OR payment_txn_id = '' OR payment_txn_id = ?)
++                      AND ROUND(total * 100) = ROUND(? * 100)");
++                $confirm->execute(array($trxID, $orderId, $trxID, $paidAmount));
++                if ($confirm->rowCount() === 0 && function_exists('serverLog')) {
++                    serverLog("bKash execute: payment $paymentID (paid $paidAmount) did not match a pending bKash order $orderId — order left unchanged", 'WARN');
++                }
+             }
+         }
+ 
+diff -ru --strip-trailing-cr original/public/api/courier/payment.php patched/public/api/courier/payment.php
+--- original/public/api/courier/payment.php	2026-09-15 01:23:28.082233800 +0600
++++ patched/public/api/courier/payment.php	2026-09-15 01:31:12.952163900 +0600
+@@ -236,8 +236,13 @@
+                     $orderId = $stmt->fetchColumn();
+ 
+                     if ($orderId) {
+-                        $pdo->prepare("UPDATE orders SET payment = 'bkash', payment_txn_id = ?, status = 'confirmed' WHERE order_id = ?")
+-                            ->execute([$result['trxID'] ?? '', $orderId]);
++                        // SECURITY (checkout hardening): only an unpaid, pending bKash
++                        // order whose server total equals the collected amount.
++                        $pdo->prepare("UPDATE orders SET payment_txn_id = ?, status = 'confirmed'
++                            WHERE order_id = ? AND payment = 'bkash' AND status = 'pending'
++                              AND (payment_txn_id IS NULL OR payment_txn_id = '' OR payment_txn_id = ?)
++                              AND ROUND(total * 100) = ROUND(? * 100)")
++                            ->execute([$result['trxID'] ?? '', $orderId, $result['trxID'] ?? '', (float) ($result['amount'] ?? 0)]);
+                     }
+ 
+                     serverLog("bKash payment completed: $paymentID, TrxID: " . ($result['trxID'] ?? ''));
+@@ -309,8 +314,13 @@
+                                 ->execute([$result['trxID'] ?? '', $result['amount'] ?? 0, json_encode($result), $paymentID]);
+ 
+                             if ($txnOrderId) {
+-                                $pdo->prepare("UPDATE orders SET payment = 'bkash', payment_txn_id = ?, status = 'confirmed' WHERE order_id = ?")
+-                                    ->execute([$result['trxID'] ?? '', $txnOrderId]);
++                                // SECURITY (checkout hardening): only an unpaid, pending
++                                // bKash order whose server total equals the collected amount.
++                                $pdo->prepare("UPDATE orders SET payment_txn_id = ?, status = 'confirmed'
++                                    WHERE order_id = ? AND payment = 'bkash' AND status = 'pending'
++                                      AND (payment_txn_id IS NULL OR payment_txn_id = '' OR payment_txn_id = ?)
++                                      AND ROUND(total * 100) = ROUND(? * 100)")
++                                    ->execute([$result['trxID'] ?? '', $txnOrderId, $result['trxID'] ?? '', (float) ($result['amount'] ?? 0)]);
+                             }
+ 
+                             jsonResponse(['success' => true, 'message' => 'Payment completed', 'data' => $result]);
+diff -ru --strip-trailing-cr original/public/api/orders.php patched/public/api/orders.php
+--- original/public/api/orders.php	2026-09-15 01:23:27.601030000 +0600
++++ patched/public/api/orders.php	2026-09-15 01:31:08.445249700 +0600
+@@ -3,6 +3,13 @@
+  * Orders API — Security Hardened
+  * POST (create): Public — customers place orders
+  * GET/PUT/DELETE: Admin only — requires authentication
++ *
++ * CHECKOUT HARDENING PATCH (reviewable, server-only; see deploy/checkout-security/README.md):
++ *   - every order line must be an existing catalogue product with a valid
++ *     whole-number quantity (1–100) and, where the product has options, one of
++ *     its real options; name and price come from the catalogue
++ *   - a bKash TxnID claimed at checkout is checked against completed gateway
++ *     payments and the result is written to the order's notes for staff
+  */
+ require_once __DIR__ . '/config.php';
+ require_once __DIR__ . '/middleware/auth.php';
+@@ -113,10 +120,63 @@
+     return 'IM' . time() . bin2hex(random_bytes(3));
+ }
+ 
++// ── CHECKOUT HARDENING: authoritative order lines ──────────────────────────
++/** A problem the customer can act on; the message is safe to show. */
++class CheckoutLineException extends Exception {}
++
++/** An integer or a string of digits; 2.5, "1e3", true and "" are rejected. */
++function checkoutStrictInt($value): ?int {
++    if (is_int($value)) return $value;
++    if (is_string($value) && preg_match('/^\d{1,9}$/', $value)) return (int) $value;
++    return null;
++}
++
++/** "size / colour", either part optional — the label the storefront sends. */
++function checkoutVariantLabel(array $variant): string {
++    $parts = [];
++    foreach (['size', 'color'] as $key) {
++        $value = is_scalar($variant[$key] ?? null) ? trim((string) $variant[$key]) : '';
++        if ($value !== '') $parts[] = $value;
++    }
++    return implode(' / ', $parts);
++}
++
++/**
++ * The client may say only which product, which option and how many; client
++ * prices, names and totals are dropped here.
++ * @return array{ok:bool, lines:array, error:string}
++ */
++function checkoutNormalizeLines($items): array {
++    $missing = 'অর্ডারের একটি পণ্য খুঁজে পাওয়া যায়নি। পেজটি রিফ্রেশ করে আবার চেষ্টা করুন।';
++    if (!is_array($items) || $items === [] || array_values($items) !== $items) {
++        return ['ok' => false, 'lines' => [], 'error' => 'অর্ডারে অন্তত একটি পণ্য থাকতে হবে।'];
++    }
++    if (count($items) > 50) {
++        return ['ok' => false, 'lines' => [], 'error' => 'একটি অর্ডারে সর্বোচ্চ ৫০টি আলাদা পণ্য রাখা যায়।'];
++    }
++    $lines = [];
++    foreach ($items as $item) {
++        if (!is_array($item)) return ['ok' => false, 'lines' => [], 'error' => $missing];
++        $productId = checkoutStrictInt($item['productId'] ?? null);
++        if ($productId === null || $productId <= 0) return ['ok' => false, 'lines' => [], 'error' => $missing];
++        $quantity = checkoutStrictInt($item['quantity'] ?? 1);
++        if ($quantity === null || $quantity < 1 || $quantity > 100) {
++            return ['ok' => false, 'lines' => [], 'error' => 'পণ্যের পরিমাণ ১ থেকে ১০০-এর মধ্যে একটি পূর্ণ সংখ্যা হতে হবে।'];
++        }
++        $variant = $item['variant'] ?? '';
++        if ($variant === null) $variant = '';
++        if (!is_string($variant) || mb_strlen($variant) > 120) {
++            return ['ok' => false, 'lines' => [], 'error' => 'পণ্যের অপশনটি সঠিক নয়। অপশন আবার বেছে নিন।'];
++        }
++        $lines[] = ['productId' => $productId, 'quantity' => $quantity, 'variant' => trim($variant)];
++    }
++    return ['ok' => true, 'lines' => $lines, 'error' => ''];
++}
++
+ // ─── GET: List orders (Admin only) with pagination ───
+ if ($method === 'GET') {
+     requireAdmin(['admin', 'moderator', 'viewer']);
+-    
++
+     $status = sanitize($_GET['status'] ?? '', 30);
+     $search = sanitize($_GET['search'] ?? '', 200);
+     $page = max(1, intval($_GET['page'] ?? 1));
+@@ -198,56 +258,78 @@
+     }
+ 
+     $items = $data['items'] ?? [];
+-    
++
+     if (empty($items) && !empty($data['productName'])) {
+         $items = [[
+             'productId' => $data['productId'] ?? null,
+-            'productName' => $data['productName'],
+-            'quantity' => intval($data['quantity'] ?? 1),
+-            'price' => floatval($data['price'] ?? $data['subtotal'] ?? 0),
++            'quantity' => $data['quantity'] ?? 1,
+             'variant' => $data['variant'] ?? null,
+         ]];
+     }
+ 
+-    if (empty($items)) {
+-        logAndError('At least one item is required', 400);
++    // CHECKOUT HARDENING: a line without a catalogue product used to be charged
++    // the client's own price (an order for ৳1); names came from the client too.
++    $normalized = checkoutNormalizeLines($items);
++    if (!$normalized['ok']) {
++        jsonResponse(['success' => false, 'error' => $normalized['error'], 'code' => 'invalid_items'], 422);
+     }
++    $lines = $normalized['lines'];
+ 
+     $pdo->beginTransaction();
+-    
++
+     try {
+         // ── SECURITY: Generate unique order ID server-side ──
+         $orderId = generateUniqueOrderId($pdo);
+ 
+-        // ── SECURITY: Validate stock AND enforce server-side pricing ──
++        // ── SECURITY: existence, option, stock, name and price from the catalogue ──
+         $serverSubtotal = 0;
+-        foreach ($items as &$item) {
+-            $productId = intval($item['productId'] ?? 0);
+-            $qty = max(1, intval($item['quantity'] ?? 1));
+-            $item['quantity'] = $qty;
+-            
+-            if ($productId > 0) {
+-                $stockStmt = $pdo->prepare("SELECT id, name, price, stock FROM products WHERE id = ? FOR UPDATE");
+-                $stockStmt->execute([$productId]);
+-                $product = $stockStmt->fetch();
+-                
+-                if (!$product) {
+-                    throw new Exception("Product not found: ID $productId");
++        $pricedLines = [];
++        $wanted = [];
++        $productStmt = $pdo->prepare("SELECT * FROM products WHERE id = ? FOR UPDATE");
++        foreach ($lines as $line) {
++            $productStmt->execute([$line['productId']]);
++            $product = $productStmt->fetch();
++            if (!$product) {
++                throw new CheckoutLineException('অর্ডারের একটি পণ্য আর পাওয়া যাচ্ছে না। কার্ট আপডেট করে আবার চেষ্টা করুন।');
++            }
++            $name = html_entity_decode((string) $product['name'], ENT_QUOTES | ENT_HTML5, 'UTF-8');
++            $price = round(floatval($product['price']), 2);
++            if ($price <= 0) {
++                throw new CheckoutLineException(sprintf('“%s” এখন অর্ডার করা যাচ্ছে না।', $name));
++            }
++            $wanted[$product['id']] = ($wanted[$product['id']] ?? 0) + $line['quantity'];
++            if ((int) $product['stock'] < $wanted[$product['id']]) {
++                throw new CheckoutLineException(sprintf('“%s” পর্যাপ্ত স্টকে নেই। পরিমাণ কমিয়ে আবার চেষ্টা করুন।', $name));
++            }
++            $variants = json_decode((string) ($product['variants'] ?? ''), true);
++            $labelled = [];
++            if (is_array($variants)) {
++                foreach ($variants as $variant) {
++                    if (is_array($variant) && checkoutVariantLabel($variant) !== '') $labelled[] = $variant;
++                }
++            }
++            $label = null;
++            if ($labelled !== []) {
++                $match = null;
++                foreach ($labelled as $variant) {
++                    if (checkoutVariantLabel($variant) === $line['variant']) { $match = $variant; break; }
+                 }
+-                
+-                if ($product['stock'] < $qty) {
+-                    throw new Exception("Insufficient stock for '{$product['name']}'. Available: {$product['stock']}, Requested: $qty");
++                if ($match === null) {
++                    throw new CheckoutLineException(sprintf('“%s”-এর বেছে নেওয়া অপশনটি পাওয়া যাচ্ছে না। অপশন আবার বেছে নিন।', $name));
+                 }
+-                
+-                // SECURITY: Use server-side price, ignore client-sent price
+-                $item['price'] = floatval($product['price']);
+-                $item['_dbProductId'] = $product['id'];
++                if (isset($match['stock']) && is_numeric($match['stock']) && (int) $match['stock'] < $line['quantity']) {
++                    throw new CheckoutLineException(sprintf('“%s”-এর এই অপশনটি পর্যাপ্ত স্টকে নেই।', $name));
++                }
++                $label = checkoutVariantLabel($match);
++            } elseif ($line['variant'] !== '') {
++                throw new CheckoutLineException(sprintf('“%s”-এর কোনো অপশন নেই। কার্ট আপডেট করে আবার চেষ্টা করুন।', $name));
+             }
+-            
+-            $serverSubtotal += floatval($item['price']) * $qty;
++            $pricedLines[] = ['productId' => (int) $product['id'], 'productName' => $name, 'price' => $price,
++                'quantity' => $line['quantity'], 'variant' => $label];
++            $serverSubtotal += $price * $line['quantity'];
+         }
+-        unset($item);
+-        
++        $serverSubtotal = round($serverSubtotal, 2);
++
+         // ── SECURITY: Recalculate delivery charge server-side ──
+         $district = sanitize($data['district'], 100);
+         $serverDelivery = calculateDeliveryCharge($pdo, $district, $serverSubtotal);
+@@ -260,7 +342,42 @@
+         // Final server-calculated total
+         $serverTotal = max(0, $serverSubtotal + $serverDelivery - $serverDiscount);
+ 
+-        $stmt = $pdo->prepare("INSERT INTO orders (order_id, customer_name, customer_phone, district, address, subtotal, delivery, discount, total, payment, payment_phone, payment_txn_id, coupon_code, status) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending')");
++        // ── CHECKOUT HARDENING: a claimed bKash TxnID is checked, not trusted ──
++        // The storefront submits bKash orders after the gateway redirect with the
++        // TrxID it was given. Staff see whether it matches a completed gateway
++        // payment for exactly this server total; otherwise a ৳1 payment (or a
++        // made-up TxnID) looked the same as a paid order.
++        $payment = sanitize($data['payment'] ?? 'cod', 20);
++        $claimedTxn = trim((string) ($data['paymentTxnId'] ?? ''));
++        $paymentNote = null;
++        if ($payment === 'bkash' && $claimedTxn !== '') {
++            $gatewayTxn = false;
++            $alreadyUsed = 0;
++            try {
++                $txnStmt = $pdo->prepare("SELECT amount FROM payment_transactions WHERE trx_id = ? AND status = 'completed' LIMIT 1");
++                $txnStmt->execute([$claimedTxn]);
++                $gatewayTxn = $txnStmt->fetch();
++                $usedStmt = $pdo->prepare("SELECT COUNT(*) FROM orders WHERE payment_txn_id = ?");
++                $usedStmt->execute([$claimedTxn]);
++                $alreadyUsed = (int) $usedStmt->fetchColumn();
++            } catch (PDOException $e) {
++                $gatewayTxn = false; // no gateway table: nothing to verify against
++            }
++            if ($gatewayTxn && $alreadyUsed === 0 && (int) round(floatval($gatewayTxn['amount']) * 100) === (int) round($serverTotal * 100)) {
++                $paymentNote = sprintf('bKash গেটওয়েতে যাচাইকৃত: ৳%.2f (TrxID %s)', $serverTotal, $claimedTxn);
++            } elseif ($gatewayTxn && $alreadyUsed > 0) {
++                $paymentNote = sprintf('সতর্কতা: bKash TrxID %s আগের একটি অর্ডারে ব্যবহার হয়েছে — পেমেন্ট যাচাই না করে পাঠাবেন না।', $claimedTxn);
++            } elseif ($gatewayTxn) {
++                $paymentNote = sprintf('সতর্কতা: bKash-এ ৳%.2f পরিশোধ হয়েছে, কিন্তু অর্ডারের মোট ৳%.2f — মেলেনি। যাচাই না করে পাঠাবেন না।', floatval($gatewayTxn['amount']), $serverTotal);
++            } else {
++                $paymentNote = sprintf('bKash TrxID %s সিস্টেমে যাচাই হয়নি — bKash অ্যাপ বা মার্চেন্ট প্যানেলে মিলিয়ে নিন।', $claimedTxn);
++            }
++            if (strpos($paymentNote, 'যাচাইকৃত') === false) {
++                serverLog("Checkout: unverified bKash claim on new order ($claimedTxn)", 'WARNING');
++            }
++        }
++
++        $stmt = $pdo->prepare("INSERT INTO orders (order_id, customer_name, customer_phone, district, address, subtotal, delivery, discount, total, payment, payment_phone, payment_txn_id, coupon_code, notes, status) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending')");
+         $stmt->execute([
+             $orderId,
+             sanitize($data['customerName'], 200),
+@@ -271,37 +388,32 @@
+             $serverDelivery,
+             $serverDiscount,
+             $serverTotal,
+-            sanitize($data['payment'] ?? 'cod', 20),
++            $payment,
+             $data['paymentPhone'] ?? null,
+-            $data['paymentTxnId'] ?? null,
++            $claimedTxn !== '' ? sanitize($claimedTxn, 100) : null,
+             $couponCode ? strtoupper(trim($couponCode)) : null,
++            $paymentNote,
+         ]);
+         $dbOrderId = $pdo->lastInsertId();
+ 
+         $itemStmt = $pdo->prepare("INSERT INTO order_items (order_id, product_id, product_name, variant, quantity, price, total) VALUES (?, ?, ?, ?, ?, ?, ?)");
+         $stockUpdateStmt = $pdo->prepare("UPDATE products SET stock = stock - ? WHERE id = ? AND stock >= ?");
+ 
+-        foreach ($items as $item) {
+-            $qty = intval($item['quantity'] ?? 1);
+-            $price = floatval($item['price'] ?? 0);
+-            $productId = intval($item['_dbProductId'] ?? $item['productId'] ?? 0) ?: null;
+-
++        foreach ($pricedLines as $line) {
+             $itemStmt->execute([
+                 $dbOrderId,
+-                $productId,
+-                sanitize($item['productName'] ?? '', 500),
+-                $item['variant'] ?? null,
+-                $qty,
+-                $price,
+-                $price * $qty,
++                $line['productId'],
++                sanitize($line['productName'], 500),
++                $line['variant'],
++                $line['quantity'],
++                $line['price'],
++                $line['price'] * $line['quantity'],
+             ]);
+ 
+             // ── SECURITY: Check stock deduction succeeded ──
+-            if ($productId) {
+-                $stockUpdateStmt->execute([$qty, $productId, $qty]);
+-                if ($stockUpdateStmt->rowCount() === 0) {
+-                    throw new Exception("Stock update failed for product ID $productId — concurrent oversell prevented");
+-                }
++            $stockUpdateStmt->execute([$line['quantity'], $line['productId'], $line['quantity']]);
++            if ($stockUpdateStmt->rowCount() === 0) {
++                throw new CheckoutLineException(sprintf('“%s” পর্যাপ্ত স্টকে নেই। পরিমাণ কমিয়ে আবার চেষ্টা করুন।', $line['productName']));
+             }
+         }
+ 
+@@ -315,7 +427,7 @@
+         $custCheckStmt = $pdo->prepare("SELECT id, password_hash FROM customers WHERE phone = ?");
+         $custCheckStmt->execute([$phone]);
+         $existingCust = $custCheckStmt->fetch();
+-        
++
+         if ($existingCust) {
+             $pdo->prepare("UPDATE customers SET name = COALESCE(NULLIF(?, ''), name), district = COALESCE(NULLIF(?, ''), district), address = COALESCE(NULLIF(?, ''), address), total_orders = total_orders + 1, total_spent = total_spent + ? WHERE id = ?")->execute([
+                 sanitize($data['customerName'], 200),
+@@ -339,11 +451,11 @@
+         }
+ 
+         $pdo->commit();
+-        
++
+         // Invalidate product cache (stock changed)
+         cacheInvalidate('products:');
+-        
+-        serverLog("Order created: $orderId, items: " . count($items) . ", total: $serverTotal");
++
++        serverLog("Order created: $orderId, items: " . count($pricedLines) . ", total: $serverTotal");
+ 
+         // ── Server-side Purchase tracking ──
+         $eventId = $data['eventId'] ?? generateServerEventId();
+@@ -351,7 +463,7 @@
+             fireServerPurchaseEvent([
+                 'order_id' => $orderId,
+                 'total' => $serverTotal,
+-                'items' => $items,
++                'items' => $pricedLines,
+                 'customer_name' => $data['customerName'] ?? '',
+                 'customer_phone' => $phone,
+                 'customer_email' => $data['customerEmail'] ?? '',
+@@ -371,6 +483,9 @@
+             'discount' => $serverDiscount,
+         ], 201);
+ 
++    } catch (CheckoutLineException $e) {
++        $pdo->rollBack();
++        jsonResponse(['success' => false, 'error' => $e->getMessage(), 'code' => 'invalid_items'], 422);
+     } catch (Exception $e) {
+         $pdo->rollBack();
+         serverLog("Order creation failed: " . $e->getMessage(), 'ERROR');
+@@ -412,13 +527,13 @@
+     requireAdmin(['admin', 'moderator']);
+     $orderId = sanitize($_GET['id'] ?? '', 50);
+     if (!$orderId) logAndError('Order id is required', 400);
+-    
++
+     $pdo->beginTransaction();
+     try {
+         $orderStmt = $pdo->prepare("SELECT id FROM orders WHERE order_id = ?");
+         $orderStmt->execute([$orderId]);
+         $order = $orderStmt->fetch();
+-        
++
+         if ($order) {
+             $itemsStmt = $pdo->prepare("SELECT product_id, quantity FROM order_items WHERE order_id = ?");
+             $itemsStmt->execute([$order['id']]);
+@@ -429,7 +544,7 @@
+                 }
+             }
+         }
+-        
++
+         $pdo->prepare("DELETE FROM orders WHERE order_id = ?")->execute([$orderId]);
+         $pdo->commit();
+         cacheInvalidate('products:');
+@@ -445,4 +560,4 @@
+ // ─── Fallback: Method not allowed ───
+ http_response_code(405);
+ echo json_encode(['success' => false, 'error' => 'Method not allowed']);
+-exit;
+\ No newline at end of file
++exit;

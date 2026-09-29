@@ -1,25 +1,37 @@
-import { AlertCircle, Banknote } from 'lucide-react';
-import { ALL_DISTRICTS, isDhakaDistrict } from '@/lib/districts';
+import { AlertCircle, Banknote, Copy } from 'lucide-react';
+import { findArea, type Area, type DeliveryZone } from '@/lib/areas';
+import AreaCombobox from '@/components/checkout/AreaCombobox';
+import DeliveryZoneCards from '@/components/checkout/DeliveryZoneCards';
 import { useI18n } from '@/lib/i18n';
 import { useFormat } from '@/lib/format';
 import { cn } from '@/lib/utils';
-import { normalizeBdPhone, BD_MOBILE_RE, type CheckoutDraft } from '@/lib/checkoutDraft';
-import type { PaymentMethodId } from '@/hooks/useSettings';
-import bkashIcon from '@/assets/bkash.webp';
-import nagadIcon from '@/assets/nagad.webp';
+import { type CheckoutDraft } from '@/lib/checkoutDraft';
+import { normalizeBdPhone, BD_MOBILE_RE, evaluatePhoneField, PHONE_FORMAT_MESSAGE } from '@/lib/phone';
+import { Button } from '@/components/ui/button';
+import {
+  TXN_ID_RE, normalizeTxnId, walletLabel, walletNumber, walletSendAmount,
+  type PaymentMethodId, type PaymentOption, type WalletMethodId,
+} from '@/lib/paymentMethods';
+import type { PaymentSettings } from '@/lib/siteSettings';
+import { PaymentLogo } from '@/components/payment/PaymentLogo';
 
 export type FieldErrors = Partial<Record<keyof CheckoutDraft, string>>;
-export const FIELD_ORDER: (keyof CheckoutDraft)[] = ['name', 'phone', 'district', 'address'];
+export const FIELD_ORDER: (keyof CheckoutDraft)[] = ['name', 'phone', 'address', 'area', 'zone'];
 
 /** Same rules as before (and as orders.php): name, BD mobile 01[3-9]XXXXXXXX, district, address. */
 export function validateDelivery(form: CheckoutDraft, t: (k: string) => string): FieldErrors {
   const e: FieldErrors = {};
   const name = form.name.trim();
   if (!name || name.length > 100) e.name = t('error.nameRequired');
-  if (!BD_MOBILE_RE.test(normalizeBdPhone(form.phone))) e.phone = t('error.phoneInvalid');
-  if (!form.district || !ALL_DISTRICTS.includes(form.district)) e.district = t('error.districtRequired');
+  // Same wording the PHP gate returns, so a server rejection reads identically.
+  const phoneVerdict = evaluatePhoneField(form.phone, true);
+  if (phoneVerdict.verdict !== 'ok') e.phone = phoneVerdict.message || PHONE_FORMAT_MESSAGE;
   const address = form.address.trim();
   if (!address || address.length > 500) e.address = t('error.addressRequired');
+  // The thana must be a row we recognise: free text cannot price a delivery,
+  // and order_pricing.php would silently fall back to the outside-Dhaka rate.
+  if (!form.area || !findArea(form.area)) e.area = t('error.areaRequired');
+  if (form.zone !== 'inside_dhaka' && form.zone !== 'outside_dhaka') e.zone = t('error.zoneRequired');
   return e;
 }
 
@@ -44,9 +56,22 @@ interface DeliveryFieldsProps {
   errors: FieldErrors;
   onChange: (field: keyof CheckoutDraft, value: string) => void;
   onFocus?: () => void;
+  /** Fired when the phone field loses focus, so a complete entry can be judged. */
+  onPhoneBlur?: () => void;
+  /** A thana was chosen: sets area, district and the auto-detected zone. */
+  onAreaSelect: (area: Area) => void;
+  /** The thana field was edited away from its selection. */
+  onAreaClear: () => void;
+  /** The customer overrode the auto-detected zone. */
+  onZoneChange: (zone: DeliveryZone) => void;
+  /** Live rates, so each zone card shows what it actually costs. */
+  deliveryCharges?: { insideDhaka: number; outsideDhaka: number } | null;
 }
 
-export function DeliveryFields({ idPrefix, form, errors, onChange, onFocus }: DeliveryFieldsProps) {
+export function DeliveryFields({
+  idPrefix, form, errors, onChange, onFocus, onPhoneBlur,
+  onAreaSelect, onAreaClear, onZoneChange, deliveryCharges,
+}: DeliveryFieldsProps) {
   const { t } = useI18n();
   const id = (f: string) => `${idPrefix}-${f}`;
   const describedBy = (f: keyof CheckoutDraft, hasHint = false) =>
@@ -71,6 +96,7 @@ export function DeliveryFields({ idPrefix, form, errors, onChange, onFocus }: De
           id={id('phone')} name="tel" type="tel" inputMode="tel" autoComplete="tel" enterKeyHint="next" maxLength={20}
           placeholder="01XXXXXXXXX"
           value={form.phone} onChange={(e) => onChange('phone', e.target.value)} onFocus={onFocus}
+          onBlur={onPhoneBlur}
           aria-required="true" aria-invalid={errors.phone ? true : undefined} aria-describedby={describedBy('phone', true)}
           className="field-control tabular-nums"
         />
@@ -78,19 +104,6 @@ export function DeliveryFields({ idPrefix, form, errors, onChange, onFocus }: De
         <FieldError id={id('phone-error')} message={errors.phone} />
       </div>
 
-      <div className="sm:col-span-2">
-        <label htmlFor={id('district')} className="field-label">{t('checkout.districtLabel')}</label>
-        <select
-          id={id('district')} name="district" autoComplete="address-level2"
-          value={form.district} onChange={(e) => onChange('district', e.target.value)} onFocus={onFocus}
-          aria-required="true" aria-invalid={errors.district ? true : undefined} aria-describedby={describedBy('district')}
-          className="field-control appearance-auto"
-        >
-          <option value="">{t('checkout.selectDistrict')}</option>
-          {ALL_DISTRICTS.map((d) => <option key={d} value={d}>{d}</option>)}
-        </select>
-        <FieldError id={id('district-error')} message={errors.district} />
-      </div>
 
       <div className="sm:col-span-2">
         <label htmlFor={id('address')} className="field-label">{t('checkout.addressLabel')}</label>
@@ -103,54 +116,106 @@ export function DeliveryFields({ idPrefix, form, errors, onChange, onFocus }: De
         {!errors.address && <p id={id('address-hint')} className="field-hint">{t('checkout.addressHint')}</p>}
         <FieldError id={id('address-error')} message={errors.address} />
       </div>
+
+      <div className="sm:col-span-2">
+        <label htmlFor={id('area')} className="field-label">{t('checkout.areaLabel')}</label>
+        <AreaCombobox
+          id={id('area')}
+          value={form.area}
+          onSelect={onAreaSelect}
+          onClear={onAreaClear}
+          onFocus={onFocus}
+          invalid={Boolean(errors.area)}
+          describedBy={describedBy('area', true)}
+        />
+        {!errors.area && <p id={id('area-hint')} className="field-hint">{t('checkout.areaHint')}</p>}
+        <FieldError id={id('area-error')} message={errors.area} />
+      </div>
+
+      <div className="sm:col-span-2">
+        <DeliveryZoneCards
+          idPrefix={idPrefix}
+          areaId={form.area}
+          value={form.zone}
+          onChange={onZoneChange}
+          charges={deliveryCharges}
+          invalid={Boolean(errors.zone)}
+          describedBy={errors.zone ? id('zone-error') : undefined}
+        />
+        <FieldError id={id('zone-error')} message={errors.zone} />
+      </div>
     </div>
   );
 }
 
 interface PaymentMethodPickerProps {
   name: string;
-  methods: PaymentMethodId[];
+  /** Every supported brand with its current availability (paymentOptions). */
+  options: PaymentOption[];
   value: PaymentMethodId;
   onChange: (m: PaymentMethodId) => void;
   codBlocked: boolean;
+  /** bKash is settled through its live payment gateway rather than Send Money. */
+  bkashGateway?: boolean;
+  /** 'grid' = two columns from sm (wide forms); 'list' = one column (narrow panels such as Quick Checkout). */
+  layout?: 'grid' | 'list';
 }
 
-/** Native radio inputs (keyboard + screen-reader friendly) styled as 56px option rows. */
-export function PaymentMethodPicker({ name, methods, value, onChange, codBlocked }: PaymentMethodPickerProps) {
+/**
+ * One card per payment brand: official logo, readable name, a native radio
+ * (keyboard and screen-reader friendly) and distinct selected, focused and
+ * unavailable states. The whole card is the label, so all of it is clickable.
+ * Unavailable methods stay visible but cannot be chosen — a logo never implies
+ * a method works, and manual wallets say plainly that they are Send Money.
+ */
+export function PaymentMethodPicker({ name, options, value, onChange, codBlocked, bkashGateway = false, layout = 'grid' }: PaymentMethodPickerProps) {
   const { t } = useI18n();
-  const meta: Record<PaymentMethodId, { label: string; desc: string; icon: JSX.Element }> = {
-    cod: { label: t('checkout.cod'), desc: t('checkout.codDesc'), icon: <Banknote className="h-6 w-6 text-foreground/80" aria-hidden="true" /> },
-    bkash: { label: 'bKash', desc: t('checkout.bkashDesc'), icon: <img src={bkashIcon} alt="" width={28} height={28} className="h-7 w-7 object-contain" /> },
-    nagad: { label: 'Nagad', desc: t('checkout.nagadDesc'), icon: <img src={nagadIcon} alt="" width={28} height={28} className="h-7 w-7 object-contain" /> },
+  const describe = (o: PaymentOption, disabled: boolean): string => {
+    if (disabled) return t('checkout.methodUnavailable');
+    if (o.id === 'cod') return t('checkout.codDesc');
+    if (o.id === 'bkash' && (o.mode === 'gateway' || bkashGateway)) return t('checkout.bkashGatewayDesc');
+    return t('checkout.walletManualDesc', { label: walletLabel(o.id as WalletMethodId) });
   };
 
   return (
     <fieldset>
       <legend className="sr-only">{t('checkout.paymentMethod')}</legend>
-      <div className="grid gap-2">
-        {methods.map((m) => {
-          const disabled = m === 'cod' && codBlocked;
-          const selected = value === m;
+      <div className={cn('grid gap-2', layout === 'grid' && 'sm:grid-cols-2')}>
+        {options.map((o) => {
+          const disabled = !o.available || (o.id === 'cod' && codBlocked);
+          const selected = !disabled && value === o.id;
+          const descId = `${name}-${o.id}-desc`;
           return (
             <label
-              key={m}
+              key={o.id}
               className={cn(
-                'flex min-h-14 cursor-pointer items-center gap-3 rounded-lg border bg-background px-3.5 py-3 transition-colors',
-                selected ? 'border-foreground ring-1 ring-foreground' : 'border-input hover:border-foreground/40',
-                disabled && 'cursor-not-allowed opacity-50',
+                'relative flex min-h-[3.75rem] items-center gap-3 rounded-lg border px-3 py-2.5 transition-colors',
+                'has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-primary',
+                selected ? 'border-primary bg-primary/5 ring-1 ring-primary' : 'border-input bg-background',
+                disabled ? 'cursor-not-allowed bg-secondary/50' : 'cursor-pointer hover:border-foreground/40',
               )}
             >
-              <input type="radio" name={name} value={m} checked={selected} disabled={disabled} onChange={() => onChange(m)} className="h-5 w-5 shrink-0 accent-primary" />
-              <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center">{meta[m].icon}</span>
+              <input
+                type="radio" name={name} value={o.id} checked={selected} disabled={disabled}
+                onChange={() => onChange(o.id)} aria-describedby={descId}
+                className="h-5 w-5 shrink-0 accent-primary"
+              />
+              <span className="inline-flex h-10 w-[5.25rem] shrink-0 items-center justify-center">
+                {o.id === 'cod'
+                  ? <Banknote className="h-7 w-7 text-foreground/75" aria-hidden="true" />
+                  : <PaymentLogo method={o.id as WalletMethodId} />}
+              </span>
               <span className="min-w-0 flex-1">
-                <span className="block text-[15px] font-semibold text-foreground">{meta[m].label}</span>
-                <span className="block text-sm text-muted-foreground">{meta[m].desc}</span>
+                <span className={cn('block text-[15px] font-semibold', disabled ? 'text-muted-foreground' : 'text-foreground')}>
+                  {o.id === 'cod' ? t('checkout.cod') : walletLabel(o.id as WalletMethodId)}
+                </span>
+                <span id={descId} className="block text-[13px] leading-snug text-muted-foreground">{describe(o, disabled)}</span>
               </span>
             </label>
           );
         })}
       </div>
-      {codBlocked && methods.includes('cod') && <p className="field-error">{t('checkout.codBlocked')}</p>}
+      {codBlocked && options.some((o) => o.id === 'cod') && <p className="field-error">{t('checkout.codBlocked')}</p>}
     </fieldset>
   );
 }
@@ -159,25 +224,26 @@ interface OrderTotalsProps {
   subtotal: number;
   discount?: number;
   delivery: number | null;
-  district: string;
+  /** '' until a thana is chosen; delivery is "pending" up to that point. */
+  zone: DeliveryZone | '';
   deliveryKnown: boolean;
   className?: string;
 }
 
 /** Amount payable = subtotal − discount + delivery; labelled "excl. delivery" until delivery is known. */
-export function payableAmount({ subtotal, discount = 0, delivery, district, deliveryKnown }: OrderTotalsProps) {
-  const includesDelivery = Boolean(district) && deliveryKnown && delivery !== null;
+export function payableAmount({ subtotal, discount = 0, delivery, zone, deliveryKnown }: OrderTotalsProps) {
+  const includesDelivery = Boolean(zone) && deliveryKnown && delivery !== null;
   return { includesDelivery, amount: Math.max(0, subtotal - discount + (includesDelivery ? (delivery as number) : 0)) };
 }
 
 export function OrderTotals(props: OrderTotalsProps) {
-  const { subtotal, discount = 0, delivery, district, deliveryKnown, className } = props;
+  const { subtotal, discount = 0, delivery, zone, deliveryKnown, className } = props;
   const { t } = useI18n();
   const fmt = useFormat();
   const { includesDelivery, amount } = payableAmount(props);
 
-  const deliveryLabel = district ? (isDhakaDistrict(district) ? t('checkout.deliveryDhaka') : t('checkout.deliveryOutside')) : t('checkout.delivery');
-  const deliveryValue = !district
+  const deliveryLabel = zone ? (zone === 'inside_dhaka' ? t('checkout.deliveryDhaka') : t('checkout.deliveryOutside')) : t('checkout.delivery');
+  const deliveryValue = !zone
     ? t('checkout.deliveryPending')
     : !deliveryKnown || delivery === null
       ? t('checkout.deliveryUnknown')
@@ -191,12 +257,129 @@ export function OrderTotals(props: OrderTotalsProps) {
       )}
       <div className="flex justify-between gap-4">
         <dt className="text-muted-foreground">{deliveryLabel}</dt>
-        <dd className={cn('text-right font-medium', typeof delivery === 'number' && district && deliveryKnown ? 'tabular-nums' : 'text-muted-foreground')}>{deliveryValue}</dd>
+        <dd className={cn('text-right font-medium', typeof delivery === 'number' && zone && deliveryKnown ? 'tabular-nums' : 'text-muted-foreground')}>{deliveryValue}</dd>
       </div>
       <div className="flex items-baseline justify-between gap-4 border-t border-border pt-3">
         <dt className="font-semibold text-foreground">{includesDelivery ? t('checkout.total') : t('checkout.totalExclDelivery')}</dt>
         <dd className="text-xl font-bold tabular-nums text-foreground">{fmt.price(amount)}</dd>
       </div>
     </dl>
+  );
+}
+
+export interface WalletPaymentValues {
+  paymentPhone: string;
+  paymentTxnId: string;
+}
+
+export type WalletFieldErrors = Partial<Record<keyof WalletPaymentValues, string>>;
+
+/**
+ * Validates the send-money evidence a customer reports back. Mirrored server-side
+ * in orders.php — a wallet order without a plausible TxnID is rejected there too.
+ */
+export function validateWalletPayment(
+  values: WalletPaymentValues,
+  t: (k: string) => string,
+): WalletFieldErrors {
+  const e: WalletFieldErrors = {};
+  if (!BD_MOBILE_RE.test(normalizeBdPhone(values.paymentPhone))) e.paymentPhone = t('error.correctNumber');
+  const txn = normalizeTxnId(values.paymentTxnId);
+  if (!txn) e.paymentTxnId = t('error.txnRequired');
+  else if (!TXN_ID_RE.test(txn)) e.paymentTxnId = t('error.txnInvalid');
+  return e;
+}
+
+interface WalletPaymentPanelProps {
+  idPrefix: string;
+  method: WalletMethodId;
+  settings: PaymentSettings;
+  orderTotal: number;
+  values: WalletPaymentValues;
+  errors: WalletFieldErrors;
+  onChange: (patch: Partial<WalletPaymentValues>) => void;
+  onCopyNumber: (number: string) => void;
+}
+
+/**
+ * The send-money step, shared by the cart checkout and the Buy Now sheet:
+ * where to send, how much to send, then the sender number and transaction ID
+ * the shop reconciles against before confirming the order.
+ */
+export function WalletPaymentPanel({
+  idPrefix, method, settings, orderTotal, values, errors, onChange, onCopyNumber,
+}: WalletPaymentPanelProps) {
+  const { t } = useI18n();
+  const fmt = useFormat();
+  const id = (s: string) => `${idPrefix}-${s}`;
+  const label = walletLabel(method);
+  const number = walletNumber(method, settings);
+  const sendAmount = walletSendAmount(method, orderTotal, settings);
+
+  // paymentOptions() marks a wallet without a number unavailable, so this is a safety net only.
+  if (!number) {
+    return (
+      <div role="alert" className="rounded-lg border border-destructive/40 bg-destructive/5 p-3 text-[15px] text-destructive">
+        {t('checkout.walletUnavailable', { label })}
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-4">
+      <div className="rounded-lg border border-border p-4">
+        <div className="flex items-center gap-2.5">
+          <PaymentLogo method={method} size="sm" />
+          <p className="text-sm text-muted-foreground">{t('checkout.sendMoneyNumber', { label })}</p>
+        </div>
+        <div className="mt-1 flex items-center justify-between gap-3">
+          <span className="text-2xl font-bold tracking-wide tabular-nums">{number}</span>
+          <Button type="button" variant="outline" size="iconLg" onClick={() => onCopyNumber(number)} aria-label={t('checkout.copyNumber')}>
+            <Copy aria-hidden="true" />
+          </Button>
+        </div>
+        <dl className="mt-3 grid grid-cols-2 gap-3 border-t border-border pt-3 text-[15px]">
+          <div>
+            <dt className="text-sm text-muted-foreground">{t('checkout.orderAmount')}</dt>
+            <dd className="font-semibold tabular-nums">{fmt.price(orderTotal)}</dd>
+          </div>
+          <div>
+            <dt className="text-sm text-muted-foreground">{t('checkout.sendAmount')}</dt>
+            <dd className="font-bold tabular-nums text-primary">{fmt.price(sendAmount)}</dd>
+          </div>
+        </dl>
+        <p className="mt-3 text-sm text-muted-foreground">{t('checkout.walletSteps', { label })}</p>
+      </div>
+
+      <div>
+        <label htmlFor={id('payment-phone')} className="field-label">{t('checkout.senderNumber')}</label>
+        <input
+          id={id('payment-phone')} type="tel" inputMode="tel" autoComplete="tel" placeholder="01XXXXXXXXX"
+          value={values.paymentPhone}
+          onChange={(e) => onChange({ paymentPhone: e.target.value })}
+          aria-required="true"
+          aria-invalid={errors.paymentPhone ? true : undefined}
+          aria-describedby={errors.paymentPhone ? id('payment-phone-error') : undefined}
+          className="field-control tabular-nums"
+        />
+        <FieldError id={id('payment-phone-error')} message={errors.paymentPhone} />
+      </div>
+
+      <div>
+        <label htmlFor={id('payment-txn')} className="field-label">{t('checkout.txnId')}</label>
+        <input
+          id={id('payment-txn')} autoComplete="off" autoCapitalize="characters" spellCheck={false}
+          value={values.paymentTxnId}
+          onChange={(e) => onChange({ paymentTxnId: e.target.value })}
+          aria-required="true"
+          aria-invalid={errors.paymentTxnId ? true : undefined}
+          aria-describedby={errors.paymentTxnId ? id('payment-txn-error') : id('payment-txn-hint')}
+          className="field-control font-mono uppercase"
+        />
+        {!errors.paymentTxnId && <p id={id('payment-txn-hint')} className="field-hint">{t('checkout.txnHint')}</p>}
+        <FieldError id={id('payment-txn-error')} message={errors.paymentTxnId} />
+      </div>
+      <p className="text-[13px] leading-snug text-muted-foreground">{t('checkout.walletPending')}</p>
+    </div>
   );
 }

@@ -1,6 +1,7 @@
 import { Helmet } from 'react-helmet-async';
 import { useContactInfo } from '@/hooks/useSettings';
 import { useSiteSettings } from '@/lib/siteSettings';
+import { SITE_ORIGIN } from '@/lib/siteOrigin';
 
 interface WebsiteJsonLdProps {
   name: string;
@@ -85,10 +86,10 @@ export function OrganizationJsonLd() {
   const settings = useSiteSettings();
   const { data: contact } = useContactInfo();
 
-  let logo = 'https://imegamartbd.com/logo.png';
+  let logo = `${SITE_ORIGIN}/logo.png`;
   const u = String(settings.logoUrl || '').trim();
   if (u.startsWith('http')) logo = u;
-  else if (u.startsWith('/')) logo = `https://imegamartbd.com${u}`;
+  else if (u.startsWith('/')) logo = `${SITE_ORIGIN}${u}`;
 
   const sameAs = [
     ...(settings.socialLinks || []).filter((s) => s.enabled && s.url.trim()).map((s) => s.url.trim()),
@@ -99,7 +100,7 @@ export function OrganizationJsonLd() {
     '@context': 'https://schema.org',
     '@type': 'Organization',
     name: 'I Mega Mart',
-    url: 'https://imegamartbd.com',
+    url: SITE_ORIGIN,
     logo,
   };
   if (contact?.phone) {
@@ -121,6 +122,32 @@ export function OrganizationJsonLd() {
 
 interface BreadcrumbJsonLdProps {
   items: { name: string; url: string }[];
+}
+
+interface FaqJsonLdProps {
+  faqs: { question: string; answer: string }[];
+}
+
+/**
+ * FAQPage structured data. Rendered only when the product actually has FAQs —
+ * an empty FAQPage is a structured-data error, not a neutral no-op.
+ */
+export function FaqJsonLd({ faqs }: FaqJsonLdProps) {
+  if (faqs.length === 0) return null;
+  const data = {
+    '@context': 'https://schema.org',
+    '@type': 'FAQPage',
+    mainEntity: faqs.map((f) => ({
+      '@type': 'Question',
+      name: f.question,
+      acceptedAnswer: { '@type': 'Answer', text: f.answer },
+    })),
+  };
+  return (
+    <Helmet>
+      <script type="application/ld+json">{JSON.stringify(data)}</script>
+    </Helmet>
+  );
 }
 
 export function BreadcrumbJsonLd({ items }: BreadcrumbJsonLdProps) {

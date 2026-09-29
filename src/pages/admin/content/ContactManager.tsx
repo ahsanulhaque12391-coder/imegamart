@@ -38,12 +38,12 @@ export default function ContactManager() {
 
   return (
     <div className="space-y-3">
-      <div><label className="text-sm font-medium mb-1 block">Phone</label><input value={info.phone} onChange={e => setInfo(p => ({ ...p, phone: e.target.value }))} className="w-full px-3 py-2 text-sm border rounded-lg" /></div>
-      <div><label className="text-sm font-medium mb-1 block">Email</label><input value={info.email} onChange={e => setInfo(p => ({ ...p, email: e.target.value }))} className="w-full px-3 py-2 text-sm border rounded-lg" /></div>
-      <div><label className="text-sm font-medium mb-1 block">Address</label><input value={info.address} onChange={e => setInfo(p => ({ ...p, address: e.target.value }))} className="w-full px-3 py-2 text-sm border rounded-lg" /></div>
-      <div><label className="text-sm font-medium mb-1 block">WhatsApp</label><input value={info.whatsapp} onChange={e => setInfo(p => ({ ...p, whatsapp: e.target.value }))} className="w-full px-3 py-2 text-sm border rounded-lg" /></div>
-      <div><label className="text-sm font-medium mb-1 block">Facebook</label><input value={info.facebook || ''} onChange={e => setInfo(p => ({ ...p, facebook: e.target.value }))} className="w-full px-3 py-2 text-sm border rounded-lg" /></div>
-      <div><label className="text-sm font-medium mb-1 block">Instagram</label><input value={info.instagram || ''} onChange={e => setInfo(p => ({ ...p, instagram: e.target.value }))} className="w-full px-3 py-2 text-sm border rounded-lg" /></div>
+      <div><label className="text-sm font-medium mb-1 block">Phone</label><input aria-label="Phone" value={info.phone} onChange={e => setInfo(p => ({ ...p, phone: e.target.value }))} className="w-full px-3 py-2 text-sm border rounded-lg" /></div>
+      <div><label className="text-sm font-medium mb-1 block">Email</label><input aria-label="Email" value={info.email} onChange={e => setInfo(p => ({ ...p, email: e.target.value }))} className="w-full px-3 py-2 text-sm border rounded-lg" /></div>
+      <div><label className="text-sm font-medium mb-1 block">Address</label><input aria-label="Address" value={info.address} onChange={e => setInfo(p => ({ ...p, address: e.target.value }))} className="w-full px-3 py-2 text-sm border rounded-lg" /></div>
+      <div><label className="text-sm font-medium mb-1 block">WhatsApp</label><input aria-label="WhatsApp" value={info.whatsapp} onChange={e => setInfo(p => ({ ...p, whatsapp: e.target.value }))} className="w-full px-3 py-2 text-sm border rounded-lg" /></div>
+      <div><label className="text-sm font-medium mb-1 block">Facebook</label><input aria-label="Facebook" value={info.facebook || ''} onChange={e => setInfo(p => ({ ...p, facebook: e.target.value }))} className="w-full px-3 py-2 text-sm border rounded-lg" /></div>
+      <div><label className="text-sm font-medium mb-1 block">Instagram</label><input aria-label="Instagram" value={info.instagram || ''} onChange={e => setInfo(p => ({ ...p, instagram: e.target.value }))} className="w-full px-3 py-2 text-sm border rounded-lg" /></div>
       <Button size="sm" onClick={handleSave} disabled={saving}>
         {saving && <Loader2 className="w-4 h-4 mr-1 animate-spin" />}
         <Save className="w-4 h-4 mr-1" /> Save

@@ -79,7 +79,7 @@ export default function InstantSearch({ value, onChange, onSubmit, onClose, inpu
       onClick={handleSelect}
       className="flex min-h-14 items-center gap-3 rounded-lg p-2 transition-colors hover:bg-secondary focus-visible:bg-secondary"
     >
-      <OptimizedImage src={p.images[0]} alt="" widths={[96]} fit="contain" placeholder={false} className="h-12 w-12 shrink-0 rounded-md bg-background" />
+      <OptimizedImage src={p.images[0]} alt="" widths={[96]} sizes="48px" fit="contain" placeholder={false} className="h-12 w-12 shrink-0 rounded-md bg-background" />
       <span className="min-w-0 flex-1">
         <span className="line-clamp-1 text-[15px] font-medium text-foreground">{p.name}</span>
         <span className="block text-sm text-muted-foreground">{p.category}</span>
@@ -110,7 +110,7 @@ export default function InstantSearch({ value, onChange, onSubmit, onClose, inpu
             autoComplete="off"
             aria-controls={showPanel ? panelId : undefined}
             aria-expanded={showPanel}
-            className="h-11 w-full rounded-lg border border-input bg-background pl-11 pr-11 text-base text-foreground placeholder:text-muted-foreground focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20 md:text-[15px] [&::-webkit-search-cancel-button]:hidden"
+            className="h-11 w-full rounded-lg border border-input bg-background pl-11 pr-11 text-base text-foreground placeholder:text-muted-foreground focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20 [&::-webkit-search-cancel-button]:hidden"
           />
           {value && (
             <button

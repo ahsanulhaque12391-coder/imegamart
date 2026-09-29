@@ -1,4 +1,6 @@
 import { useEffect } from 'react';
+import { paymentMethodLabel } from '@/lib/paymentMethods';
+import { PaymentMethodName } from '@/components/payment/PaymentLogo';
 import { useLocation, Link } from 'react-router-dom';
 import { Helmet } from 'react-helmet-async';
 import { CheckCircle, Copy, ArrowRight, PackageSearch } from 'lucide-react';
@@ -44,7 +46,7 @@ export default function OrderConfirmation() {
     );
   }
 
-  const paymentLabel = order.payment === 'cod' ? t('checkout.cod') : order.payment === 'bkash' ? 'bKash' : 'Nagad';
+  const paymentLabel = paymentMethodLabel(order.payment, t('checkout.cod'));
   const copyId = async () => {
     try { await navigator.clipboard.writeText(order.orderId); toast.success('অর্ডার আইডি কপি হয়েছে'); } catch { /* ID remains visible */ }
   };
@@ -75,7 +77,7 @@ export default function OrderConfirmation() {
           <ul className="divide-y divide-border">
             {order.items.map((item, i) => (
               <li key={i} className="flex items-center gap-3 p-4">
-                <OptimizedImage src={item.image} alt="" widths={[128]} fit="contain" placeholder={false} className="h-16 w-16 shrink-0 rounded-md border border-border bg-white" />
+                <OptimizedImage src={item.image} alt="" widths={[128]} sizes="64px" fit="contain" placeholder={false} className="h-16 w-16 shrink-0 rounded-md border border-border bg-white" />
                 <div className="min-w-0 flex-1 text-[15px]">
                   <p className="line-clamp-2 font-medium">{item.productName}</p>
                   {item.variant && <p className="text-sm text-muted-foreground">{item.variant}</p>}
@@ -101,7 +103,7 @@ export default function OrderConfirmation() {
               {(order.discount ?? 0) > 0 && <div className="flex justify-between text-success"><dt>{t('track.discount')}</dt><dd className="tabular-nums">−{fmt.price(order.discount!)}</dd></div>}
               <div className="flex justify-between"><dt className="text-muted-foreground">{t('track.delivery')}</dt><dd className="tabular-nums">{order.delivery === 0 ? t('track.free') : fmt.price(order.delivery)}</dd></div>
               <div className="flex justify-between border-t border-border pt-2 text-lg font-bold"><dt>{t('track.total')}</dt><dd className="tabular-nums">{fmt.price(order.total)}</dd></div>
-              <div className="flex justify-between text-muted-foreground"><dt>{t('checkout.paymentMethod')}</dt><dd>{paymentLabel}</dd></div>
+              <div className="flex justify-between text-muted-foreground"><dt>{t('checkout.paymentMethod')}</dt><dd><PaymentMethodName method={order.payment} label={paymentLabel} /></dd></div>
             </dl>
           </section>
         </div>

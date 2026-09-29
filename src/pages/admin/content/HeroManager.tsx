@@ -149,16 +149,16 @@ export default function HeroManager() {
                 <input type="checkbox" checked={slide.isActive} onChange={e => updateSlide(i, 'isActive', e.target.checked)} className="rounded" />
                 Active
               </label>
-              <button onClick={() => removeSlide(slide.id)} className="p-1 text-muted-foreground hover:text-destructive rounded">
+              <button type="button" onClick={() => removeSlide(slide.id)} aria-label="স্লাইড মুছুন" className="p-1.5 text-muted-foreground hover:text-destructive rounded">
                 <Trash2 className="w-3.5 h-3.5" />
               </button>
             </div>
           </div>
-          <input value={slide.title || ''} onChange={e => updateSlide(i, 'title', e.target.value)} className="w-full px-3 py-2 text-sm border rounded-lg" placeholder="Title" />
-          <input value={slide.subtitle || ''} onChange={e => updateSlide(i, 'subtitle', e.target.value)} className="w-full px-3 py-2 text-sm border rounded-lg" placeholder="Subtitle" />
+          <input aria-label="স্লাইডের শিরোনাম" value={slide.title || ''} onChange={e => updateSlide(i, 'title', e.target.value)} className="w-full px-3 py-2 text-sm border rounded-lg" placeholder="Title" />
+          <input aria-label="স্লাইডের উপশিরোনাম" value={slide.subtitle || ''} onChange={e => updateSlide(i, 'subtitle', e.target.value)} className="w-full px-3 py-2 text-sm border rounded-lg" placeholder="Subtitle" />
           <div className="grid grid-cols-2 gap-2">
-            <input value={slide.ctaText || ''} onChange={e => updateSlide(i, 'ctaText', e.target.value)} className="w-full px-3 py-2 text-sm border rounded-lg" placeholder="CTA Text" />
-            <input value={slide.ctaLink || ''} onChange={e => updateSlide(i, 'ctaLink', e.target.value)} className="w-full px-3 py-2 text-sm border rounded-lg" placeholder="CTA Link" />
+            <input aria-label="বাটনের লেখা" value={slide.ctaText || ''} onChange={e => updateSlide(i, 'ctaText', e.target.value)} className="w-full px-3 py-2 text-sm border rounded-lg" placeholder="CTA Text" />
+            <input aria-label="বাটনের লিংক" value={slide.ctaLink || ''} onChange={e => updateSlide(i, 'ctaLink', e.target.value)} className="w-full px-3 py-2 text-sm border rounded-lg" placeholder="CTA Link" />
           </div>
           <ImageUpload
             compact

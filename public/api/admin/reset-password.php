@@ -4,6 +4,7 @@
  * POST: { resetToken: string, newPassword: string }
  */
 require_once __DIR__ . '/../config.php';
+require_once __DIR__ . '/../utils/reset_tokens.php';
 require_once __DIR__ . '/../middleware/rate_limit.php';
 require_once __DIR__ . '/../middleware/cache.php';
 require_once __DIR__ . '/../utils/admin_schema.php';
@@ -36,7 +37,7 @@ ensureAdminSchema($pdo);
 
 // Find valid token
 $stmt = $pdo->prepare("SELECT * FROM admin_password_resets WHERE reset_token = ? AND used = 0");
-$stmt->execute([$resetToken]);
+$stmt->execute([resetHashToken($resetToken)]);
 $reset = $stmt->fetch();
 
 if (!$reset) {
@@ -46,6 +47,14 @@ if (!$reset) {
 if (strtotime($reset['expires_at']) < time()) {
     $pdo->prepare("UPDATE admin_password_resets SET used = 1 WHERE id = ?")->execute([$reset['id']]);
     jsonResponse(['error' => 'Reset token has expired. Please start over.'], 400);
+}
+
+// Claim the challenge atomically: two concurrent requests carrying the same
+// token must not both proceed to change a password.
+$claim = $pdo->prepare("UPDATE admin_password_resets SET used = 1 WHERE id = ? AND used = 0");
+$claim->execute([$reset['id']]);
+if ($claim->rowCount() !== 1) {
+    jsonResponse(['error' => 'Invalid or already used reset token'], 400);
 }
 
 // Find admin user

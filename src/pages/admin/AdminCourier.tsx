@@ -189,10 +189,11 @@ export default function AdminCourier() {
     );
   };
 
-  const Toggle = ({ checked, onChange, label }: { checked: boolean; onChange: (v: boolean) => void; label: string }) => (
+  /** A switch. `ariaLabel` names it when there is no visible label beside it. */
+  const Toggle = ({ checked, onChange, label, ariaLabel }: { checked: boolean; onChange: (v: boolean) => void; label: string; ariaLabel?: string }) => (
     <label className="flex items-center gap-2 cursor-pointer">
       <div className="relative inline-flex items-center">
-        <input type="checkbox" checked={checked} onChange={e => onChange(e.target.checked)} className="sr-only peer" />
+        <input type="checkbox" checked={checked} onChange={e => onChange(e.target.checked)} aria-label={label ? undefined : ariaLabel} className="sr-only peer" />
         <div className="w-9 h-5 bg-secondary rounded-full peer peer-checked:bg-primary transition-colors after:content-[''] after:absolute after:top-0.5 after:left-[2px] after:bg-background after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:after:translate-x-full" />
       </div>
       <span className="text-sm font-medium">{label}</span>
@@ -227,7 +228,7 @@ export default function AdminCourier() {
                 <Truck className="w-5 h-5 text-primary" />
                 <h3 className="text-sm font-heading font-bold">Pathao Courier</h3>
               </div>
-              <Toggle checked={pathaoEnabled} onChange={setPathaoEnabled} label="" />
+              <Toggle checked={pathaoEnabled} onChange={setPathaoEnabled} label="" ariaLabel="Pathao চালু" />
             </div>
             <p className="text-xs text-muted-foreground">OAuth2 Password Grant — সার্ভার-সাইড টোকেন ম্যানেজমেন্ট ও অটো রিফ্রেশ।</p>
 
@@ -272,7 +273,7 @@ export default function AdminCourier() {
                 <Package className="w-5 h-5 text-primary" />
                 <h3 className="text-sm font-heading font-bold">Steadfast Courier</h3>
               </div>
-              <Toggle checked={steadfastEnabled} onChange={setSteadfastEnabled} label="" />
+              <Toggle checked={steadfastEnabled} onChange={setSteadfastEnabled} label="" ariaLabel="Steadfast চালু" />
             </div>
             <p className="text-xs text-muted-foreground">API Key + Secret Key হেডার authentication — সার্ভার-সাইড প্রক্সি।</p>
 
@@ -313,7 +314,7 @@ export default function AdminCourier() {
                 <Zap className="w-5 h-5 text-primary" />
                 <h3 className="text-sm font-heading font-bold">RedX Courier</h3>
               </div>
-              <Toggle checked={redxEnabled} onChange={setRedxEnabled} label="" />
+              <Toggle checked={redxEnabled} onChange={setRedxEnabled} label="" ariaLabel="Redx চালু" />
             </div>
             <p className="text-xs text-muted-foreground">API Access Token authentication — সার্ভার-সাইড প্রক্সি।</p>
 

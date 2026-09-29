@@ -1,0 +1,84 @@
+<?php
+/**
+ * Live "N people are viewing this" for a product page.
+ *
+ * REAL concurrency, never a random number: each open product page sends a
+ * heartbeat, and the answer is the number of DISTINCT other sessions that have
+ * beaten within the window. If nobody else is looking, the answer is 0 and the
+ * storefront shows nothing — inventing a viewer would be a lie told to make a
+ * sale, which is exactly what this endpoint exists to avoid.
+ *
+ * The count EXCLUDES the caller. "3 people are viewing this" should mean three
+ * other people; counting yourself inflates every product to at least 1.
+ *
+ * Privacy: the browser sends a random per-tab id it generated. It is never
+ * stored raw — only a salted hash, which cannot be linked back to a person, and
+ * rows are deleted as soon as they go stale.
+ */
+
+require_once __DIR__ . '/config.php';
+require_once __DIR__ . '/middleware/rate_limit.php';
+
+/** A viewer counts as present for this long after their last heartbeat. */
+const PRESENCE_WINDOW_SECONDS = 60;
+/** Rows older than this are deleted; nothing is kept as history. */
+const PRESENCE_SWEEP_SECONDS = 300;
+
+if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+    jsonResponse(['success' => false, 'error' => 'Method not allowed'], 405);
+}
+
+// A heartbeat every 30s per open tab is normal; this only stops abuse.
+rateLimit('product_presence', 120, 60);
+
+$data = getInput();
+$productId = intval($data['productId'] ?? 0);
+$sessionId = (string) ($data['sessionId'] ?? '');
+
+if ($productId <= 0 || strlen($sessionId) < 16 || strlen($sessionId) > 100) {
+    jsonResponse(['success' => false, 'error' => 'Invalid request'], 400);
+}
+
+// Salted with a server-side secret so a stored hash cannot be reversed by
+// guessing session ids. SETUP_KEY is already private and per-installation.
+$sessionHash = hash('sha256', (defined('SETUP_KEY') ? SETUP_KEY : 'presence') . '|' . $sessionId);
+
+try {
+    $pdo = getDB();
+
+    // Created on demand: a storefront that has never had the installer run for
+    // this feature should still serve product pages, just without the badge.
+    $pdo->exec("CREATE TABLE IF NOT EXISTS product_presence (
+        product_id INT NOT NULL,
+        session_hash CHAR(64) NOT NULL,
+        last_seen DATETIME NOT NULL,
+        PRIMARY KEY (product_id, session_hash),
+        INDEX idx_presence_seen (product_id, last_seen)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+
+    $pdo->prepare(
+        'INSERT INTO product_presence (product_id, session_hash, last_seen) VALUES (?, ?, NOW())
+         ON DUPLICATE KEY UPDATE last_seen = NOW()'
+    )->execute([$productId, $sessionHash]);
+
+    // Sweep on write rather than on a cron: this table is only ever as big as
+    // the last few minutes of traffic.
+    $pdo->prepare('DELETE FROM product_presence WHERE last_seen < (NOW() - INTERVAL ? SECOND)')
+        ->execute([PRESENCE_SWEEP_SECONDS]);
+
+    $stmt = $pdo->prepare(
+        'SELECT COUNT(*) FROM product_presence
+          WHERE product_id = ? AND session_hash <> ? AND last_seen >= (NOW() - INTERVAL ? SECOND)'
+    );
+    $stmt->execute([$productId, $sessionHash, PRESENCE_WINDOW_SECONDS]);
+
+    jsonResponse([
+        'success' => true,
+        'others' => (int) $stmt->fetchColumn(),
+        'windowSeconds' => PRESENCE_WINDOW_SECONDS,
+    ]);
+} catch (Exception $e) {
+    // A badge is never worth a broken product page.
+    serverLog('Product presence failed (non-critical): ' . $e->getMessage(), 'WARN');
+    jsonResponse(['success' => false, 'others' => 0], 200);
+}

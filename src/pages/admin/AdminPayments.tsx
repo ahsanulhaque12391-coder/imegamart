@@ -120,6 +120,7 @@ export default function AdminPayments() {
           <div className="relative flex-1">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
             <input value={search} onChange={e => setSearch(e.target.value)}
+              aria-label="লেনদেন খুঁজুন"
               className="w-full pl-9 pr-3 py-2 text-sm border rounded-lg focus:outline-none focus:ring-1 focus:ring-primary"
               placeholder="Search by Order ID, Payment ID, or TrxID..." />
           </div>

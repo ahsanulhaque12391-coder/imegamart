@@ -1,0 +1,9 @@
+# Defence in depth. This directory must live OUTSIDE the document root, but if
+# it is ever copied inside one, deny every request for it.
+<IfModule mod_authz_core.c>
+    Require all denied
+</IfModule>
+<IfModule !mod_authz_core.c>
+    Order allow,deny
+    Deny from all
+</IfModule>

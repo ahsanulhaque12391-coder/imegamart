@@ -79,6 +79,25 @@ function buildTrackingPayload($eventName, $eventId, $orderData) {
         'country' => 'BD',
     ];
 
+    // Ad click identifiers. These are NOT hashed: fbc/fbp/ttclid are opaque
+    // click tokens, and hashing them would make the event unattributable.
+    // fbc must be "fb.1.<click timestamp ms>.<fbclid>" — the browser builds it
+    // when it first sees the parameter, because that timestamp is when the ad
+    // was clicked, not when the order was placed.
+    $fbc = trim((string) ($orderData['fbc'] ?? ''));
+    $fbp = trim((string) ($orderData['fbp'] ?? ''));
+    $fbclid = trim((string) ($orderData['fbclid'] ?? ''));
+    if ($fbc === '' && $fbclid !== '') {
+        // Fall back to stamping it now: a slightly late click time still
+        // attributes, an absent fbc does not.
+        $fbc = 'fb.1.' . (time() * 1000) . '.' . $fbclid;
+    }
+    if ($fbc !== '') $userData['fbc'] = $fbc;
+    if ($fbp !== '') $userData['fbp'] = $fbp;
+
+    $ttclid = trim((string) ($orderData['ttclid'] ?? ''));
+    if ($ttclid !== '') $userData['ttclid'] = $ttclid;
+
     if ($email) $userData['em'] = hash('sha256', $email);
     if ($phone) $userData['ph'] = hash('sha256', $phone);
     if ($district) $userData['ct'] = hash('sha256', $district);
@@ -147,6 +166,7 @@ function fireToFacebookCAPI($payload) {
         foreach (['em', 'ph', 'fn', 'ln', 'ct'] as $k) {
             if (!empty($userData[$k])) $userData[$k] = [$userData[$k]];
         }
+        unset($userData['ttclid']); // TikTok's token; Meta rejects unknown keys.
         $userData['client_ip_address'] = $_SERVER['HTTP_X_FORWARDED_FOR'] ?? $_SERVER['REMOTE_ADDR'] ?? '';
 
         $event = [
@@ -220,6 +240,8 @@ function fireToTikTokCAPI($payload) {
             'ip' => $_SERVER['HTTP_X_FORWARDED_FOR'] ?? $_SERVER['REMOTE_ADDR'] ?? '',
             'user_agent' => $userData['client_user_agent'] ?? '',
         ];
+        // Opaque click token, sent as-is: hashing it would break attribution.
+        if (!empty($userData['ttclid'])) $ttUser['ttclid'] = $userData['ttclid'];
         if (!empty($userData['em'])) $ttUser['email'] = is_array($userData['em']) ? $userData['em'][0] : $userData['em'];
         if (!empty($userData['ph'])) $ttUser['phone'] = is_array($userData['ph']) ? $userData['ph'][0] : $userData['ph'];
 

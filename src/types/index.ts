@@ -1,6 +1,10 @@
 export interface ProductMedia {
   type: 'image' | 'youtube' | 'vimeo' | 'mp4';
   url: string;
+  /** YouTube only: the validated 11-character ID the server stored. Embeds are built from this. */
+  videoId?: string;
+  /** YouTube only: Shorts are portrait. */
+  format?: 'video' | 'short';
   thumbnail?: string;
   alt?: string;
 }
@@ -20,6 +24,11 @@ export interface ProductVariant {
   sku?: string;
   image?: string;
   images?: string[];
+}
+
+export interface ProductFaq {
+  question: string;
+  answer: string;
 }
 
 export interface Product {
@@ -50,6 +59,12 @@ export interface Product {
   reviewCount: number;
   tags: string[];
   specifications?: { key: string; value: string }[];
+  /** Per-product Q&A. Absent or empty means the PDP renders no FAQ section. */
+  faqs?: ProductFaq[];
+  /** "What's in the box" lines, shown above the specification table. */
+  boxContents?: string[];
+  /** Offer pre-order instead of hiding the CTA when stock runs out. */
+  allowPreorder?: boolean;
   createdAt: string;
   updatedAt: string;
 }

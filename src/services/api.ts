@@ -8,7 +8,7 @@
  * unavailable/empty state instead of demo products, ratings or countdowns.
  */
 
-import type { Product, Category, Coupon, Review, HeroSlide, DeliveryCharges, ContactInfo, PromoBanner } from '@/types';
+import type { Product, ProductFaq, Category, Coupon, Review, HeroSlide, DeliveryCharges, ContactInfo, PromoBanner } from '@/types';
 import { parseConfiguredPromoBanners } from '@/lib/promoBanners';
 import { authFetch } from '@/lib/apiFetch';
 
@@ -85,6 +85,21 @@ function addDebugEntry(entry: ApiDebugEntry) {
   debugListeners.forEach(fn => fn());
 }
 
+/** An error response from the PHP API, with its `code`/`field` hints intact. */
+export class ApiError extends Error {
+  readonly status: number;
+  readonly code: string;
+  readonly field: string;
+
+  constructor(message: string, status: number, code = '', field = '') {
+    super(message);
+    this.name = 'ApiError';
+    this.status = status;
+    this.code = code;
+    this.field = field;
+  }
+}
+
 async function apiCall<T>(endpoint: string, options?: RequestInit): Promise<T> {
   const url = `${API_BASE}/${endpoint}`;
   const startTime = Date.now();
@@ -127,10 +142,13 @@ async function apiCall<T>(endpoint: string, options?: RequestInit): Promise<T> {
     }
 
     if (!res.ok) {
-      const bodyErr = asRecord(body).error;
+      const record = asRecord(body);
+      const bodyErr = record.error;
       const errMsg = (typeof bodyErr === 'string' && bodyErr) || (rawBody ? `API error ${res.status}` : 'Server returned empty response');
       addDebugEntry({ id: entryId, timestamp: new Date().toISOString(), method: options?.method || 'GET', url, requestBody: requestBodyParsed, status, responseBody: body || rawBody.slice(0, 500), error: errMsg, duration: Date.now() - startTime });
-      throw new Error(errMsg);
+      // Carry the server's machine-readable hints so a rejection can be shown
+      // against the right field instead of only in the generic error box.
+      throw new ApiError(errMsg, res.status, typeof record.code === 'string' ? record.code : '', typeof record.field === 'string' ? record.field : '');
     }
 
     if (!isJson) {
@@ -216,6 +234,8 @@ interface RawProduct {
   flash_sale_end_date?: string; flashSaleEndDate?: string;
   rating?: string | number; review_count?: string | number; reviewCount?: string | number;
   tags?: unknown; variants?: unknown; attributes?: unknown; specifications?: unknown;
+  faqs?: unknown; box_contents?: unknown; boxContents?: unknown;
+  allow_preorder?: string | number | boolean; allowPreorder?: string | number | boolean;
   created_at?: string; createdAt?: string; updated_at?: string; updatedAt?: string;
 }
 
@@ -227,6 +247,15 @@ interface RawCategory {
   product_count?: string | number; productCount?: string | number;
   is_active?: string | number; isActive?: string | number;
   sort_order?: string | number; sortOrder?: string | number;
+}
+
+/** Keeps only complete {question, answer} rows — a half-filled row is not a FAQ. */
+function normalizeFaqs(raw: unknown): ProductFaq[] {
+  if (!Array.isArray(raw)) return [];
+  return raw
+    .filter((r): r is Record<string, unknown> => Boolean(r) && typeof r === 'object')
+    .map((r) => ({ question: String(r.question ?? '').trim(), answer: String(r.answer ?? '').trim() }))
+    .filter((f) => f.question !== '' && f.answer !== '');
 }
 
 function mapApiProduct(p: RawProduct): Product {
@@ -248,6 +277,9 @@ function mapApiProduct(p: RawProduct): Product {
     tags: normalizeStringArray(p.tags), variants: Array.isArray(p.variants) ? p.variants : undefined,
     attributes: Array.isArray(p.attributes) ? p.attributes : undefined,
     specifications: Array.isArray(p.specifications) ? p.specifications : undefined,
+    faqs: normalizeFaqs(p.faqs),
+    boxContents: normalizeStringArray(p.boxContents ?? p.box_contents),
+    allowPreorder: Number(p.allow_preorder ?? p.allowPreorder ?? 0) === 1,
     createdAt: p.created_at || p.createdAt || '', updatedAt: p.updated_at || p.updatedAt || '',
   };
 }
@@ -326,6 +358,10 @@ export interface OrderData {
   payment: string;
   paymentPhone?: string;
   paymentTxnId?: string;
+  /** 'gateway': bKash is paid on bKash's own page after the order exists. */
+  paymentMode?: 'gateway';
+  /** Optional: this browser session's opt-in checkout-assistance draft. */
+  checkoutAttemptRef?: string;
   couponCode?: string;
   status: string;
   createdAt: string;
@@ -423,6 +459,7 @@ export async function deleteOrder(orderId: string): Promise<ApiMutationResult> {
 
 let _settingsCache: { data: Record<string, unknown>; ts: number } | null = null;
 let _settingsInFlight: Promise<Record<string, unknown>> | null = null;
+let _settingsBootUsed = false;
 const SETTINGS_CACHE_TTL = 30_000; // 30 seconds client-side cache
 
 export async function getSettings(forceRefresh = false): Promise<Record<string, unknown>> {
@@ -434,7 +471,14 @@ export async function getSettings(forceRefresh = false): Promise<Record<string, 
   if (!forceRefresh && _settingsInFlight) {
     return _settingsInFlight;
   }
-  _settingsInFlight = apiCall<Record<string, unknown>>(`settings.php?_t=${Date.now()}`)
+  // The first request of a page load reuses the one index.html's boot script
+  // already started while the bundle downloaded; refreshes bust caches.
+  const boot = !_settingsBootUsed && !forceRefresh && typeof window !== 'undefined'
+    ? (window as unknown as { __imBootSettings?: Promise<Record<string, unknown> | null> }).__imBootSettings
+    : undefined;
+  _settingsBootUsed = true;
+  const fresh = () => apiCall<Record<string, unknown>>(`settings.php?_t=${Date.now()}`);
+  _settingsInFlight = (boot ? boot.then((data) => (data && typeof data === 'object' ? data : fresh())) : fresh())
     .then(data => {
       _settingsCache = { data, ts: Date.now() };
       _settingsInFlight = null;

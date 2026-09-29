@@ -7,15 +7,7 @@ header('Content-Type: application/xml; charset=utf-8');
 header('Cache-Control: public, max-age=3600');
 
 // Load config without JSON content-type override
-$localConfig = __DIR__ . '/config.local.php';
-if (file_exists($localConfig)) {
-    require_once $localConfig;
-} else {
-    define('DB_HOST', 'localhost');
-    define('DB_NAME', 'your_database_name');
-    define('DB_USER', 'your_database_user');
-    define('DB_PASS', 'your_database_password');
-}
+require_once __DIR__ . '/utils/db_config.php';
 
 $domain = defined('SITE_DOMAIN') && SITE_DOMAIN !== '*' ? rtrim(SITE_DOMAIN, '/') : 'https://imegamartbd.com';
 
@@ -32,6 +24,7 @@ $staticPages = [
     ['loc' => '/shipping-policy', 'priority' => '0.3', 'changefreq' => 'monthly'],
     ['loc' => '/return-policy', 'priority' => '0.3', 'changefreq' => 'monthly'],
     ['loc' => '/refund-policy', 'priority' => '0.3', 'changefreq' => 'monthly'],
+    ['loc' => '/privacy-policy', 'priority' => '0.3', 'changefreq' => 'monthly'],
 ];
 
 foreach ($staticPages as $page) {
@@ -40,6 +33,12 @@ foreach ($staticPages as $page) {
     echo '<changefreq>' . $page['changefreq'] . '</changefreq>';
     echo '<priority>' . $page['priority'] . '</priority>';
     echo '</url>';
+}
+
+// No database configured yet: serve the static pages only.
+if (!dbConfigured()) {
+    echo '</urlset>';
+    exit;
 }
 
 // Dynamic: Products

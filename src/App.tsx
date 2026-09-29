@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useRef } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { BrowserRouter, Route, Routes, useLocation, useNavigationType } from 'react-router-dom';
 import { HelmetProvider } from 'react-helmet-async';
@@ -15,8 +15,11 @@ import WhatsAppButton from '@/components/layout/WhatsAppButton';
 import MobileMenuDrawer from '@/components/layout/MobileMenuDrawer';
 import TrackingScripts from '@/components/TrackingScripts';
 import ErrorBoundary from '@/components/ErrorBoundary';
-import { ADMIN_PATH } from '@/lib/adminPath';
+import { ADMIN_PATH, resolveAdminBase } from '@/lib/adminPath';
 import { useSiteSettingsStore } from '@/lib/siteSettings';
+import { captureClickIds } from '@/lib/clickIds';
+import { getSettings, getProductBySlug, getReviews } from '@/services/api';
+import { preloadImage } from '@/components/ui/optimized-image';
 
 // Public pages
 const HomePage = lazy(() => import('./pages/Index'));
@@ -29,6 +32,7 @@ const FAQPage = lazy(() => import('./pages/FAQPage'));
 const ShippingPolicy = lazy(() => import('./pages/ShippingPolicy'));
 const ReturnPolicy = lazy(() => import('./pages/ReturnPolicy'));
 const RefundPolicy = lazy(() => import('./pages/RefundPolicy'));
+const PrivacyPolicy = lazy(() => import('./pages/PrivacyPolicy'));
 const NotFound = lazy(() => import('./pages/NotFound'));
 const BkashCallback = lazy(() => import('./pages/BkashCallback'));
 const CustomerLoginPage = lazy(() => import('./pages/CustomerLoginPage'));
@@ -49,6 +53,7 @@ const AdminCategories = lazy(() => import('./pages/admin/AdminCategories'));
 const AdminCoupons = lazy(() => import('./pages/admin/AdminCoupons'));
 const AdminCourier = lazy(() => import('./pages/admin/AdminCourier'));
 const AdminFraudChecker = lazy(() => import('./pages/admin/AdminFraudChecker'));
+const AdminOrderGuard = lazy(() => import('./pages/admin/AdminOrderGuard'));
 const AdminContent = lazy(() => import('./pages/admin/AdminContent'));
 const AdminSettings = lazy(() => import('./pages/admin/AdminSettings'));
 const AdminSystemMonitor = lazy(() => import('./pages/admin/AdminSystemMonitor'));
@@ -58,6 +63,8 @@ const AdminThemes = lazy(() => import('./pages/admin/AdminThemes'));
 const AdminReviews = lazy(() => import('./pages/admin/AdminReviews'));
 const AdminSubscribers = lazy(() => import('./pages/admin/AdminSubscribers'));
 const AdminPayments = lazy(() => import('./pages/admin/AdminPayments'));
+const AdminLeads = lazy(() => import('./pages/admin/AdminLeads'));
+const AdminDatabase = lazy(() => import('./pages/admin/AdminDatabase'));
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -70,6 +77,28 @@ const queryClient = new QueryClient({
     },
   },
 });
+
+// Start what the first screen needs while the route's code is still loading:
+// the public settings (they name the hero image — consumes the index.html
+// preload) and, on a product URL, that product (its photo is the LCP element).
+// Both reuse the exact queries the pages make, so nothing is fetched twice.
+if (typeof window !== 'undefined') {
+  void getSettings().catch(() => undefined);
+  const productSlug = window.location.pathname.match(/^\/product\/([^/?#]+)/)?.[1];
+  if (productSlug) {
+    // The rating row above the price comes from the reviews list; loading it
+    // with the product keeps the header from shifting when it arrives.
+    void queryClient.prefetchQuery({ queryKey: ['reviews'], queryFn: getReviews });
+    try {
+      const slug = decodeURIComponent(productSlug);
+      void queryClient.prefetchQuery({ queryKey: ['product', slug], queryFn: () => getProductBySlug(slug) })
+        .then(() => {
+          const product = queryClient.getQueryData<Awaited<ReturnType<typeof getProductBySlug>>>(['product', slug]);
+          preloadImage(product?.images?.[0], '(max-width: 768px) 100vw, 50vw'); // same sizes as the gallery image
+        });
+    } catch { /* malformed URL: the page handles it */ }
+  }
+}
 
 function PageLoader() {
   return (
@@ -99,6 +128,13 @@ function ScrollManager() {
   useEffect(() => {
     if ('scrollRestoration' in window.history) window.history.scrollRestoration = 'manual';
   }, []);
+
+  // Ad click ids live only on the landing URL, so grab them before any
+  // navigation drops the query string. Runs on every location change because
+  // an ad can land on any route, not just the home page.
+  useEffect(() => {
+    captureClickIds(location.search);
+  }, [location.search]);
 
   useEffect(() => {
     const key = location.key;
@@ -165,13 +201,52 @@ function PublicLayout({ children }: { children: React.ReactNode }) {
   );
 }
 
+/**
+ * Resolve the admin entry for this page load. The path is never in this bundle:
+ * we ask the backend whether the URL we are already on is the admin entry, and
+ * mount the admin routes only if it says yes. Every other URL sees nothing.
+ */
+/**
+ * Every storefront URL we already route. A path matching one of these cannot be
+ * the admin entry, so it never probes the resolver and renders with no extra
+ * round trip — ordinary browsing is completely unchanged.
+ */
+const PUBLIC_PATH_PREFIXES = [
+  '/shop', '/product/', '/cart', '/checkout', '/track-order', '/contact', '/faq',
+  '/order-confirmed', '/shipping-policy', '/return-policy', '/refund-policy', '/privacy-policy',
+  '/login', '/profile', '/bkash-callback', '/api/',
+];
+
+function isKnownPublicPath(pathname: string): boolean {
+  if (pathname === '/') return true;
+  return PUBLIC_PATH_PREFIXES.some((prefix) =>
+    prefix.endsWith('/') ? pathname.startsWith(prefix) : pathname === prefix || pathname.startsWith(prefix + '/'));
+}
+
 function useAdminPath() {
-  return useSiteSettingsStore((s) => s.settings.adminPath) || ADMIN_PATH;
+  const [adminPath, setAdminPath] = useState(ADMIN_PATH);
+  // Only an unrecognised URL can be the admin entry, and only that case waits.
+  const [resolving, setResolving] = useState(() => !isKnownPublicPath(window.location.pathname));
+
+  useEffect(() => {
+    let cancelled = false;
+    if (!resolving) return;
+    void resolveAdminBase(window.location.pathname)
+      .then((base) => {
+        if (cancelled) return;
+        if (base) setAdminPath(base);
+      })
+      .finally(() => { if (!cancelled) setResolving(false); });
+    return () => { cancelled = true; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  return { adminPath, resolving };
 }
 
 function AppRoutes() {
   useLoadSettings();
-  const adminPath = useAdminPath();
+  const { adminPath, resolving } = useAdminPath();
 
   return (
     <Routes>
@@ -186,13 +261,19 @@ function AppRoutes() {
       <Route path="/shipping-policy" element={<PublicLayout><ShippingPolicy /></PublicLayout>} />
       <Route path="/return-policy" element={<PublicLayout><ReturnPolicy /></PublicLayout>} />
       <Route path="/refund-policy" element={<PublicLayout><RefundPolicy /></PublicLayout>} />
+      <Route path="/privacy-policy" element={<PublicLayout><PrivacyPolicy /></PublicLayout>} />
       <Route path="/bkash/callback" element={<PublicLayout><BkashCallback /></PublicLayout>} />
       <Route path="/order-confirmed" element={<PublicLayout><OrderConfirmation /></PublicLayout>} />
       <Route path="/track-order" element={<PublicLayout><TrackOrderPage /></PublicLayout>} />
       <Route path="/login" element={<PublicLayout><CustomerLoginPage /></PublicLayout>} />
       <Route path="/profile" element={<PublicLayout><CustomerProfilePage /></PublicLayout>} />
 
-      {/* Admin routes — dynamic path from settings */}
+      {/* Admin routes — mounted ONLY when the entry path has been confirmed.
+          Registering them with an empty base made `path=""` and `path="/login"`,
+          which collided with the public routes and rendered the customer login
+          page at "/". No confirmed path means no admin routes exist at all. */}
+      {adminPath !== '' && (
+      <>
       <Route path={`${adminPath}/login`} element={<AdminLogin />} />
       <Route path={`${adminPath}/forgot-password`} element={<AdminForgotPassword />} />
       <Route path={`${adminPath}/reset-password`} element={<AdminResetPassword />} />
@@ -204,6 +285,7 @@ function AppRoutes() {
         <Route path="coupons" element={<AdminCoupons />} />
         <Route path="courier" element={<AdminCourier />} />
         <Route path="fraud" element={<AdminFraudChecker />} />
+        <Route path="order-guard" element={<AdminOrderGuard />} />
         <Route path="content" element={<AdminContent />} />
         <Route path="settings" element={<AdminSettings />} />
         <Route path="system-monitor" element={<AdminSystemMonitor />} />
@@ -213,10 +295,21 @@ function AppRoutes() {
         <Route path="reviews" element={<AdminReviews />} />
         <Route path="subscribers" element={<AdminSubscribers />} />
         <Route path="payments" element={<AdminPayments />} />
+        <Route path="leads" element={<AdminLeads />} />
+        <Route path="database" element={<AdminDatabase />} />
       </Route>
+      </>
+      )}
 
-      {/* 404 */}
-      <Route path="*" element={<PublicLayout><NotFound /></PublicLayout>} />
+      {/* 404. While an unrecognised URL is still being checked against the admin
+          entry, show a neutral blank rather than flashing "page not found" at
+          someone who is about to land on a valid admin page. */}
+      <Route
+        path="*"
+        element={resolving
+          ? <div className="min-h-screen" aria-busy="true" />
+          : <PublicLayout><NotFound /></PublicLayout>}
+      />
     </Routes>
   );
 }

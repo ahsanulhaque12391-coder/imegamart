@@ -17,7 +17,7 @@ export default function PromoBanners() {
             to={banner.ctaLink || '/shop'}
             className="group relative block aspect-[2.4/1] overflow-hidden rounded-xl bg-secondary"
           >
-            <OptimizedImage src={banner.image} alt={banner.alt || banner.title} widths={[640, 960, 1280]} className="absolute inset-0" />
+            <OptimizedImage src={banner.image} alt={banner.alt || banner.title} widths={[640, 960, 1280]} sizes="(max-width: 768px) 100vw, 50vw" className="absolute inset-0" />
             <div className="absolute inset-0 bg-gradient-to-r from-black/65 via-black/30 to-transparent" aria-hidden="true" />
             <div className="absolute inset-0 flex max-w-[70%] flex-col justify-center p-5 text-white md:p-8">
               {banner.eyebrow && <span className="mb-1 text-sm font-medium text-white/90">{banner.eyebrow}</span>}

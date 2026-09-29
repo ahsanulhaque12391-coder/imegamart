@@ -71,7 +71,7 @@ export default function ImageUpload({
             <div className="relative w-12 h-12 rounded-lg overflow-hidden border bg-secondary shrink-0">
               <img src={value} alt="" className="w-full h-full object-cover" />
               {onClear && (
-                <button onClick={onClear} className="absolute -top-1 -right-1 w-5 h-5 bg-destructive text-destructive-foreground rounded-full flex items-center justify-center">
+                <button type="button" onClick={onClear} aria-label="ছবি সরান" className="absolute -top-1.5 -right-1.5 w-6 h-6 bg-destructive text-destructive-foreground rounded-full flex items-center justify-center">
                   <X className="w-3 h-3" />
                 </button>
               )}

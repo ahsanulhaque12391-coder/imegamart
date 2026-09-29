@@ -7,23 +7,30 @@
  */
 require_once __DIR__ . '/config.php';
 
-if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
-    bkashJsonResponse(array('success' => false, 'error' => 'Method not allowed'), 405);
-}
-
-$credentials = getBkashCredentials();
-if (!$credentials) {
-    bkashJsonResponse(array('success' => false, 'error' => 'bKash কনফিগার করা হয়নি। অ্যাডমিন প্যানেলে bKash credentials সেট করুন।'), 400);
-}
-
-try {
-    $token = grantBkashToken($credentials);
-    bkashJsonResponse(array('success' => true, 'id_token' => $token));
-} catch (Exception $e) {
-    if (function_exists('serverLog')) {
-        serverLog('bKash token grant failed: ' . $e->getMessage(), 'ERROR');
+// Act as an endpoint only when this file is the script that was requested.
+// create.php, execute.php and callback.php include it for grantBkashToken()
+// and bkashCurlPost(); this block used to run on every include, answering a
+// POST with the token and a GET (the bKash callback redirect) with 405 — so
+// no payment could ever be created or completed through /api/bkash/.
+if (realpath((string) ($_SERVER['SCRIPT_FILENAME'] ?? '')) === __FILE__) {
+    if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+        bkashJsonResponse(array('success' => false, 'error' => 'Method not allowed'), 405);
     }
-    bkashJsonResponse(array('success' => false, 'error' => $e->getMessage()), 500);
+
+    $credentials = getBkashCredentials();
+    if (!$credentials) {
+        bkashJsonResponse(array('success' => false, 'error' => 'bKash কনফিগার করা হয়নি। অ্যাডমিন প্যানেলে bKash credentials সেট করুন।'), 400);
+    }
+
+    try {
+        $token = grantBkashToken($credentials);
+        bkashJsonResponse(array('success' => true, 'id_token' => $token));
+    } catch (Exception $e) {
+        if (function_exists('serverLog')) {
+            serverLog('bKash token grant failed: ' . $e->getMessage(), 'ERROR');
+        }
+        bkashJsonResponse(array('success' => false, 'error' => $e->getMessage()), 500);
+    }
 }
 
 /**

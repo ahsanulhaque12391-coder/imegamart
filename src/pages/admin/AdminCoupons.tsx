@@ -138,7 +138,7 @@ export default function AdminCoupons() {
                 <td className="px-4 py-2.5">
                   <div className="flex items-center gap-1.5">
                     <span className="font-mono font-bold">{c.code}</span>
-                    <button onClick={() => copyCode(c.code, c.id)} className="p-1 rounded hover:bg-secondary">
+                    <button type="button" onClick={() => copyCode(c.code, c.id)} aria-label={`কুপন ${c.code} কপি করুন`} className="p-1.5 rounded hover:bg-secondary">
                       {copiedId === c.id ? <Check className="w-3 h-3 text-emerald-600" /> : <Copy className="w-3 h-3 text-muted-foreground" />}
                     </button>
                   </div>
@@ -155,8 +155,8 @@ export default function AdminCoupons() {
                 </td>
                 <td className="px-4 py-2.5">
                   <div className="flex gap-1">
-                    <button onClick={() => openEdit(c)} className="p-1.5 rounded hover:bg-secondary"><Edit2 className="w-3.5 h-3.5" /></button>
-                    <button onClick={() => handleDelete(c.id)} className="p-1.5 rounded hover:bg-destructive/10 text-destructive"><Trash2 className="w-3.5 h-3.5" /></button>
+                    <button type="button" onClick={() => openEdit(c)} aria-label={`কুপন ${c.code} সম্পাদনা`} className="p-1.5 rounded hover:bg-secondary"><Edit2 className="w-3.5 h-3.5" aria-hidden="true" /></button>
+                    <button type="button" onClick={() => handleDelete(c.id)} aria-label={`কুপন ${c.code} মুছুন`} className="p-1.5 rounded hover:bg-destructive/10 text-destructive"><Trash2 className="w-3.5 h-3.5" aria-hidden="true" /></button>
                   </div>
                 </td>
               </tr>

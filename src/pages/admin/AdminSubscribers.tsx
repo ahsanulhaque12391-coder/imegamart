@@ -3,6 +3,7 @@ import { Mail, Trash2, Loader2, Users, UserCheck, Download } from 'lucide-react'
 import { Button } from '@/components/ui/button';
 import { toast } from 'sonner';
 import { authFetch } from '@/lib/apiFetch';
+import { toCsv, saveBlob } from '@/lib/csv';
 
 const API_BASE = '/api';
 
@@ -37,12 +38,11 @@ export default function AdminSubscribers() {
     } catch { toast.error('মুছতে সমস্যা হয়েছে'); }
   };
 
+  // Emails arrive from a public signup form, so every cell goes through the
+  // formula-safe encoder rather than being joined raw.
   const exportCsv = () => {
-    const csv = 'Email,Date\n' + subs.map(s => `${s.email},${new Date(s.created_at).toLocaleDateString()}`).join('\n');
-    const blob = new Blob([csv], { type: 'text/csv' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a'); a.href = url; a.download = 'subscribers.csv'; a.click();
-    URL.revokeObjectURL(url);
+    const csv = toCsv(['Email', 'Date'], subs.map(s => [s.email, new Date(s.created_at).toLocaleDateString()]));
+    saveBlob(new Blob([csv], { type: 'text/csv;charset=utf-8' }), 'subscribers.csv');
   };
 
   if (loading) return <div className="flex items-center justify-center py-20"><Loader2 className="w-6 h-6 animate-spin text-primary" /></div>;
@@ -103,7 +103,7 @@ export default function AdminSubscribers() {
                   <td className="px-4 py-2.5 font-medium">{s.email}</td>
                   <td className="px-4 py-2.5 text-muted-foreground">{new Date(s.created_at).toLocaleDateString('bn-BD')}</td>
                   <td className="px-4 py-2.5">
-                    <button onClick={() => deleteSub(s.id)} className="p-1.5 rounded hover:bg-destructive/10 text-destructive"><Trash2 className="w-3.5 h-3.5" /></button>
+                    <button type="button" onClick={() => deleteSub(s.id)} aria-label={`${s.email} মুছুন`} className="p-1.5 rounded hover:bg-destructive/10 text-destructive"><Trash2 className="w-3.5 h-3.5" /></button>
                   </td>
                 </tr>
               ))}

@@ -127,7 +127,7 @@ export default function AdminFraudChecker() {
             <div className="flex gap-2">
               <input value={searchPhone} onChange={e => setSearchPhone(e.target.value)}
                 onKeyDown={e => e.key === 'Enter' && handleCheck()}
-                className="flex-1 px-3 py-2 text-sm border rounded-lg bg-background" placeholder="01XXXXXXXXX" />
+                className="flex-1 px-3 py-2 text-sm border rounded-lg bg-background" placeholder="01XXXXXXXXX" aria-label="যাচাই করার মোবাইল নম্বর" />
               <Button size="sm" onClick={handleCheck} disabled={courierLoading}>
                 {courierLoading ? <Loader2 className="w-4 h-4 mr-1 animate-spin" /> : <Search className="w-4 h-4 mr-1" />}
                 চেক করুন

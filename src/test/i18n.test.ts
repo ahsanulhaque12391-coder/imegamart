@@ -1,0 +1,47 @@
+import { describe, it, expect } from 'vitest';
+import { translations, useI18n } from '@/lib/i18n';
+
+/**
+ * Guards a silent failure mode: t() substitutes {{name}}, so a string written
+ * with single braces renders the literal "{name}" to the customer. Nothing
+ * throws, TypeScript cannot see it, and it only shows up if a human happens to
+ * look at that exact line — which is how two of these shipped before.
+ */
+describe('i18n strings', () => {
+  const entries = Object.entries(translations) as [string, { bn: string; en: string }][];
+
+  it('has both languages for every key', () => {
+    for (const [key, value] of entries) {
+      expect(value.bn, `${key}.bn`).toBeTruthy();
+      expect(value.en, `${key}.en`).toBeTruthy();
+    }
+  });
+
+  it('uses {{name}} placeholders, never single braces', () => {
+    // Anything in single braces that t() will never substitute.
+    const singleBrace = /(?<!\{)\{([a-zA-Z][a-zA-Z0-9_]*)\}(?!\})/;
+    const offenders: string[] = [];
+    for (const [key, value] of entries) {
+      for (const lang of ['bn', 'en'] as const) {
+        const match = singleBrace.exec(value[lang]);
+        if (match) offenders.push(`${key}.${lang}: {${match[1]}} should be {{${match[1]}}}`);
+      }
+    }
+    expect(offenders).toEqual([]);
+  });
+
+  it('declares the same placeholders in both languages', () => {
+    const names = (s: string) => [...s.matchAll(/\{\{([a-zA-Z][a-zA-Z0-9_]*)\}\}/g)].map((m) => m[1]).sort();
+    for (const [key, value] of entries) {
+      expect(names(value.bn), `${key}: bn/en placeholders differ`).toEqual(names(value.en));
+    }
+  });
+
+  it('actually substitutes the values it is given', () => {
+    const t = useI18n.getState().t;
+    expect(t('product.viewingNow', { count: 3 })).toContain('3');
+    expect(t('product.viewingNow', { count: 3 })).not.toContain('{');
+    expect(t('checkout.zoneMatched', { area: 'ধানমন্ডি' })).toContain('ধানমন্ডি');
+    expect(t('checkout.zoneMatched', { area: 'ধানমন্ডি' })).not.toContain('{');
+  });
+});

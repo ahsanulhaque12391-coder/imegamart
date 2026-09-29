@@ -9,6 +9,13 @@ require_once __DIR__ . '/middleware/auth.php';
 require_once __DIR__ . '/middleware/rate_limit.php';
 require_once __DIR__ . '/middleware/cache.php';
 require_once __DIR__ . '/utils/server_tracking.php';
+require_once __DIR__ . '/utils/phone.php';
+require_once __DIR__ . '/utils/order_guard.php';
+require_once __DIR__ . '/sms/SmsDispatcher.php';
+require_once __DIR__ . '/utils/mail_templates.php';
+require_once __DIR__ . '/utils/purchase_events.php';
+require_once __DIR__ . '/utils/order_lines.php';
+require_once __DIR__ . '/utils/bkash_binding.php';
 
 $pdo = getDB();
 $method = $_SERVER['REQUEST_METHOD'];
@@ -23,100 +30,13 @@ if ($method === 'POST') {
     }
 }
 
-// ── Helper: Dhaka district check (server-side) ──
-function isDhakaDistrictServer(string $district): bool {
-    return $district === 'ঢাকা';
-}
-
-// ── Helper: Get delivery charges from settings ──
-function getDeliveryChargesServer(PDO $pdo): array {
-    try {
-        $stmt = $pdo->prepare("SELECT setting_value FROM site_settings WHERE setting_key = 'delivery_charges'");
-        $stmt->execute();
-        $row = $stmt->fetch();
-        if ($row) {
-            $dc = json_decode($row['setting_value'], true);
-            if (is_array($dc)) {
-                return [
-                    'insideDhaka' => floatval($dc['insideDhaka'] ?? 60),
-                    'outsideDhaka' => floatval($dc['outsideDhaka'] ?? 120),
-                    'freeDeliveryMinAmount' => floatval($dc['freeDeliveryMinAmount'] ?? 0),
-                ];
-            }
-        }
-    } catch (Exception $e) {
-        serverLog('Failed to load delivery charges: ' . $e->getMessage(), 'WARNING');
-    }
-    return ['insideDhaka' => 60, 'outsideDhaka' => 120, 'freeDeliveryMinAmount' => 0];
-}
-
-// ── Helper: Calculate delivery charge server-side ──
-function calculateDeliveryCharge(PDO $pdo, string $district, float $subtotal): float {
-    $dc = getDeliveryChargesServer($pdo);
-    if ($dc['freeDeliveryMinAmount'] > 0 && $subtotal >= $dc['freeDeliveryMinAmount']) {
-        return 0;
-    }
-    return isDhakaDistrictServer($district) ? $dc['insideDhaka'] : $dc['outsideDhaka'];
-}
-
-// ── Helper: Validate coupon and return discount ──
-function validateCouponServer(PDO $pdo, ?string $couponCode, float $subtotal): array {
-    if (!$couponCode || trim($couponCode) === '') {
-        return ['valid' => false, 'discount' => 0];
-    }
-    $code = strtoupper(trim($couponCode));
-
-    try {
-        // Lock row to prevent race condition on used_count
-        $stmt = $pdo->prepare("SELECT id, code, type, value, min_order_amount, max_discount, usage_limit, used_count FROM coupons WHERE code = ? AND is_active = 1 AND valid_from <= NOW() AND valid_to >= NOW() FOR UPDATE");
-        $stmt->execute([$code]);
-        $coupon = $stmt->fetch();
-
-        if (!$coupon) return ['valid' => false, 'discount' => 0];
-
-        if ($coupon['usage_limit'] && $coupon['used_count'] >= $coupon['usage_limit']) {
-            return ['valid' => false, 'discount' => 0, 'error' => 'Coupon usage limit reached'];
-        }
-
-        $minOrder = floatval($coupon['min_order_amount'] ?? 0);
-        if ($minOrder > 0 && $subtotal < $minOrder) {
-            return ['valid' => false, 'discount' => 0, 'error' => 'Minimum order amount not met'];
-        }
-
-        $discount = 0;
-        if ($coupon['type'] === 'percentage') {
-            $discount = $subtotal * floatval($coupon['value']) / 100;
-            if ($coupon['max_discount']) {
-                $discount = min($discount, floatval($coupon['max_discount']));
-            }
-        } else {
-            $discount = min(floatval($coupon['value']), $subtotal);
-        }
-
-        return ['valid' => true, 'discount' => round($discount, 2), 'couponId' => $coupon['id']];
-    } catch (Exception $e) {
-        serverLog('Coupon validation error: ' . $e->getMessage(), 'ERROR');
-        return ['valid' => false, 'discount' => 0];
-    }
-}
-
-// ── Helper: Generate unique order ID ──
-function generateUniqueOrderId(PDO $pdo): string {
-    $maxAttempts = 5;
-    for ($i = 0; $i < $maxAttempts; $i++) {
-        $id = 'IM' . strtoupper(bin2hex(random_bytes(4))) . substr(time(), -4);
-        $check = $pdo->prepare("SELECT COUNT(*) FROM orders WHERE order_id = ?");
-        $check->execute([$id]);
-        if ((int)$check->fetchColumn() === 0) return $id;
-    }
-    // Fallback with full timestamp + random
-    return 'IM' . time() . bin2hex(random_bytes(3));
-}
+// Shared pricing/order-id helpers (also used by admin/order-guard.php).
+require_once __DIR__ . '/utils/order_pricing.php';
 
 // ─── GET: List orders (Admin only) with pagination ───
 if ($method === 'GET') {
     requireAdmin(['admin', 'moderator', 'viewer']);
-    
+
     $status = sanitize($_GET['status'] ?? '', 30);
     $search = sanitize($_GET['search'] ?? '', 200);
     $page = max(1, intval($_GET['page'] ?? 1));
@@ -124,6 +44,17 @@ if ($method === 'GET') {
     $offset = ($page - 1) * $limit;
 
     $orderCols = "id, order_id, customer_name, customer_phone, district, address, subtotal, delivery, discount, total, payment, payment_phone, payment_txn_id, status, tracking_number, courier_name, notes, created_at";
+    // Added in Phase 1; only selected where the install has already migrated.
+    $listCols = [];
+    $colRes = $pdo->query('SHOW COLUMNS FROM orders');
+    while ($c = $colRes->fetch()) {
+        $listCols[] = $c['Field'];
+    }
+    foreach (['delivery_area', 'delivery_zone'] as $extra) {
+        if (in_array($extra, $listCols, true)) {
+            $orderCols .= ", $extra";
+        }
+    }
 
     $sql = "SELECT $orderCols FROM orders WHERE 1=1";
     $countSql = "SELECT COUNT(*) FROM orders WHERE 1=1";
@@ -182,6 +113,7 @@ if ($method === 'GET') {
 // ─── POST: Create order (Public — customer checkout) ───
 if ($method === 'POST') {
     rateLimit('order_create', 10, 60);
+    require_once __DIR__ . '/utils/checkout_leads.php';
 
     $data = getInput();
 
@@ -192,65 +124,256 @@ if ($method === 'POST') {
         }
     }
 
-    $phone = preg_replace('/[^0-9]/', '', $data['customerPhone']);
-    if (!preg_match('/^01[3-9]\d{8}$/', $phone)) {
-        logAndError('Invalid phone number format', 400);
+    // ── AUTHORITATIVE ORDER GATE ──────────────────────────────────────────
+    // Runs before any order row, payment session, stock reservation or SMS.
+    // A direct API call reaches exactly the same decision as the browser.
+    $gate = guardEvaluateOrder($pdo, [
+        'phone'           => (string) $data['customerPhone'],
+        'sessionId'       => (string) ($data['sessionId'] ?? ''),
+        'behaviourReview' => !empty($data['_behaviourReview']),
+    ]);
+
+    if ($gate['decision'] === GUARD_DECISION_INVALID) {
+        serverLog('Order gate: invalid phone (' . $gate['reason'] . ')', 'INFO');
+        jsonResponse([
+            'success' => false,
+            'error'   => $gate['message'],
+            'code'    => 'invalid_phone',
+            'field'   => 'phone',
+        ], 422);
+    }
+
+    // If money has already moved (a genuine in-flight bKash callback), a gate
+    // rejection must not silently lose the payment. Route it to manual review
+    // instead — it still does not become an accepted order.
+    $hasCapturedPayment = !empty($data['bkashPaymentID'])
+        && strtolower((string) ($data['payment'] ?? '')) === 'bkash';
+    if ($hasCapturedPayment && in_array($gate['decision'], [
+        GUARD_DECISION_BLACKLIST, GUARD_DECISION_SUSPICIOUS, GUARD_DECISION_COOLDOWN,
+    ], true)) {
+        serverLog('Order gate: paid submission routed to review (' . $gate['reason'] . ')', 'WARN');
+        $gate['decision'] = GUARD_DECISION_REVIEW;
+        $gate['reason'] = 'paid_' . $gate['reason'];
+        $gate['message'] = 'আপনার পেমেন্ট পাওয়া গেছে, তবে অর্ডারটি যাচাইয়ের জন্য রাখা হয়েছে। আমরা শীঘ্রই যোগাযোগ করবো।';
+    }
+
+    if ($gate['decision'] === GUARD_DECISION_BLACKLIST || $gate['decision'] === GUARD_DECISION_SUSPICIOUS) {
+        // One shared public message and no reason detail: the response must not
+        // reveal blacklist membership or which rule matched.
+        serverLog('Order gate: blocked (' . $gate['reason'] . ')', 'INFO');
+        jsonResponse([
+            'success' => false,
+            'error'   => $gate['message'],
+            'code'    => 'phone_blocked',
+            'field'   => 'phone',
+        ], 422);
+    }
+
+    if ($gate['decision'] === GUARD_DECISION_COOLDOWN) {
+        header('Retry-After: ' . max(1, (int) $gate['retryAfter']));
+        jsonResponse([
+            'success' => false,
+            'error'   => $gate['message'],
+            'code'    => 'cooldown',
+            'field'   => 'phone',
+        ], 429);
+    }
+
+    $phone = $gate['phone'];
+    $phoneMsisdn = $gate['msisdn'];
+
+    // ── Optional checkout email ───────────────────────────────────────────
+    // Blank is fine and must never block a valid phone/COD order or create an
+    // account. A non-blank but malformed address gets an inline correction.
+    $customerEmail = trim((string) ($data['customerEmail'] ?? ''));
+    if ($customerEmail !== '') {
+        if (mb_strlen($customerEmail) > 190 || !mailValidAddress($customerEmail)) {
+            jsonResponse([
+                'success' => false,
+                'error'   => 'ইমেইল ঠিকানাটি সঠিক নয়। ঠিক করুন অথবা ঘরটি খালি রাখুন।',
+                'code'    => 'invalid_email',
+                'field'   => 'email',
+            ], 422);
+        }
+    }
+
+    // ── Payment method + send-money evidence (mirrors the checkout's own rules) ──
+    $payment = strtolower(trim((string)($data['payment'] ?? 'cod')));
+    if (!in_array($payment, ALLOWED_PAYMENT_METHODS, true)) {
+        logAndError('Unsupported payment method: ' . $payment, 400);
+    }
+
+    // bKash gateway ("merchant") mode: the order is created first and unpaid;
+    // bkash/create.php then charges exactly its server total, and it becomes
+    // paid only when bKash confirms that amount. No sender number or TxnID —
+    // and only when the gateway is actually enabled on the server.
+    $isGateway = $payment === 'bkash' && strtolower((string) ($data['paymentMode'] ?? '')) === 'gateway';
+    if ($isGateway && !bkashGatewayEnabled($pdo)) {
+        jsonResponse([
+            'success' => false,
+            'error'   => 'bKash অনলাইন পেমেন্ট এখন চালু নেই। অন্য পেমেন্ট পদ্ধতি বেছে নিন।',
+            'code'    => 'gateway_unavailable',
+        ], 422);
+    }
+
+    $paymentPhone = null;
+    $paymentTxnId = null;
+    if (!$isGateway && in_array($payment, WALLET_PAYMENT_METHODS, true)) {
+        $paymentPhone = preg_replace('/[^0-9]/', '', (string)($data['paymentPhone'] ?? ''));
+        if (!preg_match('/^01[3-9]\d{8}$/', $paymentPhone)) {
+            logAndError('A valid sender number is required for ' . $payment . ' payments', 400);
+        }
+        $paymentTxnId = strtoupper(preg_replace('/\s+/', '', (string)($data['paymentTxnId'] ?? '')));
+        if (!preg_match('/^[A-Z0-9]{6,20}$/', $paymentTxnId)) {
+            logAndError('A valid transaction ID is required for ' . $payment . ' payments', 400);
+        }
+    }
+
+    // The method must really be available now — the same rule the checkout uses
+    // to show it. A hidden or unconfigured method cannot be used by calling this
+    // endpoint directly, and is never routed through another provider's flow.
+    require_once __DIR__ . '/utils/payment_availability.php';
+    $availability = paymentMethodAvailability($pdo, $payment, $isGateway);
+    if (!$availability['ok']) {
+        serverLog('Order refused: payment method ' . $payment . ' unavailable (' . $availability['reason'] . ')', 'INFO');
+        jsonResponse([
+            'success' => false,
+            'error'   => 'এই পেমেন্ট পদ্ধতিটি এখন চালু নেই। অন্য একটি পদ্ধতি বেছে নিন।',
+            'code'    => 'payment_unavailable',
+        ], 422);
     }
 
     $items = $data['items'] ?? [];
-    
+
     if (empty($items) && !empty($data['productName'])) {
         $items = [[
             'productId' => $data['productId'] ?? null,
-            'productName' => $data['productName'],
-            'quantity' => intval($data['quantity'] ?? 1),
-            'price' => floatval($data['price'] ?? $data['subtotal'] ?? 0),
+            'quantity' => $data['quantity'] ?? 1,
             'variant' => $data['variant'] ?? null,
         ]];
     }
 
-    if (empty($items)) {
-        logAndError('At least one item is required', 400);
+    // SECURITY: the client may say only which catalogue product, which option
+    // and how many. A line without a catalogue product used to skip the price
+    // lookup and be charged the client's own price (an order for ৳1); client
+    // names, prices and totals are dropped here and never read again.
+    $normalized = orderNormalizeLines($items);
+    if (!$normalized['ok']) {
+        jsonResponse(['success' => false, 'error' => $normalized['error'], 'code' => 'invalid_items'], 422);
+    }
+    $lines = $normalized['lines'];
+
+    // ── Idempotency: bound to this actor AND this payload ─────────────────
+    // A replayed key with the same body returns the original result; the same
+    // key with different contents is a different request and must not silently
+    // reuse another order.
+    $idemKey = substr(trim((string) ($data['idempotencyKey'] ?? ($_SERVER['HTTP_IDEMPOTENCY_KEY'] ?? ''))), 0, 80);
+    $payloadHash = hash('sha256', json_encode([
+        'phone' => $phone,
+        'items' => array_map(static function (array $l): array {
+            return [$l['productId'], $l['quantity'], $l['variant']];
+        }, $lines),
+        'district' => (string) $data['district'],
+        'payment' => $payment,
+        'gateway' => $isGateway,
+        'coupon' => strtoupper(trim((string) ($data['couponCode'] ?? ''))),
+    ]));
+
+    if ($idemKey !== '') {
+        try {
+            $idemStmt = $pdo->prepare("SELECT payload_hash, response_json FROM order_idempotency WHERE idem_key = ? AND actor = ? LIMIT 1");
+            $idemStmt->execute([$idemKey, $phone]);
+            $existingIdem = $idemStmt->fetch();
+            if ($existingIdem) {
+                if (hash_equals((string) $existingIdem['payload_hash'], $payloadHash)) {
+                    $cached = json_decode((string) $existingIdem['response_json'], true);
+                    if (is_array($cached)) {
+                        jsonResponse($cached, 200);
+                    }
+                }
+                jsonResponse([
+                    'success' => false,
+                    'error'   => 'এই অনুরোধটি আগের একটি ভিন্ন অর্ডারের সাথে মিলছে না। পেজটি রিফ্রেশ করে আবার চেষ্টা করুন।',
+                    'code'    => 'idempotency_conflict',
+                ], 409);
+            }
+        } catch (PDOException $e) {
+            serverLog('Idempotency lookup skipped: ' . $e->getMessage(), 'WARN');
+        }
+    }
+
+    // ── Needs Review: hold the submission, do not create an order ─────────
+    // Held submissions deliberately live in their own table so they cannot
+    // deduct stock, fire Purchase analytics, book a courier or queue an SMS.
+    if ($gate['decision'] === GUARD_DECISION_REVIEW) {
+        $reviewRef = 'RV' . strtoupper(bin2hex(random_bytes(5)));
+        try {
+            $payload = json_encode([
+                'customerName' => sanitize((string) $data['customerName'], 200),
+                'customerPhone' => $phone,
+                'district' => sanitize((string) $data['district'], 100),
+                'address' => sanitize((string) $data['address'], 1000),
+                // Normalized lines only: approval re-prices them from the catalogue.
+                'items' => $lines,
+                'couponCode' => $data['couponCode'] ?? null,
+                'payment' => $payment,
+                'paymentPhone' => $paymentPhone,
+                'paymentTxnId' => $paymentTxnId,
+            ], JSON_UNESCAPED_UNICODE);
+
+            $pdo->prepare(
+                "INSERT INTO order_review_queue
+                    (review_ref, payload_json, customer_name, phone, quoted_total, reason_code, status, ip, session_id)
+                 VALUES (?, ?, ?, ?, ?, ?, 'pending', ?, ?)"
+            )->execute([
+                $reviewRef,
+                substr($payload, 0, 60000),
+                sanitize((string) $data['customerName'], 200),
+                $phone,
+                0,
+                substr((string) $gate['reason'], 0, 40),
+                trustedClientIpLabel(),
+                substr((string) ($data['sessionId'] ?? ''), 0, 64),
+            ]);
+        } catch (PDOException $e) {
+            serverLog('Review queue insert failed: ' . $e->getMessage(), 'ERROR');
+            jsonResponse(['success' => false, 'error' => 'অর্ডার তৈরি করতে সমস্যা হয়েছে। আবার চেষ্টা করুন।'], 400);
+        }
+
+        serverLog("Order held for review: $reviewRef (" . $gate['reason'] . ')', 'INFO');
+        // A held submission is not an abandoned checkout: suppress its lead alert.
+        leadHookReviewHeld($pdo, $reviewRef);
+        // Honest status — deliberately NOT an order-confirmed response.
+        jsonResponse([
+            'success'   => false,
+            'status'    => 'needs_review',
+            'reviewRef' => $reviewRef,
+            'error'     => $gate['message'],
+            'code'      => 'needs_review',
+        ], 202);
     }
 
     $pdo->beginTransaction();
-    
+
     try {
         // ── SECURITY: Generate unique order ID server-side ──
         $orderId = generateUniqueOrderId($pdo);
 
-        // ── SECURITY: Validate stock AND enforce server-side pricing ──
-        $serverSubtotal = 0;
-        foreach ($items as &$item) {
-            $productId = intval($item['productId'] ?? 0);
-            $qty = max(1, intval($item['quantity'] ?? 1));
-            $item['quantity'] = $qty;
-            
-            if ($productId > 0) {
-                $stockStmt = $pdo->prepare("SELECT id, name, price, stock FROM products WHERE id = ? FOR UPDATE");
-                $stockStmt->execute([$productId]);
-                $product = $stockStmt->fetch();
-                
-                if (!$product) {
-                    throw new Exception("Product not found: ID $productId");
-                }
-                
-                if ($product['stock'] < $qty) {
-                    throw new Exception("Insufficient stock for '{$product['name']}'. Available: {$product['stock']}, Requested: $qty");
-                }
-                
-                // SECURITY: Use server-side price, ignore client-sent price
-                $item['price'] = floatval($product['price']);
-                $item['_dbProductId'] = $product['id'];
-            }
-            
-            $serverSubtotal += floatval($item['price']) * $qty;
-        }
-        unset($item);
-        
+        // ── SECURITY: existence, option, stock, name and price from the catalogue ──
+        // Rows are locked FOR UPDATE; a problem throws OrderLineException and the
+        // whole transaction rolls back — no order, no stock change, no message.
+        $priced = orderPriceLines($pdo, $lines);
+        $pricedLines = $priced['lines'];
+        $serverSubtotal = $priced['subtotal'];
+
         // ── SECURITY: Recalculate delivery charge server-side ──
+        // The thana id (generated, ASCII) decides the zone; the browser's quote
+        // is never trusted. An unknown or absent thana falls back to the old
+        // district rule, so legacy clients keep working unchanged.
         $district = sanitize($data['district'], 100);
-        $serverDelivery = calculateDeliveryCharge($pdo, $district, $serverSubtotal);
+        $areaId = sanitize((string) ($data['area'] ?? ''), 120);
+        $deliveryZone = resolveDeliveryZone($areaId, $district);
+        $serverDelivery = calculateDeliveryCharge($pdo, $district, $serverSubtotal, $areaId);
 
         // ── SECURITY: Validate coupon and calculate discount server-side ──
         $couponCode = $data['couponCode'] ?? null;
@@ -260,47 +383,79 @@ if ($method === 'POST') {
         // Final server-calculated total
         $serverTotal = max(0, $serverSubtotal + $serverDelivery - $serverDiscount);
 
-        $stmt = $pdo->prepare("INSERT INTO orders (order_id, customer_name, customer_phone, district, address, subtotal, delivery, discount, total, payment, payment_phone, payment_txn_id, coupon_code, status) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending')");
-        $stmt->execute([
-            $orderId,
-            sanitize($data['customerName'], 200),
-            $phone,
-            $district,
-            sanitize($data['address'], 1000),
-            $serverSubtotal,
-            $serverDelivery,
-            $serverDiscount,
-            $serverTotal,
-            sanitize($data['payment'] ?? 'cod', 20),
-            $data['paymentPhone'] ?? null,
-            $data['paymentTxnId'] ?? null,
-            $couponCode ? strtoupper(trim($couponCode)) : null,
-        ]);
+        $orderRow = [
+            'order_id' => $orderId,
+            'customer_name' => sanitize($data['customerName'], 200),
+            'customer_phone' => $phone,
+            // Optional: NULL when the customer left it blank.
+            'customer_email' => $customerEmail !== '' ? $customerEmail : null,
+            'district' => $district,
+            'address' => sanitize($data['address'], 1000),
+            'subtotal' => $serverSubtotal,
+            'delivery' => $serverDelivery,
+            'discount' => $serverDiscount,
+            'total' => $serverTotal,
+            'payment' => $payment,
+            'payment_phone' => $paymentPhone,
+            'payment_txn_id' => $paymentTxnId,
+            'coupon_code' => $couponCode ? strtoupper(trim($couponCode)) : null,
+        ];
+        // Columns added after this install may not exist yet: only write the
+        // ones the table actually has, so an un-migrated database still takes
+        // orders instead of failing every checkout.
+        $orderTableCols = [];
+        $colRes = $pdo->query('SHOW COLUMNS FROM orders');
+        while ($c = $colRes->fetch()) {
+            $orderTableCols[] = $c['Field'];
+        }
+        // Ad click identifiers, captured by the browser on the landing page.
+        // Stored for attribution auditing and forwarded to the CAPI events below.
+        $fbclid = sanitize((string) ($data['fbclid'] ?? ''), 255);
+        $ttclid = sanitize((string) ($data['ttclid'] ?? ''), 255);
+        $fbc = sanitize((string) ($data['fbc'] ?? ''), 255);
+        $fbp = sanitize((string) ($data['fbp'] ?? ''), 255);
+        $optionalCols = [
+            'delivery_area' => $areaId !== '' ? $areaId : null,
+            'delivery_zone' => $deliveryZone,
+            'fbclid' => $fbclid ?: null,
+            'ttclid' => $ttclid ?: null,
+        ];
+        foreach ($optionalCols as $col => $val) {
+            if (in_array($col, $orderTableCols, true)) {
+                $orderRow[$col] = $val;
+            }
+        }
+        $names = array_keys($orderRow);
+        $stmt = $pdo->prepare(
+            'INSERT INTO orders (' . implode(', ', $names) . ", status) VALUES ("
+            . implode(', ', array_fill(0, count($names), '?')) . ", 'pending')"
+        );
+        $stmt->execute(array_values($orderRow));
         $dbOrderId = $pdo->lastInsertId();
 
         $itemStmt = $pdo->prepare("INSERT INTO order_items (order_id, product_id, product_name, variant, quantity, price, total) VALUES (?, ?, ?, ?, ?, ?, ?)");
         $stockUpdateStmt = $pdo->prepare("UPDATE products SET stock = stock - ? WHERE id = ? AND stock >= ?");
 
-        foreach ($items as $item) {
-            $qty = intval($item['quantity'] ?? 1);
-            $price = floatval($item['price'] ?? 0);
-            $productId = intval($item['_dbProductId'] ?? $item['productId'] ?? 0) ?: null;
-
+        foreach ($pricedLines as $line) {
             $itemStmt->execute([
                 $dbOrderId,
-                $productId,
-                sanitize($item['productName'] ?? '', 500),
-                $item['variant'] ?? null,
-                $qty,
-                $price,
-                $price * $qty,
+                $line['productId'],
+                // The catalogue name, re-sanitized exactly as the catalogue stores it.
+                sanitize($line['name'], 500),
+                $line['variant'],
+                $line['quantity'],
+                $line['price'],
+                $line['price'] * $line['quantity'],
             ]);
 
             // ── SECURITY: Check stock deduction succeeded ──
-            if ($productId) {
-                $stockUpdateStmt->execute([$qty, $productId, $qty]);
+            // A pre-order line has no stock to take. Stock stays at 0 rather
+            // than going negative, and the backlog is the order itself — which
+            // is where the shop already looks to see what it owes.
+            if (empty($line['preorder'])) {
+                $stockUpdateStmt->execute([$line['quantity'], $line['productId'], $line['quantity']]);
                 if ($stockUpdateStmt->rowCount() === 0) {
-                    throw new Exception("Stock update failed for product ID $productId — concurrent oversell prevented");
+                    throw new OrderLineException(sprintf('“%s” পর্যাপ্ত স্টকে নেই। পরিমাণ কমিয়ে আবার চেষ্টা করুন।', $line['name']));
                 }
             }
         }
@@ -315,7 +470,7 @@ if ($method === 'POST') {
         $custCheckStmt = $pdo->prepare("SELECT id, password_hash FROM customers WHERE phone = ?");
         $custCheckStmt->execute([$phone]);
         $existingCust = $custCheckStmt->fetch();
-        
+
         if ($existingCust) {
             $pdo->prepare("UPDATE customers SET name = COALESCE(NULLIF(?, ''), name), district = COALESCE(NULLIF(?, ''), district), address = COALESCE(NULLIF(?, ''), address), total_orders = total_orders + 1, total_spent = total_spent + ? WHERE id = ?")->execute([
                 sanitize($data['customerName'], 200),
@@ -338,39 +493,182 @@ if ($method === 'POST') {
             }
         }
 
+        // ── Queue the order-received SMS inside the same transaction ──
+        // Committed atomically with the order: the message exists if and only
+        // if the order does. An unpaid bKash gateway order gets it only once
+        // bKash confirms the payment (utils/bkash_binding.php), so an abandoned
+        // payment never produces an "order received" message.
+        $smsOutboxId = 0;
+        if (!$isGateway) {
+            try {
+                $smsOutboxId = smsEnqueue(
+                    $pdo,
+                    $orderId,
+                    SMS_EVENT_ORDER_RECEIVED,
+                    $phoneMsisdn,
+                    smsRenderOrderReceived($pdo, $orderId, (float) $serverTotal)
+                );
+            } catch (Exception $smsErr) {
+                // Never let the notification cost the customer their order.
+                serverLog('SMS enqueue skipped: ' . $smsErr->getMessage(), 'WARN');
+                $smsOutboxId = 0;
+            }
+        }
+
+        // ── Optional order-received email, same transaction, own channel ──
+        $mailOutboxId = 0;
+        if ($customerEmail !== '' && !$isGateway) {
+            try {
+                $mailItems = [];
+                foreach ($pricedLines as $line) {
+                    $mailItems[] = [
+                        'name'       => $line['name'],
+                        'variant'    => (string) ($line['variant'] ?? ''),
+                        'qty'        => $line['quantity'],
+                        'price'      => $line['price'],
+                        'line_total' => $line['price'] * $line['quantity'],
+                    ];
+                }
+                // Every figure is the server's own, never the client's.
+                $rendered = mailOrderTemplate([
+                    'order_id'      => $orderId,
+                    'customer_name' => sanitize($data['customerName'], 200),
+                    'subtotal'      => $serverSubtotal,
+                    'delivery'      => $serverDelivery,
+                    'discount'      => $serverDiscount,
+                    'total'         => $serverTotal,
+                    'payment'       => $payment,
+                    'items'         => $mailItems,
+                ], 'order_received', rtrim((string) envGet('APP_URL', ''), '/') !== ''
+                    ? rtrim((string) envGet('APP_URL', ''), '/') . '/track-order'
+                    : '');
+                $mailOutboxId = mailEnqueue($pdo, $orderId, 'order_received', $customerEmail, $rendered);
+            } catch (Exception $mailErr) {
+                // An email problem must never undo a saved order.
+                serverLog('Order email enqueue skipped: ' . $mailErr->getMessage(), 'WARN');
+                $mailOutboxId = 0;
+            }
+        }
+
+        // Remember the idempotent outcome before commit so a replay is exact.
+        if ($idemKey !== '') {
+            try {
+                $pdo->prepare(
+                    "INSERT INTO order_idempotency (idem_key, actor, payload_hash, order_id, response_json)
+                     VALUES (?, ?, ?, ?, ?)"
+                )->execute([
+                    $idemKey,
+                    $phone,
+                    $payloadHash,
+                    $orderId,
+                    json_encode([
+                        'success' => true,
+                        'orderId' => $orderId,
+                        'id' => $dbOrderId,
+                        'total' => $serverTotal,
+                        'delivery' => $serverDelivery,
+                        'discount' => $serverDiscount,
+                        'paymentPending' => $isGateway,
+                        'replayed' => true,
+                    ], JSON_UNESCAPED_UNICODE),
+                ]);
+            } catch (PDOException $idemErr) {
+                serverLog('Idempotency record skipped: ' . $idemErr->getMessage(), 'WARN');
+            }
+        }
+
         $pdo->commit();
-        
+
+        // Prompt delivery attempt now that the order is durable; the cron
+        // worker recovers anything this misses.
+        smsDispatchNow($pdo, $smsOutboxId);
+        mailDispatchNow($pdo, $mailOutboxId);
+
+        // Accepted checkout: link this browser session's opt-in draft and stop
+        // its "did not checkout" alert. Best effort — never affects the order.
+        leadHookOrderAccepted($pdo, $orderId, $isGateway, $phone);
+
         // Invalidate product cache (stock changed)
         cacheInvalidate('products:');
-        
-        serverLog("Order created: $orderId, items: " . count($items) . ", total: $serverTotal");
 
-        // ── Server-side Purchase tracking ──
-        $eventId = $data['eventId'] ?? generateServerEventId();
+        serverLog("Order created: $orderId, items: " . count($pricedLines) . ", total: $serverTotal" . ($isGateway ? ' (awaiting bKash)' : ''));
+
+        // ── Purchase event: ONE identity, minted by the backend ──────────
+        // The browser used to generate its own event_id while this endpoint
+        // generated another, so Meta/TikTok saw two undeduplicable Purchase
+        // events per order. Now the backend decides eligibility, mints one id,
+        // persists it, and hands it to the browser to reuse.
+        $purchase = null;
+        $eventId = '';
         try {
-            fireServerPurchaseEvent([
+            $purchase = purchaseEventFor($pdo, [
                 'order_id' => $orderId,
-                'total' => $serverTotal,
-                'items' => $items,
-                'customer_name' => $data['customerName'] ?? '',
-                'customer_phone' => $phone,
-                'customer_email' => $data['customerEmail'] ?? '',
-                'district' => $data['district'] ?? '',
-            ], $eventId);
-        } catch (Exception $trackErr) {
-            serverLog("Server tracking failed (non-critical): " . $trackErr->getMessage(), 'WARN');
+                'status'   => 'pending',
+                'payment'  => $payment,
+                // COD is eligible on acceptance; an online payment is not a
+                // purchase until the gateway is verified (see purchaseEligibility).
+                'payment_verified' => false,
+            ], [
+                // GA4 purchase value = sum(item price x qty). Shipping and the
+                // discount travel in their own fields and are never applied twice.
+                'items_value' => $serverSubtotal,
+                'shipping'    => $serverDelivery,
+                'discount'    => $serverDiscount,
+                'order_total' => $serverTotal,
+            ]);
+        } catch (Exception $peErr) {
+            serverLog('Purchase event mint failed (non-critical): ' . $peErr->getMessage(), 'WARN');
+        }
+
+        if ($purchase !== null) {
+            $eventId = (string) $purchase['event_id'];
+            // Claim the server copy so a repeated callback or a retry of this
+            // endpoint cannot emit a second one.
+            if (purchaseClaimDispatch($pdo, $orderId, 'meta', 'server')) {
+                try {
+                    fireServerPurchaseEvent([
+                        'order_id' => $orderId,
+                        'total' => $serverTotal,
+                        'items' => array_map(static function (array $l): array {
+                            return ['productId' => $l['productId'], 'productName' => $l['name'], 'quantity' => $l['quantity'], 'price' => $l['price']];
+                        }, $pricedLines),
+                        'customer_name' => $data['customerName'] ?? '',
+                        'customer_phone' => $phone,
+                        'customer_email' => $customerEmail,
+                        'district' => $data['district'] ?? '',
+                        'fbclid' => $fbclid,
+                        'ttclid' => $ttclid,
+                        'fbc' => $fbc,
+                        'fbp' => $fbp,
+                    ], $eventId);
+                    purchaseRecordDispatch($pdo, $orderId, 'meta', 'sent', 'accepted', '', 'server');
+                } catch (Exception $trackErr) {
+                    // Tracking must never block checkout or payment processing.
+                    purchaseRecordDispatch($pdo, $orderId, 'meta', 'failed', 'exception', $trackErr->getMessage(), 'server');
+                    serverLog("Server tracking failed (non-critical): " . $trackErr->getMessage(), 'WARN');
+                }
+            }
         }
 
         jsonResponse([
             'success' => true,
             'orderId' => $orderId,
             'id' => $dbOrderId,
+            // The browser MUST reuse this id and time for its pixel copies.
             'eventId' => $eventId,
+            'eventTime' => $purchase !== null ? (string) $purchase['occurred_at'] : '',
+            'purchaseEligible' => $purchase !== null,
+            // A gateway order still has to be paid on bKash's page.
+            'paymentPending' => $isGateway,
+            'itemsValue' => $serverSubtotal,
             'total' => $serverTotal,
             'delivery' => $serverDelivery,
             'discount' => $serverDiscount,
         ], 201);
 
+    } catch (OrderLineException $e) {
+        $pdo->rollBack();
+        jsonResponse(['success' => false, 'error' => $e->getMessage(), 'code' => 'invalid_items'], 422);
     } catch (Exception $e) {
         $pdo->rollBack();
         serverLog("Order creation failed: " . $e->getMessage(), 'ERROR');
@@ -401,9 +699,22 @@ if ($method === 'PUT') {
 
     if (empty($fields)) logAndError('No fields to update', 400);
 
+    $previousStatus = null;
+    if (isset($data['status'])) {
+        $prev = $pdo->prepare("SELECT status FROM orders WHERE order_id = ? LIMIT 1");
+        $prev->execute([$orderId]);
+        $previousStatus = $prev->fetchColumn();
+    }
+
     $params[] = $orderId;
     $pdo->prepare("UPDATE orders SET " . implode(', ', $fields) . " WHERE order_id = ?")->execute($params);
     serverLog("Order updated: $orderId");
+
+    // This legacy admin path can also confirm an order; notify exactly once.
+    if (isset($data['status']) && sanitize((string) $data['status'], 200) === 'confirmed' && $previousStatus !== 'confirmed') {
+        require_once __DIR__ . '/utils/checkout_leads.php';
+        telegramOrderConfirmed($pdo, (string) $orderId);
+    }
     jsonResponse(['success' => true]);
 }
 
@@ -412,13 +723,13 @@ if ($method === 'DELETE') {
     requireAdmin(['admin', 'moderator']);
     $orderId = sanitize($_GET['id'] ?? '', 50);
     if (!$orderId) logAndError('Order id is required', 400);
-    
+
     $pdo->beginTransaction();
     try {
         $orderStmt = $pdo->prepare("SELECT id FROM orders WHERE order_id = ?");
         $orderStmt->execute([$orderId]);
         $order = $orderStmt->fetch();
-        
+
         if ($order) {
             $itemsStmt = $pdo->prepare("SELECT product_id, quantity FROM order_items WHERE order_id = ?");
             $itemsStmt->execute([$order['id']]);
@@ -429,7 +740,7 @@ if ($method === 'DELETE') {
                 }
             }
         }
-        
+
         $pdo->prepare("DELETE FROM orders WHERE order_id = ?")->execute([$orderId]);
         $pdo->commit();
         cacheInvalidate('products:');

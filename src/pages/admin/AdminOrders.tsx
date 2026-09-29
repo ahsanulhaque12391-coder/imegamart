@@ -1,13 +1,21 @@
-import { useState, useEffect, useCallback, useRef } from 'react';
-import { getErrorMessage } from "@/lib/errors";
-import { Search, Eye, X, Truck, Loader2, CheckCircle, RefreshCw, Sheet, ShieldCheck, ShieldAlert, AlertTriangle, Send, Trash2 } from 'lucide-react';
-import { Button } from '@/components/ui/button';
-import { getCourierConfig, fetchCourierConfig } from '@/lib/courierConfig';
-import { hasAdminRole } from '@/lib/adminAuth';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
+import { Search, RefreshCw, Loader2, Download, Eye, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight } from 'lucide-react';
 import { toast } from 'sonner';
-import { getOrders, updateOrder, deleteOrder, type ApiOrder } from '@/services/api';
-import { getSiteSettings } from '@/lib/siteSettings';
+import { Button } from '@/components/ui/button';
+import { hasAdminRole } from '@/lib/adminAuth';
 import { authFetch } from '@/lib/apiFetch';
+import { getErrorMessage } from '@/lib/errors';
+import { saveBlob } from '@/lib/csv';
+import { getCourierConfig, fetchCourierConfig } from '@/lib/courierConfig';
+import { updateOrder, deleteOrder } from '@/services/api';
+import { PaymentMethodName } from '@/components/payment/PaymentLogo';
+import OrderDetailPanel from './orders/OrderDetailPanel';
+import {
+  listOrders, bulkUpdateOrders, updateOrderState,
+  FULFILMENT_LABELS, PAYMENT_STATUS_LABELS, SETTLEMENT_LABELS, STATUS_TABS, RANGE_PRESETS, DATE_BASES, SORTS,
+  type OrderList, type OrderDetail, type Fulfilment, type BulkResult,
+} from './orders/ordersApi';
 
 async function sendToCourierApi(courierName: string, orderId: string, orderData: Record<string, unknown>) {
   const res = await authFetch('/api/courier/courier.php', {
@@ -20,587 +28,451 @@ async function sendToCourierApi(courierName: string, orderId: string, orderData:
   return json.data;
 }
 
-interface FraudData {
-  riskLevel: 'safe' | 'medium' | 'high';
-  riskScore: number;
-  codBlocked: boolean;
-  courierData: Array<{
-    source: string;
-    available: boolean;
-    totalDelivered?: number;
-    totalReturned?: number;
-    totalCancelled?: number;
-    totalParcels?: number;
-    deliveryRate?: number;
-    returnRate?: number;
-    flagged?: boolean;
-    error?: string;
-  }>;
-}
+/** Every filter lives in the URL: reload, back/forward and shared links keep it. */
+const FILTER_KEYS = ['status', 'search', 'range', 'from', 'to', 'dateBasis', 'paymentStatus', 'paymentMethod', 'settlement', 'sort', 'dir'] as const;
+const PER_PAGE = [25, 50, 100];
+const BULK_TARGETS: Fulfilment[] = ['confirmed', 'processing', 'ready_to_ship', 'dispatched', 'delivered', 'cancelled'];
 
-const statusColors: Record<string, string> = {
-  pending: 'bg-amber-100 text-amber-800',
+const taka = (n: number) => `৳${Number(n || 0).toLocaleString('en-IN')}`;
+
+const fulfilmentTone: Record<Fulfilment, string> = {
+  received: 'bg-amber-100 text-amber-800',
   confirmed: 'bg-blue-100 text-blue-800',
   processing: 'bg-purple-100 text-purple-800',
-  shipped: 'bg-indigo-100 text-indigo-800',
+  ready_to_ship: 'bg-cyan-100 text-cyan-800',
+  dispatched: 'bg-indigo-100 text-indigo-800',
   delivered: 'bg-emerald-100 text-emerald-800',
   cancelled: 'bg-red-100 text-red-800',
   returned: 'bg-gray-100 text-gray-800',
 };
 
-const statusLabels: Record<string, string> = {
-  pending: 'Pending', confirmed: 'Confirmed', processing: 'Processing',
-  shipped: 'Shipped', delivered: 'Delivered', cancelled: 'Cancelled', returned: 'Returned',
-};
-
-const allStatuses = ['all', 'pending', 'confirmed', 'processing', 'shipped', 'delivered', 'cancelled'];
+type Risk = 'safe' | 'medium' | 'high';
 
 export default function AdminOrders() {
-  const canManageOrders = hasAdminRole('admin', 'moderator');
-  const [search, setSearch] = useState('');
-  const [statusFilter, setStatusFilter] = useState('all');
-  const [fraudFilter, setFraudFilter] = useState<'all' | 'safe' | 'medium' | 'high'>('all');
-  const [sortOrder, setSortOrder] = useState<'newest' | 'oldest'>('newest');
-  const [selectedOrder, setSelectedOrder] = useState<ApiOrder | null>(null);
-  const [orders, setOrders] = useState<ApiOrder[]>([]);
+  const [params, setParams] = useSearchParams();
+  const [data, setData] = useState<OrderList | null>(null);
   const [loading, setLoading] = useState(true);
-  const [sendingCourier, setSendingCourier] = useState(false);
-  const [courierChoice, setCourierChoice] = useState<'pathao' | 'steadfast' | 'redx' | null>(null);
-  const [syncingSheets, setSyncingSheets] = useState(false);
-  const [fraudData, setFraudData] = useState<FraudData | null>(null);
-  const [fraudLoading, setFraudLoading] = useState(false);
-  const [fraudCache, setFraudCache] = useState<Record<string, FraudData>>({});
-  const [quickCourierOrder, setQuickCourierOrder] = useState<string | null>(null);
-  const [sendingQuickCourier, setSendingQuickCourier] = useState<string | null>(null);
-  const [courierConfigState, setCourierConfigState] = useState(getCourierConfig());
-  const quickCourierRef = useRef<HTMLDivElement>(null);
+  const [error, setError] = useState('');
+  const [reload, setReload] = useState(0);
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [bulkTo, setBulkTo] = useState<Fulfilment>('confirmed');
+  const [bulkReason, setBulkReason] = useState('');
+  const [bulkBusy, setBulkBusy] = useState(false);
+  const [bulkResult, setBulkResult] = useState<BulkResult | null>(null);
+  const [detailId, setDetailId] = useState<string | null>(null);
+  const [exporting, setExporting] = useState(false);
+  const [searchText, setSearchText] = useState(params.get('search') ?? '');
+  const [risk, setRisk] = useState<Record<string, Risk>>({});
+  const [courierConfig, setCourierConfig] = useState(getCourierConfig());
+  const canManage = hasAdminRole('admin', 'moderator');
 
-  const fetchFraudData = useCallback(async (phone: string) => {
-    if (!phone || !/^01[3-9]\d{8}$/.test(phone)) { setFraudData(null); return; }
-    setFraudLoading(true);
-    try {
-      const res = await fetch('/api/fraud-check.php', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ phone }),
-      });
-      if (res.ok) {
-        const json = await res.json();
-        setFraudData(json);
-      } else {
-        setFraudData(null);
+  const page = Math.max(1, Number(params.get('page') || 1) || 1);
+  const perPage = PER_PAGE.includes(Number(params.get('perPage'))) ? Number(params.get('perPage')) : 25;
+  const activeStatus = params.get('status') || 'all';
+  const range = params.get('range') || 'all';
+
+  const setFilter = useCallback((patch: Record<string, string | null>, keepPage = false) => {
+    setParams((prev) => {
+      const next = new URLSearchParams(prev);
+      for (const [key, value] of Object.entries(patch)) {
+        if (value === null || value === '') next.delete(key);
+        else next.set(key, value);
       }
-    } catch {
-      setFraudData(null);
-    }
-    setFraudLoading(false);
-  }, []);
+      if (!keepPage) next.delete('page');
+      return next;
+    }, { replace: true });
+    setSelected(new Set());
+    setBulkResult(null);
+  }, [setParams]);
 
-  const loadOrders = useCallback(async () => {
-    setLoading(true);
-    try {
-      const data = await getOrders();
-      setOrders(data);
-      // Batch fraud check for unique phones
-      const phones = [...new Set(data.map(o => o.customer_phone).filter(p => /^01[3-9]\d{8}$/.test(p)))];
-      phones.forEach(async (phone) => {
-        try {
-          const res = await fetch('/api/fraud-check.php', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ phone }),
-          });
-          if (res.ok) {
-            const json = await res.json();
-            setFraudCache(prev => {
-              if (prev[phone]) return prev;
-              return { ...prev, [phone]: json };
-            });
-          }
-        } catch (e) { if (import.meta.env.DEV) console.error('[Orders] Fraud check failed for phone:', e); }
-      });
-    } catch (err) {
-      toast.error('Orders load failed: ' + getErrorMessage(err));
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
-  useEffect(() => { loadOrders(); }, [loadOrders]);
-
-  // Fetch courier config from backend API
+  // Search is server-side; wait for a pause in typing.
   useEffect(() => {
-    fetchCourierConfig().then(setCourierConfigState).catch(() => {});
-  }, []);
+    const current = params.get('search') ?? '';
+    if (searchText.trim() === current) return;
+    const timer = window.setTimeout(() => setFilter({ search: searchText.trim() || null }), 350);
+    return () => window.clearTimeout(timer);
+  }, [searchText, params, setFilter]);
 
-  const filtered = orders.filter(o => {
-    const matchSearch = !search || 
-      o.order_id.toLowerCase().includes(search.toLowerCase()) ||
-      o.customer_name.toLowerCase().includes(search.toLowerCase()) ||
-      o.customer_phone.includes(search);
-    const matchStatus = statusFilter === 'all' || o.status === statusFilter;
-    const matchFraud = fraudFilter === 'all' || (fraudCache[o.customer_phone]?.riskLevel === fraudFilter);
-    return matchSearch && matchStatus && matchFraud;
-  }).sort((a, b) => {
-    const da = new Date(a.created_at).getTime();
-    const db = new Date(b.created_at).getTime();
-    return sortOrder === 'newest' ? db - da : da - db;
-  });
+  const query = useMemo(() => {
+    const q = new URLSearchParams();
+    for (const key of FILTER_KEYS) {
+      const value = params.get(key);
+      if (value) q.set(key, value);
+    }
+    q.set('page', String(page));
+    q.set('perPage', String(perPage));
+    return q;
+  }, [params, page, perPage]);
 
-  const hasPathao = courierConfigState.pathao.enabled;
-  const hasSteadfast = courierConfigState.steadfast.enabled;
-  const hasRedx = courierConfigState.redx.enabled;
-  const hasCourier = hasPathao || hasSteadfast || hasRedx;
+  useEffect(() => {
+    let cancelled = false;
+    setLoading(true);
+    setError('');
+    listOrders(query)
+      .then((result) => { if (!cancelled) setData(result); })
+      .catch((err) => { if (!cancelled) setError(getErrorMessage(err) || 'অর্ডার লোড করা যায়নি।'); })
+      .finally(() => { if (!cancelled) setLoading(false); });
+    return () => { cancelled = true; };
+  }, [query, reload]);
 
-  const canSendToCourier = (order: ApiOrder) => {
-    return !['cancelled', 'delivered', 'returned', 'shipped'].includes(order.status);
-  };
+  useEffect(() => { fetchCourierConfig().then(setCourierConfig).catch(() => {}); }, []);
 
-  const handleStatusChange = async (orderId: string, status: string) => {
+  // Courier-history risk for the phones on this page (display only — it is
+  // not a filter, because the server cannot filter on it).
+  useEffect(() => {
+    const phones = [...new Set((data?.rows ?? []).map((r) => r.customerPhone).filter((p) => /^01[3-9]\d{8}$/.test(p) && !risk[p]))];
+    phones.forEach(async (phone) => {
+      try {
+        const res = await fetch('/api/fraud-check.php', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ phone }) });
+        if (!res.ok) return;
+        const json = await res.json();
+        if (json?.riskLevel) setRisk((prev) => (prev[phone] ? prev : { ...prev, [phone]: json.riskLevel }));
+      } catch { /* the badge simply stays empty */ }
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [data]);
+
+  const permissions = data?.permissions;
+  const rows = data?.rows ?? [];
+  const allOnPageSelected = rows.length > 0 && rows.every((r) => selected.has(r.orderId));
+
+  const handleExport = async () => {
+    setExporting(true);
     try {
-      await updateOrder(orderId, { status });
-      setOrders(prev => prev.map(o => o.order_id === orderId ? { ...o, status } : o));
-      if (selectedOrder?.order_id === orderId) {
-        setSelectedOrder(prev => prev ? { ...prev, status } : null);
+      const p = new URLSearchParams(query);
+      p.delete('page');
+      p.delete('perPage');
+      p.set('action', 'export');
+      const res = await authFetch(`/api/admin/orders-manage.php?${p.toString()}`);
+      if (!res.ok || !(res.headers.get('Content-Type') || '').includes('text/csv')) {
+        const body = await res.json().catch(() => null);
+        throw new Error(body?.error || `HTTP ${res.status}`);
       }
-      toast.success(`Status updated to ${statusLabels[status]}`);
+      const name = /filename="([^"]+)"/.exec(res.headers.get('Content-Disposition') || '')?.[1] || 'orders.csv';
+      saveBlob(await res.blob(), name);
+      toast.success(`CSV ডাউনলোড হয়েছে — এই ফিল্টারের ${data?.summary.orderCount ?? ''}টি অর্ডার।`);
     } catch (err) {
-      toast.error('Update failed: ' + getErrorMessage(err));
+      toast.error('এক্সপোর্ট ব্যর্থ: ' + getErrorMessage(err));
+    } finally {
+      setExporting(false);
     }
   };
 
-  const handleDeleteOrder = async (orderId: string) => {
-    if (!confirm(`অর্ডার ${orderId} মুছে ফেলতে চান? স্টক ফেরত আসবে।`)) return;
+  const handleBulk = async () => {
+    if (selected.size === 0 || bulkBusy) return;
+    if (bulkTo === 'cancelled' && !window.confirm(`${selected.size}টি অর্ডার বাতিল করবেন?`)) return;
+    setBulkBusy(true);
+    try {
+      const result = await bulkUpdateOrders([...selected], 'fulfilment', bulkTo, bulkReason.trim() || 'bulk action');
+      setBulkResult(result);
+      if (result.failed === 0) toast.success(`${result.succeeded}টি অর্ডার আপডেট হয়েছে`);
+      else toast.warning(`${result.succeeded}টি আপডেট হয়েছে, ${result.failed}টি হয়নি — কারণ নিচে দেখুন`);
+      setSelected(new Set());
+      setReload((n) => n + 1);
+    } catch (err) {
+      toast.error('একসাথে আপডেট ব্যর্থ: ' + getErrorMessage(err));
+    } finally {
+      setBulkBusy(false);
+    }
+  };
+
+  const handleSendToCourier = async (order: OrderDetail, courier: 'pathao' | 'steadfast' | 'redx') => {
+    const codAmount = order.payment === 'cod' && order.paymentStatus !== 'paid' ? order.total : 0;
+    const orderData: Record<string, unknown> = {
+      recipient_name: order.customerName,
+      recipient_phone: order.customerPhone,
+      recipient_address: `${order.address}, ${order.district}`,
+      cod_amount: codAmount,
+      amount_to_collect: codAmount,
+      invoice: order.orderId,
+      merchant_order_id: order.orderId,
+      note: `Order ${order.orderId}`,
+      special_instruction: `Order ${order.orderId}`,
+      district: order.district,
+      // Pathao required defaults
+      delivery_type: 48,
+      item_type: 2,
+      item_quantity: order.items.reduce((n, i) => n + i.quantity, 0) || 1,
+      item_weight: 0.5,
+      item_description: `Order ${order.orderId}`,
+    };
+    const label = courier === 'pathao' ? 'Pathao' : courier === 'steadfast' ? 'Steadfast' : 'RedX';
+    try {
+      const result = await sendToCourierApi(courier, order.orderId, orderData);
+      const trackingId = result?.consignment_id || result?.tracking_code || result?.tracking_id;
+      // Never invent a tracking number: without one the booking is not confirmed.
+      if (!trackingId) throw new Error('কুরিয়ার কোনো ট্র্যাকিং নম্বর দেয়নি — কুরিয়ার প্যানেলে যাচাই করুন।');
+      await updateOrder(order.orderId, { trackingNumber: String(trackingId), courierName: label });
+      if (order.nextFulfilment.includes('dispatched')) {
+        await updateOrderState({ orderId: order.orderId, dimension: 'fulfilment', to: 'dispatched', reason: `${label}: ${trackingId}` });
+      } else {
+        toast.info('কুরিয়ার বুক হয়েছে। অবস্থা “পাঠানোর জন্য প্রস্তুত” করে তারপর “কুরিয়ারে পাঠানো” করুন।');
+      }
+      toast.success(`${label} — ${order.orderId} — ট্র্যাকিং: ${trackingId}`);
+      setReload((n) => n + 1);
+    } catch (err) {
+      toast.error(`কুরিয়ার: ${getErrorMessage(err)}`);
+    }
+  };
+
+  const handleDelete = async (orderId: string): Promise<boolean> => {
+    if (!window.confirm(`অর্ডার ${orderId} মুছে ফেলতে চান? স্টক ফেরত আসবে।`)) return false;
     try {
       await deleteOrder(orderId);
-      setOrders(prev => prev.filter(o => o.order_id !== orderId));
-      if (selectedOrder?.order_id === orderId) setSelectedOrder(null);
       toast.success(`অর্ডার ${orderId} মুছে ফেলা হয়েছে`);
+      setReload((n) => n + 1);
+      return true;
     } catch (err) {
       toast.error('মুছতে সমস্যা: ' + getErrorMessage(err));
+      return false;
     }
   };
 
-  const handleSendToCourier = async (order: ApiOrder, courier: 'pathao' | 'steadfast' | 'redx') => {
-    setSendingCourier(true);
-    try {
-      const codAmount = order.payment === 'cod' ? order.total : 0;
-      const fullAddress = `${order.address}, ${order.district}`;
-      const orderData: Record<string, unknown> = {
-        recipient_name: order.customer_name,
-        recipient_phone: order.customer_phone,
-        recipient_address: fullAddress,
-        cod_amount: codAmount,
-        amount_to_collect: codAmount,
-        invoice: order.order_id,
-        merchant_order_id: order.order_id,
-        note: `Order ${order.order_id}`,
-        special_instruction: `Order ${order.order_id}`,
-        district: order.district,
-        // Pathao required defaults
-        delivery_type: 48,
-        item_type: 2,
-        item_quantity: 1,
-        item_weight: 0.5,
-        item_description: `Order ${order.order_id}`,
-      };
-      const result = await sendToCourierApi(courier, order.order_id, orderData);
-      const trackingId = result?.consignment_id || result?.tracking_code || result?.tracking_id || `${courier.toUpperCase().slice(0,3)}${Date.now().toString().slice(-8)}`;
-      await updateOrder(order.order_id, { status: 'shipped', trackingNumber: trackingId, courierName: courier.charAt(0).toUpperCase() + courier.slice(1) });
-      toast.success(`✅ ${courier} parcel created! Tracking: ${trackingId}`);
-      loadOrders();
-    } catch (err) {
-      toast.error(`Courier error: ${getErrorMessage(err)}`);
-    } finally {
-      setSendingCourier(false);
-      setCourierChoice(null);
-    }
-  };
-
-  const handleQuickSendToCourier = async (order: ApiOrder, courier: 'pathao' | 'steadfast' | 'redx') => {
-    setSendingQuickCourier(order.order_id);
-    try {
-      const codAmount = order.payment === 'cod' ? order.total : 0;
-      const fullAddress = `${order.address}, ${order.district}`;
-      const orderData: Record<string, unknown> = {
-        recipient_name: order.customer_name,
-        recipient_phone: order.customer_phone,
-        recipient_address: fullAddress,
-        cod_amount: codAmount,
-        amount_to_collect: codAmount,
-        invoice: order.order_id,
-        merchant_order_id: order.order_id,
-        note: `Order ${order.order_id}`,
-        special_instruction: `Order ${order.order_id}`,
-        district: order.district,
-        delivery_type: 48,
-        item_type: 2,
-        item_quantity: 1,
-        item_weight: 0.5,
-        item_description: `Order ${order.order_id}`,
-      };
-      const result = await sendToCourierApi(courier, order.order_id, orderData);
-      const trackingId = result?.consignment_id || result?.tracking_code || result?.tracking_id || `${courier.toUpperCase().slice(0,3)}${Date.now().toString().slice(-8)}`;
-      await updateOrder(order.order_id, { status: 'shipped', trackingNumber: trackingId, courierName: courier.charAt(0).toUpperCase() + courier.slice(1) });
-      toast.success(`✅ ${courier.charAt(0).toUpperCase() + courier.slice(1)} — ${order.order_id} — Tracking: ${trackingId}`);
-      setQuickCourierOrder(null);
-      loadOrders();
-    } catch (err) {
-      toast.error(`Courier error: ${getErrorMessage(err)}`);
-    } finally {
-      setSendingQuickCourier(null);
-    }
-  };
-
-  // Close quick courier dropdown on outside click
-  useEffect(() => {
-    const handleClickOutside = (e: MouseEvent) => {
-      if (quickCourierRef.current && !quickCourierRef.current.contains(e.target as Node)) {
-        setQuickCourierOrder(null);
-      }
-    };
-    if (quickCourierOrder) document.addEventListener('mousedown', handleClickOutside);
-    return () => document.removeEventListener('mousedown', handleClickOutside);
-  }, [quickCourierOrder]);
-
-  const sheetWebhook = getSiteSettings().googleSheetWebhookUrl?.trim();
-
-  const handleSyncToSheets = async () => {
-    if (!sheetWebhook) { toast.error('আগে Settings → Google Sheets এ Webhook URL সেট করুন।'); return; }
-    setSyncingSheets(true);
-    try {
-      const payload = orders.map(o => ({
-        order_id: o.order_id, customer_name: o.customer_name, customer_phone: o.customer_phone,
-        district: o.district, address: o.address,
-        products: o.items?.map(i => `${i.product_name} (x${i.quantity})`).join(', ') || '',
-        subtotal: o.subtotal, delivery: o.delivery, discount: o.discount || 0, total: o.total,
-        payment: o.payment, payment_phone: o.payment_phone || '', payment_txn_id: o.payment_txn_id || '',
-        status: o.status, courier_name: o.courier_name || '', tracking_number: o.tracking_number || '',
-        date: o.created_at,
-      }));
-      await fetch(sheetWebhook, { method: 'POST', mode: 'no-cors', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ orders: payload }) });
-      toast.success(`${orders.length}টি অর্ডার Google Sheets এ sync হয়েছে!`);
-    } catch (err) { toast.error('Sync ব্যর্থ: ' + getErrorMessage(err)); }
-    setSyncingSheets(false);
-  };
+  const sortValue = `${params.get('sort') || 'created_at'}:${params.get('dir') || 'desc'}`;
+  const basis = params.get('dateBasis') || 'placed';
+  const basisKey = (basis === 'closed' ? 'placed' : basis) as keyof NonNullable<typeof rows[number]['dhaka']>;
+  const totalPages = Math.max(1, data?.totalPages ?? 1);
+  const goPage = (n: number) => setFilter({ page: String(Math.min(Math.max(1, n), totalPages)) }, true);
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between">
-        <h2 className="text-xl font-heading font-bold">Orders ({orders.length})</h2>
-        <div className="flex gap-2">
-          {sheetWebhook && (
-            <Button size="sm" variant="outline" onClick={handleSyncToSheets} disabled={syncingSheets || orders.length === 0}>
-              {syncingSheets ? <Loader2 className="w-4 h-4 mr-1 animate-spin" /> : <Sheet className="w-4 h-4 mr-1" />}
-              {syncingSheets ? 'Syncing...' : 'Sheets Sync'}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 className="text-xl font-heading font-bold">অর্ডার {data ? `(${data.summary.orderCount})` : ''}</h2>
+        <div className="flex flex-wrap justify-end gap-2">
+          {permissions?.export && (
+            <Button size="sm" variant="outline" onClick={handleExport} disabled={exporting || !data || data.summary.orderCount === 0}
+              title="এই ফিল্টারের সব অর্ডার (সব পাতা), সর্বোচ্চ ২০,০০০">
+              {exporting ? <Loader2 className="mr-1 h-4 w-4 animate-spin" aria-hidden="true" /> : <Download className="mr-1 h-4 w-4" aria-hidden="true" />}
+              CSV Export
             </Button>
           )}
-          <Button size="sm" variant="outline" onClick={loadOrders} disabled={loading}>
-            <RefreshCw className={`w-4 h-4 mr-1 ${loading ? 'animate-spin' : ''}`} /> Refresh
+          <Button size="sm" variant="outline" onClick={() => setReload((n) => n + 1)} disabled={loading}>
+            <RefreshCw className={`mr-1 h-4 w-4 ${loading ? 'animate-spin' : ''}`} aria-hidden="true" /> রিফ্রেশ
           </Button>
         </div>
       </div>
 
-      {loading && orders.length === 0 ? (
-        <div className="text-center py-12"><Loader2 className="w-6 h-6 animate-spin mx-auto text-muted-foreground" /></div>
-      ) : orders.length === 0 ? (
-        <div className="text-center py-12 border rounded-lg bg-secondary/20">
-          <p className="text-muted-foreground text-sm">কোনো অর্ডার পাওয়া যায়নি।</p>
-          <p className="text-xs text-muted-foreground mt-1">কাস্টমার অর্ডার করলে এখানে দেখা যাবে।</p>
+      {/* Filters */}
+      <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="relative sm:col-span-2">
+          <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
+          <label htmlFor="order-search" className="sr-only">অর্ডার খুঁজুন</label>
+          <input id="order-search" value={searchText} onChange={(e) => setSearchText(e.target.value)}
+            placeholder="অর্ডার নম্বর, নাম, ফোন বা ইমেইল…"
+            className="w-full rounded-lg border py-2 pl-9 pr-3 text-sm focus:outline-none focus:ring-1 focus:ring-primary" />
         </div>
-      ) : (
-        <>
-          <div className="flex gap-1 overflow-x-auto scrollbar-hide">
-            {allStatuses.map(s => (
-              <button key={s} onClick={() => setStatusFilter(s)}
-                className={`px-3 py-1.5 text-xs font-medium rounded-md shrink-0 transition-colors ${statusFilter === s ? 'bg-primary text-primary-foreground' : 'bg-secondary hover:bg-secondary/80'}`}>
-                {s === 'all' ? 'All' : statusLabels[s]} {s !== 'all' && `(${orders.filter(o => o.status === s).length})`}
-              </button>
-            ))}
-            <span className="w-px bg-border mx-1 shrink-0" />
-            {(['all', 'high', 'medium', 'safe'] as const).map(f => (
-              <button key={f} onClick={() => setFraudFilter(f)}
-                className={`px-3 py-1.5 text-xs font-medium rounded-md shrink-0 transition-colors ${fraudFilter === f ? 'bg-primary text-primary-foreground' : 'bg-secondary hover:bg-secondary/80'}`}>
-                {f === 'all' ? '🛡️ All' : f === 'high' ? '🔴 High Risk' : f === 'medium' ? '🟡 Medium' : '🟢 Safe'}
-              </button>
-            ))}
+        <select aria-label="সময়সীমা" value={range} onChange={(e) => setFilter({ range: e.target.value === 'all' ? null : e.target.value, ...(e.target.value !== 'custom' ? { from: null, to: null } : {}) })}
+          className="rounded-lg border bg-background px-3 py-2 text-sm">
+          {RANGE_PRESETS.map((r) => <option key={r.value} value={r.value}>{r.label}</option>)}
+        </select>
+        <select aria-label="কোন তারিখ ধরে" value={basis} onChange={(e) => setFilter({ dateBasis: e.target.value === 'placed' ? null : e.target.value })}
+          className="rounded-lg border bg-background px-3 py-2 text-sm">
+          {DATE_BASES.map((b) => <option key={b.value} value={b.value}>তারিখ: {b.label}</option>)}
+        </select>
+        {range === 'custom' && (
+          <div className="flex flex-wrap items-center gap-2 sm:col-span-2">
+            <label className="text-sm" htmlFor="order-from">থেকে</label>
+            <input id="order-from" type="date" value={params.get('from') ?? ''} onChange={(e) => setFilter({ from: e.target.value || null })}
+              className="rounded-lg border bg-background px-3 py-2 text-sm" />
+            <label className="text-sm" htmlFor="order-to">পর্যন্ত (সহ)</label>
+            <input id="order-to" type="date" value={params.get('to') ?? ''} onChange={(e) => setFilter({ to: e.target.value || null })}
+              className="rounded-lg border bg-background px-3 py-2 text-sm" />
           </div>
+        )}
+        <select aria-label="পেমেন্টের অবস্থা" value={params.get('paymentStatus') ?? ''} onChange={(e) => setFilter({ paymentStatus: e.target.value || null })}
+          className="rounded-lg border bg-background px-3 py-2 text-sm">
+          <option value="">সব পেমেন্ট অবস্থা</option>
+          {Object.entries(PAYMENT_STATUS_LABELS).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+        </select>
+        <select aria-label="পেমেন্ট পদ্ধতি" value={params.get('paymentMethod') ?? ''} onChange={(e) => setFilter({ paymentMethod: e.target.value || null })}
+          className="rounded-lg border bg-background px-3 py-2 text-sm">
+          <option value="">সব পেমেন্ট পদ্ধতি</option>
+          <option value="cod">ক্যাশ অন ডেলিভারি</option>
+          <option value="bkash">bKash</option>
+          <option value="nagad">Nagad</option>
+          <option value="rocket">Rocket</option>
+          <option value="upay">upay</option>
+        </select>
+        <select aria-label="COD সেটেলমেন্ট" value={params.get('settlement') ?? ''} onChange={(e) => setFilter({ settlement: e.target.value || null })}
+          className="rounded-lg border bg-background px-3 py-2 text-sm">
+          <option value="">সব সেটেলমেন্ট</option>
+          {Object.entries(SETTLEMENT_LABELS).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+        </select>
+        <select aria-label="সাজানো" value={sortValue} onChange={(e) => { const [sort, dir] = e.target.value.split(':'); setFilter({ sort: sort === 'created_at' ? null : sort, dir: dir === 'desc' ? null : dir }); }}
+          className="rounded-lg border bg-background px-3 py-2 text-sm">
+          {SORTS.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}
+        </select>
+      </div>
 
-          <div className="flex gap-3 flex-wrap">
-            <div className="relative flex-1 min-w-[200px]">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
-              <label htmlFor="order-search" className="sr-only">Search orders</label>
-              <input id="order-search" value={search} onChange={e => setSearch(e.target.value)} placeholder="Search by order #, name, phone..."
-                className="w-full pl-9 pr-3 py-2 text-sm border rounded-lg focus:outline-none focus:ring-1 focus:ring-primary" />
+      {/* Status tabs — counts ignore only the status filter */}
+      <div>
+        <div className="flex gap-1 overflow-x-auto pb-1 scrollbar-hide" role="group" aria-label="অবস্থা অনুযায়ী">
+          {STATUS_TABS.map((tab) => (
+            <button key={tab.value} type="button" aria-pressed={activeStatus === tab.value}
+              onClick={() => setFilter({ status: tab.value === 'all' ? null : tab.value })}
+              className={`min-h-9 shrink-0 rounded-md px-3 text-xs font-medium transition-colors ${activeStatus === tab.value ? 'bg-primary text-primary-foreground' : 'bg-secondary hover:bg-secondary/80'}`}>
+              {tab.label} ({data?.statusCounts?.[tab.value] ?? 0})
+            </button>
+          ))}
+        </div>
+        <p className="mt-1 text-[11px] text-muted-foreground">
+          ট্যাবের সংখ্যা: তারিখ, সার্চ ও পেমেন্টের ফিল্টার মেনে পুরো ডেটা থেকে (অবস্থার ফিল্টার বাদে)। নিচের মোট ও টাকার হিসাব: নির্বাচিত ট্যাবসহ সব ফিল্টারের পুরো ফলাফল — শুধু এই পাতার নয়। সময়: Asia/Dhaka।
+        </p>
+      </div>
+
+      {/* Full-result summary */}
+      {data && (
+        <dl className="grid grid-cols-2 gap-2 md:grid-cols-3 lg:grid-cols-6">
+          {[
+            ['অর্ডার', String(data.summary.orderCount)],
+            ['মোট অর্ডার মূল্য', taka(data.summary.placedValue)],
+            ['পরিশোধিত', taka(data.summary.paidValue)],
+            ['বাকি COD (আয় নয়)', taka(data.summary.pendingCod)],
+            ['দোকানে জমা (COD)', taka(data.summary.settledToMerchant)],
+            ['ফেরত দেওয়া', taka(data.summary.refundedValue)],
+          ].map(([label, value]) => (
+            <div key={label} className="rounded-lg border bg-card p-2.5">
+              <dt className="text-[11px] text-muted-foreground">{label}</dt>
+              <dd className="text-sm font-bold tabular-nums">{value}</dd>
             </div>
-            <select value={sortOrder} onChange={e => setSortOrder(e.target.value as 'newest' | 'oldest')}
-              aria-label="Sort order"
-              className="px-3 py-2 text-sm border rounded-lg bg-background shrink-0">
-              <option value="newest">নতুন আগে</option>
-              <option value="oldest">পুরাতন আগে</option>
-            </select>
-          </div>
-
-          <div className="bg-background border rounded-lg overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="border-b bg-secondary/30">
-                  <th className="text-left px-4 py-2.5 font-medium text-muted-foreground">Order #</th>
-                  <th className="text-left px-4 py-2.5 font-medium text-muted-foreground">Customer</th>
-                  <th className="text-left px-4 py-2.5 font-medium text-muted-foreground">Phone</th>
-                  <th className="text-left px-4 py-2.5 font-medium text-muted-foreground">Product</th>
-                  <th className="text-left px-4 py-2.5 font-medium text-muted-foreground">Total</th>
-                  <th className="text-left px-4 py-2.5 font-medium text-muted-foreground">Payment</th>
-                  <th className="text-left px-4 py-2.5 font-medium text-muted-foreground">Fraud</th>
-                  <th className="text-left px-4 py-2.5 font-medium text-muted-foreground">Status</th>
-                  <th className="text-left px-4 py-2.5 font-medium text-muted-foreground">Date</th>
-                  <th className="text-left px-4 py-2.5 font-medium text-muted-foreground">Actions</th>
-                </tr>
-              </thead>
-              <tbody>
-                {filtered.map(order => (
-                  <tr key={order.order_id} className="border-b last:border-0 hover:bg-secondary/20">
-                    <td className="px-4 py-2.5 font-mono font-medium">{order.order_id}</td>
-                    <td className="px-4 py-2.5">{order.customer_name}</td>
-                    <td className="px-4 py-2.5 text-muted-foreground">{order.customer_phone}</td>
-                    <td className="px-4 py-2.5 text-muted-foreground max-w-[200px] truncate">{order.items?.map(i => i.product_name).join(', ') || '—'}</td>
-                    <td className="px-4 py-2.5 font-medium">৳{Number(order.total).toLocaleString()}</td>
-                    <td className="px-4 py-2.5"><span className="text-xs uppercase font-medium">{order.payment}</span></td>
-                    <td className="px-4 py-2.5">
-                      {fraudCache[order.customer_phone] ? (
-                        <span className={`px-2 py-0.5 rounded-full text-[11px] font-medium ${
-                          fraudCache[order.customer_phone].riskLevel === 'high' ? 'bg-destructive/10 text-destructive' :
-                          fraudCache[order.customer_phone].riskLevel === 'medium' ? 'bg-yellow-100 text-yellow-800' :
-                          'bg-emerald-100 text-emerald-800'
-                        }`}>
-                          {fraudCache[order.customer_phone].riskLevel === 'high' ? '🔴 High' :
-                           fraudCache[order.customer_phone].riskLevel === 'medium' ? '🟡 Medium' : '🟢 Safe'}
-                        </span>
-                      ) : (
-                        <span className="text-[11px] text-muted-foreground">—</span>
-                      )}
-                    </td>
-                    <td className="px-4 py-2.5">
-                      <span className={`px-2 py-0.5 rounded-full text-[11px] font-medium ${statusColors[order.status] || 'bg-gray-100 text-gray-800'}`}>
-                        {statusLabels[order.status] || order.status}
-                      </span>
-                    </td>
-                    <td className="px-4 py-2.5 text-muted-foreground text-xs">{new Date(order.created_at).toLocaleDateString('bn-BD')}</td>
-                    <td className="px-4 py-2.5">
-                      <div className="flex items-center gap-1 relative">
-                        <button onClick={() => { setSelectedOrder(order); setFraudData(null); fetchFraudData(order.customer_phone); }} className="p-1.5 rounded hover:bg-secondary" title="View"><Eye className="w-3.5 h-3.5" /></button>
-                        {canManageOrders && canSendToCourier(order) && hasCourier && (
-                          <>
-                            <button 
-                              onClick={() => setQuickCourierOrder(quickCourierOrder === order.order_id ? null : order.order_id)}
-                              className={`p-1.5 rounded transition-colors ${quickCourierOrder === order.order_id ? 'bg-primary text-primary-foreground' : 'hover:bg-primary/10 text-primary'}`} 
-                              title="Send to Courier"
-                              disabled={sendingQuickCourier === order.order_id}
-                            >
-                              {sendingQuickCourier === order.order_id ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Send className="w-3.5 h-3.5" />}
-                            </button>
-                            {quickCourierOrder === order.order_id && (
-                              <div ref={quickCourierRef} className="absolute right-0 top-full mt-1 z-20 bg-background border rounded-lg shadow-lg p-2 min-w-[160px] space-y-1">
-                                <p className="text-[10px] text-muted-foreground font-medium uppercase px-2 pb-1">কুরিয়ার বাছাই করুন</p>
-                                {hasPathao && (
-                                  <button onClick={() => handleQuickSendToCourier(order, 'pathao')} disabled={!!sendingQuickCourier}
-                                    className="w-full text-left px-3 py-2 text-sm rounded-md hover:bg-secondary transition-colors flex items-center gap-2">
-                                    🚚 Pathao
-                                  </button>
-                                )}
-                                {hasSteadfast && (
-                                  <button onClick={() => handleQuickSendToCourier(order, 'steadfast')} disabled={!!sendingQuickCourier}
-                                    className="w-full text-left px-3 py-2 text-sm rounded-md hover:bg-secondary transition-colors flex items-center gap-2">
-                                    📦 Steadfast
-                                  </button>
-                                )}
-                                {hasRedx && (
-                                  <button onClick={() => handleQuickSendToCourier(order, 'redx')} disabled={!!sendingQuickCourier}
-                                    className="w-full text-left px-3 py-2 text-sm rounded-md hover:bg-secondary transition-colors flex items-center gap-2">
-                                    🔴 RedX
-                                  </button>
-                                )}
-                              </div>
-                            )}
-                          </>
-                        )}
-                        {order.tracking_number && (
-                          <span className="ml-1 px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-700 text-[10px] font-mono font-medium" title={`${order.courier_name}: ${order.tracking_number}`}>
-                            ✓ {order.courier_name}
-                          </span>
-                        )}
-                        {canManageOrders && (
-                          <button onClick={() => handleDeleteOrder(order.order_id)} className="p-1.5 rounded hover:bg-destructive/10 text-destructive" title="Delete">
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
-                        )}
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-            {filtered.length === 0 && <p className="p-8 text-center text-sm text-muted-foreground">No orders found</p>}
-          </div>
-        </>
+          ))}
+        </dl>
       )}
 
-      {/* Order Detail Slide-over */}
-      {selectedOrder && (
-        <div className="fixed inset-0 z-50">
-          <div className="absolute inset-0 bg-foreground/50" onClick={() => { setSelectedOrder(null); setCourierChoice(null); }} />
-          <div className="absolute right-0 top-0 bottom-0 w-full max-w-md bg-background shadow-xl overflow-y-auto">
-            <div className="p-4 border-b flex items-center justify-between sticky top-0 bg-background z-10">
-              <h3 className="font-heading font-bold">Order {selectedOrder.order_id}</h3>
-              <button onClick={() => { setSelectedOrder(null); setCourierChoice(null); }}><X className="w-5 h-5" /></button>
-            </div>
-            <div className="p-4 space-y-4">
-              <div>
-                <label className="text-xs font-medium text-muted-foreground block mb-1">Update Status</label>
-                <select value={selectedOrder.status} onChange={e => handleStatusChange(selectedOrder.order_id, e.target.value)}
-                  disabled={!canManageOrders}
-                  className="w-full px-3 py-2 text-sm border rounded-lg bg-background disabled:opacity-60 disabled:cursor-not-allowed">
-                  {Object.entries(statusLabels).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
-                </select>
-              </div>
-
-              <div className="border rounded-lg p-3 space-y-1.5">
-                <h4 className="text-xs font-medium text-muted-foreground uppercase">Customer Info</h4>
-                <p className="text-sm font-medium">{selectedOrder.customer_name}</p>
-                <p className="text-sm text-muted-foreground">{selectedOrder.customer_phone}</p>
-                <p className="text-sm text-muted-foreground">{selectedOrder.address}, {selectedOrder.district}</p>
-              </div>
-
-              {/* Fraud Status Section */}
-              <div className={`border rounded-lg p-3 space-y-2 ${
-                fraudData?.riskLevel === 'high' ? 'border-destructive/50 bg-destructive/5' :
-                fraudData?.riskLevel === 'medium' ? 'border-yellow-500/50 bg-yellow-50/50' :
-                fraudData ? 'border-emerald-500/50 bg-emerald-50/50' : ''
-              }`}>
-                <h4 className="text-xs font-medium text-muted-foreground uppercase flex items-center gap-1.5">
-                  {fraudData?.riskLevel === 'high' ? <ShieldAlert className="w-3.5 h-3.5 text-destructive" /> :
-                   fraudData?.riskLevel === 'medium' ? <AlertTriangle className="w-3.5 h-3.5 text-yellow-600" /> :
-                   <ShieldCheck className="w-3.5 h-3.5 text-emerald-600" />}
-                  Fraud Check
-                </h4>
-                {fraudLoading ? (
-                  <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                    <Loader2 className="w-3.5 h-3.5 animate-spin" /> চেক করা হচ্ছে...
-                  </div>
-                ) : fraudData ? (
-                  <>
-                    <div className="flex items-center gap-2">
-                      <span className={`px-2 py-0.5 rounded-full text-[11px] font-bold ${
-                        fraudData.riskLevel === 'high' ? 'bg-destructive/10 text-destructive' :
-                        fraudData.riskLevel === 'medium' ? 'bg-yellow-100 text-yellow-800' :
-                        'bg-emerald-100 text-emerald-800'
-                      }`}>
-                        {fraudData.riskLevel === 'high' ? '🔴 High Risk' : fraudData.riskLevel === 'medium' ? '🟡 Medium Risk' : '🟢 Safe'}
-                      </span>
-                      <span className="text-xs text-muted-foreground">Score: {fraudData.riskScore}</span>
-                      {fraudData.codBlocked && <span className="text-[10px] px-1.5 py-0.5 rounded bg-destructive/10 text-destructive font-medium">COD Blocked</span>}
-                    </div>
-                    {fraudData.courierData.map((c, i) => (
-                      <div key={i} className="text-xs space-y-1 pt-1 border-t border-border/50">
-                        <p className="font-medium capitalize">{c.source}</p>
-                        {c.available ? (
-                          <div className="grid grid-cols-2 gap-x-4 gap-y-0.5 text-muted-foreground">
-                            <span>মোট পার্সেল: {c.totalParcels}</span>
-                            <span>ডেলিভারি: {c.totalDelivered}</span>
-                            <span>রিটার্ন: {c.totalReturned}</span>
-                            <span>বাতিল: {c.totalCancelled}</span>
-                            <span>ডেলিভারি রেট: {c.deliveryRate}%</span>
-                            <span>রিটার্ন রেট: {c.returnRate}%</span>
-                          </div>
-                        ) : (
-                          <p className="text-muted-foreground">❌ {c.error || 'Unavailable'}</p>
-                        )}
-                      </div>
-                    ))}
-                    {fraudData.courierData.length === 0 && (
-                      <p className="text-xs text-muted-foreground">কোনো কুরিয়ার ডেটা পাওয়া যায়নি</p>
-                    )}
-                  </>
-                ) : (
-                  <p className="text-xs text-muted-foreground">ফ্রড চেক ডেটা পাওয়া যায়নি</p>
-                )}
-              </div>
-
-              <div className="border rounded-lg p-3 space-y-1.5">
-                <h4 className="text-xs font-medium text-muted-foreground uppercase">Products</h4>
-                {selectedOrder.items && selectedOrder.items.length > 0 ? (
-                  selectedOrder.items.map((item, idx) => (
-                    <div key={idx} className="text-sm">
-                      <p className="font-medium">{item.product_name}</p>
-                      <p className="text-muted-foreground">Qty: {item.quantity} × ৳{Number(item.price).toLocaleString()}</p>
-                      {item.variant && <p className="text-muted-foreground text-xs">Variant: {item.variant}</p>}
-                    </div>
-                  ))
-                ) : (
-                  <p className="text-sm text-muted-foreground">No items data</p>
-                )}
-              </div>
-
-              <div className="border rounded-lg p-3 space-y-1.5">
-                <h4 className="text-xs font-medium text-muted-foreground uppercase">Payment</h4>
-                <p className="text-sm">Method: <span className="font-medium uppercase">{selectedOrder.payment}</span></p>
-                {selectedOrder.payment_phone && <p className="text-sm">Phone: {selectedOrder.payment_phone}</p>}
-                {selectedOrder.payment_txn_id && <p className="text-sm">TxnID: {selectedOrder.payment_txn_id}</p>}
-              </div>
-
-              <div className="border rounded-lg p-3 space-y-1.5">
-                <h4 className="text-xs font-medium text-muted-foreground uppercase">Order Summary</h4>
-                <div className="flex justify-between text-sm"><span>Subtotal</span><span>৳{Number(selectedOrder.subtotal).toLocaleString()}</span></div>
-                <div className="flex justify-between text-sm"><span>Delivery</span><span>{Number(selectedOrder.delivery) === 0 ? 'Free' : `৳${selectedOrder.delivery}`}</span></div>
-                <div className="flex justify-between text-sm font-bold border-t pt-1.5"><span>Total</span><span>৳{Number(selectedOrder.total).toLocaleString()}</span></div>
-              </div>
-
-              {selectedOrder.tracking_number && (
-                <div className="border rounded-lg p-3 space-y-1.5">
-                  <h4 className="text-xs font-medium text-muted-foreground uppercase flex items-center gap-1.5">
-                    <CheckCircle className="w-3.5 h-3.5 text-emerald-600" /> Tracking
-                  </h4>
-                  <p className="text-sm">Courier: <span className="font-medium">{selectedOrder.courier_name}</span></p>
-                  <p className="text-sm font-mono bg-secondary/50 px-2 py-1 rounded">{selectedOrder.tracking_number}</p>
-                </div>
-              )}
-
-              {canManageOrders && canSendToCourier(selectedOrder) && hasCourier && !selectedOrder.tracking_number && (
-                <div className="border-2 border-dashed border-primary/30 rounded-lg p-3 space-y-3">
-                  <h4 className="text-xs font-medium text-muted-foreground uppercase flex items-center gap-1.5">
-                    <Truck className="w-3.5 h-3.5 text-primary" /> Send to Courier
-                  </h4>
-                  <div className="flex gap-2">
-                    {hasPathao && (
-                      <Button size="sm" variant={courierChoice === 'pathao' ? 'default' : 'outline'}
-                        onClick={() => setCourierChoice('pathao')} disabled={sendingCourier} className="flex-1">🚚 Pathao</Button>
-                    )}
-                    {hasSteadfast && (
-                      <Button size="sm" variant={courierChoice === 'steadfast' ? 'default' : 'outline'}
-                        onClick={() => setCourierChoice('steadfast')} disabled={sendingCourier} className="flex-1">📦 Steadfast</Button>
-                    )}
-                    {hasRedx && (
-                      <Button size="sm" variant={courierChoice === 'redx' ? 'default' : 'outline'}
-                        onClick={() => setCourierChoice('redx')} disabled={sendingCourier} className="flex-1">🔴 RedX</Button>
-                    )}
-                  </div>
-                  {courierChoice && (
-                    <Button size="sm" className="w-full" disabled={sendingCourier}
-                      onClick={() => handleSendToCourier(selectedOrder, courierChoice)}>
-                      {sendingCourier ? <><Loader2 className="w-3.5 h-3.5 mr-1 animate-spin" /> Sending...</> : `Send via ${courierChoice}`}
-                    </Button>
-                  )}
-                </div>
-              )}
-
-              {canManageOrders && (
-                <Button variant="destructive" size="sm" className="w-full mt-2" onClick={() => handleDeleteOrder(selectedOrder.order_id)}>
-                  <Trash2 className="w-4 h-4 mr-1.5" /> অর্ডার মুছে ফেলুন
-                </Button>
-              )}
-            </div>
-          </div>
+      {/* Bulk actions */}
+      {permissions?.bulk && selected.size > 0 && (
+        <div className="flex flex-wrap items-center gap-2 rounded-xl border border-primary/20 bg-primary/5 px-3 py-2">
+          <span className="text-sm font-medium">{selected.size}টি নির্বাচিত</span>
+          <label htmlFor="bulk-to" className="text-sm">অবস্থা করুন:</label>
+          <select id="bulk-to" value={bulkTo} onChange={(e) => setBulkTo(e.target.value as Fulfilment)} className="rounded-lg border bg-background px-2 py-1.5 text-sm">
+            {BULK_TARGETS.filter((to) => to !== 'dispatched' || permissions.dispatch).map((to) => <option key={to} value={to}>{FULFILMENT_LABELS[to]}</option>)}
+          </select>
+          <label htmlFor="bulk-reason" className="sr-only">কারণ</label>
+          <input id="bulk-reason" value={bulkReason} onChange={(e) => setBulkReason(e.target.value)} placeholder="কারণ (ঐচ্ছিক)" maxLength={200}
+            className="min-w-0 flex-1 rounded-lg border bg-background px-2 py-1.5 text-sm" />
+          <Button size="sm" onClick={handleBulk} disabled={bulkBusy}>
+            {bulkBusy && <Loader2 className="mr-1 h-3.5 w-3.5 animate-spin" aria-hidden="true" />} প্রয়োগ করুন
+          </Button>
+          <Button size="sm" variant="ghost" onClick={() => setSelected(new Set())}>বাতিল</Button>
+          <p className="basis-full text-[11px] text-muted-foreground">প্রতিটি অর্ডারের বর্তমান অবস্থা থেকে যে পরিবর্তন বৈধ, শুধু সেটিই হবে; বাকিগুলো কারণসহ আলাদা দেখানো হবে।</p>
         </div>
+      )}
+      {bulkResult && bulkResult.failed > 0 && (
+        <div role="status" className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm">
+          <p className="font-medium">{bulkResult.succeeded}টি আপডেট হয়েছে, {bulkResult.failed}টি হয়নি:</p>
+          <ul className="mt-1 list-disc pl-5">
+            {bulkResult.results.filter((r) => !r.ok).map((r) => <li key={r.orderId}><span className="font-mono">{r.orderId}</span> — {r.error}</li>)}
+          </ul>
+          <Button size="sm" variant="ghost" className="mt-1" onClick={() => setBulkResult(null)}>ঠিক আছে</Button>
+        </div>
+      )}
+
+      {error ? (
+        <div role="alert" className="rounded-lg border border-destructive/40 bg-destructive/5 p-4 text-sm text-destructive">
+          {error} <Button size="sm" variant="outline" className="ml-2" onClick={() => setReload((n) => n + 1)}>আবার চেষ্টা করুন</Button>
+        </div>
+      ) : !data && loading ? (
+        <div className="py-12 text-center"><Loader2 className="mx-auto h-6 w-6 animate-spin text-muted-foreground" aria-label="লোড হচ্ছে" /></div>
+      ) : rows.length === 0 ? (
+        <div className="rounded-lg border bg-secondary/20 py-12 text-center">
+          <p className="text-sm text-muted-foreground">এই ফিল্টারে কোনো অর্ডার নেই।</p>
+        </div>
+      ) : (
+        <div className={`overflow-x-auto rounded-lg border bg-background ${loading ? 'opacity-60' : ''}`} aria-busy={loading}>
+          <table className="w-full text-sm">
+            <thead>
+              <tr className="border-b bg-secondary/30 text-left text-xs text-muted-foreground">
+                {permissions?.bulk && (
+                  <th className="w-10 px-3 py-2.5">
+                    <input type="checkbox" aria-label="এই পাতার সব অর্ডার নির্বাচন" checked={allOnPageSelected}
+                      onChange={(e) => setSelected(e.target.checked ? new Set(rows.map((r) => r.orderId)) : new Set())} />
+                  </th>
+                )}
+                <th className="px-3 py-2.5 font-medium">অর্ডার</th>
+                <th className="px-3 py-2.5 font-medium">গ্রাহক</th>
+                <th className="px-3 py-2.5 font-medium">মোট</th>
+                <th className="px-3 py-2.5 font-medium">পেমেন্ট</th>
+                <th className="px-3 py-2.5 font-medium">অবস্থা</th>
+                <th className="px-3 py-2.5 font-medium">COD সেটেলমেন্ট</th>
+                <th className="px-3 py-2.5 font-medium">{DATE_BASES.find((b) => b.value === basis)?.label}</th>
+                <th className="px-3 py-2.5 font-medium">ঝুঁকি</th>
+                <th className="px-3 py-2.5 font-medium"><span className="sr-only">বিস্তারিত</span></th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((order) => (
+                <tr key={order.orderId} className={`border-b last:border-0 hover:bg-secondary/20 ${selected.has(order.orderId) ? 'bg-primary/5' : ''}`}>
+                  {permissions?.bulk && (
+                    <td className="px-3 py-2.5">
+                      <input type="checkbox" aria-label={`${order.orderId} নির্বাচন`} checked={selected.has(order.orderId)}
+                        onChange={(e) => setSelected((prev) => { const next = new Set(prev); if (e.target.checked) next.add(order.orderId); else next.delete(order.orderId); return next; })} />
+                    </td>
+                  )}
+                  <td className="px-3 py-2.5 font-mono text-xs font-medium">{order.orderId}</td>
+                  <td className="px-3 py-2.5">
+                    <span className="block font-medium">{order.customerName}</span>
+                    <span className="block text-xs tabular-nums text-muted-foreground">{order.customerPhone}</span>
+                  </td>
+                  <td className="px-3 py-2.5 font-medium tabular-nums">{taka(order.total)}</td>
+                  <td className="px-3 py-2.5">
+                    <PaymentMethodName method={order.payment} codLabel="COD" className="text-xs font-medium" />
+                    <span className="mt-0.5 block text-[11px] text-muted-foreground">{PAYMENT_STATUS_LABELS[order.paymentStatus] ?? order.paymentStatus}</span>
+                  </td>
+                  <td className="px-3 py-2.5">
+                    <span className={`rounded-full px-2 py-0.5 text-[11px] font-medium ${fulfilmentTone[order.fulfilment]}`}>{FULFILMENT_LABELS[order.fulfilment]}</span>
+                    {order.tracking && <span className="mt-0.5 block text-[11px] text-muted-foreground">{order.courier}: {order.tracking}</span>}
+                  </td>
+                  <td className="px-3 py-2.5 text-xs text-muted-foreground">{order.payment === 'cod' ? SETTLEMENT_LABELS[order.settlement] ?? order.settlement : '—'}</td>
+                  <td className="whitespace-nowrap px-3 py-2.5 text-xs tabular-nums text-muted-foreground">{order.dhaka?.[basisKey] || '—'}</td>
+                  <td className="px-3 py-2.5 text-[11px]">
+                    {risk[order.customerPhone] === 'high' ? <span className="rounded-full bg-destructive/10 px-2 py-0.5 font-medium text-destructive">উচ্চ</span>
+                      : risk[order.customerPhone] === 'medium' ? <span className="rounded-full bg-yellow-100 px-2 py-0.5 font-medium text-yellow-800">মাঝারি</span>
+                      : risk[order.customerPhone] === 'safe' ? <span className="rounded-full bg-emerald-100 px-2 py-0.5 font-medium text-emerald-800">নিরাপদ</span>
+                      : <span className="text-muted-foreground">—</span>}
+                  </td>
+                  <td className="px-3 py-2.5">
+                    <button type="button" onClick={() => setDetailId(order.orderId)} aria-label={`${order.orderId} বিস্তারিত`}
+                      className="inline-flex h-9 w-9 items-center justify-center rounded-lg hover:bg-secondary">
+                      <Eye className="h-4 w-4" aria-hidden="true" />
+                    </button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+
+      {/* Pagination */}
+      {data && data.total > 0 && (
+        <nav className="flex flex-wrap items-center justify-between gap-2 text-sm" aria-label="পাতা">
+          <p className="text-muted-foreground">
+            {data.total}টির মধ্যে {(page - 1) * perPage + 1}–{Math.min(page * perPage, data.total)} · পাতা {page} / {totalPages}
+          </p>
+          <div className="flex items-center gap-1">
+            <label htmlFor="per-page" className="sr-only">প্রতি পাতায়</label>
+            <select id="per-page" value={perPage} onChange={(e) => setFilter({ perPage: e.target.value === '25' ? null : e.target.value })}
+              className="mr-2 rounded-lg border bg-background px-2 py-1.5 text-sm">
+              {PER_PAGE.map((n) => <option key={n} value={n}>প্রতি পাতায় {n}</option>)}
+            </select>
+            <Button size="sm" variant="outline" onClick={() => goPage(1)} disabled={page <= 1} aria-label="প্রথম পাতা"><ChevronsLeft className="h-4 w-4" aria-hidden="true" /></Button>
+            <Button size="sm" variant="outline" onClick={() => goPage(page - 1)} disabled={page <= 1} aria-label="আগের পাতা"><ChevronLeft className="h-4 w-4" aria-hidden="true" /></Button>
+            <Button size="sm" variant="outline" onClick={() => goPage(page + 1)} disabled={page >= totalPages} aria-label="পরের পাতা"><ChevronRight className="h-4 w-4" aria-hidden="true" /></Button>
+            <Button size="sm" variant="outline" onClick={() => goPage(totalPages)} disabled={page >= totalPages} aria-label="শেষ পাতা"><ChevronsRight className="h-4 w-4" aria-hidden="true" /></Button>
+          </div>
+        </nav>
+      )}
+
+      {detailId && (
+        <OrderDetailPanel
+          orderId={detailId}
+          canDelete={canManage}
+          couriers={{ pathao: courierConfig.pathao.enabled, steadfast: courierConfig.steadfast.enabled, redx: courierConfig.redx.enabled }}
+          onSendToCourier={handleSendToCourier}
+          onDelete={handleDelete}
+          onClose={() => setDetailId(null)}
+          onChanged={() => setReload((n) => n + 1)}
+        />
       )}
     </div>
   );

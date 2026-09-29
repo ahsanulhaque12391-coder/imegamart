@@ -1,12 +1,18 @@
 <?php
 /**
- * bKash Create Payment API
- * POST: Accepts {amount, order_id, callback_url}
- * Returns bkashURL for customer redirect
+ * bKash Create Payment — for an existing, unpaid bKash order.
+ * POST {order_id} → bkashURL
+ *
+ * The amount is the order's server-computed total and the callback URL is
+ * built on the server. Whatever amount or callback a browser sends is ignored:
+ * both used to come from the client, so a customer could pay any amount.
  * PHP 7.4 compatible
  */
 require_once __DIR__ . '/config.php';
-require_once __DIR__ . '/token.php';
+require_once __DIR__ . '/../utils/order_guard.php';
+require_once __DIR__ . '/../utils/bkash_binding.php';
+// NOTE: token.php executes at include time and exits when bKash is not
+// configured, so it is required further down — AFTER the order checks.
 
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     bkashJsonResponse(array('success' => false, 'error' => 'Method not allowed'), 405);
@@ -17,20 +23,41 @@ if (!is_array($input)) {
     $input = array();
 }
 
-$amount = isset($input['amount']) ? floatval($input['amount']) : 0;
-$orderId = isset($input['order_id']) ? substr(preg_replace('/[^A-Za-z0-9_-]/', '', $input['order_id']), 0, 50) : '';
-$callbackURL = isset($input['callback_url']) ? filter_var($input['callback_url'], FILTER_SANITIZE_URL) : '';
-
-// Validation
-if ($amount <= 0 || $amount > 500000) {
-    bkashJsonResponse(array('success' => false, 'error' => 'Invalid amount. Must be between 1 and 500000 BDT.'), 400);
-}
-if (empty($orderId)) {
+$orderId = isset($input['order_id']) ? substr(preg_replace('/[^A-Za-z0-9_-]/', '', (string) $input['order_id']), 0, 50) : '';
+if ($orderId === '') {
     bkashJsonResponse(array('success' => false, 'error' => 'order_id is required'), 400);
 }
-if (empty($callbackURL) || !filter_var($callbackURL, FILTER_VALIDATE_URL)) {
-    bkashJsonResponse(array('success' => false, 'error' => 'Valid callback_url is required'), 400);
+
+$pdo = getDB();
+$binding = bkashBindOrder($pdo, $orderId);
+if (!$binding['ok']) {
+    bkashJsonResponse(array('success' => false, 'error' => $binding['error'], 'code' => $binding['code']), 422);
 }
+$order = $binding['order'];
+$amount = round((float) $order['total'], 2);
+if (isset($input['amount']) && abs((float) $input['amount'] - $amount) >= 0.01) {
+    serverLog(sprintf('bKash create: client amount %s ignored; order %s total is %.2f', (string) $input['amount'], $orderId, $amount), 'WARN');
+}
+
+// ── AUTHORITATIVE ORDER GATE, before any payment session is created ──
+// Judged on the order's own phone number, not on anything the browser sends.
+$gate = guardEvaluateOrder($pdo, array(
+    'phone' => (string) $order['customer_phone'],
+    'sessionId' => isset($input['session_id']) ? (string) $input['session_id'] : '',
+));
+if ($gate['decision'] !== GUARD_DECISION_ACCEPT) {
+    $message = $gate['decision'] === GUARD_DECISION_INVALID
+        ? bdPhoneFormatMessage()
+        : bdPhoneSuspiciousMessage();
+    bkashJsonResponse(array(
+        'success' => false,
+        'error'   => $message,
+        'code'    => $gate['decision'] === GUARD_DECISION_INVALID ? 'invalid_phone' : 'phone_blocked',
+        'field'   => 'phone',
+    ), 422);
+}
+
+require_once __DIR__ . '/token.php';
 
 $credentials = getBkashCredentials();
 if (!$credentials) {
@@ -38,15 +65,13 @@ if (!$credentials) {
 }
 
 try {
-    // Get token
     $token = grantBkashToken($credentials);
 
-    // Create payment
     $url = $credentials['base_url'] . '/tokenized/checkout/create';
     $body = json_encode(array(
         'mode' => '0011',
         'payerReference' => ' ',
-        'callbackURL' => $callbackURL,
+        'callbackURL' => bkashCallbackUrl(),
         'amount' => number_format($amount, 2, '.', ''),
         'currency' => 'BDT',
         'intent' => 'sale',
@@ -61,33 +86,18 @@ try {
     );
 
     $response = bkashCurlPost($url, $body, $headers);
-
-    // Store payment record
-    $pdo = getDB();
-    $paymentId = isset($response['paymentID']) ? $response['paymentID'] : '';
-
-    if ($paymentId) {
-        try {
-            $stmt = $pdo->prepare("INSERT INTO payment_transactions (order_id, payment_method, payment_id, amount, status) VALUES (?, 'bkash', ?, ?, 'initiated')");
-            $stmt->execute(array($orderId, $paymentId, $amount));
-        } catch (PDOException $e) {
-            if (function_exists('serverLog')) {
-                serverLog('Failed to store payment transaction: ' . $e->getMessage(), 'ERROR');
-            }
-        }
+    $paymentId = isset($response['paymentID']) ? (string) $response['paymentID'] : '';
+    if ($paymentId !== '') {
+        bkashRecordSession($pdo, $orderId, $paymentId, $amount);
     }
 
     if (!empty($response['bkashURL'])) {
-        bkashJsonResponse(array('success' => true, 'data' => $response));
+        bkashJsonResponse(array('success' => true, 'data' => $response, 'amount' => $amount));
     }
 
-    // bKash returned error
     $errorMsg = isset($response['statusMessage']) ? $response['statusMessage'] : (isset($response['errorMessage']) ? $response['errorMessage'] : 'bKash payment creation failed');
     bkashJsonResponse(array('success' => false, 'error' => $errorMsg), 400);
-
 } catch (Exception $e) {
-    if (function_exists('serverLog')) {
-        serverLog('bKash create payment error: ' . $e->getMessage(), 'ERROR');
-    }
-    bkashJsonResponse(array('success' => false, 'error' => $e->getMessage()), 500);
+    serverLog('bKash create payment error: ' . $e->getMessage(), 'ERROR');
+    bkashJsonResponse(array('success' => false, 'error' => 'bKash পেমেন্ট শুরু করা যায়নি। একটু পরে আবার চেষ্টা করুন।'), 500);
 }

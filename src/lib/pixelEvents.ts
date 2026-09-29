@@ -432,6 +432,19 @@ export function trackAddPaymentInfo(totalValue: number, paymentType: string, ite
 }
 
 /** 10. purchase — Enhanced Conversions */
+/**
+ * Emit the Purchase event for an accepted order.
+ *
+ * `serverEventId` is the identity the backend minted for this order. It MUST be
+ * passed: Meta and TikTok deduplicate a browser event against its server copy
+ * by matching event_id, and this used to generate its own UUID while the
+ * backend generated another — so one purchase was reported twice. The fallback
+ * below exists only so a missing id degrades to the old behaviour instead of
+ * dropping the event; it is logged because it means dedup will not work.
+ *
+ * `itemsValue` is the GA4 purchase value: sum(item price x quantity). Shipping
+ * is reported separately and the discount is allocated once, never twice.
+ */
 export function trackPurchase(
   orderId: string,
   totalValue: number,
@@ -439,9 +452,16 @@ export function trackPurchase(
   shipping = 0,
   coupon?: string,
   userData?: { name?: string; phone?: string; email?: string; district?: string },
+  serverEventId?: string,
+  itemsValue?: number,
 ) {
   const config = getTrackingConfig();
-  const eventId = generateEventId();
+  if (!serverEventId) {
+    logEvent('Purchase:no-server-event-id', { orderId });
+  }
+  const eventId = serverEventId || generateEventId();
+  // GA4 wants the item subtotal; shipping and tax are their own fields.
+  const ga4Value = typeof itemsValue === 'number' ? itemsValue : Math.max(0, totalValue - shipping);
   logEvent('Purchase', { orderId, totalValue, items: items.length });
 
   const ga4Items: GA4Item[] = items.map(i => ({
@@ -468,8 +488,11 @@ export function trackPurchase(
 
   if (config.ga4Enabled && config.ga4Id) {
     gtag('event', 'purchase', {
+      // A stable transaction_id is GA4's own duplicate guard — it is the order
+      // reference, never a fresh id. GA4 does not use Meta/TikTok event_id
+      // semantics, so the two mechanisms are kept deliberately separate.
       transaction_id: orderId,
-      value: totalValue,
+      value: ga4Value,
       currency: 'BDT',
       shipping,
       coupon: coupon || undefined,

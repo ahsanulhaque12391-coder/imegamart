@@ -1,7 +1,13 @@
 /**
  * bKash Tokenized Checkout — Frontend Service
- * Uses new /api/bkash/ endpoint structure
- * Flow: create → redirect to bkashURL → callback (server-side execute) → frontend result page
+ *
+ * Flow: orders.php creates the order first (unpaid, server total) → create.php
+ * opens a bKash session for exactly that order → redirect to bkashURL →
+ * callback.php executes server-side and marks the order paid only if bKash
+ * confirms exactly its total → storefront result page.
+ *
+ * The browser never sends an amount or a callback URL: both are decided by the
+ * server from the order.
  */
 
 import type { OrderData } from '@/services/api';
@@ -19,24 +25,6 @@ interface BkashCreateResponse {
     intent: string;
     currency: string;
     merchantInvoiceNumber: string;
-  };
-  error?: string;
-}
-
-interface BkashExecuteResponse {
-  success: boolean;
-  data: {
-    paymentID: string;
-    trxID: string;
-    transactionStatus: string;
-    amount: string;
-    currency: string;
-    intent: string;
-    paymentExecuteTime: string;
-    merchantInvoiceNumber: string;
-    payerReference: string;
-    statusCode: string;
-    statusMessage: string;
   };
   error?: string;
 }
@@ -70,25 +58,14 @@ async function safeJsonParse(res: Response): Promise<unknown> {
 }
 
 /**
- * Step 1: Create bKash payment and get redirect URL
- * Callback URL points to the SERVER-SIDE callback.php which executes payment
- * then redirects to frontend /bkash/callback with result params
+ * Open a bKash payment session for an order the server has already created.
+ * The server charges that order's own total.
  */
-export async function createBkashPayment(
-  amount: number,
-  orderId: string,
-): Promise<BkashCreateResponse> {
-  // Callback goes to SERVER-SIDE handler, not frontend
-  const callbackURL = `${window.location.origin}/api/bkash/callback.php`;
-
+export async function createBkashPayment(orderId: string): Promise<BkashCreateResponse> {
   const res = await fetch(`${API_BASE}/create.php`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      amount,
-      order_id: orderId,
-      callback_url: callbackURL,
-    }),
+    body: JSON.stringify({ order_id: orderId }),
   });
 
   const data = await safeJsonParse(res) as BkashCreateResponse;
@@ -99,26 +76,8 @@ export async function createBkashPayment(
 }
 
 /**
- * Step 2: Execute bKash payment (called from frontend if needed)
- * Note: In the new flow, callback.php handles execution server-side
- * This is kept as fallback for manual verification
- */
-export async function executeBkashPayment(paymentID: string): Promise<BkashExecuteResponse> {
-  const res = await fetch(`${API_BASE}/execute.php`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ paymentID }),
-  });
-
-  const data = await safeJsonParse(res) as BkashExecuteResponse;
-  if (!res.ok || !data.success) {
-    throw new Error(data.error || 'bKash পেমেন্ট সম্পন্ন করতে ব্যর্থ');
-  }
-  return data;
-}
-
-/**
- * Store pending order data before bKash redirect
+ * Remember the order across the bKash redirect (for the result page and the
+ * browser's Purchase copy). It holds the SERVER order id and totals.
  */
 export function storePendingOrder(orderData: OrderData): void {
   sessionStorage.setItem('bkash_pending_order', JSON.stringify(orderData));

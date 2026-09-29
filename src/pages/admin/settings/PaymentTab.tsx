@@ -1,71 +1,156 @@
-import { useState, useEffect } from 'react';
-import { getErrorMessage } from "@/lib/errors";
+import { useCallback, useEffect, useState, type Dispatch, type SetStateAction } from 'react';
+import { Link } from 'react-router-dom';
+import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
-import { Save, Eye, EyeOff, BarChart3, Globe, Palette, Image, CreditCard, MessageCircle, RefreshCw, Loader2, Shield, UserPlus, Pencil, Trash2, Sheet, Copy, Check, ExternalLink, ShoppingBag, Facebook, Instagram, Youtube, Share2 } from 'lucide-react';
-import { getTrackingConfig, saveTrackingConfig, persistTrackingConfig, loadTrackingConfigForAdmin, adminDefaults, type TrackingConfigAdmin } from '@/lib/trackingConfig';
-import { getSiteSettings, saveSiteSettings, persistSiteSettings, loadSiteSettingsFromApi, applyFavicon, type SiteSettings } from '@/lib/siteSettings';
-import { useToast } from '@/hooks/use-toast';
-import ImageUpload from '@/components/ui/image-upload';
-import { getAdminSession, hasAdminRole } from '@/lib/adminAuth';
-import { createAdminUser, getAdminUsers, updateAdminUser, deleteAdminUser, type AdminUser, type AdminRole, changePassword } from '@/services/api';
-import type { Dispatch, SetStateAction } from "react";
+import { Save, CreditCard, Loader2, Banknote } from 'lucide-react';
+import type { SiteSettings, PaymentSettings } from '@/lib/siteSettings';
+import { PaymentLogo } from '@/components/payment/PaymentLogo';
+import { authFetch } from '@/lib/apiFetch';
+import { adminRoutes } from '@/lib/adminPath';
+import { paymentOptions, walletLabel, type GatewayConfig, type PaymentMethodId, type WalletMethodId } from '@/lib/paymentMethods';
 
 interface Props { branding: SiteSettings; setBranding: Dispatch<SetStateAction<SiteSettings>>; saving: boolean; onSave: () => void; }
 
+type NumberKey = 'bkashNumber' | 'nagadNumber' | 'rocketNumber' | 'upayNumber';
+type ChargeKey = 'bkashChargePercent' | 'nagadChargeFlat' | 'rocketChargePercent' | 'upayChargePercent';
+
+/** One Send Money number and one transfer charge per wallet. */
+const WALLET_FIELDS: { method: WalletMethodId; numberKey: NumberKey; chargeKey: ChargeKey; chargeLabel: string; placeholder: string }[] = [
+  { method: 'bkash', numberKey: 'bkashNumber', chargeKey: 'bkashChargePercent', chargeLabel: 'চার্জ (%)', placeholder: '1.49' },
+  { method: 'nagad', numberKey: 'nagadNumber', chargeKey: 'nagadChargeFlat', chargeLabel: 'চার্জ (৳)', placeholder: '11.49' },
+  { method: 'rocket', numberKey: 'rocketNumber', chargeKey: 'rocketChargePercent', chargeLabel: 'চার্জ (%)', placeholder: '1.8' },
+  { method: 'upay', numberKey: 'upayNumber', chargeKey: 'upayChargePercent', chargeLabel: 'চার্জ (%)', placeholder: '0' },
+];
+
+/** Methods whose on/off switch lives here. bKash's lives in Courier & Payment with its gateway credentials. */
+const SWITCHABLE: PaymentMethodId[] = ['cod', 'nagad', 'rocket', 'upay'];
+
+const TONE = {
+  ok: 'bg-emerald-50 text-emerald-800 border-emerald-200',
+  warn: 'bg-amber-50 text-amber-900 border-amber-200',
+  off: 'bg-secondary text-muted-foreground border-border',
+} as const;
+
 export default function PaymentTab({ branding, setBranding, saving, onSave }: Props) {
+  const [config, setConfig] = useState<GatewayConfig>(null);
+  const [busy, setBusy] = useState('');
+
+  const load = useCallback(async () => {
+    try {
+      const res = await authFetch('/api/courier/payment.php');
+      const json = await res.json();
+      if (json?.success) setConfig(json.data || {});
+    } catch { /* status stays unknown */ }
+  }, []);
+  useEffect(() => { void load(); }, [load]);
+
+  const options = paymentOptions(config, branding.payment);
+  const status = (id: PaymentMethodId): { text: string; tone: keyof typeof TONE } => {
+    if (config === null) return { text: 'অবস্থা লোড হচ্ছে…', tone: 'off' };
+    const o = options.find((x) => x.id === id);
+    if (!o) return { text: 'বন্ধ — চেকআউটে দেখাবে না', tone: 'off' };
+    if (o.mode === 'gateway') return { text: 'চালু — bKash পেমেন্ট গেটওয়ে', tone: 'ok' };
+    if (o.available) return { text: id === 'cod' ? 'চালু' : 'চালু — Send Money (আপনি যাচাই করবেন)', tone: 'ok' };
+    if (o.reason === 'no_number') return { text: 'নম্বর দেওয়া নেই — চেকআউটে “চালু নেই” দেখাবে', tone: 'warn' };
+    return { text: 'বন্ধ করা আছে — চেকআউটে “চালু নেই” দেখাবে', tone: 'off' };
+  };
+
+  const toggle = async (id: PaymentMethodId, enabled: boolean) => {
+    setBusy(id);
+    try {
+      // Manual methods carry no credentials; this only flips the existing switch.
+      const res = await authFetch('/api/courier/payment.php', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'save_settings', gateway_name: id, enabled, mode: 'live', payment_type: 'number', credentials: {} }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (json?.success) toast.success(enabled ? 'চালু করা হয়েছে' : 'বন্ধ করা হয়েছে');
+      else toast.error(json?.error || 'সংরক্ষণ করা যায়নি');
+      await load();
+    } finally {
+      setBusy('');
+    }
+  };
+
+  const setPayment = (patch: Partial<PaymentSettings>) => setBranding({ ...branding, payment: { ...branding.payment, ...patch } });
+
   return (
     <>
-          <div className="bg-background border rounded-lg p-4 space-y-3">
-            <div className="flex items-center gap-2">
-              <CreditCard className="w-4 h-4 text-primary" />
-              <h3 className="text-sm font-heading font-bold">পেমেন্ট নম্বর</h3>
-            </div>
-            <p className="text-xs text-muted-foreground">bKash/Nagad Send Money এর জন্য যে নম্বরটি কাস্টমারদের দেখানো হবে।</p>
-            <div>
-              <label htmlFor="payment-number" className="text-sm font-medium mb-1 block">পেমেন্ট নম্বর</label>
-              <input
-                id="payment-number"
-                value={branding.payment.paymentNumber}
-                onChange={e => setBranding({ ...branding, payment: { ...branding.payment, paymentNumber: e.target.value } })}
-                className="w-full px-3 py-2 text-sm border rounded-lg font-mono bg-background"
-                placeholder="01XXXXXXXXX"
-              />
-            </div>
-          </div>
+      <div className="space-y-3 rounded-lg border bg-background p-4">
+        <div className="flex items-center gap-2">
+          <CreditCard className="h-4 w-4 text-primary" aria-hidden="true" />
+          <h3 className="text-sm font-heading font-bold">পেমেন্ট পদ্ধতি ও অবস্থা</h3>
+        </div>
+        <p className="text-xs text-muted-foreground">
+          লোগো দেখানো মানেই পদ্ধতিটি চালু নয়। একটি ওয়ালেট তখনই গ্রাহক বেছে নিতে পারেন যখন সেটি চালু এবং তার Send Money নম্বর
+          দেওয়া আছে; না হলে চেকআউটে “এই মুহূর্তে চালু নেই” দেখায় এবং সার্ভারও অর্ডার নেয় না। ট্রানজেকশন আইডি দিলেও অর্ডার
+          “পরিশোধিত” হয় না — আপনি যাচাই করে নিশ্চিত করবেন।
+        </p>
+        <ul className="divide-y rounded-md border">
+          {(['cod', 'bkash', 'nagad', 'rocket', 'upay'] as PaymentMethodId[]).map((id) => {
+            const s = status(id);
+            const switchable = SWITCHABLE.includes(id);
+            const on = config?.[id]?.enabled !== false;
+            return (
+              <li key={id} className="flex flex-wrap items-center gap-3 px-3 py-2.5">
+                <span className="inline-flex h-8 w-[4.25rem] items-center justify-center">
+                  {id === 'cod' ? <Banknote className="h-6 w-6 text-foreground/70" aria-hidden="true" /> : <PaymentLogo method={id as WalletMethodId} size="sm" />}
+                </span>
+                <span className="min-w-[6rem] text-sm font-medium">{id === 'cod' ? 'ক্যাশ অন ডেলিভারি' : walletLabel(id as WalletMethodId)}</span>
+                <span className={`rounded border px-2 py-0.5 text-xs ${TONE[s.tone]}`}>{s.text}</span>
+                <span className="ml-auto">
+                  {switchable ? (
+                    <label className="inline-flex min-h-6 cursor-pointer items-center gap-2 text-sm">
+                      <input type="checkbox" checked={on} disabled={config === null || busy !== ''}
+                        onChange={(e) => void toggle(id, e.target.checked)} className="h-4 w-4 accent-primary" />
+                      {busy === id ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : 'চালু'}
+                    </label>
+                  ) : (
+                    <Link to={adminRoutes.courier} className="inline-flex min-h-6 items-center text-xs text-primary underline underline-offset-2">
+                      Courier &amp; Payment → bKash-এ চালু/বন্ধ ও গেটওয়ে
+                    </Link>
+                  )}
+                </span>
+              </li>
+            );
+          })}
+        </ul>
+      </div>
 
-          <div className="bg-background border rounded-lg p-4 space-y-3">
-            <h3 className="text-sm font-heading font-bold">📱 bKash চার্জ</h3>
-            <div>
-              <label htmlFor="bkash-charge" className="text-sm font-medium mb-1 block">চার্জ (%)</label>
-              <input
-                id="bkash-charge"
-                type="number" step="0.01"
-                value={branding.payment.bkashChargePercent}
-                onChange={e => setBranding({ ...branding, payment: { ...branding.payment, bkashChargePercent: parseFloat(e.target.value) || 0 } })}
-                className="w-full px-3 py-2 text-sm border rounded-lg font-mono bg-background"
-                placeholder="1.49"
-              />
+      <div className="space-y-3 rounded-lg border bg-background p-4">
+        <h3 className="text-sm font-heading font-bold">Send Money নম্বর ও চার্জ</h3>
+        <p className="text-xs text-muted-foreground">
+          প্রতিটি ওয়ালেটের নিজস্ব নম্বর দিন। চার্জ গ্রাহকের পাঠানো অঙ্কে যোগ হয়। upay-এর চার্জ আপনার upay চুক্তি অনুযায়ী বসান
+          (খালি/০ মানে কোনো চার্জ যোগ হবে না)। পরিবর্তনের পর Save চাপুন।
+        </p>
+        <div className="grid gap-4 sm:grid-cols-2">
+          {WALLET_FIELDS.map(({ method, numberKey, chargeKey, chargeLabel, placeholder }) => (
+            <div key={method} className="space-y-2 rounded-md border p-3">
+              <div className="flex items-center gap-2">
+                <PaymentLogo method={method} size="sm" />
+                <span className="text-sm font-semibold">{walletLabel(method)}</span>
+              </div>
+              <div>
+                <label htmlFor={`${method}-number`} className="mb-1 block text-xs font-medium">{walletLabel(method)} নম্বর</label>
+                <input id={`${method}-number`} value={branding.payment[numberKey]} inputMode="tel" placeholder="01XXXXXXXXX"
+                  onChange={(e) => setPayment({ [numberKey]: e.target.value } as Partial<PaymentSettings>)}
+                  className="w-full rounded-lg border bg-background px-3 py-2 font-mono text-sm" />
+              </div>
+              <div>
+                <label htmlFor={`${method}-charge`} className="mb-1 block text-xs font-medium">{chargeLabel}</label>
+                <input id={`${method}-charge`} type="number" step="0.01" min="0" value={branding.payment[chargeKey]} placeholder={placeholder}
+                  onChange={(e) => setPayment({ [chargeKey]: parseFloat(e.target.value) || 0 } as Partial<PaymentSettings>)}
+                  className="w-full rounded-lg border bg-background px-3 py-2 font-mono text-sm" />
+              </div>
             </div>
-          </div>
+          ))}
+        </div>
+      </div>
 
-          <div className="bg-background border rounded-lg p-4 space-y-3">
-            <h3 className="text-sm font-heading font-bold">📱 Nagad চার্জ</h3>
-            <div>
-              <label htmlFor="nagad-charge" className="text-sm font-medium mb-1 block">চার্জ (৳)</label>
-              <input
-                id="nagad-charge"
-                type="number" step="0.01"
-                value={branding.payment.nagadChargeFlat}
-                onChange={e => setBranding({ ...branding, payment: { ...branding.payment, nagadChargeFlat: parseFloat(e.target.value) || 0 } })}
-                className="w-full px-3 py-2 text-sm border rounded-lg font-mono bg-background"
-                placeholder="11.49"
-              />
-            </div>
-          </div>
-
-          <Button onClick={onSave} className="w-full sm:w-auto" disabled={saving}>
-            {saving ? <Loader2 className="w-4 h-4 mr-1 animate-spin" /> : <Save className="w-4 h-4 mr-1" />} Save Payment Settings
-          </Button>
+      <Button onClick={onSave} className="w-full sm:w-auto" disabled={saving}>
+        {saving ? <Loader2 className="mr-1 h-4 w-4 animate-spin" /> : <Save className="mr-1 h-4 w-4" />} Save Payment Settings
+      </Button>
     </>
   );
 }

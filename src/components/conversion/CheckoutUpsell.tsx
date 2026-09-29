@@ -26,7 +26,7 @@ export default function CheckoutUpsell({ products, onAdd }: CheckoutUpsellProps)
           const added = addedIds.has(product.id);
           return (
             <li key={product.id} className="flex items-center gap-3 rounded-lg border border-border p-2.5">
-              <OptimizedImage src={product.images[0]} alt="" widths={[128]} fit="contain" placeholder={false} className="h-14 w-14 shrink-0 rounded-md bg-white" />
+              <OptimizedImage src={product.images[0]} alt="" widths={[128]} sizes="56px" fit="contain" placeholder={false} className="h-14 w-14 shrink-0 rounded-md bg-white" />
               <div className="min-w-0 flex-1">
                 <p className="line-clamp-2 text-[15px] font-medium leading-snug">{product.name}</p>
                 <Price price={product.price} originalPrice={product.originalPrice} size="sm" showDiscount={false} />

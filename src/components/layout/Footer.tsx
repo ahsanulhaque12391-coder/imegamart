@@ -7,10 +7,9 @@ import { useI18n } from '@/lib/i18n';
 import { resolveWhatsAppNumber, whatsappLink, formatBdPhoneForDisplay } from '@/lib/whatsapp';
 import SiteLogo from '@/components/layout/SiteLogo';
 import { Button } from '@/components/ui/button';
-import bkashIcon from '@/assets/bkash.webp';
-import nagadIcon from '@/assets/nagad.webp';
+import { PaymentMethodName } from '@/components/payment/PaymentLogo';
 
-const linkClass = 'inline-flex min-h-10 items-center text-[15px] text-foreground/80 transition-colors hover:text-primary';
+const linkClass = 'inline-flex min-h-10 min-w-6 items-center text-[15px] text-foreground/80 transition-colors hover:text-primary';
 const headingClass = 'mb-3 text-sm font-semibold text-foreground';
 
 function NewsletterForm() {
@@ -75,7 +74,7 @@ export default function Footer() {
   const { t } = useI18n();
 
   const whatsapp = resolveWhatsAppNumber(contact, settings.whatsappUrl);
-  const methods = availablePaymentMethods(gateways);
+  const methods = availablePaymentMethods(gateways, settings.payment);
 
   const shopping = [
     { label: t('nav.shop'), href: '/shop' },
@@ -87,6 +86,7 @@ export default function Footer() {
     { label: t('footer.shippingPolicy'), href: '/shipping-policy' },
     { label: t('footer.returnPolicy'), href: '/return-policy' },
     { label: t('footer.refundPolicy'), href: '/refund-policy' },
+    { label: t('footer.privacyPolicy'), href: '/privacy-policy' },
   ];
 
   const socialIcons = { facebook: Facebook, instagram: Instagram, youtube: Youtube } as const;
@@ -160,21 +160,12 @@ export default function Footer() {
           <div>
             <h2 className={headingClass}>{t('footer.payment')}</h2>
             <ul className="flex flex-wrap gap-2">
-              {methods.includes('cod') && (
-                <li className="inline-flex h-10 items-center gap-2 rounded-lg border border-border bg-background px-3 text-sm font-medium">
-                  <Banknote className="h-4 w-4" aria-hidden="true" />{t('checkout.cod')}
+              {methods.map((m) => (
+                <li key={m} className="inline-flex h-11 items-center gap-2 rounded-lg border border-border bg-background px-3 text-sm font-medium">
+                  {m === 'cod' && <Banknote className="h-4 w-4" aria-hidden="true" />}
+                  <PaymentMethodName method={m} codLabel={t('checkout.cod')} />
                 </li>
-              )}
-              {methods.includes('bkash') && (
-                <li className="inline-flex h-10 items-center gap-2 rounded-lg border border-border bg-background px-3 text-sm font-medium">
-                  <img src={bkashIcon} alt="" className="h-5 w-5 object-contain" loading="lazy" width={20} height={20} />bKash
-                </li>
-              )}
-              {methods.includes('nagad') && (
-                <li className="inline-flex h-10 items-center gap-2 rounded-lg border border-border bg-background px-3 text-sm font-medium">
-                  <img src={nagadIcon} alt="" className="h-5 w-5 object-contain" loading="lazy" width={20} height={20} />Nagad
-                </li>
-              )}
+              ))}
             </ul>
           </div>
         </div>

@@ -138,7 +138,7 @@ export default function AdminDashboard() {
             <button onClick={loadData} className="p-1.5 rounded hover:bg-secondary" title="Refresh">
               <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
             </button>
-            <Link to={adminRoutes.orders} className="text-xs text-primary hover:underline font-medium">View All →</Link>
+            <Link to={adminRoutes.orders} className="inline-flex min-h-6 items-center text-xs text-primary hover:underline font-medium">View All →</Link>
           </div>
         </div>
         {loading ? (

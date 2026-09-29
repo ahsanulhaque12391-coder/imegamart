@@ -115,10 +115,10 @@
   h3 { @apply text-lg font-semibold; }
   h4 { @apply text-base font-semibold; }
 
-  /* 16px on phones prevents iOS zoom-on-focus. Admin keeps its compact 14px from md up. */
-  input:not([type="checkbox"]):not([type="radio"]):not([type="color"]):not([type="range"]),
-  textarea,
-  select {
+  /* 16px on phones prevents iOS zoom-on-focus. Admin keeps its compact 14px from md up.
+     :where() keeps this a default only — any class (e.g. the 16px .field-control) wins,
+     otherwise the :not() chain outranked it on inputs but not on textarea/select. */
+  :where(input:not([type="checkbox"]):not([type="radio"]):not([type="color"]):not([type="range"]), textarea, select) {
     @apply text-base md:text-sm;
   }
 

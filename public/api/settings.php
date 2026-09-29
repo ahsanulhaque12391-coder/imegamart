@@ -50,15 +50,46 @@ if ($method === 'GET') {
         jsonResponse($cached);
     }
 
-    $stmt = $pdo->query("SELECT setting_key, setting_value FROM site_settings WHERE setting_key NOT LIKE 'auth_token_%' AND setting_key NOT LIKE 'customer_token_%' AND setting_key NOT LIKE 'reset_%' AND setting_key NOT LIKE 'bkash_%' AND setting_key NOT LIKE 'smtp_%' AND setting_key NOT LIKE 'admin_%'");
+    /**
+     * EXPLICIT ALLOWLIST.
+     *
+     * This used to be a denylist of NOT LIKE patterns, and anything an admin or
+     * a feature later stored under an unanticipated key was published to the
+     * whole internet. `customer_reset_<email>` matched none of the patterns, so
+     * every pending customer password-reset code was served, in plaintext, from
+     * this unauthenticated endpoint.
+     *
+     * A denylist cannot be safe here: it has to predict every future key. Only
+     * the keys named below are public; everything else requires admin auth.
+     */
+    $publicSettingKeys = [
+        'site_branding', 'delivery_charges', 'contact_info', 'trust_bar',
+        'hero_slides', 'promo_banners', 'flash_sale', 'tracking_config',
+        'payment_settings_public', 'announcement', 'policies', 'seo_meta',
+        'social_links', 'home_sections', 'theme_config', 'store_status',
+    ];
+    $placeholders = implode(',', array_fill(0, count($publicSettingKeys), '?'));
+    $stmt = $pdo->prepare("SELECT setting_key, setting_value FROM site_settings WHERE setting_key IN ($placeholders)");
+    $stmt->execute($publicSettingKeys);
+
     $settings = [];
     foreach ($stmt->fetchAll() as $row) {
         $decoded = json_decode($row['setting_value'], true);
         $val = $decoded !== null ? $decoded : $row['setting_value'];
         
-        // Strip sensitive tokens from tracking_config in public response
+        // Strip server-side tracking secrets; public Pixel/GTM/GA4 IDs stay,
+        // since they necessarily appear in browser requests anyway.
         if ($row['setting_key'] === 'tracking_config' && is_array($val)) {
-            unset($val['fbAccessToken'], $val['tiktokAccessToken']);
+            unset(
+                $val['fbAccessToken'], $val['tiktokAccessToken'],
+                $val['ga4ApiSecret'], $val['metaTestEventCode'], $val['tiktokTestEventCode']
+            );
+        }
+
+        // The admin entry path now lives in the private .env. Older saved
+        // branding rows may still contain it — never republish it.
+        if ($row['setting_key'] === 'site_branding' && is_array($val)) {
+            unset($val['adminPath']);
         }
         
         $settings[$row['setting_key']] = $val;

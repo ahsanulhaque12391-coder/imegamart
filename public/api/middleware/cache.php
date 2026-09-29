@@ -11,9 +11,24 @@ class AppCache {
     private $memcached = null;
     private $fileDir;
     private $driver = 'file'; // redis, memcached, file
+    /**
+     * Per-installation namespace. The temp dir (and a local Redis/Memcached) can
+     * be shared by several sites — a staging and a live copy, or other accounts
+     * on a server without per-user /tmp — and un-namespaced keys such as
+     * "settings:all" let one install serve another's settings (payment numbers
+     * included) for the cache lifetime.
+     */
+    private $ns;
+
+    /** Short, stable id for this installation: its API directory and database. */
+    public static function namespaceFor($apiDir, $dbName) {
+        $dir = realpath($apiDir);
+        return substr(sha1(($dir !== false ? $dir : $apiDir) . '|' . $dbName), 0, 12);
+    }
 
     private function __construct() {
-        $this->fileDir = sys_get_temp_dir() . '/app_cache';
+        $this->ns = self::namespaceFor(dirname(__DIR__), defined('DB_NAME') ? (string) DB_NAME : '');
+        $this->fileDir = sys_get_temp_dir() . '/app_cache_' . $this->ns;
         if (!is_dir($this->fileDir)) {
             @mkdir($this->fileDir, 0700, true);
         }
@@ -188,7 +203,12 @@ class AppCache {
     }
 
     private function sanitizeKey($key) {
-        return 'ec_' . preg_replace('/[^a-zA-Z0-9_:.-]/', '_', (string) $key);
+        return 'ec_' . $this->ns . '_' . preg_replace('/[^a-zA-Z0-9_:.-]/', '_', (string) $key);
+    }
+
+    /** Where the file driver keeps this installation's entries (tests, diagnostics). */
+    public function getFileDir() {
+        return $this->fileDir;
     }
 }
 

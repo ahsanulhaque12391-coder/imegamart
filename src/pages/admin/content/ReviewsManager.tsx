@@ -109,8 +109,8 @@ export default function ReviewsManager() {
               <p className="text-xs text-muted-foreground mt-1 line-clamp-2">"{r.comment}"</p>
             </div>
             <div className="flex gap-1 shrink-0">
-              <button onClick={() => openEdit(i)} className="p-1.5 rounded hover:bg-secondary"><Save className="w-3.5 h-3.5" /></button>
-              <button onClick={() => handleDelete(i)} className="p-1.5 rounded hover:bg-destructive/10 text-destructive"><Trash2 className="w-3.5 h-3.5" /></button>
+              <button type="button" onClick={() => openEdit(i)} aria-label="রিভিউ সম্পাদনা" className="p-1.5 rounded hover:bg-secondary"><Save className="w-3.5 h-3.5" aria-hidden="true" /></button>
+              <button type="button" onClick={() => handleDelete(i)} aria-label="রিভিউ মুছুন" className="p-1.5 rounded hover:bg-destructive/10 text-destructive"><Trash2 className="w-3.5 h-3.5" aria-hidden="true" /></button>
             </div>
           </div>
         ))}

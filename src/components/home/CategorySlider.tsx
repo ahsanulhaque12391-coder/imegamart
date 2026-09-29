@@ -57,7 +57,7 @@ export default function CategorySlider() {
                 className="flex h-full flex-col items-center gap-2 rounded-xl border border-border bg-card px-2 py-3 text-center transition-colors hover:border-foreground/30"
               >
                 {c.image ? (
-                  <OptimizedImage src={c.image} alt="" widths={[112, 224]} placeholder={false} className="h-14 w-14 rounded-lg" />
+                  <OptimizedImage src={c.image} alt="" widths={[112, 224]} sizes="56px" placeholder={false} className="h-14 w-14 rounded-lg" />
                 ) : (
                   <span className="inline-flex h-14 w-14 items-center justify-center rounded-lg bg-secondary text-foreground/75">
                     <Icon className="h-6 w-6" aria-hidden="true" />

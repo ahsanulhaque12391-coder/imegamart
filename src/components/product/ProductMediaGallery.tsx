@@ -1,9 +1,13 @@
-import { useState, useRef, useCallback, memo, useEffect } from 'react';
+import { useState, useRef, useCallback, memo, useEffect, useMemo } from 'react';
 import { ChevronLeft, ChevronRight, Play, Volume2, VolumeX, Pause } from 'lucide-react';
 import type { ProductMedia } from '@/types';
 import OptimizedImage from '@/components/ui/optimized-image';
+import YouTubeVideo from '@/components/product/YouTubeVideo';
 import { useI18n } from '@/lib/i18n';
 import { useFormat } from '@/lib/format';
+import { getConsentStatus } from '@/lib/cookieConsent';
+import { toGalleryVideos, type GalleryVideo } from '@/lib/productMedia';
+import { youtubeThumbnailUrl } from '@/lib/youtube';
 
 interface ProductMediaGalleryProps {
   images: string[];
@@ -13,25 +17,17 @@ interface ProductMediaGalleryProps {
   variantImages?: string[];
 }
 
-function buildMediaList(images: string[], media?: ProductMedia[], variantImages?: string[]): ProductMedia[] {
+type GalleryItem = { kind: 'image'; key: string; url: string } | GalleryVideo;
+
+/** Photos first — the gallery always opens on a photo — then any validated videos. */
+function buildMediaList(images: string[], media?: ProductMedia[], variantImages?: string[]): GalleryItem[] {
   const effectiveImages = (variantImages && variantImages.length > 0
     ? [...variantImages, ...images.filter((img) => !variantImages.includes(img))]
     : images
   ).filter((url) => url && url !== '/placeholder.svg');
 
-  const imageMedia = effectiveImages.map((url) => ({ type: 'image' as const, url }));
-  const videoMedia = (media ?? []).filter((m) => m.type !== 'image');
-  return [...imageMedia, ...videoMedia];
-}
-
-function getYouTubeId(url: string): string | null {
-  const m = url.match(/(?:youtube\.com\/(?:watch\?v=|embed\/|shorts\/)|youtu\.be\/)([a-zA-Z0-9_-]{11})/);
-  return m?.[1] ?? null;
-}
-
-function getVimeoId(url: string): string | null {
-  const m = url.match(/vimeo\.com\/(?:video\/)?(\d+)/);
-  return m?.[1] ?? null;
+  const imageItems = effectiveImages.map((url, i) => ({ kind: 'image' as const, key: `img-${i}-${url}`, url }));
+  return [...imageItems, ...toGalleryVideos(media)];
 }
 
 function LazyEmbed({ children, className }: { children: React.ReactNode; className?: string }) {
@@ -60,17 +56,11 @@ function LazyEmbed({ children, className }: { children: React.ReactNode; classNa
   );
 }
 
-function VideoPlayer({ item, isActive, title }: { item: ProductMedia; isActive: boolean; title: string }) {
+/** An uploaded MP4/WebM. Starts muted and only when the shopper presses play. */
+function FileVideo({ url, thumbnail, title }: { url: string; thumbnail?: string; title: string }) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const [playing, setPlaying] = useState(false);
   const [muted, setMuted] = useState(true);
-
-  useEffect(() => {
-    if (!isActive && videoRef.current && !videoRef.current.paused) {
-      videoRef.current.pause();
-      setPlaying(false);
-    }
-  }, [isActive]);
 
   const togglePlay = useCallback(() => {
     const v = videoRef.current;
@@ -78,31 +68,9 @@ function VideoPlayer({ item, isActive, title }: { item: ProductMedia; isActive: 
     if (v.paused) { void v.play(); setPlaying(true); } else { v.pause(); setPlaying(false); }
   }, []);
 
-  if (item.type === 'youtube') {
-    const ytId = getYouTubeId(item.url);
-    if (!ytId) return null;
-    return (
-      <LazyEmbed className="absolute inset-0 h-full w-full">
-        <iframe src={`https://www.youtube-nocookie.com/embed/${ytId}?rel=0&modestbranding=1`} title={title}
-          className="absolute inset-0 h-full w-full" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowFullScreen />
-      </LazyEmbed>
-    );
-  }
-
-  if (item.type === 'vimeo') {
-    const vimeoId = getVimeoId(item.url);
-    if (!vimeoId) return null;
-    return (
-      <LazyEmbed className="absolute inset-0 h-full w-full">
-        <iframe src={`https://player.vimeo.com/video/${vimeoId}?dnt=1&byline=0&portrait=0`} title={title}
-          className="absolute inset-0 h-full w-full" allow="autoplay; fullscreen; picture-in-picture" allowFullScreen />
-      </LazyEmbed>
-    );
-  }
-
   return (
     <LazyEmbed className="absolute inset-0">
-      <video ref={videoRef} src={item.url} poster={item.thumbnail} muted={muted} loop playsInline preload="none"
+      <video ref={videoRef} src={url} poster={thumbnail} muted={muted} loop playsInline preload="none"
         className="h-full w-full object-contain" onEnded={() => setPlaying(false)} aria-label={title} />
       <div className="absolute bottom-3 left-3 flex gap-2">
         <button type="button" onClick={togglePlay} className="inline-flex h-11 w-11 items-center justify-center rounded-lg bg-background/95 text-foreground shadow-raised" aria-label={playing ? 'Pause' : 'Play'}>
@@ -117,23 +85,31 @@ function VideoPlayer({ item, isActive, title }: { item: ProductMedia; isActive: 
 }
 
 function ProductMediaGallery({ images, media, productName, eager, variantImages }: ProductMediaGalleryProps) {
-  const mediaList = buildMediaList(images, media, variantImages);
+  const mediaList = useMemo(() => buildMediaList(images, media, variantImages), [images, media, variantImages]);
   const [activeIndex, setActiveIndex] = useState(0);
   const touchX = useRef<number | null>(null);
   const { t } = useI18n();
   const fmt = useFormat();
+  const [remoteThumbs] = useState(() => getConsentStatus() === 'accepted');
 
   useEffect(() => { setActiveIndex(0); }, [variantImages]);
 
   const count = mediaList.length;
   const current = mediaList[activeIndex] || mediaList[0];
   const go = (delta: number) => setActiveIndex((i) => (i + delta + count) % count);
+  const videoCount = mediaList.filter((m) => m.kind !== 'image').length;
 
   const frame = 'relative aspect-square w-full overflow-hidden rounded-xl border border-border bg-white';
 
   if (!current) {
     return <OptimizedImage src="" alt={productName} fallbackLabel className={frame} />;
   }
+
+  const videoLabel = (item: GalleryItem) => {
+    const n = mediaList.filter((m) => m.kind !== 'image').indexOf(item as GalleryVideo) + 1;
+    return videoCount > 1 ? `${t('product.video')} ${fmt.number(n)}` : t('product.video');
+  };
+  const videoTitle = `${t('product.video')} — ${productName}`;
 
   return (
     <div
@@ -147,28 +123,38 @@ function ProductMediaGallery({ images, media, productName, eager, variantImages 
         className={frame}
         onTouchStart={(e) => { touchX.current = e.touches[0].clientX; }}
         onTouchEnd={(e) => {
-          if (touchX.current === null || count < 2) return;
+          if (touchX.current === null || count < 2 || current.kind !== 'image') return;
           const dx = e.changedTouches[0].clientX - touchX.current;
           if (Math.abs(dx) > 40) go(dx < 0 ? 1 : -1);
           touchX.current = null;
         }}
       >
-        {current.type === 'image' ? (
+        {current.kind === 'image' ? (
           <OptimizedImage
             key={current.url}
             src={current.url}
             alt={count > 1 ? `${productName} — ${t('product.imageCount', { n: fmt.number(activeIndex + 1), total: fmt.number(count) })}` : productName}
             priority={eager && activeIndex === 0}
             widths={[480, 720, 960]}
+            sizes="(max-width: 768px) 100vw, 50vw"
             fit="contain"
             fallbackLabel
             className="absolute inset-0 p-4 md:p-6"
           />
+        ) : current.kind === 'youtube' ? (
+          <YouTubeVideo key={current.key} video={current.video} title={videoTitle} />
+        ) : current.kind === 'vimeo' ? (
+          <LazyEmbed key={current.key} className="absolute inset-0 h-full w-full">
+            <iframe src={`https://player.vimeo.com/video/${current.vimeoId}?dnt=1&byline=0&portrait=0`} title={videoTitle}
+              className="absolute inset-0 h-full w-full" allow="fullscreen; picture-in-picture" allowFullScreen />
+          </LazyEmbed>
         ) : (
-          <VideoPlayer item={current} isActive title={t('product.video')} />
+          <FileVideo key={current.key} url={current.url} thumbnail={current.thumbnail} title={videoTitle} />
         )}
 
-        {count > 1 && (
+        {/* Over a video these would sit on the player's own controls; the
+            thumbnail row below keeps every photo one tap away instead. */}
+        {count > 1 && current.kind === 'image' && (
           <>
             <button type="button" onClick={() => go(-1)} aria-label={t('product.prevImage')}
               className="absolute left-2 top-1/2 inline-flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-lg border border-border bg-background/95 text-foreground hover:bg-background">
@@ -188,28 +174,40 @@ function ProductMediaGallery({ images, media, productName, eager, variantImages 
       {count > 1 && (
         <div className="mt-3 flex gap-2 overflow-x-auto pb-1 scrollbar-hide">
           {mediaList.map((item, i) => {
-            const thumb = item.type === 'image'
-              ? item.url
-              : item.thumbnail ?? (item.type === 'youtube' ? `https://img.youtube.com/vi/${getYouTubeId(item.url) ?? ''}/mqdefault.jpg` : undefined);
+            const selected = i === activeIndex;
+            const ring = selected ? 'border-foreground' : 'border-border hover:border-foreground/40';
+            if (item.kind === 'image') {
+              return (
+                <button
+                  key={item.key}
+                  type="button"
+                  onClick={() => setActiveIndex(i)}
+                  aria-label={t('product.viewImage', { n: fmt.number(i + 1) })}
+                  aria-current={selected ? 'true' : undefined}
+                  className={`relative h-16 w-16 shrink-0 overflow-hidden rounded-lg border-2 bg-white transition-colors ${ring}`}
+                >
+                  <OptimizedImage src={item.url} alt="" widths={[128]} sizes="64px" fit="contain" placeholder={false} className="h-full w-full p-1" />
+                </button>
+              );
+            }
+            const thumb = item.kind === 'youtube'
+              ? (remoteThumbs ? youtubeThumbnailUrl(item.video.id) : undefined)
+              : item.kind === 'file' ? item.thumbnail : undefined;
             return (
               <button
-                key={`${item.url}-${i}`}
+                key={item.key}
                 type="button"
                 onClick={() => setActiveIndex(i)}
-                aria-label={item.type === 'image' ? t('product.viewImage', { n: fmt.number(i + 1) }) : t('product.video')}
-                aria-current={i === activeIndex ? 'true' : undefined}
-                className={`relative h-16 w-16 shrink-0 overflow-hidden rounded-lg border-2 bg-white transition-colors ${i === activeIndex ? 'border-foreground' : 'border-border hover:border-foreground/40'}`}
+                aria-current={selected ? 'true' : undefined}
+                className={`flex h-16 shrink-0 items-center gap-2 rounded-lg border-2 bg-white py-1 pl-1 pr-3 transition-colors ${ring}`}
               >
-                {thumb ? (
-                  <OptimizedImage src={thumb} alt="" widths={[128]} fit="contain" placeholder={false} className="h-full w-full p-1" />
-                ) : (
-                  <span className="flex h-full w-full items-center justify-center bg-secondary"><Play className="h-4 w-4" aria-hidden="true" /></span>
-                )}
-                {item.type !== 'image' && (
-                  <span className="absolute inset-0 flex items-center justify-center" aria-hidden="true">
-                    <span className="inline-flex h-6 w-6 items-center justify-center rounded-full bg-foreground/70"><Play className="h-3 w-3 text-background" /></span>
+                <span className="relative flex h-full w-16 items-center justify-center overflow-hidden rounded-md bg-neutral-900" aria-hidden="true">
+                  {thumb && <img src={thumb} alt="" className="absolute inset-0 h-full w-full object-cover" loading="lazy" decoding="async" />}
+                  <span className="relative inline-flex h-7 w-7 items-center justify-center rounded-full bg-white/95">
+                    <Play className="ml-0.5 h-3.5 w-3.5 text-neutral-900" fill="currentColor" />
                   </span>
-                )}
+                </span>
+                <span className="whitespace-nowrap text-sm font-semibold text-foreground">{videoLabel(item)}</span>
               </button>
             );
           })}

@@ -1,7 +1,7 @@
 import React, { createContext, useContext, useState, useCallback, useEffect, useRef } from 'react';
 import type { CartItem, Product, Coupon } from '@/types';
 import { useDeliveryCharges } from '@/hooks/useSettings';
-import { isDhakaDistrict } from '@/lib/districts';
+import type { DeliveryZone } from '@/lib/areas';
 import { trackRemoveFromCart } from '@/lib/pixelEvents';
 import { useI18n } from '@/lib/i18n';
 import { formatPrice } from '@/lib/format';
@@ -21,9 +21,9 @@ interface CartContextType {
   /** True once delivery charges are known from settings (same values orders.php applies). */
   deliveryKnown: boolean;
   /** Delivery for a district, or null while charges are unknown. The server recalculates on order. */
-  getDeliveryCharge: (district: string) => number | null;
+  getDeliveryCharge: (zone: DeliveryZone | '') => number | null;
   /** subtotal − discount + known delivery. Display only; orders.php is the authority. */
-  total: (district: string) => number;
+  total: (zone: DeliveryZone | '') => number;
   itemCount: number;
   maxQuantity: (item: CartItem) => number;
 }
@@ -37,13 +37,42 @@ function matchItem(item: CartItem, productId: string, variant?: { size?: string;
   return item.selectedVariant?.size === variant.size && item.selectedVariant?.color === variant.color;
 }
 
-function getAvailableStock(product: Product, variant?: { size?: string; color?: string }): number {
+/** How many of this option combination the catalogue says exist right now. */
+function stockOnHand(product: Product, variant?: { size?: string; color?: string }): number {
   if (!variant || !product.variants?.length) return Math.max(0, Number(product.stock || 0));
   const matchedVariant = product.variants.find(v =>
     (variant.size ? v.size === variant.size : true) &&
     (variant.color ? v.color === variant.color : true),
   );
   return Math.max(0, Number(matchedVariant?.stock ?? product.stock ?? 0));
+}
+
+/** A pre-order is capped so one order cannot commit the shop to an unbounded backlog. */
+const PREORDER_MAX_QTY = 10;
+
+/**
+ * How many can be put in the cart — also used by the Buy Now checkout.
+ *
+ * For a product the shop has opened for pre-order, "out of stock" is not a
+ * blocker: that is the entire feature. order_lines.php applies the same
+ * exemption, so the browser and the server agree on what is orderable.
+ */
+export function getAvailableStock(product: Product, variant?: { size?: string; color?: string }): number {
+  const onHand = stockOnHand(product, variant);
+  if (onHand <= 0 && product.allowPreorder) return PREORDER_MAX_QTY;
+  return onHand;
+}
+
+/**
+ * Mirrors validateCouponServer() in orders.php (which remains the authority).
+ * Exported because Buy Now prices one line rather than the cart, so it has to
+ * discount its own subtotal with exactly these rules.
+ */
+export function computeCouponDiscount(coupon: Coupon | null, subtotal: number): number {
+  if (!coupon || (coupon.minOrderAmount && subtotal < coupon.minOrderAmount)) return 0;
+  return coupon.type === 'percentage'
+    ? Math.round(Math.min(subtotal * coupon.value / 100, coupon.maxDiscount || Infinity) * 100) / 100
+    : Math.min(coupon.value, subtotal);
 }
 
 function couponMessage(error: unknown): string {
@@ -125,21 +154,21 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const removeCoupon = useCallback(() => setAppliedCoupon(null), []);
 
-  // Mirrors validateCouponServer() in orders.php (which remains the authority).
-  const couponDiscount = !appliedCoupon || (appliedCoupon.minOrderAmount && subtotal < appliedCoupon.minOrderAmount)
-    ? 0
-    : appliedCoupon.type === 'percentage'
-      ? Math.round(Math.min(subtotal * appliedCoupon.value / 100, appliedCoupon.maxDiscount || Infinity) * 100) / 100
-      : Math.min(appliedCoupon.value, subtotal);
+  const couponDiscount = computeCouponDiscount(appliedCoupon, subtotal);
 
-  const getDeliveryCharge = useCallback((district: string): number | null => {
-    if (!deliveryCharges) return null;
+  /**
+   * Priced by delivery zone, which the thana decides (src/lib/areas.ts).
+   * order_pricing.php resolves the same zone from the same generated table, so
+   * this preview and the charged amount never disagree.
+   */
+  const getDeliveryCharge = useCallback((zone: DeliveryZone | ''): number | null => {
+    if (!deliveryCharges || !zone) return null;
     if (deliveryCharges.freeDeliveryMinAmount && subtotal >= deliveryCharges.freeDeliveryMinAmount) return 0;
-    return isDhakaDistrict(district) ? deliveryCharges.insideDhaka : deliveryCharges.outsideDhaka;
+    return zone === 'inside_dhaka' ? deliveryCharges.insideDhaka : deliveryCharges.outsideDhaka;
   }, [subtotal, deliveryCharges]);
 
   const total = useCallback(
-    (district: string) => Math.max(0, subtotal - couponDiscount + (district ? getDeliveryCharge(district) ?? 0 : 0)),
+    (zone: DeliveryZone | '') => Math.max(0, subtotal - couponDiscount + (getDeliveryCharge(zone) ?? 0)),
     [subtotal, couponDiscount, getDeliveryCharge],
   );
 

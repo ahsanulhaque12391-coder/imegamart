@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { getErrorMessage } from "@/lib/errors";
 import { authFetch } from '@/lib/apiFetch';
 import { Search, Plus, Edit2, Trash2, X, Video, Youtube, Film, Link, Play, Loader2, Upload, CheckSquare, Square, Palette, Ruler, Tag, Package, Bug, ChevronDown, ChevronUp, ImagePlus, Download } from 'lucide-react';
@@ -7,12 +8,14 @@ import ImageUpload from '@/components/ui/image-upload';
 import { getProducts, createProduct, updateProduct, deleteProduct, getCategories, uploadImage, getApiDebugLog, clearApiDebugLog, onDebugLogChange } from '@/services/api';
 import type { ApiDebugEntry } from '@/services/api';
 import { toast } from 'sonner';
-import type { Product, ProductMedia, ProductVariant, ProductAttribute } from '@/types';
-import { detectMediaType, getYouTubeId, getVimeoId, serverUploadImage } from "./products/mediaHelpers";
+import type { Product, ProductMedia, ProductVariant, ProductAttribute, ProductFaq } from '@/types';
+import { mediaFromUrl, mediaKey, serverUploadImage } from "./products/mediaHelpers";
 import MediaThumbnail from "./products/MediaThumbnail";
 import VariantEditor from "./products/VariantEditor";
 import AttributeEditor from "./products/AttributeEditor";
 import SpecEditor from "./products/SpecEditor";
+import FaqEditor from "./products/FaqEditor";
+import BoxContentsEditor from "./products/BoxContentsEditor";
 import ApiDebugPanel from "./products/ApiDebugPanel";
 
 interface RawProductRow {
@@ -28,6 +31,8 @@ interface RawProductRow {
   rating?: string | number; review_count?: string | number;
   tags?: string[]; variants?: ProductVariant[]; attributes?: ProductAttribute[];
   specifications?: { key: string; value: string }[];
+  faqs?: ProductFaq[]; box_contents?: string[]; boxContents?: string[];
+  allow_preorder?: string | number | boolean; allowPreorder?: string | number | boolean;
   created_at?: string; updated_at?: string;
 }
 
@@ -60,6 +65,9 @@ function mapApiProduct(p: RawProductRow): Product {
     variants: p.variants || undefined,
     attributes: p.attributes || undefined,
     specifications: p.specifications || undefined,
+    faqs: p.faqs || [],
+    boxContents: p.boxContents || p.box_contents || [],
+    allowPreorder: Number(p.allow_preorder ?? p.allowPreorder ?? 0) === 1,
     createdAt: p.created_at || '',
     updatedAt: p.updated_at || '',
   };
@@ -99,6 +107,8 @@ export default function AdminProducts() {
   const [variantList, setVariantList] = useState<ProductVariant[]>([]);
   const [attributeList, setAttributeList] = useState<ProductAttribute[]>([]);
   const [specList, setSpecList] = useState<{ key: string; value: string }[]>([]);
+  const [faqList, setFaqList] = useState<ProductFaq[]>([]);
+  const [boxContentsList, setBoxContentsList] = useState<string[]>([]);
   const [activeFormTab, setActiveFormTab] = useState<'basic' | 'media' | 'variants' | 'attributes'>('basic');
 
   const loadData = useCallback(async () => {
@@ -138,6 +148,8 @@ export default function AdminProducts() {
     setVariantList(product?.variants ?? []);
     setAttributeList(product?.attributes ?? []);
     setSpecList(product?.specifications ?? []);
+    setFaqList(product?.faqs ?? []);
+    setBoxContentsList(product?.boxContents ?? []);
     setActiveFormTab('basic');
     setFormData({
       name: product?.name || '', slug: product?.slug || '',
@@ -153,7 +165,18 @@ export default function AdminProducts() {
     setShowForm(true);
   };
 
+  const queryClient = useQueryClient();
+  // A second click (or Enter) while a save is in flight must not send a second request.
+  const savingRef = useRef(false);
+
+  /** The storefront keeps product data in memory for a minute; drop it after any change. */
+  const refreshStorefrontProducts = () => {
+    void queryClient.invalidateQueries({ queryKey: ['product'] });
+    void queryClient.invalidateQueries({ queryKey: ['products'] });
+  };
+
   const handleSave = async () => {
+    if (savingRef.current) return;
     if (!formData.name.trim() || !formData.price) {
       toast.error('নাম এবং দাম আবশ্যক');
       return;
@@ -165,6 +188,7 @@ export default function AdminProducts() {
     if (productImages.length === 0) {
       toast.warning('কোনো ছবি যোগ করা হয়নি — placeholder ব্যবহার হবে', { duration: 3000 });
     }
+    savingRef.current = true;
     setSaving(true);
 
     const safeImages = productImages.filter(img => !img.startsWith('data:'));
@@ -199,6 +223,8 @@ export default function AdminProducts() {
       variants: variantList.length > 0 ? variantList : null,
       attributes: attributeList.filter(a => a.name && a.value),
       specifications: specList.filter(s => s.key && s.value),
+      faqs: faqList.filter(f => f.question.trim() && f.answer.trim()),
+      boxContents: boxContentsList.map(v => v.trim()).filter(Boolean),
     };
 
     try {
@@ -209,6 +235,7 @@ export default function AdminProducts() {
         await createProduct(payload);
         toast.success('প্রোডাক্ট যোগ হয়েছে');
       }
+      refreshStorefrontProducts();
       setShowForm(false);
       loadData();
     } catch (err) {
@@ -216,6 +243,7 @@ export default function AdminProducts() {
       const msg = getErrorMessage(err) || 'সেভ করতে সমস্যা হয়েছে';
       toast.error(msg, { duration: 8000 });
     }
+    savingRef.current = false;
     setSaving(false);
   };
 
@@ -224,6 +252,7 @@ export default function AdminProducts() {
     try {
       await deleteProduct(Number(product.id));
       toast.success('প্রোডাক্ট মুছে ফেলা হয়েছে');
+      refreshStorefrontProducts();
       loadData();
     } catch (err) {
       toast.error(getErrorMessage(err) || 'মুছতে সমস্যা হয়েছে');
@@ -363,6 +392,8 @@ export default function AdminProducts() {
         flashSaleEndDate: p.flashSaleEndDate || null,
         tags: p.tags || [],
         specifications: p.specifications || [],
+        faqs: p.faqs || [],
+        boxContents: p.boxContents || [],
         rating: p.rating,
         reviewCount: p.reviewCount,
       })),
@@ -425,6 +456,8 @@ export default function AdminProducts() {
             variants: (p.variants?.length ?? 0) > 0 ? p.variants : null,
             attributes: p.attributes?.filter((a) => a.name && a.value) || [],
             specifications: p.specifications?.filter((s) => s.key && s.value) || [],
+            faqs: p.faqs?.filter((f) => f.question?.trim() && f.answer?.trim()) || [],
+            boxContents: p.boxContents?.map((v) => v.trim()).filter(Boolean) || [],
           });
           success++;
         } catch {
@@ -443,12 +476,18 @@ export default function AdminProducts() {
   const addVideo = () => {
     const url = newVideoUrl.trim();
     if (!url) return;
-    const type = detectMediaType(url);
-    if (type === 'image') { setVideoError('ভ্যালিড ভিডিও URL দিন — YouTube, Vimeo, বা .mp4 লিংক'); return; }
-    if (type === 'youtube' && !getYouTubeId(url)) { setVideoError('Invalid YouTube URL.'); return; }
-    if (type === 'vimeo' && !getVimeoId(url)) { setVideoError('Invalid Vimeo URL.'); return; }
-    const thumbnail = type === 'youtube' ? `https://img.youtube.com/vi/${getYouTubeId(url)}/mqdefault.jpg` : undefined;
-    setMediaList(prev => [...prev, { type, url, thumbnail }]);
+    // Parsed against an allowlist and stored canonically (the server re-checks
+    // and rebuilds it); what the admin pasted is never rendered as-is.
+    const item = mediaFromUrl(url);
+    if (!item) {
+      setVideoError('এই লিংকটি গ্রহণযোগ্য নয়। YouTube (youtube.com/watch?v=…, youtu.be/…, Shorts, embed বা live), Vimeo অথবা MP4 লিংক দিন।');
+      return;
+    }
+    if (mediaList.some(m => mediaKey(m) === mediaKey(item))) {
+      setVideoError('এই ভিডিওটি আগেই যোগ করা আছে।');
+      return;
+    }
+    setMediaList(prev => [...prev, item]);
     setNewVideoUrl('');
     setVideoError('');
   };
@@ -592,7 +631,7 @@ export default function AdminProducts() {
           <thead>
             <tr className="border-b bg-secondary/30">
               <th className="px-3 py-3 w-10">
-                <button onClick={toggleSelectAll} className="p-0.5">
+                <button type="button" onClick={toggleSelectAll} aria-label="সব প্রোডাক্ট নির্বাচন" aria-pressed={selectedIds.size === filtered.length && filtered.length > 0} className="p-1">
                   {selectedIds.size === filtered.length && filtered.length > 0
                     ? <CheckSquare className="w-4 h-4 text-primary" />
                     : <Square className="w-4 h-4 text-muted-foreground" />}
@@ -616,7 +655,7 @@ export default function AdminProducts() {
               return (
                 <tr key={p.id} className={`border-b last:border-0 hover:bg-secondary/20 transition-colors ${selectedIds.has(p.id) ? 'bg-primary/5' : ''}`}>
                   <td className="px-3 py-2">
-                    <button onClick={() => toggleSelect(p.id)} className="p-0.5">
+                    <button type="button" onClick={() => toggleSelect(p.id)} aria-label={`${p.name} নির্বাচন`} className="inline-flex h-6 w-6 items-center justify-center">
                       {selectedIds.has(p.id) ? <CheckSquare className="w-4 h-4 text-primary" /> : <Square className="w-4 h-4 text-muted-foreground" />}
                     </button>
                   </td>
@@ -664,8 +703,8 @@ export default function AdminProducts() {
                   </td>
                   <td className="px-4 py-2">
                     <div className="flex gap-1">
-                      <button onClick={() => openForm(p)} className="p-1.5 rounded hover:bg-secondary"><Edit2 className="w-3.5 h-3.5" /></button>
-                      <button onClick={() => handleDelete(p)} className="p-1.5 rounded hover:bg-destructive/10 text-destructive"><Trash2 className="w-3.5 h-3.5" /></button>
+                      <button type="button" onClick={() => openForm(p)} aria-label={`${p.name} সম্পাদনা`} className="p-1.5 rounded hover:bg-secondary"><Edit2 className="w-3.5 h-3.5" aria-hidden="true" /></button>
+                      <button type="button" onClick={() => handleDelete(p)} aria-label={`${p.name} মুছুন`} className="p-1.5 rounded hover:bg-destructive/10 text-destructive"><Trash2 className="w-3.5 h-3.5" aria-hidden="true" /></button>
                     </div>
                   </td>
                 </tr>
@@ -681,7 +720,7 @@ export default function AdminProducts() {
         {filtered.map(p => (
           <div key={p.id} className={`bg-card border rounded-xl p-3 ${selectedIds.has(p.id) ? 'border-primary/40 bg-primary/5' : ''}`}>
             <div className="flex gap-3">
-              <button onClick={() => toggleSelect(p.id)} className="self-start mt-1 shrink-0">
+              <button type="button" onClick={() => toggleSelect(p.id)} aria-label={`${p.name} নির্বাচন`} className="-m-1 inline-flex h-6 w-6 shrink-0 self-start items-center justify-center">
                 {selectedIds.has(p.id) ? <CheckSquare className="w-4 h-4 text-primary" /> : <Square className="w-4 h-4 text-muted-foreground" />}
               </button>
               <img src={p.images[0] || '/placeholder.svg'} alt={p.name} className="w-14 h-14 rounded-lg object-cover shrink-0" />
@@ -880,20 +919,29 @@ export default function AdminProducts() {
                     </div>
 
                     {mediaList.filter(m => m.type !== 'image').length > 0 && (
-                      <div className="flex flex-wrap gap-2">
-                        {mediaList.filter(m => m.type !== 'image').map((m, i) => (
-                          <div key={i} className="relative group w-20 h-16 border rounded-lg overflow-hidden bg-secondary">
-                            <MediaThumbnail media={m} />
+                      <ul className="flex flex-wrap gap-3" aria-label="যোগ করা ভিডিও">
+                        {mediaList.filter(m => m.type !== 'image').map((m) => (
+                          <li key={mediaKey(m)} className="flex flex-col items-start gap-1.5">
+                            <div className="w-24 h-16 border rounded-lg overflow-hidden bg-secondary">
+                              <MediaThumbnail media={m} />
+                            </div>
+                            {/* Always visible: the old hover-only 16px button could not be
+                                reached on a phone or with the keyboard. */}
                             <button
+                              type="button"
                               onClick={() => removeMedia(mediaList.indexOf(m))}
-                              className="absolute top-0.5 right-0.5 w-4 h-4 bg-destructive text-destructive-foreground rounded-full flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity"
+                              aria-label={`ভিডিও সরান: ${m.url}`}
+                              className="inline-flex min-h-9 items-center gap-1 rounded-md border border-destructive/40 px-2.5 text-xs font-medium text-destructive hover:bg-destructive/10"
                             >
-                              <X className="w-2.5 h-2.5" />
+                              <X className="w-3.5 h-3.5" aria-hidden="true" /> সরান
                             </button>
-                          </div>
+                          </li>
                         ))}
-                      </div>
+                      </ul>
                     )}
+                    <p className="text-[11px] text-muted-foreground">
+                      সেভ করার পর ভিডিওটি পণ্যের পেজে ছবির পাশে “পণ্যের ভিডিও” হিসেবে দেখাবে। সরিয়ে সেভ করলে পেজ থেকেও সরে যাবে।
+                    </p>
 
                     <div className="flex gap-2 flex-wrap">
                       <div className="relative flex-1 min-w-[180px]">
@@ -940,6 +988,8 @@ export default function AdminProducts() {
                 <>
                   <AttributeEditor attributes={attributeList} onChange={setAttributeList} />
                   <SpecEditor specs={specList} onChange={setSpecList} />
+                  <BoxContentsEditor items={boxContentsList} onChange={setBoxContentsList} />
+                  <FaqEditor faqs={faqList} onChange={setFaqList} />
                 </>
               )}
 

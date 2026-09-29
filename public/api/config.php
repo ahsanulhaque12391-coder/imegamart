@@ -2,26 +2,24 @@
 /**
  * Database & Application Configuration — Enterprise Hardened
  * 
- * SECURITY: Create a config.local.php file with your real credentials.
+ * SECURITY: credentials live in the private .env outside the web root
+ * (utils/db_config.php). A legacy api/config.local.php is still honoured.
  */
 
-// Load local configuration
-$localConfig = __DIR__ . '/config.local.php';
-if (file_exists($localConfig)) {
-    require_once $localConfig;
-} else {
-    define('DB_HOST', 'localhost');
-    define('DB_NAME', 'your_database_name');
-    define('DB_USER', 'your_database_user');
-    define('DB_PASS', 'your_database_password');
-    define('SITE_DOMAIN', '*');
-    define('SETUP_KEY', '');
-}
+require_once __DIR__ . '/utils/db_config.php';
+
+// ── Payment methods the shop accepts (mirrored in src/lib/paymentMethods.ts) ──
+// Wallets are paid by send-money and must carry a sender number + transaction ID.
+define('WALLET_PAYMENT_METHODS', ['bkash', 'nagad', 'rocket', 'upay']);
+define('ALLOWED_PAYMENT_METHODS', array_merge(['cod'], WALLET_PAYMENT_METHODS));
 
 // Load utilities
 require_once __DIR__ . '/utils/logger.php';
 
 // ── Security Headers (applied to ALL API responses) ──
+// CLI/cron workers include this file for getDB() and the shared constants; they
+// have no HTTP response, so skip everything header- and CORS-related there.
+if (PHP_SAPI !== 'cli') {
 header('X-Content-Type-Options: nosniff');
 header('X-Frame-Options: DENY');
 header('X-XSS-Protection: 1; mode=block');
@@ -52,11 +50,23 @@ if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
 
 // ── Hide PHP version ──
 header_remove('X-Powered-By');
+} // end: web-only response headers
 
 function getDB(): PDO {
     static $pdo = null;
     if ($pdo !== null) return $pdo;
-    
+
+    if (!dbConfigured()) {
+        serverLog('Database is not configured: set DB_NAME, DB_USER and DB_PASS in the private .env', 'CRITICAL');
+        if (PHP_SAPI === 'cli') {
+            fwrite(STDERR, 'Database is not configured. Set DB_HOST, DB_NAME, DB_USER and DB_PASS in the private .env.' . PHP_EOL);
+            exit(1);
+        }
+        http_response_code(503);
+        echo json_encode(['success' => false, 'error' => 'Setup incomplete: the database is not configured.']);
+        exit;
+    }
+
     try {
         $pdo = new PDO(
             'mysql:host=' . DB_HOST . ';dbname=' . DB_NAME . ';charset=utf8mb4',
@@ -77,6 +87,12 @@ function getDB(): PDO {
         return $pdo;
     } catch (PDOException $e) {
         serverLog('Database connection failed: ' . $e->getMessage(), 'CRITICAL');
+        if (PHP_SAPI === 'cli') {
+            // A cron worker needs the real reason on stderr and a failing exit
+            // code, not a JSON body nobody will read.
+            fwrite(STDERR, 'Database connection failed: ' . $e->getMessage() . PHP_EOL);
+            exit(1);
+        }
         http_response_code(500);
         // Don't leak DB error details in production
         echo json_encode(['success' => false, 'error' => 'Service temporarily unavailable']);

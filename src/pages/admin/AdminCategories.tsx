@@ -105,8 +105,8 @@ export default function AdminCategories() {
                 )}
               </div>
               <div className="flex gap-1 shrink-0">
-                <button onClick={() => openEditForm(c)} className="p-1.5 rounded hover:bg-secondary"><Edit2 className="w-3.5 h-3.5" /></button>
-                <button onClick={() => handleDelete(c.id)} className="p-1.5 rounded hover:bg-destructive/10 text-destructive"><Trash2 className="w-3.5 h-3.5" /></button>
+                <button type="button" onClick={() => openEditForm(c)} aria-label={`${c.name} সম্পাদনা`} className="p-1.5 rounded hover:bg-secondary"><Edit2 className="w-3.5 h-3.5" aria-hidden="true" /></button>
+                <button type="button" onClick={() => handleDelete(c.id)} aria-label={`${c.name} মুছুন`} className="p-1.5 rounded hover:bg-destructive/10 text-destructive"><Trash2 className="w-3.5 h-3.5" aria-hidden="true" /></button>
               </div>
             </div>
           </div>
