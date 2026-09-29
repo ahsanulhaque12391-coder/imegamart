@@ -251,15 +251,21 @@ function bkashFinalize(PDO $pdo, string $paymentId, array $response): array
  * Side effects that belong to a verified payment: the order-received SMS and
  * the Purchase event (one backend identity, claimed once). Best effort — a
  * notification or tracking failure never undoes a verified payment.
+ *
+ * Shared by every mechanism that can confirm a payment (the bKash gateway and
+ * PayPulse), so a verified payment produces exactly one SMS and one Purchase
+ * event no matter which one confirmed it. Stock and coupon usage are NOT here:
+ * those are applied once when the order is created, and repeating them on
+ * payment would double-count both.
  */
-function bkashAfterPaid(PDO $pdo, array $order): string
+function paymentAfterPaid(PDO $pdo, array $order, string $paymentMethod): string
 {
     $eventId = '';
     try {
         $purchase = purchaseEventFor($pdo, [
             'order_id' => $order['order_id'],
             'status' => 'confirmed',
-            'payment' => 'bkash',
+            'payment' => $paymentMethod,
             'payment_verified' => true,
         ], [
             'items_value' => (float) $order['subtotal'],
@@ -284,7 +290,7 @@ function bkashAfterPaid(PDO $pdo, array $order): string
             }
         }
     } catch (Throwable $e) {
-        serverLog('bKash purchase event failed (non-critical): ' . $e->getMessage(), 'WARN');
+        serverLog('Purchase event failed after payment (non-critical): ' . $e->getMessage(), 'WARN');
     }
 
     try {
@@ -295,9 +301,15 @@ function bkashAfterPaid(PDO $pdo, array $order): string
             smsDispatchNow($pdo, $outboxId);
         }
     } catch (Throwable $e) {
-        serverLog('bKash order SMS skipped: ' . $e->getMessage(), 'WARN');
+        serverLog('Order SMS skipped after payment: ' . $e->getMessage(), 'WARN');
     }
     return $eventId;
+}
+
+/** Back-compatible name kept for the bKash gateway's existing call sites. */
+function bkashAfterPaid(PDO $pdo, array $order): string
+{
+    return paymentAfterPaid($pdo, $order, 'bkash');
 }
 
 /**

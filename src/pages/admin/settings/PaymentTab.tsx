@@ -8,6 +8,7 @@ import { PaymentLogo } from '@/components/payment/PaymentLogo';
 import { authFetch } from '@/lib/apiFetch';
 import { adminRoutes } from '@/lib/adminPath';
 import { paymentOptions, walletLabel, type GatewayConfig, type PaymentMethodId, type WalletMethodId } from '@/lib/paymentMethods';
+import PayPulsePanel from './PayPulsePanel';
 
 interface Props { branding: SiteSettings; setBranding: Dispatch<SetStateAction<SiteSettings>>; saving: boolean; onSave: () => void; }
 
@@ -77,6 +78,8 @@ export default function PaymentTab({ branding, setBranding, saving, onSave }: Pr
 
   return (
     <>
+      <PayPulsePanel />
+
       <div className="space-y-3 rounded-lg border bg-background p-4">
         <div className="flex items-center gap-2">
           <CreditCard className="h-4 w-4 text-primary" aria-hidden="true" />

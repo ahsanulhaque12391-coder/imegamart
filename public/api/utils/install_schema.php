@@ -246,6 +246,36 @@ function installCoreTables(): array
             updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
 
+        'paypulse_sessions' => "CREATE TABLE IF NOT EXISTS paypulse_sessions (
+            id INT AUTO_INCREMENT PRIMARY KEY,
+            order_id VARCHAR(50) NOT NULL,
+            session_id VARCHAR(80) NOT NULL,
+            status VARCHAR(20) NOT NULL DEFAULT 'CREATED',
+            mode VARCHAR(10) NOT NULL DEFAULT 'live',
+            amount_minor BIGINT NOT NULL,
+            currency VARCHAR(8) NOT NULL DEFAULT 'BDT',
+            checkout_url TEXT DEFAULT NULL,
+            expires_at DATETIME DEFAULT NULL,
+            verified_at DATETIME DEFAULT NULL,
+            provider VARCHAR(20) DEFAULT NULL,
+            trx_id VARCHAR(64) DEFAULT NULL,
+            sender VARCHAR(20) DEFAULT NULL,
+            created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+            updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+            UNIQUE KEY uniq_paypulse_session (session_id),
+            INDEX idx_paypulse_order (order_id)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
+
+        'paypulse_events' => "CREATE TABLE IF NOT EXISTS paypulse_events (
+            event_id VARCHAR(80) NOT NULL,
+            event_type VARCHAR(40) NOT NULL,
+            session_id VARCHAR(80) DEFAULT NULL,
+            order_id VARCHAR(50) DEFAULT NULL,
+            received_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+            PRIMARY KEY (event_id),
+            INDEX idx_paypulse_event_order (order_id)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
+
         'product_presence' => "CREATE TABLE IF NOT EXISTS product_presence (
             product_id INT NOT NULL,
             session_hash CHAR(64) NOT NULL,
@@ -307,6 +337,11 @@ function installColumnAdditions(): array
         ['orders', 'delivery_zone', 'delivery_zone VARCHAR(20) DEFAULT NULL AFTER delivery_area'],
         ['orders', 'fbclid', 'fbclid VARCHAR(255) DEFAULT NULL AFTER notes'],
         ['orders', 'ttclid', 'ttclid VARCHAR(255) DEFAULT NULL AFTER fbclid'],
+        // Which mechanism verifies THIS order's payment. Decided server-side when
+        // the order is created and never changed afterwards, so flipping the
+        // global switch cannot strand an in-flight payment. NULL means the order
+        // predates the feature and is handled as manual.
+        ['orders', 'payment_verification_method', "payment_verification_method VARCHAR(20) DEFAULT NULL AFTER payment_status"],
     ];
 }
 

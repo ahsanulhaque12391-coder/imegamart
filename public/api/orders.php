@@ -16,6 +16,7 @@ require_once __DIR__ . '/utils/mail_templates.php';
 require_once __DIR__ . '/utils/purchase_events.php';
 require_once __DIR__ . '/utils/order_lines.php';
 require_once __DIR__ . '/utils/bkash_binding.php';
+require_once __DIR__ . '/utils/paypulse.php';
 
 $pdo = getDB();
 $method = $_SERVER['REQUEST_METHOD'];
@@ -408,6 +409,16 @@ if ($method === 'POST') {
         while ($c = $colRes->fetch()) {
             $orderTableCols[] = $c['Field'];
         }
+        // How THIS order's payment will be verified. Decided here, server-side,
+        // from the admin switch — never from anything the browser sent — and
+        // then frozen on the row: flipping the switch later must not change how
+        // an order already in flight is settled.
+        $verificationMethod = paypulseMethodForNewOrder($pdo, $payment, $isGateway);
+        // A payment that is verified after the fact defers the "order received"
+        // notifications until it actually settles, exactly as the bKash gateway
+        // already does, so an abandoned payment never messages the customer.
+        $paymentDeferred = $isGateway || $verificationMethod === PAYMENT_VERIFY_PAYPULSE;
+
         // Ad click identifiers, captured by the browser on the landing page.
         // Stored for attribution auditing and forwarded to the CAPI events below.
         $fbclid = sanitize((string) ($data['fbclid'] ?? ''), 255);
@@ -419,6 +430,7 @@ if ($method === 'POST') {
             'delivery_zone' => $deliveryZone,
             'fbclid' => $fbclid ?: null,
             'ttclid' => $ttclid ?: null,
+            'payment_verification_method' => $verificationMethod,
         ];
         foreach ($optionalCols as $col => $val) {
             if (in_array($col, $orderTableCols, true)) {
@@ -499,7 +511,7 @@ if ($method === 'POST') {
         // bKash confirms the payment (utils/bkash_binding.php), so an abandoned
         // payment never produces an "order received" message.
         $smsOutboxId = 0;
-        if (!$isGateway) {
+        if (!$paymentDeferred) {
             try {
                 $smsOutboxId = smsEnqueue(
                     $pdo,
@@ -517,7 +529,7 @@ if ($method === 'POST') {
 
         // ── Optional order-received email, same transaction, own channel ──
         $mailOutboxId = 0;
-        if ($customerEmail !== '' && !$isGateway) {
+        if ($customerEmail !== '' && !$paymentDeferred) {
             try {
                 $mailItems = [];
                 foreach ($pricedLines as $line) {
@@ -586,7 +598,7 @@ if ($method === 'POST') {
 
         // Accepted checkout: link this browser session's opt-in draft and stop
         // its "did not checkout" alert. Best effort — never affects the order.
-        leadHookOrderAccepted($pdo, $orderId, $isGateway, $phone);
+        leadHookOrderAccepted($pdo, $orderId, $paymentDeferred, $phone);
 
         // Invalidate product cache (stock changed)
         cacheInvalidate('products:');
@@ -650,10 +662,48 @@ if ($method === 'POST') {
             }
         }
 
+        // ── PayPulse session, created only for an order that asked for one ──
+        // The order exists first, so the session is always tied to a real
+        // orderRef and to the total order_pricing.php already computed.
+        $paypulse = null;
+        if ($verificationMethod === PAYMENT_VERIFY_PAYPULSE) {
+            try {
+                $session = paypulseCreateSession($pdo, [
+                    'order_id' => $orderId,
+                    'total' => $serverTotal,
+                    'customer_name' => $data['customerName'] ?? '',
+                    'customer_phone' => $phone,
+                ]);
+                if (!empty($session['ok'])) {
+                    $paypulse = ['sessionId' => $session['sessionId'], 'checkoutUrl' => $session['checkoutUrl']];
+                } else {
+                    // Session creation failed and the customer therefore cannot
+                    // have paid: nothing exists for them to pay into. This is
+                    // the one moment a fallback to manual is safe, so the order
+                    // is moved to manual rather than being left unpayable.
+                    // Once a session EXISTS this must never happen — see the
+                    // webhook, which keeps honouring the order's own method.
+                    $pdo->prepare("UPDATE orders SET payment_verification_method = ? WHERE order_id = ? AND payment_status <> 'paid'")
+                        ->execute([PAYMENT_VERIFY_MANUAL, $orderId]);
+                    $verificationMethod = PAYMENT_VERIFY_MANUAL;
+                    serverLog('PayPulse session unavailable for ' . $orderId . ' (' . ($session['error'] ?? '?') . '); order falls back to manual verification', 'WARNING');
+                }
+            } catch (Throwable $ppErr) {
+                $pdo->prepare("UPDATE orders SET payment_verification_method = ? WHERE order_id = ? AND payment_status <> 'paid'")
+                    ->execute([PAYMENT_VERIFY_MANUAL, $orderId]);
+                $verificationMethod = PAYMENT_VERIFY_MANUAL;
+                serverLog('PayPulse session error for ' . $orderId . '; order falls back to manual: ' . $ppErr->getMessage(), 'WARNING');
+            }
+        }
+
         jsonResponse([
             'success' => true,
             'orderId' => $orderId,
             'id' => $dbOrderId,
+            // How this order will be settled, so checkout knows whether to send
+            // the customer to PayPulse or show the manual instructions.
+            'verificationMethod' => $verificationMethod,
+            ...($paypulse !== null ? ['paypulse' => $paypulse] : []),
             // The browser MUST reuse this id and time for its pixel copies.
             'eventId' => $eventId,
             'eventTime' => $purchase !== null ? (string) $purchase['occurred_at'] : '',

@@ -14,6 +14,7 @@
 require_once __DIR__ . '/../config.php';
 require_once __DIR__ . '/../middleware/auth.php';
 require_once __DIR__ . '/../utils/order_workflow.php';
+require_once __DIR__ . '/../utils/paypulse.php';
 require_once __DIR__ . '/../utils/order_guard.php';
 require_once __DIR__ . '/../utils/purchase_events.php';
 
@@ -380,6 +381,15 @@ function orderApplyChange(PDO $pdo, int $adminId, string $actorLabel, string $ro
         }
         if (!orderCan($role, 'edit')) {
             return ['ok' => false, 'error' => 'পেমেন্ট পরিবর্তনের অনুমতি নেই।'];
+        }
+        // An order whose payment is verified automatically must not also be
+        // marked paid by hand: the webhook may be in flight, and two paths
+        // confirming the same payment is exactly the double-finalization this
+        // architecture exists to prevent. Orders created before this feature
+        // have NULL here and stay manually approvable, as they always were.
+        if (paypulseOrderMethod($order['payment_verification_method'] ?? null) === PAYMENT_VERIFY_PAYPULSE
+            && in_array($to, ['paid', 'failed'], true)) {
+            return ['ok' => false, 'error' => 'এই অর্ডারের পেমেন্ট PayPulse স্বয়ংক্রিয়ভাবে যাচাই করে। ম্যানুয়ালি পরিবর্তন করা যাবে না।'];
         }
         $from = (string) $order['payment_status'];
         $pdo->prepare(
