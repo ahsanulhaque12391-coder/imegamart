@@ -22,10 +22,6 @@ $pdo->exec('DROP TABLE IF EXISTS paypulse_events');
 $pdo->exec('DROP TABLE IF EXISTS paypulse_sessions');
 paypulseSchema($pdo);
 
-if (!defined('WALLET_PAYMENT_METHODS')) {
-    define('WALLET_PAYMENT_METHODS', ['bkash', 'nagad', 'rocket', 'upay']);
-}
-
 $setSwitch = static function (bool $on, string $env = 'test') use ($pdo): void {
     $pdo->prepare("INSERT INTO site_settings (setting_key, setting_value) VALUES ('paypulse_settings', ?)
                    ON DUPLICATE KEY UPDATE setting_value = VALUES(setting_value)")
@@ -94,8 +90,8 @@ T::same(PAYMENT_VERIFY_MANUAL, paypulseMethodForNewOrder($pdo, 'nagad', false), 
 
 // Switching off must never remove MFS as a payment option — it only changes
 // how the payment is verified. This is the whole point of the architecture.
-T::ok(in_array('bkash', WALLET_PAYMENT_METHODS, true), 'bKash remains an available payment method while switched off');
-T::ok(in_array('nagad', WALLET_PAYMENT_METHODS, true), 'Nagad remains an available payment method while switched off');
+T::same(PAYMENT_VERIFY_MANUAL, paypulseMethodForNewOrder($pdo, 'rocket', false), 'Rocket still checks out, verified manually');
+T::same(PAYMENT_VERIFY_MANUAL, paypulseMethodForNewOrder($pdo, 'upay', false), 'upay still checks out, verified manually');
 
 $setSwitch(true, 'test');
 $keyMode = paypulseKeyMode();

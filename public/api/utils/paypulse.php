@@ -141,7 +141,12 @@ function paypulseMethodForNewOrder(PDO $pdo, string $paymentMethod, bool $isBkas
     if ($paymentMethod === 'cod' || $isBkashGateway) {
         return PAYMENT_VERIFY_MANUAL;
     }
-    if (!in_array($paymentMethod, WALLET_PAYMENT_METHODS, true)) {
+    // config.php owns this list and every API entry point loads it first, but
+    // this file must not fatal when it is pulled into a CLI script or a test
+    // harness that has not. Falling back keeps the classification identical
+    // instead of turning a missing constant into a 500 on checkout.
+    $wallets = defined('WALLET_PAYMENT_METHODS') ? WALLET_PAYMENT_METHODS : ['bkash', 'nagad', 'rocket', 'upay'];
+    if (!in_array($paymentMethod, $wallets, true)) {
         return PAYMENT_VERIFY_MANUAL;
     }
     return paypulseAvailableForNewOrders($pdo) ? PAYMENT_VERIFY_PAYPULSE : PAYMENT_VERIFY_MANUAL;
