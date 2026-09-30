@@ -15,7 +15,7 @@ $isShop = str_starts_with($uri, '/shop');
 $isCategory = $isShop && !empty($_GET['cat']);
 
 $pdo = getDB();
-$siteUrl = defined('SITE_DOMAIN') && SITE_DOMAIN !== '*' ? rtrim(SITE_DOMAIN, '/') : 'https://imegamartbd.com';
+$siteUrl = defined('SITE_DOMAIN') && SITE_DOMAIN !== '*' ? rtrim(SITE_DOMAIN, '/') : 'https://immbd.com';
 
 // Fetch site settings (supports both legacy flat keys and new site_branding JSON blob)
 $siteName = 'I Mega Mart';

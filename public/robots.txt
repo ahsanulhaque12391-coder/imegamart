@@ -29,4 +29,4 @@ Disallow: /profile
 Disallow: /manage-*
 Disallow: /bkash/
 
-Sitemap: https://imegamartbd.com/sitemap.xml
+Sitemap: https://immbd.com/sitemap.xml

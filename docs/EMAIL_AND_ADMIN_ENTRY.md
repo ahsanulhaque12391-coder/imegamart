@@ -13,7 +13,10 @@ Everything is additive; checkout, payments, stock and analytics are unchanged.
 | Admin password reset, security notices | `noreply.admin@immbd.com` | `ADMIN_MAIL_*` |
 | Optional order receipt / enabled order updates | `order@immbd.com` | `ORDER_MAIL_*` |
 
-The domain is **immbd.com** exactly as supplied; the storefront is imegamartbd.com.
+The domain is **immbd.com** exactly as supplied, and it is now the storefront
+domain as well. These addresses predate that move — they were supplied while the
+shop was on imegamartbd.com — so they are used verbatim, never derived from the
+site origin.
 Each group has `HOST`, `PORT`, `USERNAME`, `PASSWORD`, `ENCRYPTION`,
 `FROM_ADDRESS`, `FROM_NAME`.
 

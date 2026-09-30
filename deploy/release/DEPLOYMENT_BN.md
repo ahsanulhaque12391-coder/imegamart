@@ -113,7 +113,7 @@ Owner Read + Write।
 
 | ফিল্ড | বাধ্যতামূলক? | কী দেবেন | ফাঁকা থাকলে |
 |---|---|---|---|
-| `APP_URL` | হ্যাঁ | `https://imegamartbd.com` (শেষে `/` নয়) | পাসওয়ার্ড-রিসেট ইমেইল পাঠানো বন্ধ থাকে |
+| `APP_URL` | হ্যাঁ | `https://immbd.com` (শেষে `/` নয়) | পাসওয়ার্ড-রিসেট ইমেইল পাঠানো বন্ধ থাকে |
 | `DB_HOST` | না | ফাঁকা = `localhost` | `localhost` |
 | `DB_NAME`, `DB_USER`, `DB_PASS` | হ্যাঁ | cPanel → MySQL Databases থেকে | সব API উত্তর দেয় **503 “Setup incomplete”** — কোনো সংযোগ বা তথ্য ফাঁস হয় না |
 | `SETUP_KEY` | শুধু নতুন ইনস্টলের সময় | লম্বা র‍্যান্ডম মান (৪.২) | ইনস্টলার বন্ধ (503) |
@@ -165,7 +165,7 @@ Terminal না থাকলে নিজের কম্পিউটারে�
 - প্রতিটি প্রোফাইলের জন্য মেইলবক্সটি আসলে থাকতে হবে (cPanel → *Email Accounts*)।
   SMTP হোস্ট/পোর্ট *Connect Devices* পেজে পাবেন। `ENCRYPTION=ssl` হলে পোর্ট 465,
   `tls` হলে 587।
-- প্রেরকের ডোমেইন `immbd.com`, সাইটের ডোমেইন `imegamartbd.com` — এটি ইচ্ছাকৃত। ইমেইল স্প্যামে
+- প্রেরকের ডোমেইন ও সাইটের ডোমেইন — দুটিই এখন `immbd.com`। ইমেইল স্প্যামে
   না যাওয়ার জন্য **immbd.com**-এর DNS-এ SPF, DKIM ও DMARC ঠিক করুন
   (cPanel → *Email Deliverability*)।
 - **MIM SMS:** MIM প্যানেলে API key **Activate** করুন এবং এই সার্ভারের **IP ও ডোমেইন

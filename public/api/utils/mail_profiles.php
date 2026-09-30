@@ -8,7 +8,10 @@
  *   order    : order@immbd.com          optional order receipts / updates
  *
  * These are FROM identities, not destinations. The domain is immbd.com exactly
- * as supplied — the storefront is imegamartbd.com and that is deliberate.
+ * as supplied, and it is now also the storefront domain, so sender and site
+ * align. They did not always: these addresses were supplied while the shop was
+ * still on imegamartbd.com, which is why they are not derived from the site
+ * origin at runtime.
  *
  * SMTP hosts, ports and passwords have NOT been supplied. Every profile is
  * therefore incomplete until an operator fills them in, and this file never

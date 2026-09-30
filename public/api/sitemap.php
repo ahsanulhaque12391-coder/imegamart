@@ -9,7 +9,7 @@ header('Cache-Control: public, max-age=3600');
 // Load config without JSON content-type override
 require_once __DIR__ . '/utils/db_config.php';
 
-$domain = defined('SITE_DOMAIN') && SITE_DOMAIN !== '*' ? rtrim(SITE_DOMAIN, '/') : 'https://imegamartbd.com';
+$domain = defined('SITE_DOMAIN') && SITE_DOMAIN !== '*' ? rtrim(SITE_DOMAIN, '/') : 'https://immbd.com';
 
 echo '<?xml version="1.0" encoding="UTF-8"?>';
 echo '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">';

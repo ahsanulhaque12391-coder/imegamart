@@ -22,7 +22,8 @@ T::same('order', mailProfileForEvent('order_received'), 'order mail uses the ord
 T::same('order', mailProfileForEvent('order_confirmed'), 'order updates use the order profile');
 
 T::group('mail: the supplied FROM identities are used verbatim');
-// The domain is immbd.com on purpose; the storefront is imegamartbd.com.
+// immbd.com on purpose: these are the supplied FROM identities, used verbatim
+// and never derived from the site origin. It is now the storefront domain too.
 T::same('noreply@immbd.com', mailProfile('customer')['from_address'], 'customer FROM');
 T::same('noreply.admin@immbd.com', mailProfile('admin')['from_address'], 'admin FROM');
 T::same('order@immbd.com', mailProfile('order')['from_address'], 'order FROM');

@@ -315,7 +315,7 @@ function sendSmtpDirect(string $to, string $subject, string $htmlBody, string $h
  */
 function buildWelcomeEmail(string $name): string {
     $siteName = 'iMegaMart';
-    $siteUrl = defined('SITE_DOMAIN') ? rtrim(SITE_DOMAIN, '/') : 'https://imegamartbd.com';
+    $siteUrl = defined('SITE_DOMAIN') ? rtrim(SITE_DOMAIN, '/') : 'https://immbd.com';
 
     return <<<HTML
 <!DOCTYPE html>

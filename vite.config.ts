@@ -6,7 +6,7 @@ import stripSecrets from "./bin/vite-strip-secrets.mjs";
 
 // Public origin for canonical/Open Graph URLs. index.html gets it here; the app
 // reads the same VITE_SITE_URL through import.meta.env (src/lib/siteOrigin.ts).
-const siteOrigin = (process.env.VITE_SITE_URL || "https://imegamartbd.com").replace(/\/+$/, "");
+const siteOrigin = (process.env.VITE_SITE_URL || "https://immbd.com").replace(/\/+$/, "");
 
 export default defineConfig(() => ({
   // Use absolute asset paths so deep-route refresh works on cPanel/root hosting
