@@ -20,6 +20,7 @@ import { trackFormStarted, trackFormCompleted, trackCheckoutError } from '@/lib/
 import { sanitizeHTML, sanitizePhone, isHoneypotFilled } from '@/lib/security';
 import { checkPhone, shouldBlockCOD, recordOrder, type FraudRecord } from '@/lib/fraudChecker';
 import { createBkashPayment, storePendingOrder } from '@/services/bkashService';
+import { storePayPulsePending } from '@/services/paypulseService';
 import { getBkashPaymentType } from '@/services/paymentConfig';
 import { zoneForArea, type Area, type DeliveryZone } from '@/lib/areas';
 import { loadBuyNowItem, clearBuyNowItem } from '@/lib/buyNowItem';
@@ -41,6 +42,10 @@ export default function CheckoutPage() {
   // Buy Now is this same page priced for one line instead of the cart, so the
   // form, validation, fraud checks and payment handling stay in one place.
   const buyNowMode = searchParams.get('mode') === 'buynow';
+  // Where PayPulse sends a customer who backed out of the payment page. Their
+  // cart was deliberately left intact, so this is a notice, not an error — the
+  // order exists and is simply unpaid.
+  const paymentCancelled = searchParams.get('payment') === 'cancelled';
   useDeliveryCharges();
 
   // Only the identity is stored; price, name and stock come from the catalogue
@@ -90,6 +95,10 @@ export default function CheckoutPage() {
   const [codBlocked, setCodBlocked] = useState(false);
   const [bkashMerchantMode, setBkashMerchantMode] = useState(false);
   const [bkashLoading, setBkashLoading] = useState(false);
+  // The order exists and the browser is on its way to the payment page. It
+  // never clears: the tab is leaving, and re-enabling the button in the moment
+  // before it does would let a second tap create a second order.
+  const [redirecting, setRedirecting] = useState(false);
   const [wallet, setWallet] = useState<WalletPaymentValues>({ paymentPhone: '', paymentTxnId: '' });
   const [walletErrors, setWalletErrors] = useState<WalletFieldErrors>({});
   // Quiet while the number is still being typed; judged on blur and on submit.
@@ -250,7 +259,7 @@ export default function CheckoutPage() {
   }, [t]);
 
   const handleSubmit = async () => {
-    if (isHoneypotFilled(honeypot) || submittingRef.current || loading || bkashLoading) return;
+    if (isHoneypotFilled(honeypot) || submittingRef.current || loading || bkashLoading || redirecting) return;
 
     // On submit an incomplete number IS an error, so judge eagerly from here on.
     // validateDelivery() below applies the same rule, which keeps every other
@@ -384,6 +393,42 @@ export default function CheckoutPage() {
       const confirmedTotal = Number(apiResult?.total ?? orderTotal);
       const confirmedDelivery = Number(apiResult?.delivery ?? delivery ?? 0);
       const confirmedDiscount = Number(apiResult?.discount ?? couponDiscount);
+      const summaryItems = items.map((i) => ({
+        productId: i.product.id, productName: i.product.name, quantity: i.quantity, price: i.product.price,
+        variant: i.selectedVariant ? [i.selectedVariant.size, i.selectedVariant.color].filter(Boolean).join(' / ') : undefined,
+        image: i.product.images[0],
+      }));
+
+      // ── Automatic verification: the payment happens on PayPulse's page ──
+      // Which branch we are on is the SERVER's decision, read off the response;
+      // the browser never chooses. No Purchase is reported here — nothing has
+      // been paid yet. The confirmation page fires it once the server confirms.
+      const paypulse = (apiResult as Record<string, unknown> | undefined)?.paypulse as
+        { sessionId?: string; checkoutUrl?: string } | undefined;
+      if (apiResult?.verificationMethod === 'paypulse' && paypulse?.checkoutUrl) {
+        placedRef.current = true;
+        setRedirecting(true);
+        lead.finish(); // the order exists; this draft is complete
+        // Carried across the redirect in sessionStorage, so the address and
+        // phone never travel through the payment page's URL or referrer.
+        storePayPulsePending({
+          orderId: confirmedOrderId,
+          customerName: f.name, customerPhone: f.phone, district: f.district, address: f.address,
+          items: summaryItems,
+          subtotal: confirmedTotal - confirmedDelivery + confirmedDiscount,
+          delivery: confirmedDelivery, discount: confirmedDiscount, total: confirmedTotal, payment,
+          couponCode: appliedCoupon?.code,
+          buyNow: buyNowMode,
+          eventId: typeof apiResult?.eventId === 'string' ? apiResult.eventId : undefined,
+          itemsValue: typeof apiResult?.itemsValue === 'number' ? apiResult.itemsValue : undefined,
+        });
+        // The cart is NOT emptied here — the same rule bKash already follows.
+        // Payment can still be cancelled or fail, and a customer sent back to
+        // an empty cart has lost their basket for nothing. The confirmation
+        // page clears it once the server confirms the payment.
+        window.location.href = paypulse.checkoutUrl;
+        return;
+      }
 
       recordOrder(f.phone, confirmedTotal);
       // Reuse the backend's event identity so the browser and server copies
@@ -406,11 +451,6 @@ export default function CheckoutPage() {
 
       placedRef.current = true;
       lead.finish(); // before clearCart(), so an empty cart is not read as "discard"
-      const summaryItems = items.map((i) => ({
-        productName: i.product.name, quantity: i.quantity, price: i.product.price,
-        variant: i.selectedVariant ? [i.selectedVariant.size, i.selectedVariant.color].filter(Boolean).join(' / ') : undefined,
-        image: i.product.images[0],
-      }));
       if (buyNowMode) clearBuyNowItem(); else clearCart();
       clearCheckoutDraft();
       navigate('/order-confirmed', {
@@ -443,14 +483,19 @@ export default function CheckoutPage() {
 
   if (items.length === 0) return null;
 
-  const busy = loading || bkashLoading;
+  const busy = loading || bkashLoading || redirecting;
   // Submission stays disabled while the phone field is known-bad; the rest of
   // checkout keeps working so nothing the customer typed is lost.
   const submitDisabled = busy || phoneBlocksSubmit;
   // The amount goes on the button itself: the last thing read before the tap
   // should be what it costs, not a total that lives further up the page.
   const baseCta = payment === 'bkash' && bkashMerchantMode ? t('checkout.bkashPay') : t('checkout.confirm');
-  const ctaLabel = bkashLoading ? t('checkout.bkashProcessing') : loading ? t('checkout.processing')
+  // Two distinct waits, said out loud: the order being created, then the
+  // payment page being opened. A single "processing…" through both reads as a
+  // frozen button on a slow connection and invites a second tap.
+  const ctaLabel = redirecting ? t('checkout.openingPayment')
+    : bkashLoading ? t('checkout.bkashProcessing')
+    : loading ? t('checkout.creatingOrder')
     : `${baseCta} · ${fmt.price(payable)}`;
   const hasFieldErrors = Object.values(errors).some(Boolean);
 
@@ -473,6 +518,12 @@ export default function CheckoutPage() {
 
         <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_400px] lg:gap-10">
           <div className="space-y-5">
+            {paymentCancelled && !apiError && (
+              <div role="status" className="flex gap-2 rounded-lg border border-warning/40 bg-warning/5 p-3 text-[15px]">
+                <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-warning" aria-hidden="true" />
+                {t('checkout.paymentCancelled')}
+              </div>
+            )}
             <div ref={errorSummaryRef} tabIndex={-1} className="outline-none" aria-live="assertive">
               {(apiError || hasFieldErrors) && (
                 <div role="alert" className="flex gap-2 rounded-lg border border-destructive/40 bg-destructive/5 p-3 text-[15px] text-destructive">

@@ -29,9 +29,9 @@ function getSuggestedFix(log: LogEntry): { cause: string; fix: string; code?: st
 
   if (msg.includes('database connection failed') || msg.includes('could not find driver') || msg.includes('pdo')) {
     return {
-      cause: 'Database সংযোগ ব্যর্থ হয়েছে — সম্ভবত config.local.php এ ভুল credentials আছে বা MySQL সার্ভিস বন্ধ।',
-      fix: 'config.local.php এ DB_HOST, DB_NAME, DB_USER, DB_PASS চেক করুন। MySQL সার্ভিস চালু আছে কিনা নিশ্চিত করুন।',
-      code: `// public/api/config.local.php\ndefine('DB_HOST', 'localhost');\ndefine('DB_NAME', 'your_db');\ndefine('DB_USER', 'your_user');\ndefine('DB_PASS', 'your_pass');`,
+      cause: 'Database সংযোগ ব্যর্থ হয়েছে — সম্ভবত private/.env এ ভুল credentials আছে বা MySQL সার্ভিস বন্ধ।',
+      fix: 'private/.env এ DB_HOST, DB_NAME, DB_USER, DB_PASS চেক করুন। MySQL সার্ভিস চালু আছে কিনা নিশ্চিত করুন।',
+      code: `# private/.env — web root এর বাইরে রাখুন\nDB_HOST=localhost\nDB_NAME=your_db\nDB_USER=your_user\nDB_PASS=your_pass`,
     };
   }
   if (msg.includes('table') && (msg.includes("doesn't exist") || msg.includes('not found'))) {
@@ -45,8 +45,8 @@ function getSuggestedFix(log: LogEntry): { cause: string; fix: string; code?: st
   if (msg.includes('smtp') || msg.includes('mail') || msg.includes('email') && msg.includes('fail')) {
     return {
       cause: 'Email পাঠাতে ব্যর্থ — SMTP credentials ভুল বা সার্ভার unreachable।',
-      fix: 'config.local.php এ SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASS চেক করুন।',
-      code: `define('SMTP_HOST', 'mail.yourdomain.com');\ndefine('SMTP_PORT', 465);\ndefine('SMTP_USER', 'you@domain.com');\ndefine('SMTP_PASS', 'your_password');`,
+      fix: 'private/.env এ ORDER_MAIL_HOST, ORDER_MAIL_PORT, ORDER_MAIL_USER, ORDER_MAIL_PASS চেক করুন।',
+      code: `# private/.env (CUSTOMER_MAIL_ / ADMIN_MAIL_ prefix-ও একইভাবে কাজ করে)\nORDER_MAIL_HOST=mail.yourdomain.com\nORDER_MAIL_PORT=465\nORDER_MAIL_USER=you@domain.com\nORDER_MAIL_PASS=your_password`,
     };
   }
   if (msg.includes('rate limit') || msg.includes('too many requests')) {
@@ -72,8 +72,8 @@ function getSuggestedFix(log: LogEntry): { cause: string; fix: string; code?: st
   if (msg.includes('cors') || msg.includes('access-control')) {
     return {
       cause: 'CORS error — ফ্রন্টএন্ড ও ব্যাকএন্ড ডোমেইন মিসম্যাচ।',
-      fix: 'config.local.php এ SITE_DOMAIN সেট করুন আপনার ফ্রন্টএন্ড URL দিয়ে।',
-      code: `define('SITE_DOMAIN', 'https://yourdomain.com');`,
+      fix: 'private/.env এ SITE_DOMAIN সেট করুন আপনার ফ্রন্টএন্ড URL দিয়ে।',
+      code: `# private/.env\nSITE_DOMAIN=https://yourdomain.com`,
     };
   }
   if (msg.includes('json') && (msg.includes('parse') || msg.includes('decode') || msg.includes('syntax'))) {

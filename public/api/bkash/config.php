@@ -92,7 +92,13 @@ function getBkashCredentials() {
  * Get allowed CORS origin for bKash endpoints
  */
 function getBkashCorsOrigin() {
+    // Both storefront domains are listed rather than swapped: while the site
+    // moves to immbd.com, imegamartbd.com may still be serving, and an origin
+    // missing from here has its bKash callbacks refused. SITE_DOMAIN below
+    // still covers any domain not named at all.
     $allowed = array(
+        'https://immbd.com',
+        'https://www.immbd.com',
         'https://imegamartbd.com',
         'https://www.imegamartbd.com',
         'http://localhost:5173',

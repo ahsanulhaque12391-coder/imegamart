@@ -384,3 +384,186 @@ function paypulseClaimEvent(PDO $pdo, string $eventId, string $eventType, ?strin
     $stmt->execute([$eventId, $eventType, $sessionId, $orderId]);
     return $stmt->rowCount() === 1;
 }
+
+// ── Settlement (shared by the webhook and reconciliation) ───────────────────
+
+/**
+ * Mark a PayPulse order paid, once, from a payment we have already verified.
+ *
+ * The webhook and the reconciliation poll both end here, so there is exactly
+ * one implementation of "this order is now paid". Everything that decides
+ * whether money moves happens inside a single locked transaction, so a second
+ * webhook, a status poll and an admin action cannot interleave.
+ *
+ * The CALLER authenticates the payment (a verified signature, or a direct
+ * authenticated read from PayPulse). This function decides whether that
+ * payment may settle THIS order.
+ *
+ * @param array $payment sessionId, mode, currency, amountMinor, transaction[]
+ * @return array{result:string, settled:bool, order?:array}
+ */
+function paypulseSettlePaid(PDO $pdo, string $orderRef, array $payment): array
+{
+    $pdo->beginTransaction();
+    try {
+        $stmt = $pdo->prepare(
+            'SELECT id, order_id, total, subtotal, delivery, discount, payment, payment_status,
+                    payment_verification_method, customer_name, customer_phone, district, status
+               FROM orders WHERE order_id = ? FOR UPDATE'
+        );
+        $stmt->execute([$orderRef]);
+        $order = $stmt->fetch(PDO::FETCH_ASSOC);
+        if (!$order) {
+            $pdo->commit();
+            return ['result' => 'unknown_order', 'settled' => false];
+        }
+
+        // The ORDER decides, never the global switch: an order that began under
+        // PayPulse stays settleable by PayPulse after the shop switches off.
+        if (paypulseOrderMethod($order['payment_verification_method']) !== PAYMENT_VERIFY_PAYPULSE) {
+            $pdo->commit();
+            return ['result' => 'order_not_paypulse', 'settled' => false];
+        }
+
+        $sessionStmt = $pdo->prepare('SELECT * FROM paypulse_sessions WHERE session_id = ? FOR UPDATE');
+        $sessionStmt->execute([(string) $payment['sessionId']]);
+        $session = $sessionStmt->fetch(PDO::FETCH_ASSOC);
+        if (!$session || (string) $session['order_id'] !== (string) $order['order_id']) {
+            $pdo->commit();
+            return ['result' => 'session_order_mismatch', 'settled' => false];
+        }
+
+        // A test payment must never settle a live order.
+        if ((string) ($payment['mode'] ?? '') === '' || (string) $payment['mode'] !== (string) $session['mode']) {
+            $pdo->commit();
+            return ['result' => 'mode_mismatch', 'settled' => false];
+        }
+        if (strtoupper((string) ($payment['currency'] ?? 'BDT')) !== 'BDT') {
+            $pdo->commit();
+            return ['result' => 'currency_mismatch', 'settled' => false];
+        }
+
+        // Minor units: no float ever decides whether enough was paid.
+        $paidMinor = (int) ($payment['amountMinor'] ?? 0);
+        $owedMinor = (int) round(((float) $order['total']) * 100);
+        if ($paidMinor !== $owedMinor) {
+            $pdo->prepare("UPDATE paypulse_sessions SET status = 'MISMATCH' WHERE id = ?")->execute([(int) $session['id']]);
+            $pdo->commit();
+            return ['result' => 'amount_mismatch', 'settled' => false];
+        }
+
+        // Already settled: acknowledge without repeating any side effect.
+        if ((string) $order['payment_status'] === 'paid') {
+            $pdo->commit();
+            return ['result' => 'already_paid', 'settled' => false, 'order' => $order];
+        }
+
+        $trx = is_array($payment['transaction'] ?? null) ? $payment['transaction'] : [];
+        $trxId = strtoupper((string) preg_replace('/[^A-Za-z0-9]/', '', (string) ($trx['trxId'] ?? '')));
+        $provider = strtolower((string) preg_replace('/[^a-zA-Z]/', '', (string) ($trx['provider'] ?? '')));
+        $sender = (string) preg_replace('/[^0-9]/', '', (string) ($trx['sender'] ?? ''));
+
+        $pdo->prepare(
+            "UPDATE orders
+                SET payment_status = 'paid',
+                    paid_at = COALESCE(paid_at, NOW()),
+                    payment_txn_id = COALESCE(NULLIF(payment_txn_id, ''), ?),
+                    payment_phone = COALESCE(NULLIF(payment_phone, ''), ?)
+              WHERE id = ? AND payment_status <> 'paid'"
+        )->execute([$trxId !== '' ? $trxId : null, $sender !== '' ? $sender : null, (int) $order['id']]);
+
+        $pdo->prepare(
+            "UPDATE paypulse_sessions
+                SET status = 'PAID', verified_at = NOW(), provider = ?, trx_id = ?, sender = ?
+              WHERE id = ?"
+        )->execute([$provider !== '' ? $provider : null, $trxId !== '' ? $trxId : null, $sender !== '' ? $sender : null, (int) $session['id']]);
+
+        $pdo->commit();
+        return ['result' => 'paid', 'settled' => true, 'order' => $order];
+    } catch (Throwable $e) {
+        if ($pdo->inTransaction()) {
+            $pdo->rollBack();
+        }
+        throw $e;
+    }
+}
+
+/**
+ * Notifications and tracking for a payment that has just settled.
+ *
+ * Deliberately outside the settle transaction: a notification must never hold a
+ * row lock, and a failure here cannot undo a payment already recorded. Both
+ * calls are claimed-once internally, so a retry cannot duplicate them. Stock
+ * and coupon usage are NOT here — those were applied when the order was
+ * created, and repeating them would double-count both.
+ */
+function paypulseAfterSettled(PDO $pdo, array $order): void
+{
+    try {
+        paymentAfterPaid($pdo, $order, (string) $order['payment']);
+    } catch (Throwable $e) {
+        serverLog('PayPulse post-payment finalization failed (non-critical): ' . $e->getMessage(), 'WARN');
+    }
+    try {
+        telegramOrderConfirmed($pdo, (string) $order['order_id']);
+    } catch (Throwable $e) {
+        serverLog('PayPulse Telegram notification failed (non-critical): ' . $e->getMessage(), 'WARN');
+    }
+}
+
+/**
+ * Ask PayPulse directly what happened to a session.
+ *
+ * A recovery path, not the primary one: the signed webhook is what normally
+ * confirms a payment. This exists for when the customer is back on the site and
+ * the webhook has not arrived — a delayed delivery must not leave someone who
+ * has paid staring at "verifying" forever.
+ *
+ * Runs server-side with the secret key. React never reaches this.
+ *
+ * @return array{ok:bool, status?:string, payment?:array, error?:string}
+ */
+function paypulseFetchSession(string $sessionId): array
+{
+    if (paypulseSecretKey() === '') {
+        return ['ok' => false, 'error' => 'not_configured'];
+    }
+    $ch = curl_init(paypulseBaseUrl() . '/api/v1/sessions/' . rawurlencode($sessionId) . '?reconcile=1');
+    curl_setopt_array($ch, [
+        CURLOPT_RETURNTRANSFER => true,
+        CURLOPT_TIMEOUT => 15,
+        CURLOPT_CONNECTTIMEOUT => 8,
+        CURLOPT_HTTPHEADER => ['Authorization: Bearer ' . paypulseSecretKey()],
+    ]);
+    $body = curl_exec($ch);
+    $errNo = curl_errno($ch);
+    $http = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
+    curl_close($ch);
+
+    if ($errNo !== 0 || $http < 200 || $http >= 300) {
+        return ['ok' => false, 'error' => 'unreachable'];
+    }
+    $json = json_decode((string) $body, true);
+    if (!is_array($json)) {
+        return ['ok' => false, 'error' => 'malformed'];
+    }
+    // The documented shape nests the session; a flat body is accepted too
+    // rather than failing a recovery path over a wrapper difference.
+    $session = is_array($json['session'] ?? null) ? $json['session'] : $json;
+    if (empty($session['sessionId'])) {
+        return ['ok' => false, 'error' => 'malformed'];
+    }
+    return [
+        'ok' => true,
+        'status' => strtoupper((string) ($session['status'] ?? '')),
+        'payment' => [
+            'sessionId' => (string) $session['sessionId'],
+            'mode' => (string) ($session['mode'] ?? ''),
+            'currency' => (string) ($session['currency'] ?? 'BDT'),
+            'amountMinor' => isset($session['amountMinor'])
+                ? (int) $session['amountMinor']
+                : (int) round(((float) ($session['amount'] ?? 0)) * 100),
+            'transaction' => is_array($session['transaction'] ?? null) ? $session['transaction'] : [],
+        ],
+    ];
+}

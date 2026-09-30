@@ -1,9 +1,9 @@
-import { useEffect } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { paymentMethodLabel } from '@/lib/paymentMethods';
 import { PaymentMethodName } from '@/components/payment/PaymentLogo';
-import { useLocation, Link } from 'react-router-dom';
+import { useLocation, useSearchParams, Link } from 'react-router-dom';
 import { Helmet } from 'react-helmet-async';
-import { CheckCircle, Copy, ArrowRight, PackageSearch } from 'lucide-react';
+import { CheckCircle, Copy, ArrowRight, PackageSearch, Loader2, XCircle, Clock } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import OptimizedImage from '@/components/ui/optimized-image';
@@ -11,6 +11,15 @@ import StatusNotice from '@/components/common/StatusNotice';
 import { useI18n } from '@/lib/i18n';
 import { useFormat } from '@/lib/format';
 import confetti from '@/lib/confetti';
+import { trackPurchase } from '@/lib/pixelEvents';
+import { recordOrder } from '@/lib/fraudChecker';
+import { useCart } from '@/contexts/CartContext';
+import { clearBuyNowItem } from '@/lib/buyNowItem';
+import { clearCheckoutDraft } from '@/lib/checkoutDraft';
+import {
+  getPayPulsePending, claimPurchaseTracking,
+  fetchPaymentStatus, POLL_DELAYS_MS, type PaymentState,
+} from '@/services/paypulseService';
 
 interface OrderDetails {
   orderId: string;
@@ -18,26 +27,132 @@ interface OrderDetails {
   customerPhone: string;
   district: string;
   address: string;
-  items: { productName: string; quantity: number; price: number; variant?: string; image?: string }[];
+  items: { productId?: string; productName: string; quantity: number; price: number; variant?: string; image?: string }[];
   subtotal: number;
   delivery: number;
   discount?: number;
   total: number;
   payment: string;
+  couponCode?: string;
+  buyNow?: boolean;
+  eventId?: string;
+  itemsValue?: number;
 }
 
-/** Amounts shown here are the ones returned by orders.php for this order. */
+/** 'none' = not a payment return at all (cash on delivery, manual MFS). */
+type Verification = 'none' | 'checking' | PaymentState;
+
+/**
+ * Amounts shown here are the ones returned by orders.php for this order.
+ *
+ * Two ways in:
+ *  - navigate() from checkout, carrying the order in router state (COD and
+ *    manual MFS — the order is placed, nothing to verify).
+ *  - a redirect back from PayPulse at /order-confirmed?order=REF, where the
+ *    summary comes from sessionStorage and the PAYMENT STATE comes from the
+ *    server. Landing on this URL confirms nothing by itself: an order is shown
+ *    as paid only because status.php said so.
+ */
 export default function OrderConfirmation() {
   const location = useLocation();
-  const order = location.state as OrderDetails | null;
+  const [searchParams] = useSearchParams();
   const { t } = useI18n();
   const fmt = useFormat();
+  const { clearCart } = useCart();
 
+  const navState = location.state as OrderDetails | null;
+  // Nothing from the URL is ever rendered; it is only matched against what this
+  // browser stored before it left for the payment page.
+  const returnRef = (searchParams.get('order') || '').replace(/[^A-Za-z0-9_-]/g, '');
+
+  const order = useMemo<OrderDetails | null>(() => {
+    if (navState) return navState;
+    if (!returnRef) return null;
+    const pending = getPayPulsePending();
+    return pending && pending.orderId === returnRef ? pending : null;
+  }, [navState, returnRef]);
+
+  const isReturn = Boolean(returnRef) && !navState;
+  const [verification, setVerification] = useState<Verification>(isReturn ? 'checking' : 'none');
+  const celebrated = useRef(false);
+
+  // ── Ask the server what happened, on a bounded schedule ──────────────────
+  // The webhook usually settles the payment before the customer is back, but
+  // not always. Each attempt also triggers a server-side reconciliation, so a
+  // late webhook is not the only thing that can confirm this order.
   useEffect(() => {
-    if (order && !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) confetti();
-  }, [order]);
+    if (!isReturn || !order?.customerPhone) return;
+    let cancelled = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let attempt = 0;
+
+    const poll = async () => {
+      const status = await fetchPaymentStatus(order.orderId, order.customerPhone);
+      if (cancelled) return;
+
+      // A manual order landing here means PayPulse was never used for it; the
+      // ordinary success screen is the correct answer.
+      //
+      // The stored summary is deliberately NOT cleared on a verdict: it is what
+      // lets a refresh of this page render the same answer instead of "no order
+      // found". It is sessionStorage, so it goes when the tab does, and
+      // claimPurchaseTracking() — not its absence — is what stops a second
+      // Purchase being reported.
+      if (status && status.state !== 'pending') {
+        setVerification(status.state);
+        return;
+      }
+      if (attempt >= POLL_DELAYS_MS.length) {
+        // Out of attempts. "Pending", never "failed" — someone who has paid
+        // must not be told they have not.
+        setVerification('pending');
+        return;
+      }
+      timer = setTimeout(() => { void poll(); }, POLL_DELAYS_MS[attempt++]);
+    };
+
+    void poll();
+    return () => { cancelled = true; if (timer) clearTimeout(timer); };
+  }, [isReturn, order?.orderId, order?.customerPhone]);
+
+  // ── Purchase reporting, once per order ───────────────────────────────────
+  // Only after the SERVER confirms payment, and only on the first run: a
+  // refresh of this page must not send a second Purchase and double the
+  // reported revenue.
+  const confirmed = verification === 'none' || verification === 'paid' || verification === 'manual';
+  useEffect(() => {
+    if (!order || !confirmed) return;
+    if (!celebrated.current && !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) confetti();
+    celebrated.current = true;
+
+    // The checkout navigate() path already reported its own Purchase and
+    // emptied the basket.
+    if (!isReturn) return;
+
+    // The payment went through, so the basket has genuinely been bought. Buy
+    // Now only ever held one item outside the cart — clearing the cart there
+    // would throw away something the customer never paid for.
+    if (order.buyNow) clearBuyNowItem(); else clearCart();
+    clearCheckoutDraft();
+
+    if (!claimPurchaseTracking(order.orderId)) return;
+    recordOrder(order.customerPhone, order.total);
+    trackPurchase(
+      order.orderId, order.total,
+      order.items.map((i) => ({
+        id: i.productId || '', quantity: i.quantity, name: i.productName,
+        price: i.price, category: '', variant: i.variant || undefined,
+      })),
+      order.delivery, order.couponCode,
+      { name: order.customerName, phone: order.customerPhone, district: order.district },
+      order.eventId, order.itemsValue,
+    );
+  }, [order, confirmed, isReturn, clearCart]);
 
   if (!order) {
+    // Includes the case where someone types /order-confirmed?order=SOMETHING:
+    // with nothing in this browser's own storage there is nothing to show, and
+    // no amount of guessing at the reference changes that.
     return (
       <div className="container">
         <StatusNotice title="কোনো অর্ডার পাওয়া যায়নি" description="অর্ডারের অবস্থা দেখতে অর্ডার ট্র্যাক পেজ ব্যবহার করুন।"
@@ -51,17 +166,57 @@ export default function OrderConfirmation() {
     try { await navigator.clipboard.writeText(order.orderId); toast.success('অর্ডার আইডি কপি হয়েছে'); } catch { /* ID remains visible */ }
   };
 
+  const failed = verification === 'failed' || verification === 'expired' || verification === 'cancelled';
+  const trackLink = `/track-order?oid=${encodeURIComponent(order.orderId)}`;
+
   return (
     <>
       <Helmet>
-        <title>অর্ডার সফল | I Mega Mart</title>
+        <title>{failed ? 'পেমেন্ট সম্পন্ন হয়নি' : 'অর্ডার সফল'} | I Mega Mart</title>
         <meta name="robots" content="noindex, nofollow" />
       </Helmet>
       <div className="container max-w-2xl py-8 md:py-12">
-        <div className="text-center" role="status">
-          <CheckCircle className="mx-auto h-14 w-14 text-success" aria-hidden="true" />
-          <h1 className="mt-3">অর্ডার সফল হয়েছে</h1>
-          <p className="mx-auto mt-2 max-w-md text-base text-muted-foreground">ধন্যবাদ, {order.customerName}। অর্ডার নিশ্চিত করতে আমরা শীঘ্রই {order.customerPhone} নম্বরে যোগাযোগ করবো।</p>
+        {/* The headline states the SERVER's verdict, not the fact of arriving here. */}
+        <div className="text-center" role="status" aria-live="polite">
+          {verification === 'checking' && (
+            <>
+              <Loader2 className="mx-auto h-14 w-14 animate-spin text-muted-foreground" aria-hidden="true" />
+              <h1 className="mt-3">{t('pay.verifying')}</h1>
+              <p className="mx-auto mt-2 max-w-md text-base text-muted-foreground">{t('pay.verifyingHint')}</p>
+            </>
+          )}
+          {verification === 'pending' && (
+            <>
+              <Clock className="mx-auto h-14 w-14 text-warning" aria-hidden="true" />
+              <h1 className="mt-3">{t('pay.pendingTitle')}</h1>
+              <p className="mx-auto mt-2 max-w-md text-base text-muted-foreground">{t('pay.pendingBody')}</p>
+            </>
+          )}
+          {failed && (
+            <>
+              <XCircle className="mx-auto h-14 w-14 text-destructive" aria-hidden="true" />
+              <h1 className="mt-3">
+                {verification === 'expired' ? t('pay.expiredTitle')
+                  : verification === 'cancelled' ? t('pay.cancelledTitle') : t('pay.failedTitle')}
+              </h1>
+              <p className="mx-auto mt-2 max-w-md text-base text-muted-foreground">
+                {verification === 'expired' ? t('pay.expiredBody')
+                  : verification === 'cancelled' ? t('pay.cancelledBody') : t('pay.failedBody')}
+              </p>
+            </>
+          )}
+          {confirmed && (
+            <>
+              <CheckCircle className="mx-auto h-14 w-14 text-success" aria-hidden="true" />
+              <h1 className="mt-3">অর্ডার সফল হয়েছে</h1>
+              {verification === 'paid' && (
+                <p className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-success/10 px-3 py-1 text-sm font-medium text-success">
+                  <CheckCircle className="h-4 w-4" aria-hidden="true" />{t('pay.paidBadge')}
+                </p>
+              )}
+              <p className="mx-auto mt-2 max-w-md text-base text-muted-foreground">ধন্যবাদ, {order.customerName}। অর্ডার নিশ্চিত করতে আমরা শীঘ্রই {order.customerPhone} নম্বরে যোগাযোগ করবো।</p>
+            </>
+          )}
         </div>
 
         <div className="surface mt-6 flex flex-wrap items-center justify-between gap-3 p-4">
@@ -109,8 +264,17 @@ export default function OrderConfirmation() {
         </div>
 
         <div className="mt-6 grid gap-3 sm:grid-cols-2">
-          <Button asChild size="lg" variant="outline"><Link to={`/track-order?oid=${encodeURIComponent(order.orderId)}`}><PackageSearch aria-hidden="true" />{t('support.track')}</Link></Button>
-          <Button asChild size="lg"><Link to="/shop">{t('cart.continueShopping')}<ArrowRight aria-hidden="true" /></Link></Button>
+          {failed ? (
+            <>
+              <Button asChild size="lg" variant="outline"><Link to="/contact">{t('pay.contact')}</Link></Button>
+              <Button asChild size="lg"><Link to="/shop">{t('pay.retry')}<ArrowRight aria-hidden="true" /></Link></Button>
+            </>
+          ) : (
+            <>
+              <Button asChild size="lg" variant="outline"><Link to={trackLink}><PackageSearch aria-hidden="true" />{t('support.track')}</Link></Button>
+              <Button asChild size="lg"><Link to="/shop">{t('cart.continueShopping')}<ArrowRight aria-hidden="true" /></Link></Button>
+            </>
+          )}
         </div>
       </div>
     </>

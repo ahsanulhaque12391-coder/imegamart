@@ -1,6 +1,8 @@
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react-swc";
 import path from "path";
+// @ts-expect-error -- plain .mjs build plugin, no types needed
+import stripSecrets from "./bin/vite-strip-secrets.mjs";
 
 // Public origin for canonical/Open Graph URLs. index.html gets it here; the app
 // reads the same VITE_SITE_URL through import.meta.env (src/lib/siteOrigin.ts).
@@ -36,6 +38,9 @@ export default defineConfig(() => ({
   plugins: [
     react(),
     { name: "site-origin", transformIndexHtml: (html: string) => html.split("__SITE_ORIGIN__").join(siteOrigin) },
+    // Vite copies public/ verbatim, which would otherwise ship api/config.local.php
+    // — and its production credentials — inside every build.
+    stripSecrets(),
   ],
   resolve: {
     alias: {

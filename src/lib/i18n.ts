@@ -294,8 +294,27 @@ export const translations: Record<string, Record<Lang, string>> = {
   'checkout.confirm': { bn: 'অর্ডার নিশ্চিত করুন', en: 'Place order' },
   'checkout.continuePayment': { bn: 'পেমেন্টের ধাপে যান', en: 'Continue to payment' },
   'checkout.bkashPay': { bn: 'bKash-এ পেমেন্ট করুন', en: 'Pay with bKash' },
-  'checkout.processing': { bn: 'অর্ডার পাঠানো হচ্ছে…', en: 'Placing order…' },
   'checkout.bkashProcessing': { bn: 'bKash-এ নেওয়া হচ্ছে…', en: 'Opening bKash…' },
+  'checkout.creatingOrder': { bn: 'অর্ডার তৈরি হচ্ছে…', en: 'Creating your order…' },
+  'checkout.openingPayment': { bn: 'পেমেন্ট পেজ খোলা হচ্ছে…', en: 'Opening the payment page…' },
+  'checkout.paymentCancelled': { bn: 'আপনি পেমেন্ট সম্পন্ন করেননি। কোনো টাকা কাটা হয়নি। আবার চেষ্টা করতে পারেন।', en: 'You did not complete the payment. Nothing was charged. You can try again.' },
+
+  // Automatic payment verification — what the customer sees on returning from
+  // the payment page. The server decides which of these applies; the page only
+  // renders it.
+  'pay.verifying': { bn: 'পেমেন্ট যাচাই করা হচ্ছে…', en: 'Verifying your payment…' },
+  'pay.verifyingHint': { bn: 'কয়েক সেকেন্ড সময় লাগতে পারে। পেজটি বন্ধ করবেন না।', en: 'This can take a few seconds. Please do not close this page.' },
+  'pay.pendingTitle': { bn: 'পেমেন্ট নিশ্চিত করা হচ্ছে', en: 'Confirming your payment' },
+  'pay.pendingBody': { bn: 'আপনার অর্ডারটি নেওয়া হয়েছে। পেমেন্ট নিশ্চিত হলে আমরা সাথে সাথেই আপনাকে জানাবো। টাকা কেটে থাকলে চিন্তার কিছু নেই — অর্ডারটি আমাদের কাছে আছে।', en: 'We have your order. We will confirm as soon as the payment clears. If you were charged, your order is safe with us.' },
+  'pay.failedTitle': { bn: 'পেমেন্ট সম্পন্ন হয়নি', en: 'Payment did not go through' },
+  'pay.failedBody': { bn: 'পেমেন্টটি সম্পন্ন হয়নি, তাই অর্ডারটি এখনো নিশ্চিত হয়নি। টাকা কেটে থাকলে আমাদের সাথে যোগাযোগ করুন।', en: 'The payment did not complete, so the order is not confirmed yet. If you were charged, please contact us.' },
+  'pay.expiredTitle': { bn: 'পেমেন্টের সময় শেষ', en: 'Payment window expired' },
+  'pay.expiredBody': { bn: 'নির্ধারিত সময়ের মধ্যে পেমেন্ট সম্পন্ন হয়নি। কোনো টাকা কাটা হয়নি। আবার অর্ডার করতে পারেন।', en: 'The payment was not completed in time. Nothing was charged. You can order again.' },
+  'pay.cancelledTitle': { bn: 'পেমেন্ট বাতিল হয়েছে', en: 'Payment cancelled' },
+  'pay.cancelledBody': { bn: 'আপনি পেমেন্ট বাতিল করেছেন। কোনো টাকা কাটা হয়নি।', en: 'You cancelled the payment. Nothing was charged.' },
+  'pay.paidBadge': { bn: 'পেমেন্ট নিশ্চিত হয়েছে', en: 'Payment confirmed' },
+  'pay.retry': { bn: 'আবার চেষ্টা করুন', en: 'Try again' },
+  'pay.contact': { bn: 'যোগাযোগ করুন', en: 'Contact us' },
   'checkout.quickTitle': { bn: 'দ্রুত অর্ডার', en: 'Quick order' },
   'checkout.quickSubtitle': { bn: 'ডেলিভারির তথ্য দিয়ে অর্ডার নিশ্চিত করুন', en: 'Enter delivery details to place your order' },
   'checkout.qty': { bn: 'পরিমাণ: {{n}}', en: 'Qty: {{n}}' },
