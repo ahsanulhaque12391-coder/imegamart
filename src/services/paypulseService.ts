@@ -133,9 +133,16 @@ export async function fetchPaymentStatus(orderId: string, phone: string): Promis
 /**
  * How long to keep asking, and how long to wait between asks.
  *
- * Bounded on purpose: a webhook that has not arrived in half a minute is not
- * going to be waited out by a spinner, and an unbounded poll would hammer the
- * endpoint from every abandoned tab. After the last entry the page stops and
- * tells the customer their payment is being confirmed.
+ * The schedule is set by PayPulse's own limit: automatic verification is capped
+ * at 120 seconds, after which an unconfirmed payment is handed to the merchant's
+ * manual review queue. Giving up earlier than that would show "we are still
+ * confirming" to customers whose payment was about to be confirmed — so the poll
+ * covers the whole window, then stops.
+ *
+ * Still strictly bounded: twelve requests over two minutes, backing off as it
+ * goes, because nearly every confirmation lands in the first few seconds and an
+ * unbounded poll would hammer the endpoint from every abandoned tab.
  */
-export const POLL_DELAYS_MS = [1500, 2500, 4000, 6000, 8000, 8000] as const;
+export const POLL_DELAYS_MS = [
+  1500, 2500, 4000, 6000, 8000, 10000, 12000, 15000, 20000, 20000, 20000,
+] as const;

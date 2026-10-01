@@ -140,12 +140,24 @@ describe('status lookups', () => {
 describe('polling is bounded', () => {
   it('gives up after a fixed number of attempts', () => {
     expect(POLL_DELAYS_MS.length).toBeGreaterThan(0);
-    expect(POLL_DELAYS_MS.length).toBeLessThanOrEqual(10);
+    expect(POLL_DELAYS_MS.length).toBeLessThanOrEqual(15);
   });
 
-  it('waits at least a second between attempts, and under a minute in total', () => {
+  it('waits at least a second between attempts', () => {
     expect(Math.min(...POLL_DELAYS_MS)).toBeGreaterThanOrEqual(1000);
+  });
+
+  // PayPulse gives up on automatic verification at 120s and hands the payment
+  // to the merchant's manual queue. Stopping before that would tell a customer
+  // we are still confirming when the answer was moments away; running far past
+  // it would poll for a verdict that is no longer coming.
+  it('covers the 120-second verification window PayPulse allows, and stops near it', () => {
     const total = POLL_DELAYS_MS.reduce((a, b) => a + b, 0);
-    expect(total).toBeLessThanOrEqual(60_000);
+    expect(total).toBeGreaterThanOrEqual(110_000);
+    expect(total).toBeLessThanOrEqual(150_000);
+  });
+
+  it('backs off rather than polling at a flat rate', () => {
+    expect(POLL_DELAYS_MS[POLL_DELAYS_MS.length - 1]).toBeGreaterThan(POLL_DELAYS_MS[0]);
   });
 });
