@@ -36,6 +36,39 @@ function paypulseRespond(int $status, string $result, string $detail = ''): void
     exit;
 }
 
+/**
+ * Close the response, then keep running.
+ *
+ * PayPulse requires a prompt 2xx and retries anything slower. Notifications
+ * (Telegram, SMS, e-mail) are outbound network calls that can take seconds, and
+ * holding the response open for them invites a retry — which this endpoint
+ * would then correctly swallow as a duplicate, losing the notifications
+ * entirely. The payment is already committed by the time this is called, so
+ * answering first costs nothing and removes the race.
+ */
+function paypulseFinishResponse(string $result): void
+{
+    http_response_code(200);
+    header('Content-Type: application/json');
+    $body = json_encode(['received' => true, 'result' => $result]);
+    header('Content-Length: ' . strlen($body));
+    header('Connection: close');
+    echo $body;
+
+    // Under FPM this hands the connection back immediately. Everywhere else,
+    // flushing the buffers is the best available approximation, and
+    // ignore_user_abort keeps the notifications running either way.
+    ignore_user_abort(true);
+    if (function_exists('fastcgi_finish_request')) {
+        fastcgi_finish_request();
+        return;
+    }
+    while (ob_get_level() > 0) {
+        ob_end_flush();
+    }
+    flush();
+}
+
 if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') {
     paypulseRespond(405, 'method_not_allowed');
 }
@@ -53,9 +86,10 @@ $headerEventType = (string) ($_SERVER['HTTP_PAYPULSE_EVENT_TYPE'] ?? '');
 
 $verified = paypulseVerifySignature($rawBody, $signature);
 if (!$verified['ok']) {
-    // 400, not 401: a retry with the same bytes fails identically, and an
-    // unsigned caller learns nothing from the distinction.
-    paypulseRespond(400, 'signature_rejected', (string) $verified['error']);
+    // 401 is what PayPulse documents and tests for ("your webhook with a wrong
+    // signature — you must answer 401"). A retry with the same bytes fails
+    // identically either way, and the reason is logged, never returned.
+    paypulseRespond(401, 'signature_rejected', (string) $verified['error']);
 }
 
 $event = json_decode($rawBody, true);
@@ -110,8 +144,11 @@ try {
 }
 
 if (!empty($outcome['settled'])) {
+    // Answer first, notify second. The order is already paid in the database;
+    // what follows is messaging, and PayPulse must not be left waiting for it.
+    paypulseFinishResponse('paid');
     paypulseAfterSettled($pdo, $outcome['order']);
-    paypulseRespond(200, 'paid');
+    exit;
 }
 
 // A payment we refused to apply. 200 for the states a retry cannot fix (the

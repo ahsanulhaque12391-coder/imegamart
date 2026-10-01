@@ -111,8 +111,13 @@ if ($session === null) {
     $respond($order, $paymentStatus, $method, 'pending');
 }
 
+// Only EXPIRED and CANCELLED are final in PayPulse's state machine. FAILED is
+// NOT: a customer whose transaction id did not match may enter another one, and
+// that same session can still reach PAID. Short-circuiting on a stored FAILED
+// would freeze the page on "payment did not go through" for someone who then
+// paid, and stop us ever reconciling it.
 $sessionStatus = strtoupper((string) $session['status']);
-if (in_array($sessionStatus, ['EXPIRED', 'CANCELLED', 'FAILED'], true)) {
+if (in_array($sessionStatus, ['EXPIRED', 'CANCELLED'], true)) {
     $respond($order, $paymentStatus, $method, strtolower($sessionStatus));
 }
 
@@ -148,6 +153,9 @@ if ($remoteStatus === 'PAID') {
 }
 
 if (in_array($remoteStatus, ['EXPIRED', 'CANCELLED', 'FAILED'], true)) {
+    // Recorded either way, but only the two final states stop us asking again:
+    // a FAILED session is re-checked on the next visit because it can still
+    // become PAID.
     $pdo->prepare('UPDATE paypulse_sessions SET status = ? WHERE id = ?')
         ->execute([$remoteStatus, (int) $session['id']]);
     $respond($order, $paymentStatus, $method, strtolower($remoteStatus));

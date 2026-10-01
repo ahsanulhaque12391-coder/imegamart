@@ -219,7 +219,23 @@ function paypulseCreateSession(PDO $pdo, array $order): array
     }
     $json = json_decode((string) $body, true);
     if ($http < 200 || $http >= 300 || !is_array($json) || empty($json['session']['sessionId'])) {
-        serverLog('PayPulse session rejected with HTTP ' . $http, 'ERROR');
+        // Every one of these is an operator action, not a code fault, so the
+        // log says which. Without this the fallback to manual is silent and
+        // the shop quietly stops verifying automatically for days.
+        $causes = [
+            401 => 'the secret key is missing or wrong',
+            402 => 'the PayPulse subscription is not active',
+            403 => 'the integration is switched off for this store',
+            409 => 'this idempotency key was reused with different contents',
+            422 => 'a field was missing or not allowed',
+            429 => 'rate limited',
+        ];
+        serverLog(
+            'PayPulse session rejected with HTTP ' . $http
+            . (isset($causes[$http]) ? ' — ' . $causes[$http] : '')
+            . '; this order falls back to manual verification',
+            'ERROR'
+        );
         return ['ok' => false, 'error' => 'rejected'];
     }
 
@@ -444,12 +460,27 @@ function paypulseSettlePaid(PDO $pdo, string $orderRef, array $payment): array
         }
 
         // Minor units: no float ever decides whether enough was paid.
+        //
+        // Underpayment is refused; an overpayment settles. That asymmetry is
+        // PayPulse's own rule ("less money arrived than the order needs" is the
+        // mismatch; overpayment is allowed), and it is the right one: refusing
+        // an overpayment leaves a customer who sent MORE than they owed with an
+        // unpaid order and no money, which is strictly worse than accepting it.
+        // Paying extra can never be an attack — the customer only loses by it.
         $paidMinor = (int) ($payment['amountMinor'] ?? 0);
         $owedMinor = (int) round(((float) $order['total']) * 100);
-        if ($paidMinor !== $owedMinor) {
+        if ($paidMinor < $owedMinor) {
             $pdo->prepare("UPDATE paypulse_sessions SET status = 'MISMATCH' WHERE id = ?")->execute([(int) $session['id']]);
             $pdo->commit();
             return ['result' => 'amount_mismatch', 'settled' => false];
+        }
+        if ($paidMinor > $owedMinor) {
+            // Settled, but said out loud: a refund may be owed, and silence
+            // here would hide it.
+            serverLog(sprintf(
+                'PayPulse overpayment on %s: paid %d minor units against %d owed',
+                (string) $order['order_id'], $paidMinor, $owedMinor
+            ), 'WARNING');
         }
 
         // Already settled: acknowledge without repeating any side effect.

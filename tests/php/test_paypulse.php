@@ -118,3 +118,108 @@ $pdo->exec("DELETE FROM site_settings WHERE setting_key = 'paypulse_settings'");
 T::group('paypulse: unconfigured default');
 T::same(false, paypulseSettings($pdo)['autoVerification'], 'with nothing saved, automatic verification is off');
 T::same(PAYMENT_VERIFY_MANUAL, paypulseMethodForNewOrder($pdo, 'bkash', false), 'an unconfigured install uses manual verification');
+
+// ── Settlement: which payments may mark an order paid ──────────────────────
+// These are the rules PayPulse's own documentation sets out: underpayment is
+// refused, overpayment settles, a test payment can never settle a live session,
+// and the same payment can never finalize an order twice.
+require_once __DIR__ . '/../../public/api/utils/order_workflow.php';
+orderWorkflowSchema($pdo);
+foreach ([
+    "ALTER TABLE orders ADD COLUMN payment_verification_method VARCHAR(20) DEFAULT NULL",
+] as $ddl) {
+    try { $pdo->exec($ddl); } catch (PDOException $e) { /* already present */ }
+}
+
+/** Build one PayPulse order of $totalTaka with a session in $mode. */
+$mkOrder = static function (string $ref, float $totalTaka, string $mode = 'test') use ($pdo): string {
+    $pdo->prepare('DELETE FROM paypulse_sessions WHERE order_id = ?')->execute([$ref]);
+    $pdo->prepare('DELETE FROM orders WHERE order_id = ?')->execute([$ref]);
+    $pdo->prepare(
+        "INSERT INTO orders (order_id, customer_name, customer_phone, district, address,
+                             subtotal, delivery, discount, total, payment, payment_status,
+                             payment_verification_method, status)
+         VALUES (?, 'T', '01712345678', 'Dhaka', 'addr', ?, 0, 0, ?, 'bkash', 'pending', 'paypulse', 'pending')"
+    )->execute([$ref, $totalTaka, $totalTaka]);
+    $sid = 'ps_' . substr(md5($ref), 0, 24);
+    $pdo->prepare(
+        'INSERT INTO paypulse_sessions (order_id, session_id, status, mode, amount_minor, currency)
+         VALUES (?, ?, "PENDING", ?, ?, "BDT")'
+    )->execute([$ref, $sid, $mode, (int) round($totalTaka * 100)]);
+    return $sid;
+};
+$pay = static function (string $sid, int $minor, string $mode = 'test', string $cur = 'BDT'): array {
+    return ['sessionId' => $sid, 'mode' => $mode, 'currency' => $cur, 'amountMinor' => $minor,
+            'transaction' => ['trxId' => '8H45KJ2L9M', 'provider' => 'bkash', 'sender' => '01712345678']];
+};
+$paidStatus = static function (string $ref) use ($pdo): string {
+    $s = $pdo->prepare('SELECT payment_status FROM orders WHERE order_id = ?');
+    $s->execute([$ref]);
+    return (string) $s->fetchColumn();
+};
+
+T::group('paypulse/settle: the amount decides');
+
+$sid = $mkOrder('PPS-EXACT', 1080.00);
+$r = paypulseSettlePaid($pdo, 'PPS-EXACT', $pay($sid, 108000));
+T::same(true, $r['settled'], 'the exact amount settles the order');
+T::same('paid', $paidStatus('PPS-EXACT'), 'and the order is marked paid');
+
+$sid = $mkOrder('PPS-SHORT', 1080.00);
+$r = paypulseSettlePaid($pdo, 'PPS-SHORT', $pay($sid, 107999));
+T::same(false, $r['settled'], 'one paisa short does not settle');
+T::same('amount_mismatch', $r['result'], 'and is reported as an amount mismatch');
+T::same('pending', $paidStatus('PPS-SHORT'), 'the order stays unpaid');
+
+// PayPulse settles an overpayment, so refusing it would strand a customer who
+// sent more than they owed: money gone, order unpaid.
+$sid = $mkOrder('PPS-OVER', 1080.00);
+$r = paypulseSettlePaid($pdo, 'PPS-OVER', $pay($sid, 120000));
+T::same(true, $r['settled'], 'an overpayment settles the order');
+T::same('paid', $paidStatus('PPS-OVER'), 'rather than leaving a paying customer unpaid');
+
+T::group('paypulse/settle: a payment must belong to this order');
+
+$sid = $mkOrder('PPS-MODE', 1080.00, 'test');
+$r = paypulseSettlePaid($pdo, 'PPS-MODE', $pay($sid, 108000, 'live'));
+T::same(false, $r['settled'], 'a live payment cannot settle a test session');
+T::same('mode_mismatch', $r['result'], 'and says so');
+
+$sid = $mkOrder('PPS-LIVE', 1080.00, 'live');
+$r = paypulseSettlePaid($pdo, 'PPS-LIVE', $pay($sid, 108000, 'test'));
+T::same(false, $r['settled'], 'a test payment can never settle a live session');
+T::same('pending', $paidStatus('PPS-LIVE'), 'the live order stays unpaid');
+
+$sid = $mkOrder('PPS-CUR', 1080.00);
+$r = paypulseSettlePaid($pdo, 'PPS-CUR', $pay($sid, 108000, 'test', 'USD'));
+T::same(false, $r['settled'], 'a non-BDT payment is refused');
+
+$other = $mkOrder('PPS-OTHER', 500.00);
+$mkOrder('PPS-TARGET', 1080.00);
+$r = paypulseSettlePaid($pdo, 'PPS-TARGET', $pay($other, 108000));
+T::same(false, $r['settled'], "another order's session cannot settle this one");
+T::same('session_order_mismatch', $r['result'], 'and is named as a session/order mismatch');
+
+T::group('paypulse/settle: an order is finalized exactly once');
+
+$sid = $mkOrder('PPS-TWICE', 1080.00);
+$first = paypulseSettlePaid($pdo, 'PPS-TWICE', $pay($sid, 108000));
+$second = paypulseSettlePaid($pdo, 'PPS-TWICE', $pay($sid, 108000));
+T::same(true, $first['settled'], 'the first delivery settles');
+T::same(false, $second['settled'], 'the second does not settle again');
+T::same('already_paid', $second['result'], 'it reports already_paid, so a retry is not an error');
+
+$r = paypulseSettlePaid($pdo, 'PPS-NO-SUCH-ORDER', $pay('ps_nothing', 108000));
+T::same(false, $r['settled'], 'an unknown order settles nothing');
+T::same('unknown_order', $r['result'], 'and is named');
+
+// A manual order must be immune to a PayPulse webhook, however well signed.
+$pdo->prepare("UPDATE orders SET payment_verification_method = 'manual' WHERE order_id = ?")->execute(['PPS-SHORT']);
+$r = paypulseSettlePaid($pdo, 'PPS-SHORT', $pay($sid, 108000));
+T::same(false, $r['settled'], 'a manual order is never settled by PayPulse');
+T::same('order_not_paypulse', $r['result'], 'the order, not the switch, decides');
+
+foreach (['PPS-EXACT','PPS-SHORT','PPS-OVER','PPS-MODE','PPS-LIVE','PPS-CUR','PPS-OTHER','PPS-TARGET','PPS-TWICE'] as $ref) {
+    $pdo->prepare('DELETE FROM paypulse_sessions WHERE order_id = ?')->execute([$ref]);
+    $pdo->prepare('DELETE FROM orders WHERE order_id = ?')->execute([$ref]);
+}
