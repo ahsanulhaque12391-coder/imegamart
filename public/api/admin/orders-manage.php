@@ -200,6 +200,11 @@ if ($method === 'GET' && $action === 'detail') {
         'customerPhone' => (string) $o['customer_phone'],
         'customerEmail' => (string) ($o['customer_email'] ?? ''),
         'district'      => (string) $o['district'],
+        // The thana/area the customer picked and the zone it resolved to. The
+        // zone is what set the delivery charge, so seeing it next to the
+        // address is how a wrong charge gets spotted.
+        'deliveryArea'  => (string) ($o['delivery_area'] ?? ''),
+        'deliveryZone'  => (string) ($o['delivery_zone'] ?? ''),
         'address'       => (string) ($o['address'] ?? ''),
         'notes'         => (string) ($o['notes'] ?? ''),
         'subtotal'      => (float) $o['subtotal'],
@@ -211,6 +216,10 @@ if ($method === 'GET' && $action === 'detail') {
         'paymentPhone'  => (string) ($o['payment_phone'] ?? ''),
         'paymentTxnId'  => (string) ($o['payment_txn_id'] ?? ''),
         'paymentStatus' => (string) $o['payment_status'],
+        // Whether this order is settled by hand or by PayPulse. It decides
+        // which actions the admin is allowed to take on it, so it has to be
+        // visible rather than inferred.
+        'verificationMethod' => paypulseOrderMethod($o['payment_verification_method'] ?? null),
         'settlement'    => (string) $o['settlement_status'],
         'status'        => (string) $o['status'],
         'fulfilment'    => $fulfilment,

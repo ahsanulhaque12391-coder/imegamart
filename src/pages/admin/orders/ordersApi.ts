@@ -84,6 +84,9 @@ export interface OrderDetail {
   customerPhone: string;
   customerEmail: string;
   district: string;
+  /** Thana/area the customer picked, and the zone that set the delivery charge. */
+  deliveryArea: string;
+  deliveryZone: string;
   address: string;
   notes: string;
   subtotal: number;
@@ -95,6 +98,8 @@ export interface OrderDetail {
   paymentPhone: string;
   paymentTxnId: string;
   paymentStatus: string;
+  /** 'manual' or 'paypulse' — decides which payment actions are allowed. */
+  verificationMethod: 'manual' | 'paypulse';
   settlement: string;
   status: string;
   fulfilment: Fulfilment;

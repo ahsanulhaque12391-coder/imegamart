@@ -27,9 +27,69 @@ if (!preg_match('/^01[3-9]\d{8}$/', $phone)) {
 
 $pdo = getDB();
 
+/**
+ * Everything the customer typed on the checkout form, read back to them.
+ *
+ * The caller has already proved they hold BOTH the order reference and the
+ * phone the order was placed with, so this is the customer reading their own
+ * submission — the delivery address they entered, the thana they picked, the
+ * wallet number and transaction id they sent. Being able to check those
+ * without phoning the shop is the point.
+ *
+ * Nothing internal is included: no notes, no ad click ids, no settlement
+ * state, no row version, no courier cost.
+ */
+function trackOrderDetail(array $order, array $items): array
+{
+    $zoneLabels = ['inside_dhaka' => 'ঢাকার ভিতরে', 'outside_dhaka' => 'ঢাকার বাইরে'];
+    $zone = (string) ($order['delivery_zone'] ?? '');
+
+    return [
+        'orderId' => $order['order_id'],
+        // ── What they filled in ──
+        'customerName' => $order['customer_name'],
+        'customerPhone' => $order['customer_phone'],
+        'customerEmail' => (string) ($order['customer_email'] ?? ''),
+        'address' => (string) ($order['address'] ?? ''),
+        'deliveryArea' => (string) ($order['delivery_area'] ?? ''),
+        'district' => $order['district'],
+        'deliveryZone' => $zone,
+        'deliveryZoneLabel' => $zoneLabels[$zone] ?? '',
+        // ── What it cost ──
+        'subtotal' => floatval($order['subtotal']),
+        'delivery' => floatval($order['delivery']),
+        'discount' => floatval($order['discount'] ?? 0),
+        'total' => floatval($order['total']),
+        'couponCode' => (string) ($order['coupon_code'] ?? ''),
+        // ── How they paid ──
+        'payment' => $order['payment'],
+        'paymentStatus' => (string) ($order['payment_status'] ?? 'pending'),
+        // Their own send-money evidence, so they can check we received what
+        // they actually sent.
+        'paymentPhone' => (string) ($order['payment_phone'] ?? ''),
+        'paymentTxnId' => (string) ($order['payment_txn_id'] ?? ''),
+        // ── Where it is ──
+        'status' => $order['status'],
+        'trackingNumber' => $order['tracking_number'],
+        'courierName' => $order['courier_name'],
+        'createdAt' => $order['created_at'],
+        'confirmedAt' => $order['confirmed_at'] ?? null,
+        'paidAt' => $order['paid_at'] ?? null,
+        'dispatchedAt' => $order['dispatched_at'] ?? null,
+        'deliveredAt' => $order['delivered_at'] ?? null,
+        'items' => $items,
+    ];
+}
+
+/** Columns the two branches below both read. */
+const TRACK_ORDER_COLUMNS = 'id, order_id, customer_name, customer_phone, customer_email, district,
+    delivery_area, delivery_zone, address, subtotal, delivery, discount, total, coupon_code,
+    payment, payment_status, payment_phone, payment_txn_id, status, tracking_number, courier_name,
+    created_at, confirmed_at, paid_at, dispatched_at, delivered_at';
+
 // If order_id provided, return single order
 if ($orderId) {
-    $stmt = $pdo->prepare("SELECT id, order_id, customer_name, district, status, tracking_number, courier_name, subtotal, delivery, discount, total, payment, created_at FROM orders WHERE order_id = ? AND customer_phone = ?");
+    $stmt = $pdo->prepare('SELECT ' . TRACK_ORDER_COLUMNS . ' FROM orders WHERE order_id = ? AND customer_phone = ?');
     $stmt->execute([$orderId, $phone]);
     $order = $stmt->fetch();
 
@@ -41,28 +101,11 @@ if ($orderId) {
     $itemStmt->execute([$order['id']]);
     $items = $itemStmt->fetchAll();
 
-    jsonResponse([
-        'success' => true,
-        'order' => [
-            'orderId' => $order['order_id'],
-            'customerName' => $order['customer_name'],
-            'district' => $order['district'],
-            'status' => $order['status'],
-            'trackingNumber' => $order['tracking_number'],
-            'courierName' => $order['courier_name'],
-            'subtotal' => floatval($order['subtotal']),
-            'delivery' => floatval($order['delivery']),
-            'discount' => floatval($order['discount'] ?? 0),
-            'total' => floatval($order['total']),
-            'payment' => $order['payment'],
-            'createdAt' => $order['created_at'],
-            'items' => $items,
-        ],
-    ]);
+    jsonResponse(['success' => true, 'order' => trackOrderDetail($order, $items)]);
 }
 
 // Phone only — return list of orders
-$stmt = $pdo->prepare("SELECT id, order_id, customer_name, district, status, tracking_number, courier_name, subtotal, delivery, discount, total, payment, created_at FROM orders WHERE customer_phone = ? ORDER BY created_at DESC LIMIT 20");
+$stmt = $pdo->prepare('SELECT ' . TRACK_ORDER_COLUMNS . ' FROM orders WHERE customer_phone = ? ORDER BY created_at DESC LIMIT 20');
 $stmt->execute([$phone]);
 $rows = $stmt->fetchAll();
 
@@ -76,21 +119,8 @@ foreach ($rows as $order) {
     $itemStmt->execute([$order['id']]);
     $items = $itemStmt->fetchAll();
 
-    $orders[] = [
-        'orderId' => $order['order_id'],
-        'customerName' => $order['customer_name'],
-        'district' => $order['district'],
-        'status' => $order['status'],
-        'trackingNumber' => $order['tracking_number'],
-        'courierName' => $order['courier_name'],
-        'subtotal' => floatval($order['subtotal']),
-        'delivery' => floatval($order['delivery']),
-        'discount' => floatval($order['discount'] ?? 0),
-        'total' => floatval($order['total']),
-        'payment' => $order['payment'],
-        'createdAt' => $order['created_at'],
-        'items' => $items,
-    ];
+    // Same shape as the single-order branch, so the page renders one component.
+    $orders[] = trackOrderDetail($order, $items);
 }
 
 jsonResponse([

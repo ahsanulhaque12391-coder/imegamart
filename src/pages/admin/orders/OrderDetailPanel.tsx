@@ -151,7 +151,17 @@ export default function OrderDetailPanel({ orderId, canDelete, couriers, onSendT
               <p className="text-sm font-medium">{detail.customerName}</p>
               <p className="text-sm text-muted-foreground tabular-nums">{detail.customerPhone}</p>
               {detail.customerEmail && <p className="break-all text-sm text-muted-foreground">{detail.customerEmail}</p>}
-              <p className="text-sm text-muted-foreground">{detail.address}, {detail.district}</p>
+              <p className="text-sm text-muted-foreground">{detail.address}</p>
+              {/* Area and zone sit beside the address because the zone is what
+                  set the delivery charge — a wrong charge shows up here. */}
+              <p className="text-sm text-muted-foreground">
+                {[detail.deliveryArea, detail.district].filter(Boolean).join(', ')}
+              </p>
+              {detail.deliveryZone && (
+                <p className="text-xs text-muted-foreground">
+                  ডেলিভারি জোন: {detail.deliveryZone === 'inside_dhaka' ? 'ঢাকার ভিতরে' : 'ঢাকার বাইরে'}
+                </p>
+              )}
             </section>
 
             {/* Items and money */}
@@ -181,6 +191,14 @@ export default function OrderDetailPanel({ orderId, canDelete, couriers, onSendT
             <section className="space-y-2 rounded-lg border p-3" aria-labelledby="od-payment">
               <h4 id="od-payment" className="text-xs font-medium uppercase text-muted-foreground">পেমেন্ট</h4>
               <PaymentMethodName method={detail.payment} codLabel="ক্যাশ অন ডেলিভারি" className="text-sm font-medium" />
+              {/* Automatic orders are settled by PayPulse, so the manual
+                  paid/failed actions are refused on them. Saying which mode
+                  this order is in explains why. */}
+              {detail.verificationMethod === 'paypulse' && (
+                <p className="inline-flex items-center rounded bg-secondary px-1.5 py-0.5 text-xs font-medium">
+                  স্বয়ংক্রিয় যাচাই (PayPulse)
+                </p>
+              )}
               {detail.paymentPhone && <p className="text-sm">প্রেরক: <span className="tabular-nums">{detail.paymentPhone}</span></p>}
               {detail.paymentTxnId && <p className="text-sm">TxnID: <span className="font-mono">{detail.paymentTxnId}</span></p>}
               {detail.notes && <p className="rounded-md bg-secondary/60 p-2 text-xs">{detail.notes}</p>}

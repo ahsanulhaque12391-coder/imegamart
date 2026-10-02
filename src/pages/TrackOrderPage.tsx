@@ -16,7 +16,14 @@ import { SITE_ORIGIN } from '@/lib/siteOrigin';
 interface TrackedOrder {
   orderId: string;
   customerName: string;
+  customerPhone: string;
+  customerEmail: string;
+  /** Exactly what the customer typed at checkout, read back to them. */
+  address: string;
+  deliveryArea: string;
   district: string;
+  deliveryZone: string;
+  deliveryZoneLabel: string;
   status: string;
   trackingNumber: string | null;
   courierName: string | null;
@@ -24,8 +31,17 @@ interface TrackedOrder {
   delivery: number;
   discount: number;
   total: number;
+  couponCode: string;
   payment: string;
+  paymentStatus: string;
+  /** Their own send-money evidence, so they can check what we received. */
+  paymentPhone: string;
+  paymentTxnId: string;
   createdAt: string;
+  confirmedAt: string | null;
+  paidAt: string | null;
+  dispatchedAt: string | null;
+  deliveredAt: string | null;
   items: { product_name: string; variant: string | null; quantity: number; price: number; total: number }[];
 }
 
@@ -169,14 +185,36 @@ export default function TrackOrderPage() {
                 <div className="flex justify-between"><dt className="text-muted-foreground">{t('track.delivery')}</dt><dd className="tabular-nums">{order.delivery === 0 ? t('track.free') : fmt.price(order.delivery)}</dd></div>
                 <div className="flex justify-between border-t border-border pt-2 text-lg font-bold"><dt>{t('track.total')}</dt><dd className="tabular-nums">{fmt.price(order.total)}</dd></div>
                 <div className="flex items-center gap-2 border-t border-border pt-2 text-muted-foreground"><CreditCard className="h-4 w-4" aria-hidden="true" /><dt className="sr-only">{t('checkout.paymentMethod')}</dt><dd><PaymentMethodName method={order.payment} label={paymentLabel} /></dd></div>
+                {order.couponCode && (
+                  <div className="flex justify-between text-muted-foreground"><dt>{t('track.coupon')}</dt><dd className="font-mono">{order.couponCode}</dd></div>
+                )}
+                {/* The customer's own send-money details, read back so they can
+                    confirm we received the transaction they actually sent
+                    without having to phone the shop. */}
+                {(order.paymentPhone || order.paymentTxnId) && (
+                  <>
+                    {order.paymentPhone && (
+                      <div className="flex justify-between text-muted-foreground"><dt>{t('track.senderNumber')}</dt><dd className="tabular-nums">{order.paymentPhone}</dd></div>
+                    )}
+                    {order.paymentTxnId && (
+                      <div className="flex justify-between gap-3 text-muted-foreground"><dt>{t('track.txnId')}</dt><dd className="break-all font-mono">{order.paymentTxnId}</dd></div>
+                    )}
+                  </>
+                )}
               </dl>
             </div>
 
             <div className="surface flex items-start gap-3 p-4 text-[15px]">
               <MapPin className="mt-0.5 h-5 w-5 shrink-0 text-muted-foreground" aria-hidden="true" />
-              <div>
+              <div className="min-w-0">
                 <p className="font-medium">{order.customerName}</p>
-                <p className="text-muted-foreground">{order.district}</p>
+                <p className="text-muted-foreground tabular-nums">{order.customerPhone}</p>
+                {order.customerEmail && <p className="break-all text-muted-foreground">{order.customerEmail}</p>}
+                {order.address && <p className="mt-1 text-muted-foreground">{order.address}</p>}
+                <p className="text-muted-foreground">
+                  {[order.deliveryArea, order.district].filter(Boolean).join(', ')}
+                  {order.deliveryZoneLabel && <span className="text-sm"> · {order.deliveryZoneLabel}</span>}
+                </p>
                 <p className="mt-1 text-sm text-muted-foreground">{t('track.orderDate')}: {new Date(order.createdAt).toLocaleDateString(dateLang, { year: 'numeric', month: 'long', day: 'numeric' })}</p>
               </div>
             </div>
