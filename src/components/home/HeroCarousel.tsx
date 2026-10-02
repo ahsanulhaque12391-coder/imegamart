@@ -144,7 +144,7 @@ export default function HeroCarousel() {
               {slides.map((s, i) => (
                 <button key={s.id ?? i} type="button" onClick={() => { setCurrent(i); setUserPaused(true); }}
                   aria-label={t('hero.goTo', { n: fmt.number(i + 1) })} aria-current={i === current ? 'true' : undefined}
-                  className="inline-flex h-10 w-7 items-center justify-center">
+                  className="inline-flex h-11 w-11 items-center justify-center">
                   <span className={`block h-2 rounded-full transition-all ${i === current ? 'w-5 bg-white' : 'w-2 bg-white/60'}`} />
                 </button>
               ))}

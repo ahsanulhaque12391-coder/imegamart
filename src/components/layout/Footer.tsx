@@ -9,7 +9,7 @@ import SiteLogo from '@/components/layout/SiteLogo';
 import { Button } from '@/components/ui/button';
 import { PaymentMethodName } from '@/components/payment/PaymentLogo';
 
-const linkClass = 'inline-flex min-h-10 min-w-6 items-center text-[15px] text-foreground/80 transition-colors hover:text-primary';
+const linkClass = 'tap-safe-x inline-flex min-h-11 min-w-6 items-center text-[15px] text-foreground/80 transition-colors hover:text-primary';
 const headingClass = 'mb-3 text-sm font-semibold text-foreground';
 
 function NewsletterForm() {

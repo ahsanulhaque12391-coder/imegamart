@@ -177,9 +177,9 @@ export default function ShopPage() {
 
       <div className="container py-4 md:py-6">
         <nav aria-label="Breadcrumb" className="mb-3 flex items-center gap-1.5 text-sm text-muted-foreground">
-          <Link to="/" className="inline-flex min-h-6 min-w-6 items-center justify-center hover:text-foreground">{t('nav.home')}</Link>
+          <Link to="/" className="tap-safe tap-safe-x inline-flex min-h-6 min-w-6 items-center justify-center hover:text-foreground">{t('nav.home')}</Link>
           <ChevronRight className="h-4 w-4" aria-hidden="true" />
-          {catName ? <Link to="/shop" className="inline-flex min-h-6 min-w-6 items-center justify-center hover:text-foreground">{t('nav.shop')}</Link> : <span aria-current="page" className="text-foreground">{t('nav.shop')}</span>}
+          {catName ? <Link to="/shop" className="tap-safe tap-safe-x inline-flex min-h-6 min-w-6 items-center justify-center hover:text-foreground">{t('nav.shop')}</Link> : <span aria-current="page" className="text-foreground">{t('nav.shop')}</span>}
           {catName && <><ChevronRight className="h-4 w-4" aria-hidden="true" /><span aria-current="page" className="text-foreground">{catName}</span></>}
         </nav>
 

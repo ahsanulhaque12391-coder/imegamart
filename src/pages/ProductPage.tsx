@@ -261,13 +261,13 @@ export default function ProductPage() {
 
       <div className="container py-4 md:py-6">
         <nav aria-label="Breadcrumb" className="mb-4 flex min-w-0 items-center gap-1.5 text-sm text-muted-foreground">
-          <Link to="/" className="inline-flex min-h-6 min-w-6 shrink-0 items-center justify-center hover:text-foreground">{t('nav.home')}</Link>
+          <Link to="/" className="tap-safe tap-safe-x inline-flex min-h-6 min-w-6 shrink-0 items-center justify-center hover:text-foreground">{t('nav.home')}</Link>
           <ChevronRight className="h-4 w-4 shrink-0" aria-hidden="true" />
-          <Link to="/shop" className="inline-flex min-h-6 min-w-6 shrink-0 items-center justify-center hover:text-foreground">{t('nav.shop')}</Link>
+          <Link to="/shop" className="tap-safe tap-safe-x inline-flex min-h-6 min-w-6 shrink-0 items-center justify-center hover:text-foreground">{t('nav.shop')}</Link>
           {product.category && (
             <>
               <ChevronRight className="h-4 w-4 shrink-0" aria-hidden="true" />
-              <Link to={`/shop?cat=${encodeURIComponent(product.categorySlug)}`} className="min-w-0 truncate leading-6 hover:text-foreground">{product.category}</Link>
+              <Link to={`/shop?cat=${encodeURIComponent(product.categorySlug)}`} className="tap-safe min-w-0 truncate leading-6 hover:text-foreground">{product.category}</Link>
             </>
           )}
         </nav>
@@ -423,7 +423,7 @@ export default function ProductPage() {
                   <dt className="font-semibold">{t('product.returnsTitle')}</dt>
                   <dd className="mt-1 text-foreground/85">
                     {t('product.returnsText')}{' '}
-                    <Link to="/return-policy" className="inline-flex min-h-6 items-center font-medium text-foreground underline underline-offset-4 hover:text-primary">{t('product.returnPolicyLink')}</Link>
+                    <Link to="/return-policy" className="tap-safe inline-flex min-h-6 items-center font-medium text-foreground underline underline-offset-4 hover:text-primary">{t('product.returnPolicyLink')}</Link>
                   </dd>
                 </div>
               </div>

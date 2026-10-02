@@ -508,7 +508,7 @@ export default function CheckoutPage() {
 
       <div className="container py-4 pb-44 md:py-8 lg:pb-12">
         <nav aria-label="Breadcrumb" className="mb-4 flex items-center gap-1.5 text-sm text-muted-foreground">
-          <Link to={buyNowMode ? '/shop' : '/cart'} className="inline-flex min-h-6 min-w-6 items-center justify-center hover:text-foreground">
+          <Link to={buyNowMode ? '/shop' : '/cart'} className="tap-safe tap-safe-x inline-flex min-h-6 min-w-6 items-center justify-center hover:text-foreground">
             {buyNowMode ? t('nav.shop') : t('nav.cart')}
           </Link>
           <ChevronRight className="h-4 w-4" aria-hidden="true" />

@@ -160,6 +160,24 @@
     @apply rounded-xl border border-border bg-card;
   }
 
+  /**
+   * Comfortable thumb target without changing how anything looks.
+   *
+   * Small inline links — breadcrumbs, the trust strip — are 24px tall by
+   * design; making them physically bigger would turn a breadcrumb into a
+   * button. The padding grows the touch area to the 44px most phones expect
+   * and the matching negative margin removes it again from layout, so the
+   * text sits exactly where it did. Most of our customers are on phones, and
+   * a 24px target is a missed tap.
+   */
+  .tap-safe {
+    @apply py-2.5 -my-2.5;
+  }
+  /* Narrow controls (carousel dots) need the same treatment horizontally. */
+  .tap-safe-x {
+    @apply px-2 -mx-2;
+  }
+
   .section {
     padding-block: var(--section-y);
   }

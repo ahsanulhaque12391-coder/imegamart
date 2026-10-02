@@ -9,7 +9,7 @@ export default function PolicyLayout({ title, children }: { title: string; child
   return (
     <div className="container max-w-3xl py-6 md:py-10">
       <nav aria-label="Breadcrumb" className="mb-3 flex items-center gap-1.5 text-sm text-muted-foreground">
-        <Link to="/" className="inline-flex min-h-6 min-w-6 items-center justify-center hover:text-foreground">{t('nav.home')}</Link>
+        <Link to="/" className="tap-safe tap-safe-x inline-flex min-h-6 min-w-6 items-center justify-center hover:text-foreground">{t('nav.home')}</Link>
         <ChevronRight className="h-4 w-4" aria-hidden="true" />
         <span aria-current="page" className="text-foreground">{title}</span>
       </nav>

@@ -61,7 +61,7 @@ export default function TrustBar() {
         {items.map(({ icon: Icon, text, href }) => (
           <li key={text} className="flex shrink-0 items-center gap-2 text-sm font-medium text-foreground">
             <Icon className="h-[18px] w-[18px] shrink-0 text-muted-foreground" aria-hidden="true" />
-            {href ? <Link to={href} className="inline-flex min-h-6 items-center underline-offset-4 hover:underline">{text}</Link> : text}
+            {href ? <Link to={href} className="tap-safe inline-flex min-h-6 items-center underline-offset-4 hover:underline">{text}</Link> : text}
           </li>
         ))}
       </ul>
