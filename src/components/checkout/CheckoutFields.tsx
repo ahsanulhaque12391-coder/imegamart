@@ -168,6 +168,22 @@ interface PaymentMethodPickerProps {
  * Unavailable methods stay visible but cannot be chosen — a logo never implies
  * a method works, and manual wallets say plainly that they are Send Money.
  */
+/**
+ * Methods the customer can actually use, first.
+ *
+ * Every brand stays on screen — a shop that hides a wallet it normally takes
+ * looks like it stopped taking it. But the original order was the configured
+ * one, so with only cash on delivery and Rocket switched on, the list read
+ * COD, bKash (off), Nagad (off), Rocket, upay (off): a working option buried
+ * between three dead ones, and the customer scrolling past "not available"
+ * three times to find it. Stable within each group, so the shop's own order
+ * is preserved.
+ */
+function orderAvailableFirst(options: PaymentOption[], codBlocked: boolean): PaymentOption[] {
+  const usable = (o: PaymentOption) => o.available && !(o.id === 'cod' && codBlocked);
+  return [...options.filter(usable), ...options.filter((o) => !usable(o))];
+}
+
 export function PaymentMethodPicker({ name, options, value, onChange, codBlocked, bkashGateway = false, layout = 'grid' }: PaymentMethodPickerProps) {
   const { t } = useI18n();
   const describe = (o: PaymentOption, disabled: boolean): string => {
@@ -181,7 +197,7 @@ export function PaymentMethodPicker({ name, options, value, onChange, codBlocked
     <fieldset>
       <legend className="sr-only">{t('checkout.paymentMethod')}</legend>
       <div className={cn('grid gap-2', layout === 'grid' && 'sm:grid-cols-2')}>
-        {options.map((o) => {
+        {orderAvailableFirst(options, codBlocked).map((o) => {
           const disabled = !o.available || (o.id === 'cod' && codBlocked);
           const selected = !disabled && value === o.id;
           const descId = `${name}-${o.id}-desc`;

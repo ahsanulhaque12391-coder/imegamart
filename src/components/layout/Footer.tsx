@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useLocation } from 'react-router-dom';
 import { Link } from 'react-router-dom';
 import { Phone, Mail, MapPin, Facebook, Instagram, Youtube, Loader2, Banknote } from 'lucide-react';
 import { useContactInfo, usePaymentGateways, availablePaymentMethods } from '@/hooks/useSettings';
@@ -68,11 +69,26 @@ function NewsletterForm() {
   );
 }
 
+/**
+ * Routes where the full footer is replaced by a one-line reassurance.
+ *
+ * On a phone the site footer is 1,042px — 31% of the whole checkout page —
+ * of navigation, policies, a newsletter signup and social links, sitting
+ * directly under the order summary. Every one of those is a way out of the
+ * purchase at the moment the customer is trying to finish it, and on a 3.9-
+ * screen form it is a third of the scrolling for nothing.
+ *
+ * The policy links people actually want mid-checkout (delivery, returns) stay,
+ * as plain text links.
+ */
+const MINIMAL_ON = ['/checkout', '/order-confirmed'];
+
 export default function Footer() {
   const { data: contact } = useContactInfo();
   const { data: gateways } = usePaymentGateways();
   const settings = useSiteSettings();
   const { t } = useI18n();
+  const location = useLocation();
 
   const whatsapp = resolveWhatsAppNumber(contact, settings.whatsappUrl);
   const methods = availablePaymentMethods(gateways, settings.payment);
@@ -93,6 +109,26 @@ export default function Footer() {
   const socialIcons = { facebook: Facebook, instagram: Instagram, youtube: Youtube } as const;
   const socialLabels = { facebook: 'Facebook', instagram: 'Instagram', youtube: 'YouTube' } as const;
   const socials = (settings.socialLinks || []).filter((s) => s.enabled && s.url.trim());
+
+  // Mid-purchase: one line of reassurance and the two policies a buyer
+  // actually checks before paying. Extra bottom space keeps it clear of the
+  // sticky order bar.
+  if (MINIMAL_ON.some((path) => location.pathname.startsWith(path))) {
+    return (
+      <footer className="border-t border-border bg-secondary/60 pb-44 lg:pb-0">
+        <div className="container flex flex-wrap items-center justify-center gap-x-5 gap-y-2 py-5 text-center text-sm text-muted-foreground">
+          <span>© {new Date().getFullYear()} {settings.siteName || 'I Mega Mart'}</span>
+          <Link to="/shipping-policy" className="tap-safe underline-offset-4 hover:text-foreground hover:underline">{t('footer.shippingPolicy')}</Link>
+          <Link to="/return-policy" className="tap-safe underline-offset-4 hover:text-foreground hover:underline">{t('footer.returnPolicy')}</Link>
+          {contact?.phone && (
+            <a href={`tel:${contact.phone.replace(/[^\d+]/g, '')}`} className="tap-safe inline-flex items-center gap-1.5 underline-offset-4 hover:text-foreground hover:underline">
+              <Phone className="h-4 w-4 shrink-0" aria-hidden="true" />{contact.phone}
+            </a>
+          )}
+        </div>
+      </footer>
+    );
+  }
 
   return (
     <footer className="border-t border-border bg-secondary/60 pb-[calc(4rem+env(safe-area-inset-bottom))] md:pb-0">

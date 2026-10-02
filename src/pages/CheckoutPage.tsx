@@ -586,9 +586,6 @@ export default function CheckoutPage() {
               </section>
             </form>
 
-            {upsellProducts.length > 0 && (
-              <section className="surface p-4 md:p-6"><CheckoutUpsell products={upsellProducts} onAdd={handleUpsellAdd} /></section>
-            )}
           </div>
 
           <aside className="lg:sticky lg:top-24 lg:self-start" aria-labelledby="co-summary">
@@ -617,6 +614,15 @@ export default function CheckoutPage() {
               </Button>
             </div>
           </aside>
+
+          {/* After the summary, not before it. On a phone these columns stack,
+              so sitting between the form and the total put a "add another
+              product" card at exactly the moment the customer was deciding to
+              pay. As a third grid child it lands under the form on desktop and
+              below the summary on a phone. */}
+          {upsellProducts.length > 0 && (
+            <section className="surface p-4 md:p-6"><CheckoutUpsell products={upsellProducts} onAdd={handleUpsellAdd} /></section>
+          )}
         </div>
       </div>
 

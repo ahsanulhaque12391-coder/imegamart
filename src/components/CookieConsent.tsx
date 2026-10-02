@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { useLocation } from 'react-router-dom';
 import { getConsentStatus, setConsentStatus } from '@/lib/cookieConsent';
 import { useI18n } from '@/lib/i18n';
 import { Button } from '@/components/ui/button';
@@ -11,6 +12,12 @@ interface Props {
 export default function CookieConsent({ onAccept }: Props) {
   const [visible, setVisible] = useState(false);
   const { t } = useI18n();
+  const location = useLocation();
+  // Checkout pins its own order bar to the bottom of the screen. This banner
+  // is above it in the stacking order, so without an offset it sits directly
+  // on top of "Place order" — the customer cannot buy anything until they
+  // deal with a cookie notice. Lift it clear instead.
+  const overStickyBar = location.pathname.startsWith('/checkout');
 
   useEffect(() => {
     if (!getConsentStatus()) {
@@ -31,7 +38,7 @@ export default function CookieConsent({ onAccept }: Props) {
     <div
       role="region"
       aria-label={t('cookie.label')}
-      className="fixed inset-x-0 bottom-0 z-[70] p-3 animate-in fade-in slide-in-from-bottom-4 duration-300 sm:p-4 safe-bottom"
+      className={`fixed inset-x-0 z-[70] p-3 animate-in fade-in slide-in-from-bottom-4 duration-300 sm:p-4 safe-bottom ${overStickyBar ? 'bottom-36 lg:bottom-0' : 'bottom-0'}`}
     >
       <div className="mx-auto flex max-w-3xl flex-col gap-3 rounded-xl border border-border bg-background p-4 shadow-overlay sm:flex-row sm:items-center sm:gap-5">
         <p className="flex-1 text-[15px] leading-relaxed text-foreground">{t('cookie.text')}</p>
