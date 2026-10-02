@@ -153,10 +153,15 @@ export default function AlertsTab() {
           checked={leadAlerts}
           onChange={setLeadAlerts}
         />
+        {/* Named for when it actually fires. The alert is queued by
+            telegramOrderConfirmed(), which runs on the move to "confirmed" —
+            an admin action — not when the customer places the order. Calling
+            it a "new order" alert made it look like a notification you would
+            wake up to, which it is not. */}
         <ToggleRow
           id="alert-order"
-          label="নতুন অর্ডার অ্যালার্ট"
-          help="অর্ডার সফল হলে টেলিগ্রামে জানানো হবে।"
+          label="অর্ডার কনফার্ম অ্যালার্ট"
+          help="আপনি অর্ডার কনফার্ম করলে টেলিগ্রামে পাঠানো হবে — পণ্য, মোট টাকা এবং MFS হলে প্রেরকের নম্বর ও ট্রানজেকশন আইডিসহ। অর্ডার জমা হওয়ার সাথে সাথে নয়।"
           checked={orderAlerts}
           onChange={setOrderAlerts}
         />
