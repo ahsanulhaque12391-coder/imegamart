@@ -8,6 +8,7 @@ import { resolveWhatsAppNumber, whatsappLink, formatBdPhoneForDisplay } from '@/
 import SiteLogo from '@/components/layout/SiteLogo';
 import { Button } from '@/components/ui/button';
 import { PaymentMethodName } from '@/components/payment/PaymentLogo';
+import WhatsAppIcon from '@/components/common/WhatsAppIcon';
 
 const linkClass = 'tap-safe-x inline-flex min-h-11 min-w-6 items-center text-[15px] text-foreground/80 transition-colors hover:text-primary';
 const headingClass = 'mb-3 text-sm font-semibold text-foreground';
@@ -135,7 +136,7 @@ export default function Footer() {
                 )}
                 {whatsapp && (
                   <li><a href={whatsappLink(whatsapp)} target="_blank" rel="noopener noreferrer" className={`${linkClass} gap-2.5`}>
-                    <span className="inline-flex h-4 w-4 shrink-0 items-center justify-center text-[10px] font-bold" aria-hidden="true">WA</span>
+                    <WhatsAppIcon />
                     WhatsApp {formatBdPhoneForDisplay(whatsapp)}
                   </a></li>
                 )}
