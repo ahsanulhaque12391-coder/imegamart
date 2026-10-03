@@ -114,7 +114,7 @@ export default function CustomerProfilePage() {
         {ordersState === 'loading' ? (
           <div className="flex justify-center py-8"><Loader2 className="h-6 w-6 animate-spin text-muted-foreground" aria-label={t('misc.loading')} /></div>
         ) : ordersState === 'error' ? (
-          <p className="text-[15px] text-muted-foreground">অর্ডারের তালিকা লোড করা যায়নি। <Link to="/track-order" className="font-medium text-foreground underline underline-offset-4">অর্ডার ট্র্যাক</Link> পেজে দেখুন।</p>
+          <p className="text-[15px] text-muted-foreground">অর্ডারের তালিকা লোড করা যায়নি। <Link to="/track-order" className="tap-safe font-medium text-foreground underline underline-offset-4">অর্ডার ট্র্যাক</Link> পেজে দেখুন।</p>
         ) : orders.length === 0 ? (
           <p className="text-[15px] text-muted-foreground">কোনো অর্ডার পাওয়া যায়নি।</p>
         ) : (

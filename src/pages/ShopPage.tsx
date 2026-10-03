@@ -152,10 +152,13 @@ export default function ShopPage() {
   const canonical = `${SITE_ORIGIN}/shop${selectedCat ? `?cat=${selectedCat}` : ''}`;
 
   const sortSelect = (
-    <div className="flex items-center gap-2">
+    // min-w-0 all the way down: a w-auto <select> is sized by its longest
+    // option, and with a shrink-0 label beside it the pair could not give any
+    // width back. At 360px that pushed the row 18px past the screen.
+    <div className="flex min-w-0 items-center gap-2">
       <label htmlFor="shop-sort" className="shrink-0 text-sm font-medium text-muted-foreground">{t('shop.sort')}</label>
       <select id="shop-sort" value={sortBy} onChange={(e) => update({ sort: e.target.value === 'default' ? null : e.target.value })}
-        className="field-control min-h-11 w-auto py-2 pr-8">
+        className="field-control min-h-11 w-auto min-w-0 py-2 pr-8">
         {SORTS.map((s) => <option key={s} value={s}>{t(SORT_LABEL[s])}</option>)}
       </select>
     </div>
@@ -206,7 +209,7 @@ export default function ShopPage() {
           </div>
         )}
 
-        <div className="mb-4 flex items-center justify-between gap-3 lg:hidden">
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3 lg:hidden">
           <Button variant="outline" onClick={() => setSheetOpen(true)} aria-haspopup="dialog">
             <SlidersHorizontal aria-hidden="true" />{t('shop.filter')}
             {filterCount > 0 && <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-primary px-1 text-xs text-primary-foreground">{fmt.number(filterCount)}</span>}

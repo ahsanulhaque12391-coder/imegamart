@@ -31,10 +31,10 @@ export default function ReturnPolicy() {
         <section>
           <h2>রিটার্ন প্রক্রিয়া</h2>
           <ol>
-            <li><Link to="/contact" className="font-medium text-foreground underline underline-offset-4">আমাদের সাথে যোগাযোগ করুন</Link></li>
+            <li><Link to="/contact" className="tap-safe font-medium text-foreground underline underline-offset-4">আমাদের সাথে যোগাযোগ করুন</Link></li>
             <li>রিটার্ন অনুমোদন পান</li>
             <li>পণ্য পাঠান</li>
-            <li>পণ্য গ্রহণের ৩-৫ দিনের মধ্যে রিফান্ড (বিস্তারিত <Link to="/refund-policy" className="font-medium text-foreground underline underline-offset-4">রিফান্ড পলিসিতে</Link>)</li>
+            <li>পণ্য গ্রহণের ৩-৫ দিনের মধ্যে রিফান্ড (বিস্তারিত <Link to="/refund-policy" className="tap-safe font-medium text-foreground underline underline-offset-4">রিফান্ড পলিসিতে</Link>)</li>
           </ol>
         </section>
       </PolicyLayout>

@@ -61,16 +61,25 @@ try {
          ON DUPLICATE KEY UPDATE last_seen = NOW()'
     )->execute([$productId, $sessionHash]);
 
+    // NOTE: `INTERVAL ? SECOND` binds as a string and MySQL evaluates it as
+    // INTERVAL 0 under native prepared statements (config.php sets
+    // ATTR_EMULATE_PREPARES => false). Bound, the sweep below became
+    // `last_seen < NOW()` and deleted the whole table on every request, and
+    // the count became `last_seen >= NOW()` and answered 0 forever — the badge
+    // would simply never appear. Both values are our own constants above, so
+    // cast them hard and interpolate, the same way order_guard.php does.
+    $sweepSeconds = max(1, (int) PRESENCE_SWEEP_SECONDS);
+    $windowSeconds = max(1, (int) PRESENCE_WINDOW_SECONDS);
+
     // Sweep on write rather than on a cron: this table is only ever as big as
     // the last few minutes of traffic.
-    $pdo->prepare('DELETE FROM product_presence WHERE last_seen < (NOW() - INTERVAL ? SECOND)')
-        ->execute([PRESENCE_SWEEP_SECONDS]);
+    $pdo->exec("DELETE FROM product_presence WHERE last_seen < (NOW() - INTERVAL $sweepSeconds SECOND)");
 
     $stmt = $pdo->prepare(
-        'SELECT COUNT(*) FROM product_presence
-          WHERE product_id = ? AND session_hash <> ? AND last_seen >= (NOW() - INTERVAL ? SECOND)'
+        "SELECT COUNT(*) FROM product_presence
+          WHERE product_id = ? AND session_hash <> ? AND last_seen >= (NOW() - INTERVAL $windowSeconds SECOND)"
     );
-    $stmt->execute([$productId, $sessionHash, PRESENCE_WINDOW_SECONDS]);
+    $stmt->execute([$productId, $sessionHash]);
 
     jsonResponse([
         'success' => true,

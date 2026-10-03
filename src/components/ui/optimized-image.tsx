@@ -27,12 +27,33 @@ function isDataUri(src: string): boolean {
   return src.startsWith('data:');
 }
 
+/**
+ * Re-point a remote image URL at a different width.
+ *
+ * Parsed, not spliced. The previous version stripped `[?&]w=\d+` with a regex
+ * and then appended `?w=…`, which breaks the moment `w` is the FIRST query
+ * parameter: `…9da?w=1920&q=80` lost its `?`, so the leftover `&q=80` ended up
+ * in the PATH and Unsplash answered 404. That is the exact shape the hero and
+ * product images are stored in, so the images simply did not load.
+ */
+export function withImageParams(src: string, width: number, quality: number): string {
+  try {
+    const url = new URL(src);
+    url.searchParams.set('w', String(width));
+    url.searchParams.set('q', String(quality));
+    url.searchParams.set('auto', 'format');
+    return url.toString();
+  } catch {
+    // Not an absolute URL we can parse — leave it exactly as it came in
+    // rather than risk mangling it further.
+    return src;
+  }
+}
+
 function buildSrcSet(src: string, widths: number[]): string | undefined {
   if (!src || isDataUri(src) || !src.includes('unsplash.com')) return undefined;
-  const base = src.replace(/[?&]w=\d+/g, '');
-  const separator = base.includes('?') ? '&' : '?';
   return widths
-    .map(w => `${base}${separator}w=${w}&q=75&auto=format ${w}w`)
+    .map(w => `${withImageParams(src, w, 75)} ${w}w`)
     .join(', ');
 }
 
@@ -94,9 +115,7 @@ function buildSizes(widths: number[]): string {
 
 function optimizedSrc(src: string, width?: number): string {
   if (isDataUri(src) || !src.includes('unsplash.com')) return src;
-  const url = src.replace(/[?&]w=\d+/g, '');
-  const sep = url.includes('?') ? '&' : '?';
-  return `${url}${sep}w=${width || 800}&q=80&auto=format`;
+  return withImageParams(src, width || 800, 80);
 }
 
 const OptimizedImage = forwardRef<HTMLDivElement, OptimizedImageProps>(({

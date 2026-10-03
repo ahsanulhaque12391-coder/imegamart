@@ -1,5 +1,38 @@
 import { describe, expect, it } from 'vitest';
-import { describedVariants } from '@/components/ui/optimized-image';
+import { describedVariants, withImageParams } from '@/components/ui/optimized-image';
+
+describe('resizing a remote image URL', () => {
+  it('keeps the query it already had — the bug that broke every hero image', () => {
+    // Stored shape: w comes FIRST. The old regex stripped '?w=1920', leaving
+    // '&q=80' with no '?' in front of it, so the appended '?w=...' landed
+    // after it and '&q=80' became part of the PATH. Unsplash answered 404.
+    const stored = 'https://images.unsplash.com/photo-1607082348824-0a96f2a4b9da?w=1920&q=80';
+    const out = withImageParams(stored, 1280, 75);
+    const url = new URL(out);
+    expect(url.pathname).toBe('/photo-1607082348824-0a96f2a4b9da');
+    expect(url.searchParams.get('w')).toBe('1280');
+    expect(url.searchParams.get('q')).toBe('75');
+    expect(url.searchParams.get('auto')).toBe('format');
+    expect(out).not.toContain('&q=80?');
+  });
+
+  it('adds a query to a URL that had none', () => {
+    const url = new URL(withImageParams('https://images.unsplash.com/photo-abc', 800, 80));
+    expect(url.pathname).toBe('/photo-abc');
+    expect(url.searchParams.get('w')).toBe('800');
+  });
+
+  it('preserves unrelated parameters instead of dropping them', () => {
+    const url = new URL(withImageParams('https://images.unsplash.com/p?fit=crop&w=100&ixid=abc', 400, 75));
+    expect(url.searchParams.get('fit')).toBe('crop');
+    expect(url.searchParams.get('ixid')).toBe('abc');
+    expect(url.searchParams.get('w')).toBe('400');
+  });
+
+  it('returns anything it cannot parse untouched, rather than mangling it', () => {
+    expect(withImageParams('/local/photo.jpg', 400, 75)).toBe('/local/photo.jpg');
+  });
+});
 
 describe('self-describing image URLs (lossless WebP pipeline)', () => {
   it('leaves plain and external URLs exactly as they were', () => {

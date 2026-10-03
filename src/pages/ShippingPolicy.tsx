@@ -43,7 +43,7 @@ export default function ShippingPolicy() {
         </section>
         <section>
           <h2>ডেলিভারি প্রক্রিয়া</h2>
-          <p>অর্ডার কনফার্ম হওয়ার পর আমরা আপনাকে ফোনে যোগাযোগ করবো। প্রোডাক্ট শিপমেন্ট হলে ট্র্যাকিং নম্বর পাঠানো হবে। <Link to="/track-order" className="font-medium text-foreground underline underline-offset-4">অর্ডার ট্র্যাক</Link> পেজেও অবস্থা দেখতে পারবেন।</p>
+          <p>অর্ডার কনফার্ম হওয়ার পর আমরা আপনাকে ফোনে যোগাযোগ করবো। প্রোডাক্ট শিপমেন্ট হলে ট্র্যাকিং নম্বর পাঠানো হবে। <Link to="/track-order" className="tap-safe font-medium text-foreground underline underline-offset-4">অর্ডার ট্র্যাক</Link> পেজেও অবস্থা দেখতে পারবেন।</p>
         </section>
       </PolicyLayout>
     </>
