@@ -25,6 +25,7 @@ if (!$input) {
 
 // ── Load credentials from DB (secure — never from frontend) ──
 require_once __DIR__ . '/../config.php';
+require_once __DIR__ . '/../utils/client_ip.php';
 $pdo = getDB();
 $stmt = $pdo->prepare("SELECT setting_value FROM site_settings WHERE setting_key = 'tracking_config'");
 $stmt->execute();
@@ -84,18 +85,21 @@ if (!empty($rawUser['ph']) && strlen($rawUser['ph']) === 64) {
     $userData['phone'] = hash('sha256', $phone);
 }
 
-$userData['ip'] = $_SERVER['HTTP_X_FORWARDED_FOR'] ?? $_SERVER['REMOTE_ADDR'] ?? '';
+// Validated against TRUSTED_PROXIES rather than trusting X-Forwarded-For raw.
+$userData['ip'] = trustedClientIp();
 $userData['user_agent'] = $rawUser['client_user_agent'] ?? ($_SERVER['HTTP_USER_AGENT'] ?? '');
 
+$fpc = (string) ($_COOKIE['_imm_uid'] ?? $rawUser['fpc_id'] ?? '');
 if (!empty($rawUser['external_id'])) {
     $userData['external_id'] = hash('sha256', $rawUser['external_id']);
-} elseif (!empty($rawUser['fpc_id'])) {
-    $userData['external_id'] = hash('sha256', $rawUser['fpc_id']);
+} elseif ($fpc !== '') {
+    $userData['external_id'] = hash('sha256', $fpc);
 }
 
 // TikTok click ID
-if (!empty($rawUser['ttclid'])) {
-    $userData['ttclid'] = $rawUser['ttclid'];
+$ttclid = (string) ($_COOKIE['_ttclid'] ?? $rawUser['ttclid'] ?? '');
+if ($ttclid !== '') {
+    $userData['ttclid'] = $ttclid;
 }
 
 // Build event properties

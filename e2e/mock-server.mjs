@@ -329,7 +329,44 @@ async function handleApi(req, res, url) {
     return send(res, 200, { success: true, data: fx.paymentGateways });
   }
 
+  // No ids: configuring them here would make EVERY spec load
+  // googletagmanager.com, which the test machine cannot reach, and any spec
+  // waiting for networkidle would hang. The consent spec stubs this response
+  // per-test with page.route() instead.
   if (route === 'tracking-config.php') return send(res, 200, {});
+
+  // Mirrors public/api/track/identity.php: the SERVER sets the advertising
+  // cookies, so Safari's 7-day cap on script-written cookies cannot reach them.
+  if (route === 'track/identity.php') {
+    const body = await readBody(req);
+    const cookies = Object.fromEntries((req.headers.cookie || '').split(';').map((c) => {
+      const i = c.indexOf('=');
+      return i < 0 ? [c.trim(), ''] : [c.slice(0, i).trim(), c.slice(i + 1).trim()];
+    }));
+    const safe = (v) => (typeof v === 'string' && /^[A-Za-z0-9._-]{1,400}$/.test(v) ? v : '');
+    const set = [];
+    const put = (name, value, days) =>
+      set.push(`${name}=${value}; Max-Age=${days * 86400}; Path=/; SameSite=Lax`);
+
+    const uid = cookies._imm_uid || `${Date.now().toString(36)}.${Math.random().toString(36).slice(2, 14)}`;
+    put('_imm_uid', uid, 365);
+    const out = { success: true, fpcId: uid };
+
+    const fbclid = safe(body.fbclid);
+    const fbc = fbclid ? `fb.1.${Date.now()}.${fbclid}` : cookies._fbc;
+    if (fbc) { put('_fbc', fbc, 90); out.fbc = fbc; }
+
+    const fbp = cookies._fbp || `fb.1.${Date.now()}.${Math.floor(Math.random() * 9e9 + 1e9)}`;
+    put('_fbp', fbp, 90);
+    out.fbp = fbp;
+
+    const ttclid = safe(body.ttclid) || cookies._ttclid;
+    if (ttclid) { put('_ttclid', ttclid, 90); out.ttclid = ttclid; }
+
+    res.setHeader('Set-Cookie', set);
+    return send(res, 200, out);
+  }
+
   if (route.startsWith('track/')) { await readBody(req); return send(res, 200, { success: true }); }
   if (route === 'subscribers.php') { await readBody(req); return send(res, 200, { success: true }); }
 

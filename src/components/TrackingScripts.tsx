@@ -1,34 +1,82 @@
-import { useEffect, useState, useCallback } from 'react';
+import { useEffect, useState, useCallback, useRef } from 'react';
 import { useLocation } from 'react-router-dom';
 import { getTrackingConfig, loadTrackingConfigFromApi } from '@/lib/trackingConfig';
 import { pushDataLayerEvent } from '@/lib/dataLayer';
 import { generateEventId } from '@/lib/eventId';
 import { sendServerSideEvent } from '@/lib/serverTracking';
-import { hasTrackingConsent, getConsentStatus } from '@/lib/cookieConsent';
-import { getFirstPartyCookie, getFbc, getTtclid } from '@/lib/trackingUtils';
+import { getConsentStatus } from '@/lib/cookieConsent';
+import { primeTrackingIdentity } from '@/lib/trackingUtils';
 import CookieConsent from '@/components/CookieConsent';
+
+/** Which ids a config actually carries — the thing that decides what loads. */
+const configKey = (c: ReturnType<typeof getTrackingConfig>) =>
+  [c.fbPixelEnabled && c.fbPixelId, c.gtmEnabled && c.gtmId, c.ga4Enabled && c.ga4Id, c.tiktokPixelEnabled && c.tiktokPixelId]
+    .map((v) => v || '').join('|');
 
 export default function TrackingScripts() {
   const location = useLocation();
   const [initialized, setInitialized] = useState(false);
   const [showConsent, setShowConsent] = useState(true);
+  /**
+   * What the last init actually ran with. A boolean "have we initialised"
+   * is not enough: a visitor can press Accept BEFORE the config has arrived,
+   * and then init runs with no ids, loads nothing, and marks itself done —
+   * so the config landing a moment later would never load the pixels. Caught
+   * on Firefox and WebKit, which are slow enough for that to be the normal
+   * case rather than a race.
+   */
+  const applied = useRef<{ granted: boolean; ids: string } | null>(null);
 
-  const initializeTracking = useCallback(() => {
+  /**
+   * `accepted` decides whether the THIRD-PARTY pixels may load. It does not
+   * decide whether we measure at all.
+   *
+   * Before, nothing ran until someone pressed the cookie button — and most
+   * people never press it. fbq and ttq were therefore never created, and
+   * pixelEvents.ts silently no-ops when they are missing, so every PageView,
+   * ViewContent, AddToCart and InitiateCheckout from those visitors went
+   * nowhere. The shop was measuring only the minority who clicked Accept.
+   *
+   * Now GTM and GA4 always load and are told the real consent state through
+   * Google Consent Mode, which is what it is for: denied means no cookies and
+   * cookieless pings, not silence. Meta and TikTok have no equivalent, so
+   * their browser pixels still wait for acceptance — but their server-side
+   * CAPI runs either way, from our own first-party cookies and the server's
+   * own IP and user-agent, so conversions are still attributable.
+   */
+  const initializeTracking = useCallback((granted: boolean) => {
     const config = getTrackingConfig();
 
     // ── 1. Ensure dataLayer exists early ──
     window.dataLayer = window.dataLayer || [];
 
-    // ── 2. Consent defaults (before GTM loads) ──
+    // ── 2. Consent state, declared before GTM loads ──
+    const state = granted ? 'granted' : 'denied';
     pushDataLayerEvent('consent', {
       consent: {
-        ad_storage: 'granted',
-        analytics_storage: 'granted',
+        ad_storage: state,
+        ad_user_data: state,
+        ad_personalization: state,
+        analytics_storage: state,
+        personalization_storage: state,
+        // Needed to run the site at all, so never withheld.
         functionality_storage: 'granted',
-        personalization_storage: 'granted',
         security_storage: 'granted',
       },
     });
+
+    // If gtag already exists, this run is an UPGRADE (the visitor just pressed
+    // Accept) and the GA4 init block below will be skipped by its own guard.
+    // Consent Mode has to hear about it explicitly or GA4 stays denied for the
+    // rest of the session.
+    if (typeof window.gtag === 'function') {
+      window.gtag('consent', 'update', {
+        ad_storage: state,
+        ad_user_data: state,
+        ad_personalization: state,
+        analytics_storage: state,
+      });
+    }
 
     // ── 3. Facebook Domain Verification ──
     if (config.fbDomainVerification) {
@@ -40,11 +88,6 @@ export default function TrackingScripts() {
       }
       metaTag.setAttribute('content', config.fbDomainVerification);
     }
-
-    // ── 4. Initialize first-party cookies ──
-    getFirstPartyCookie();
-    getFbc();
-    getTtclid();
 
     // ── 5. Google Tag Manager (supports server-side container) ──
     if (config.gtmEnabled && config.gtmId) {
@@ -93,8 +136,10 @@ export default function TrackingScripts() {
           window.dataLayer = window.dataLayer || [];
           function gtag(){dataLayer.push(arguments);}
           gtag('consent', 'default', {
-            'ad_storage': 'granted',
-            'analytics_storage': 'granted'
+            'ad_storage': '${state}',
+            'ad_user_data': '${state}',
+            'ad_personalization': '${state}',
+            'analytics_storage': '${state}'
           });
           gtag('js', new Date());
           gtag('config', '${config.ga4Id}', { send_page_view: false });
@@ -104,7 +149,10 @@ export default function TrackingScripts() {
     }
 
     // ── 6. Facebook Pixel ──
-    if (config.fbPixelEnabled && config.fbPixelId) {
+    // Meta and TikTok have no consent-mode equivalent: the script either loads
+    // and drops third-party cookies or it does not. So these two wait for a
+    // yes. Their CAPI counterparts do not — see serverTracking.ts.
+    if (granted && config.fbPixelEnabled && config.fbPixelId) {
       if (!document.getElementById('fb-pixel-script')) {
         const script = document.createElement('script');
         script.id = 'fb-pixel-script';
@@ -129,7 +177,7 @@ export default function TrackingScripts() {
     }
 
     // ── 7. TikTok Pixel ──
-    if (config.tiktokPixelEnabled && config.tiktokPixelId) {
+    if (granted && config.tiktokPixelEnabled && config.tiktokPixelId) {
       if (!document.getElementById('tt-pixel-script')) {
         const script = document.createElement('script');
         script.id = 'tt-pixel-script';
@@ -153,43 +201,45 @@ export default function TrackingScripts() {
       });
     }
 
+    applied.current = { granted, ids: configKey(config) };
     setInitialized(true);
   }, []);
 
-  // ── Load config: initialize tracking based on consent status ──
+  // ── Start measuring, whatever the banner says ──────────────────────────────
   useEffect(() => {
-    const cachedConfig = getTrackingConfig();
     const consent = getConsentStatus();
+    if (consent) setShowConsent(false);
 
-    if (consent === 'accepted') {
-      setShowConsent(false);
-      // Full tracking — user already consented
-      if (cachedConfig.fbPixelId || cachedConfig.gtmId || cachedConfig.ga4Id || cachedConfig.tiktokPixelId) {
-        initializeTracking();
-      }
-    } else if (consent === 'declined') {
-      setShowConsent(false);
-      // Only essential (first-party cookies for session) — NO third-party scripts
-      getFirstPartyCookie();
-    } else {
-      // No decision yet — initialize first-party cookies only, show consent banner
-      // Scripts will load after user accepts
-      getFirstPartyCookie();
-      getFbc();
-      getTtclid();
+    // First-party identity cookies, set by the server so Safari cannot cut
+    // them to seven days. Not gated on consent: these are the shop's own
+    // first-party ids, and the server-side CAPI is useless without them.
+    void primeTrackingIdentity();
+
+    const anythingConfigured = (c: ReturnType<typeof getTrackingConfig>) =>
+      Boolean(c.fbPixelId || c.gtmId || c.ga4Id || c.tiktokPixelId);
+
+    const cachedConfig = getTrackingConfig();
+    if (anythingConfigured(cachedConfig)) {
+      initializeTracking(consent === 'accepted');
     }
 
-    // Refresh config from API in background (updates cache for next page)
+    // Refresh the config from the API. Re-initialise if anything that matters
+    // has moved since the last run — the ids arriving for the first time, or
+    // the visitor having answered the banner while this was in flight.
     loadTrackingConfigFromApi().then((freshConfig) => {
-      const currentConsent = getConsentStatus();
-      if (currentConsent === 'accepted' && !initialized && (freshConfig.fbPixelId || freshConfig.gtmId || freshConfig.ga4Id || freshConfig.tiktokPixelId)) {
-        initializeTracking();
+      if (!anythingConfigured(freshConfig)) return;
+      const granted = getConsentStatus() === 'accepted';
+      const last = applied.current;
+      if (!last || last.granted !== granted || last.ids !== configKey(freshConfig)) {
+        initializeTracking(granted);
       }
     }).catch(() => {});
   }, [initializeTracking]);
 
+  // Pressing Accept re-runs init with granted: Consent Mode is updated to
+  // granted and the Meta/TikTok pixels, held back until now, are injected.
   const handleConsentAccept = useCallback(() => {
-    initializeTracking();
+    initializeTracking(true);
     setShowConsent(false);
   }, [initializeTracking]);
 

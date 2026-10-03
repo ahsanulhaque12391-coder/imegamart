@@ -25,6 +25,7 @@ if (!$input) {
 
 // ── Load credentials from DB (secure — never from frontend) ──
 require_once __DIR__ . '/../config.php';
+require_once __DIR__ . '/../utils/client_ip.php';
 $pdo = getDB();
 $stmt = $pdo->prepare("SELECT setting_value FROM site_settings WHERE setting_key = 'tracking_config'");
 $stmt->execute();
@@ -88,18 +89,28 @@ if (!empty($rawUser['country'])) {
     $userData['country'] = hash('sha256', strtolower($rawUser['country']));
 }
 
-// IP from server (most reliable)
-$userData['client_ip_address'] = $_SERVER['HTTP_X_FORWARDED_FOR'] ?? $_SERVER['REMOTE_ADDR'] ?? '';
+// IP from the server. trustedClientIp() validates X-Forwarded-For against
+// TRUSTED_PROXIES instead of believing it: behind Cloudflare the raw header is
+// a comma-separated LIST, which Meta rejects as an invalid address, and with
+// no proxy at all it is attacker-controlled.
+$userData['client_ip_address'] = trustedClientIp();
 $userData['client_user_agent'] = $rawUser['client_user_agent'] ?? ($_SERVER['HTTP_USER_AGENT'] ?? '');
 
-if (!empty($rawUser['fbc'])) $userData['fbc'] = $rawUser['fbc'];
-if (!empty($rawUser['fbp'])) $userData['fbp'] = $rawUser['fbp'];
+// The COOKIE wins over whatever the browser put in the payload. track/identity.php
+// sets these server-side precisely so they survive Safari's 7-day cap on
+// script-written cookies; preferring the browser's copy would hand that back.
+$userData['fbc'] = (string) ($_COOKIE['_fbc'] ?? $rawUser['fbc'] ?? '');
+$userData['fbp'] = (string) ($_COOKIE['_fbp'] ?? $rawUser['fbp'] ?? '');
+if ($userData['fbc'] === '') unset($userData['fbc']);
+if ($userData['fbp'] === '') unset($userData['fbp']);
+
 if (!empty($rawUser['external_id'])) {
     $userData['external_id'] = hash('sha256', $rawUser['external_id']);
 }
-// First-party cookie as fallback external_id
-if (empty($userData['external_id']) && !empty($rawUser['fpc_id'])) {
-    $userData['external_id'] = hash('sha256', $rawUser['fpc_id']);
+// First-party cookie as fallback external_id — again from the server's copy.
+$fpc = (string) ($_COOKIE['_imm_uid'] ?? $rawUser['fpc_id'] ?? '');
+if (empty($userData['external_id']) && $fpc !== '') {
+    $userData['external_id'] = hash('sha256', $fpc);
 }
 
 // Build event

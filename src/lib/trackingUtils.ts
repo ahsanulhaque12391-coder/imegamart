@@ -25,27 +25,6 @@ export async function sha256(input: string): Promise<string> {
   }
 }
 
-/** Synchronous SHA256 hash using pre-computed cache */
-export function sha256Sync(input: string): string {
-  return hashCache.get(input?.trim().toLowerCase()) || '';
-}
-
-/** Pre-hash common user data fields for Advanced Matching */
-export async function prehashUserData(data: { email?: string; phone?: string; name?: string }) {
-  const tasks: Promise<void>[] = [];
-  if (data.email) tasks.push(sha256(data.email.trim().toLowerCase()).then(() => {}));
-  if (data.phone) {
-    const normalized = normalizePhoneForHash(data.phone);
-    tasks.push(sha256(normalized).then(() => {}));
-  }
-  if (data.name) {
-    const parts = data.name.trim().split(/\s+/);
-    if (parts[0]) tasks.push(sha256(parts[0].toLowerCase()).then(() => {}));
-    if (parts.length > 1) tasks.push(sha256(parts.slice(1).join(' ').toLowerCase()).then(() => {}));
-  }
-  await Promise.all(tasks);
-}
-
 // ── Phone normalization ──
 
 function normalizePhoneForHash(raw: string): string {
@@ -90,74 +69,84 @@ export function isValidEventId(eventId: string): boolean {
 
 // ── First-Party Cookie Tracking ──
 
+/**
+ * These four cookies are now written by the SERVER (api/track/identity.php),
+ * not here.
+ *
+ * WebKit's Intelligent Tracking Prevention caps any cookie written by script
+ * to seven days, so the 365- and 90-day lifetimes this file used to ask for
+ * were quietly truncated on every iPhone and every Safari. A click id that is
+ * supposed to last 90 days was gone in one. Set from a Set-Cookie header
+ * instead, the full lifetime holds.
+ *
+ * So the readers below only READ. primeTrackingIdentity() asks the server to
+ * mint or refresh them once per page load, handing it whatever click ids are
+ * in the current URL.
+ */
+
 const FPC_NAME = '_imm_uid';
-const FPC_EXPIRY_DAYS = 365;
 
-/** Get or create a persistent first-party user cookie for cross-session tracking */
+function readCookie(name: string): string | undefined {
+  if (typeof document === 'undefined') return undefined;
+  const match = document.cookie.match(new RegExp('(?:^|; )' + name + '=([^;]*)'));
+  return match ? decodeURIComponent(match[1]) : undefined;
+}
+
+/** One param out of the current URL, or '' — used to pass click ids to the server. */
+function urlParam(name: string): string {
+  try {
+    return new URL(window.location.href).searchParams.get(name) || '';
+  } catch {
+    return '';
+  }
+}
+
+let identityPrimed: Promise<void> | null = null;
+
+/**
+ * Ask the server to set the identity cookies for this visit.
+ *
+ * Runs once per page load, whatever the cookie banner says: these are
+ * first-party ids the shop uses to recognise its own returning visitor and to
+ * attribute its own ad spend, and the server-side CAPI needs them even when no
+ * third-party pixel is allowed to load.
+ */
+export function primeTrackingIdentity(apiBase = ''): Promise<void> {
+  if (identityPrimed) return identityPrimed;
+  const fbclid = urlParam('fbclid');
+  const ttclid = urlParam('ttclid');
+  identityPrimed = fetch(`${apiBase}/api/track/identity.php`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    credentials: 'same-origin',
+    body: JSON.stringify({ ...(fbclid ? { fbclid } : {}), ...(ttclid ? { ttclid } : {}) }),
+  })
+    // The body is drained even though nothing needs it: the cookies arrive in
+    // the response HEADERS, but a fetch whose body is never read leaves the
+    // stream open, and the browser keeps counting the connection as in
+    // flight. That alone is enough to stop a page ever reaching network idle.
+    .then((res) => res.text())
+    .then(() => undefined)
+    .catch(() => undefined); // offline or blocked: the readers just return nothing
+  return identityPrimed;
+}
+
+/** Our own visitor id. Server-set; '' until primeTrackingIdentity() has run. */
 export function getFirstPartyCookie(): string {
-  if (typeof document === 'undefined') return '';
-
-  const match = document.cookie.match(new RegExp('(?:^|; )' + FPC_NAME + '=([^;]*)'));
-  if (match) return decodeURIComponent(match[1]);
-
-  const uid = generateFpcId();
-  setFirstPartyCookie(uid);
-  return uid;
+  return readCookie(FPC_NAME) || '';
 }
 
-function setFirstPartyCookie(value: string): void {
-  const expires = new Date(Date.now() + FPC_EXPIRY_DAYS * 86400000).toUTCString();
-  const secure = location.protocol === 'https:' ? '; Secure' : '';
-  document.cookie = `${FPC_NAME}=${encodeURIComponent(value)}; expires=${expires}; path=/; SameSite=Lax${secure}`;
-}
-
-function generateFpcId(): string {
-  const ts = Date.now().toString(36);
-  const r1 = Math.random().toString(36).substring(2, 10);
-  const r2 = Math.random().toString(36).substring(2, 6);
-  return `${ts}.${r1}.${r2}`;
-}
-
-/** Get _fbc (Facebook click ID) from URL or cookie */
+/** Meta click id (_fbc). Server-set from ?fbclid= on the landing page. */
 export function getFbc(): string | undefined {
-  if (typeof document === 'undefined') return undefined;
-
-  try {
-    const url = new URL(window.location.href);
-    const fbclid = url.searchParams.get('fbclid');
-    if (fbclid) {
-      const fbc = `fb.1.${Date.now()}.${fbclid}`;
-      const expires = new Date(Date.now() + 90 * 86400000).toUTCString();
-      const secure = location.protocol === 'https:' ? '; Secure' : '';
-      document.cookie = `_fbc=${encodeURIComponent(fbc)}; expires=${expires}; path=/; SameSite=Lax${secure}`;
-      return fbc;
-    }
-  } catch { /* ignore */ }
-
-  const match = document.cookie.match(/(?:^|; )_fbc=([^;]*)/);
-  return match ? decodeURIComponent(match[1]) : undefined;
+  return readCookie('_fbc');
 }
 
-/** Get _fbp (Facebook browser ID) cookie */
+/** Meta browser id (_fbp). Server-set when fbevents.js has not made one. */
 export function getFbp(): string | undefined {
-  if (typeof document === 'undefined') return undefined;
-  const match = document.cookie.match(/(?:^|; )_fbp=([^;]*)/);
-  return match ? decodeURIComponent(match[1]) : undefined;
+  return readCookie('_fbp');
 }
 
-/** Get TikTok click ID from URL params */
+/** TikTok click id. Server-set from ?ttclid= on the landing page. */
 export function getTtclid(): string | undefined {
-  try {
-    const url = new URL(window.location.href);
-    const ttclid = url.searchParams.get('ttclid');
-    if (ttclid) {
-      const expires = new Date(Date.now() + 90 * 86400000).toUTCString();
-      const secure = location.protocol === 'https:' ? '; Secure' : '';
-      document.cookie = `_ttclid=${encodeURIComponent(ttclid)}; expires=${expires}; path=/; SameSite=Lax${secure}`;
-      return ttclid;
-    }
-  } catch { /* ignore */ }
-
-  const match = document.cookie?.match(/(?:^|; )_ttclid=([^;]*)/);
-  return match ? decodeURIComponent(match[1]) : undefined;
+  return readCookie('_ttclid');
 }
