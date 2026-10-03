@@ -132,6 +132,24 @@ export function DeliveryFields({
         <FieldError id={id('area-error')} message={errors.area} />
       </div>
 
+      {/* District, shown rather than asked for.
+          It is already decided by the thana above — every thana belongs to
+          exactly one district — so asking again would be a field the customer
+          can only get wrong. Showing it read-only confirms we understood where
+          they are, which is what they want to check before paying. */}
+      <div className="sm:col-span-2">
+        <label htmlFor={id('district')} className="field-label">{t('checkout.districtLabel')}</label>
+        <output
+          id={id('district')}
+          className="field-control flex items-center bg-secondary/60 text-muted-foreground"
+          aria-live="polite"
+          aria-describedby={id('district-hint')}
+        >
+          {form.district || t('checkout.districtEmpty')}
+        </output>
+        <p id={id('district-hint')} className="field-hint">{t('checkout.districtAuto')}</p>
+      </div>
+
       <div className="sm:col-span-2">
         <DeliveryZoneCards
           idPrefix={idPrefix}
