@@ -1,4 +1,3 @@
-import { CheckCircle2 } from 'lucide-react';
 import { findArea, type DeliveryZone } from '@/lib/areas';
 import { useI18n } from '@/lib/i18n';
 import { useFormat } from '@/lib/format';
@@ -6,7 +5,7 @@ import { cn } from '@/lib/utils';
 
 interface DeliveryZoneCardsProps {
   idPrefix: string;
-  /** Selected area id, used only to show which thana produced the match. */
+  /** Thana id, or the text the customer typed — only used to explain the match. */
   areaId: string;
   value: DeliveryZone | '';
   onChange: (zone: DeliveryZone) => void;
@@ -17,12 +16,13 @@ interface DeliveryZoneCardsProps {
 }
 
 /**
- * The two delivery zones as priced, tappable cards.
+ * The two delivery zones, priced, as one list.
  *
  * Picking a thana selects one automatically, but the choice stays visible and
- * changeable: auto-detection that cannot be corrected is worse than none, and
- * the confirmation line names the thana it matched so a wrong guess is obvious
- * before the customer pays for it.
+ * changeable: auto-detection that cannot be corrected is worse than none. The
+ * line underneath says which answer produced the selection — a recognised
+ * thana, or a place the customer typed and so priced by district — so a wrong
+ * guess is obvious before they pay for it.
  */
 export default function DeliveryZoneCards({
   idPrefix, areaId, value, onChange, charges, invalid, describedBy,
@@ -38,28 +38,16 @@ export default function DeliveryZoneCards({
 
   return (
     <fieldset aria-describedby={describedBy}>
-      <legend className="field-label">{t('checkout.zoneHeading')}</legend>
-      <div className="mt-1.5 grid gap-2 sm:grid-cols-2">
+      <legend className="mb-2 block text-sm font-medium text-foreground">{t('checkout.zoneHeading')}</legend>
+      <div className="mgroup" aria-invalid={invalid && !value ? true : undefined}>
         {zones.map((zone) => {
           const checked = value === zone.id;
           return (
             <label
               key={zone.id}
               htmlFor={`${idPrefix}-zone-${zone.id}`}
-              className={cn(
-                'flex cursor-pointer items-center justify-between gap-3 rounded-xl border p-3.5 transition-colors',
-                checked ? 'border-foreground bg-accent/40' : 'border-border hover:bg-accent/20',
-                invalid && !value && 'border-destructive/60',
-              )}
+              className={cn('mgroup-row', checked ? 'mgroup-row-on' : 'hover:bg-accent/20')}
             >
-              <span className="min-w-0">
-                <span className="block font-semibold">{zone.label}</span>
-                <span className="block text-sm tabular-nums text-muted-foreground">
-                  {typeof zone.price !== 'number'
-                    ? t('checkout.deliveryUnknown')
-                    : zone.price === 0 ? t('checkout.free') : fmt.price(zone.price)}
-                </span>
-              </span>
               <input
                 type="radio"
                 id={`${idPrefix}-zone-${zone.id}`}
@@ -71,15 +59,22 @@ export default function DeliveryZoneCards({
                 aria-invalid={invalid && !value ? true : undefined}
                 className="h-5 w-5 shrink-0 accent-foreground"
               />
+              <span className="min-w-0 flex-1 font-medium">{zone.label}</span>
+              <span className="shrink-0 text-[15px] tabular-nums text-muted-foreground">
+                {typeof zone.price !== 'number'
+                  ? t('checkout.deliveryUnknown')
+                  : zone.price === 0 ? t('checkout.free') : fmt.price(zone.price)}
+              </span>
             </label>
           );
         })}
       </div>
 
-      {area && value && (
-        <p className="mt-2 flex items-start gap-1.5 text-sm text-muted-foreground">
-          <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-success" aria-hidden="true" />
-          {t('checkout.zoneMatched', { area: area.nameBn })}
+      {areaId && value && (
+        <p className="mt-2 text-sm text-muted-foreground">
+          {area
+            ? t('checkout.zoneMatched', { area: area.nameBn })
+            : t('checkout.zoneByDistrict', { area: areaId })}
         </p>
       )}
     </fieldset>

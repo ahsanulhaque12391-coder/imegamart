@@ -7,7 +7,8 @@ import { useI18n } from '@/lib/i18n';
 
 interface CheckoutUpsellProps {
   products: Product[];
-  onAdd: (product: Product) => void;
+  /** Returns whether the line actually joined the order. */
+  onAdd: (product: Product) => boolean;
   /** Unused; kept for API compatibility. */
   currentTotal?: number;
 }
@@ -34,7 +35,10 @@ export default function CheckoutUpsell({ products, onAdd }: CheckoutUpsellProps)
               <button
                 type="button"
                 disabled={added}
-                onClick={() => { onAdd(product); setAddedIds((prev) => new Set(prev).add(product.id)); }}
+                // Only mark it added if it was. The tick used to appear even
+                // when stock refused the line, so the card said "added" next
+                // to a total that had not moved.
+                onClick={() => { if (onAdd(product)) setAddedIds((prev) => new Set(prev).add(product.id)); }}
                 aria-label={added ? t('checkout.upsellAdded') : t('checkout.upsellAdd', { name: product.name })}
                 className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-input transition-colors hover:bg-secondary disabled:border-success/40 disabled:text-success"
               >

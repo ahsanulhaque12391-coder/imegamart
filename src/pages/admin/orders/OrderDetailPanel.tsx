@@ -4,6 +4,7 @@ import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { PaymentMethodName } from '@/components/payment/PaymentLogo';
 import { getErrorMessage } from '@/lib/errors';
+import { areaLabelBn } from '@/lib/areas';
 import {
   getOrderDetail, getOrderTimeline, updateOrderState, OrderActionError,
   FULFILMENT_LABELS, PAYMENT_STATUS_LABELS, SETTLEMENT_LABELS,
@@ -155,7 +156,7 @@ export default function OrderDetailPanel({ orderId, canDelete, couriers, onSendT
               {/* Area and zone sit beside the address because the zone is what
                   set the delivery charge — a wrong charge shows up here. */}
               <p className="text-sm text-muted-foreground">
-                {[detail.deliveryArea, detail.district].filter(Boolean).join(', ')}
+                {[areaLabelBn(detail.deliveryArea), detail.district].filter(Boolean).join(', ')}
               </p>
               {detail.deliveryZone && (
                 <p className="text-xs text-muted-foreground">

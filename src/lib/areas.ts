@@ -640,13 +640,135 @@ const BY_ID = new Map(AREAS.map((a) => [a.id, a]));
 /** Every district name in Bengali, for the order payload and admin filters. */
 export const ALL_DISTRICTS_BN: string[] = ["বাগেরহাট","বান্দরবান","বরগুনা","বরিশাল","ভোলা","বগুড়া","ব্রাহ্মণবাড়িয়া","চাঁদপুর","চাঁপাইনবাবগঞ্জ","চট্টগ্রাম","চুয়াডাঙ্গা","কক্সবাজার","কুমিল্লা","ঢাকা","দিনাজপুর","ফরিদপুর","ফেনী","গাইবান্ধা","গাজীপুর","গোপালগঞ্জ","হবিগঞ্জ","জামালপুর","যশোর","ঝালকাঠি","ঝিনাইদহ","জয়পুরহাট","খাগড়াছড়ি","খুলনা","কিশোরগঞ্জ","কুড়িগ্রাম","কুষ্টিয়া","লক্ষ্মীপুর","লালমনিরহাট","মাদারীপুর","মাগুরা","মানিকগঞ্জ","মেহেরপুর","মৌলভীবাজার","মুন্সীগঞ্জ","ময়মনসিংহ","নওগাঁ","নড়াইল","নারায়ণগঞ্জ","নরসিংদী","নাটোর","নেত্রকোণা","নীলফামারী","নোয়াখালী","পাবনা","পঞ্চগড়","পটুয়াখালী","পিরোজপুর","রাজবাড়ী","রাজশাহী","রাঙামাটি","রংপুর","সাতক্ষীরা","শরীয়তপুর","শেরপুর","সিরাজগঞ্জ","সুনামগঞ্জ","সিলেট","টাঙ্গাইল","ঠাকুরগাঁও"];
 
+/**
+ * The districts the checkout offers, in Bengali alphabetical order. The
+ * Bengali name is the value — it is what orders.district stores — and the
+ * English name rides along so the picker can be searched in either script.
+ */
+export const DISTRICTS: { bn: string; en: string }[] = [
+  { bn: "কক্সবাজার", en: "Cox's Bazar" },
+  { bn: "কিশোরগঞ্জ", en: "Kishoreganj" },
+  { bn: "কুড়িগ্রাম", en: "Kurigram" },
+  { bn: "কুমিল্লা", en: "Cumilla" },
+  { bn: "কুষ্টিয়া", en: "Kushtia" },
+  { bn: "খাগড়াছড়ি", en: "Khagrachhari" },
+  { bn: "খুলনা", en: "Khulna" },
+  { bn: "গাইবান্ধা", en: "Gaibandha" },
+  { bn: "গাজীপুর", en: "Gazipur" },
+  { bn: "গোপালগঞ্জ", en: "Gopalganj" },
+  { bn: "চট্টগ্রাম", en: "Chattogram" },
+  { bn: "চাঁদপুর", en: "Chandpur" },
+  { bn: "চাঁপাইনবাবগঞ্জ", en: "Chapainawabganj" },
+  { bn: "চুয়াডাঙ্গা", en: "Chuadanga" },
+  { bn: "জয়পুরহাট", en: "Joypurhat" },
+  { bn: "জামালপুর", en: "Jamalpur" },
+  { bn: "ঝালকাঠি", en: "Jhalokathi" },
+  { bn: "ঝিনাইদহ", en: "Jhenaidah" },
+  { bn: "টাঙ্গাইল", en: "Tangail" },
+  { bn: "ঠাকুরগাঁও", en: "Thakurgaon" },
+  { bn: "ঢাকা", en: "Dhaka" },
+  { bn: "দিনাজপুর", en: "Dinajpur" },
+  { bn: "নওগাঁ", en: "Naogaon" },
+  { bn: "নড়াইল", en: "Narail" },
+  { bn: "নরসিংদী", en: "Narsingdi" },
+  { bn: "নাটোর", en: "Natore" },
+  { bn: "নারায়ণগঞ্জ", en: "Narayanganj" },
+  { bn: "নীলফামারী", en: "Nilphamari" },
+  { bn: "নেত্রকোণা", en: "Netrokona" },
+  { bn: "নোয়াখালী", en: "Noakhali" },
+  { bn: "পঞ্চগড়", en: "Panchagarh" },
+  { bn: "পটুয়াখালী", en: "Patuakhali" },
+  { bn: "পাবনা", en: "Pabna" },
+  { bn: "পিরোজপুর", en: "Pirojpur" },
+  { bn: "ফরিদপুর", en: "Faridpur" },
+  { bn: "ফেনী", en: "Feni" },
+  { bn: "বগুড়া", en: "Bogura" },
+  { bn: "বরগুনা", en: "Barguna" },
+  { bn: "বরিশাল", en: "Barishal" },
+  { bn: "বাগেরহাট", en: "Bagerhat" },
+  { bn: "বান্দরবান", en: "Bandarban" },
+  { bn: "ব্রাহ্মণবাড়িয়া", en: "Brahmanbaria" },
+  { bn: "ভোলা", en: "Bhola" },
+  { bn: "ময়মনসিংহ", en: "Mymensingh" },
+  { bn: "মাগুরা", en: "Magura" },
+  { bn: "মাদারীপুর", en: "Madaripur" },
+  { bn: "মানিকগঞ্জ", en: "Manikganj" },
+  { bn: "মুন্সীগঞ্জ", en: "Munshiganj" },
+  { bn: "মেহেরপুর", en: "Meherpur" },
+  { bn: "মৌলভীবাজার", en: "Moulvibazar" },
+  { bn: "যশোর", en: "Jashore" },
+  { bn: "রংপুর", en: "Rangpur" },
+  { bn: "রাঙামাটি", en: "Rangamati" },
+  { bn: "রাজবাড়ী", en: "Rajbari" },
+  { bn: "রাজশাহী", en: "Rajshahi" },
+  { bn: "লক্ষ্মীপুর", en: "Lakshmipur" },
+  { bn: "লালমনিরহাট", en: "Lalmonirhat" },
+  { bn: "শরীয়তপুর", en: "Shariatpur" },
+  { bn: "শেরপুর", en: "Sherpur" },
+  { bn: "সাতক্ষীরা", en: "Satkhira" },
+  { bn: "সিরাজগঞ্জ", en: "Sirajganj" },
+  { bn: "সিলেট", en: "Sylhet" },
+  { bn: "সুনামগঞ্জ", en: "Sunamganj" },
+  { bn: "হবিগঞ্জ", en: "Habiganj" },
+];
+
+const BY_DISTRICT = new Map<string, Area[]>();
+for (const area of AREAS) {
+  const list = BY_DISTRICT.get(area.districtBn);
+  if (list) list.push(area);
+  else BY_DISTRICT.set(area.districtBn, [area]);
+}
+// Bengali-alphabetical within a district. Once the district has cut 603 thanas
+// down to a dozen-odd, the list is read rather than searched, and it is read
+// in Bengali.
+for (const list of BY_DISTRICT.values()) {
+  list.sort((a, b) => a.nameBn.localeCompare(b.nameBn, 'bn'));
+}
+
+/** The thanas of one district. Empty for a district we do not ship to. */
+export function areasInDistrict(districtBn: string): Area[] {
+  return BY_DISTRICT.get(districtBn) ?? [];
+}
+
+/** True when this is a district the checkout offers. */
+export function isKnownDistrict(districtBn: string): boolean {
+  return BY_DISTRICT.has(districtBn);
+}
+
 export function findArea(id: string): Area | undefined {
   return BY_ID.get(id);
+}
+
+/**
+ * What to SHOW for a stored thana, anywhere an order is read back.
+ *
+ * orders.delivery_area holds either an id we generated ('dhanmondi-dhaka') or
+ * the text a customer wrote for a place we do not list. Printing the column
+ * raw turns the first case into machine output in the middle of an address, so
+ * every screen that shows an order goes through here.
+ */
+export function areaLabelBn(value: string): string {
+  return BY_ID.get(value)?.nameBn ?? value;
 }
 
 /** The zone the server will use. Unknown ids are charged the safe (higher) rate. */
 export function zoneForArea(id: string): DeliveryZone {
   return BY_ID.get(id)?.zone ?? 'outside_dhaka';
+}
+
+/**
+ * The zone a district alone implies — exactly what order_pricing.php falls
+ * back to (isDhakaDistrictServer) when the thana is a name it does not know.
+ *
+ * Note this is coarser than the thana rule: Dhaka DISTRICT includes Savar,
+ * Ashulia, Dhamrai, Keraniganj, Nawabganj and Dohar, which as thanas are
+ * outside_dhaka. Someone who types a place of their own inside Dhaka district
+ * is therefore quoted the city rate. That is the server's rule, not a guess
+ * made here, so the quote is always the charge — and the zone stays a visible,
+ * editable choice, which is where a wrong one gets corrected.
+ */
+export function zoneForDistrict(districtBn: string): DeliveryZone {
+  return districtBn === 'ঢাকা' ? 'inside_dhaka' : 'outside_dhaka';
 }
 
 /** Lowercase, strip punctuation, collapse spaces — applied to query and haystack alike. */

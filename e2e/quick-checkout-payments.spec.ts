@@ -24,6 +24,7 @@ async function fillDelivery(page: Page) {
   await page.getByLabel('পূর্ণ নাম', { exact: true }).fill('টেস্ট গ্রাহক');
   await page.getByLabel('মোবাইল নম্বর', { exact: true }).fill('01715839274');
   await page.getByLabel('সম্পূর্ণ ঠিকানা', { exact: true }).fill('বাসা ১২, রোড ৩, ধানমন্ডি');
+  await page.getByLabel('জেলা', { exact: true }).selectOption('ঢাকা');
   const area = page.getByLabel('থানা / এলাকা', { exact: true });
   await area.click();
   await area.fill('dhanmondi');
@@ -126,7 +127,8 @@ test('a reload keeps the chosen method, the thana and what was typed', async ({ 
   await page.reload();
   await expect(page).toHaveURL(/\/checkout\?mode=buynow/);
   await expect(page.getByLabel('পূর্ণ নাম', { exact: true })).toHaveValue('টেস্ট গ্রাহক');
-  await expect(page.getByLabel('থানা / এলাকা', { exact: true })).toHaveValue('Dhanmondi, Dhaka');
+  await expect(page.getByLabel('জেলা', { exact: true })).toHaveValue('ঢাকা');
+  await expect(page.getByLabel('থানা / এলাকা', { exact: true })).toHaveValue('ধানমন্ডি');
   await expect(page.locator('aside li')).toHaveCount(1);
 });
 

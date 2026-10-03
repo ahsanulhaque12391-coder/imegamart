@@ -16,6 +16,7 @@ import { recordOrder } from '@/lib/fraudChecker';
 import { useCart } from '@/contexts/CartContext';
 import { clearBuyNowItem } from '@/lib/buyNowItem';
 import { clearCheckoutDraft } from '@/lib/checkoutDraft';
+import { areaLabelBn } from '@/lib/areas';
 import {
   getPayPulsePending, claimPurchaseTracking,
   fetchPaymentStatus, POLL_DELAYS_MS, type PaymentState,
@@ -26,6 +27,8 @@ interface OrderDetails {
   customerName: string;
   customerPhone: string;
   district: string;
+  /** Thana id, or the place the customer wrote. Optional: older stored summaries predate it. */
+  area?: string;
   address: string;
   items: { productId?: string; productName: string; quantity: number; price: number; variant?: string; image?: string }[];
   subtotal: number;
@@ -249,7 +252,13 @@ export default function OrderConfirmation() {
             <h2 id="oc-delivery" className="!text-base">ডেলিভারি ঠিকানা</h2>
             <p className="mt-2 font-medium">{order.customerName}</p>
             <p className="text-muted-foreground">{order.customerPhone}</p>
-            <p className="text-muted-foreground">{order.address}, {order.district}</p>
+            {/* The whole address the customer typed, in the order they typed
+                it: street, then thana, then district. Leaving the thana out
+                made the line look like we had lost half of it — and it is the
+                half the courier sorts on. */}
+            <p className="text-muted-foreground">
+              {[order.address, order.area ? areaLabelBn(order.area) : '', order.district].filter(Boolean).join(', ')}
+            </p>
           </section>
           <section className="surface p-4" aria-labelledby="oc-payment">
             <h2 id="oc-payment" className="!text-base">{t('track.paymentSummary')}</h2>

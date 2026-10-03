@@ -24,10 +24,15 @@ async function addViaProductPage(page: Page, slug: string) {
 }
 
 /**
- * Pick a thana from the area combobox. Typing alone is deliberately not enough:
- * only a chosen row sets the delivery zone, so the test has to choose one too.
+ * Answer the two-part location question: district, then thana.
+ *
+ * The thana field is scoped to the district and stays disabled until one is
+ * chosen, so the district is not optional set-up here — it is the first half
+ * of the answer. Typing in the thana field is still not enough on its own:
+ * only a chosen row (or the explicit "write your own" row) sets the zone.
  */
-async function pickArea(scope: Page | Locator, query: string, option: RegExp) {
+async function pickArea(scope: Page | Locator, district: string, query: string, option: RegExp) {
+  await scope.getByLabel('জেলা', { exact: true }).selectOption(district);
   const input = scope.getByLabel('থানা / এলাকা', { exact: true });
   await input.click();
   await input.fill(query);
@@ -37,15 +42,15 @@ async function pickArea(scope: Page | Locator, query: string, option: RegExp) {
 async function fillDelivery(
   page: Page,
   scope: Page | ReturnType<Page['getByRole']>,
-  opts: { area?: { query: string; option: RegExp }; address?: string } = {},
+  opts: { area?: { district: string; query: string; option: RegExp }; address?: string } = {},
 ) {
   await scope.getByLabel('পূর্ণ নাম', { exact: true }).fill('টেস্ট গ্রাহক');
   // Bangla digits are normalized by the shared phone module. NB: 01712345678
   // is a sequential pattern and would now be blocked, so use an ordinary number.
   await scope.getByLabel('মোবাইল নম্বর', { exact: true }).fill('০১৭১২৮৪৫৬৩০');
   await scope.getByLabel('সম্পূর্ণ ঠিকানা', { exact: true }).fill(opts.address ?? 'বাসা ১২, রোড ৩, ধানমন্ডি');
-  const area = opts.area ?? { query: 'dhanmondi', option: /^ধানমন্ডি ·/ };
-  await pickArea(scope, area.query, area.option);
+  const area = opts.area ?? { district: 'ঢাকা', query: 'dhanmondi', option: /^ধানমন্ডি ·/ };
+  await pickArea(scope, area.district, area.query, area.option);
 }
 
 test.beforeEach(async ({ page, request }) => {
@@ -416,7 +421,7 @@ test.describe('shopping flows', () => {
     await expect(placeOrder).toBeDisabled();
 
     // The rest of checkout keeps working and nothing typed is lost.
-    await pickArea(page, 'dhanmondi', /^ধানমন্ডি ·/);
+    await pickArea(page, 'ঢাকা', 'dhanmondi', /^ধানমন্ডি ·/);
     await expect(page.getByText('ডেলিভারি (ঢাকা)').first()).toBeVisible();
     await expect(page.getByLabel('সম্পূর্ণ ঠিকানা', { exact: true })).toBeEditable();
 
@@ -473,13 +478,14 @@ test.describe('shopping flows', () => {
   test('delivery rules follow settings: outside Dhaka and free-delivery threshold', async ({ page }) => {
     await addViaProductPage(page, 'led-desk-lamp');
     await page.goto('/checkout');
-    await pickArea(page, 'panchlaish', /^পাঁচলাইশ ·/);
+    await pickArea(page, 'চট্টগ্রাম', 'panchlaish', /^পাঁচলাইশ ·/);
     await expect(page.getByText('ডেলিভারি (ঢাকার বাইরে)').first()).toBeVisible();
     await expect(page.getByText(price(130)).first()).toBeVisible();
     await addViaProductPage(page, 'portable-bluetooth-speaker');
     await page.goto('/checkout');
     // The draft survives the round trip, thana and all.
-    await expect(page.getByLabel('থানা / এলাকা', { exact: true })).toHaveValue('Panchlaish, Chattogram');
+    await expect(page.getByLabel('জেলা', { exact: true })).toHaveValue('চট্টগ্রাম');
+    await expect(page.getByLabel('থানা / এলাকা', { exact: true })).toHaveValue('পাঁচলাইশ');
     await expect(page.getByText('ফ্রি').first()).toBeVisible();
   });
 
@@ -519,6 +525,51 @@ test.describe('shopping flows', () => {
     // Buy Now never touched the cart.
     await page.goto('/cart');
     await expect(page.getByText('আপনার কার্ট খালি')).toBeVisible();
+  });
+
+  /**
+   * Two bugs that both showed up as "I added something and the sum is wrong":
+   *
+   *   1. The checkout upsell called addToCart(). A Buy Now checkout does not
+   *      read the cart, so the product never joined the summary, the total or
+   *      the order — but the button showed a tick.
+   *   2. Delivery was priced with the CART's subtotal even in Buy Now mode, so
+   *      a big cart left in the background bought free delivery for a small
+   *      Buy Now order. orders.php prices the lines actually submitted, so the
+   *      customer would have been charged for delivery the page showed as free.
+   */
+  test('Buy Now: an upsell joins THIS order, and the cart cannot pay for its delivery', async ({ page, request }) => {
+    // ৳6,900 sitting in the cart — past the ৳3,000 free-delivery threshold, and
+    // nothing to do with the order about to be placed.
+    await addViaProductPage(page, 'portable-bluetooth-speaker');
+
+    await page.goto('/product/led-desk-lamp');
+    await page.getByRole('button', { name: 'এখনই কিনুন', exact: true }).click();
+    await expect(page).toHaveURL(/\/checkout\?mode=buynow/);
+    await expect(page.locator('aside li')).toHaveCount(1);
+
+    await fillDelivery(page, page);
+    // Charged, not free: the speaker in the cart is not part of this order.
+    await expect(page.getByText(price(1150)).first()).toBeVisible();
+    await expect(page.getByText('ডেলিভারি (ঢাকা)').first()).toBeVisible();
+    await expect(page.getByText(price(1150 + 70)).first()).toBeVisible();
+
+    // Add the ৳399 bottle from "more from the same category".
+    await page.getByRole('button', { name: /স্টেইনলেস স্টিল পানির বোতল.* এই অর্ডারে যোগ করুন/ }).click();
+    await expect(page.locator('aside li')).toHaveCount(2);
+    await expect(page.getByText(price(1150 + 399 + 70)).first()).toBeVisible();
+
+    await page.getByRole('button', { name: 'অর্ডার নিশ্চিত করুন' }).first().click();
+    await expect(page).toHaveURL(/order-confirmed/);
+
+    const orders = await (await request.get('/__mock/orders')).json();
+    expect(orders).toHaveLength(1);
+    expect(orders[0].items).toHaveLength(2);
+    expect(orders[0].total).toBe(1150 + 399 + 70);
+
+    // And the cart it was never part of is still exactly as it was.
+    await page.goto('/cart');
+    await expect(page.getByText(price(6900)).first()).toBeVisible();
   });
 
   test('shop filters live in the URL and survive going back from a product', async ({ page, isMobile }) => {

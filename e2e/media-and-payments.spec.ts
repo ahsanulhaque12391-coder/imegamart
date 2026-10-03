@@ -225,6 +225,10 @@ test.describe('payment logos', () => {
     await toCheckout(page);
     await page.getByRole('radio', { name: /Rocket/ }).check();
     await expect(page.getByText('Rocket নম্বর')).toBeVisible();
+    // The footer is deliberately cut to one line on /checkout and
+    // /order-confirmed (Footer.MINIMAL_ON), so the full footer — the one that
+    // carries the logos — has to be read on an ordinary page.
+    await page.goto('/');
     const footer = page.locator('footer');
     await expect(footer.getByRole('img', { name: 'bKash লোগো' })).toBeVisible();
     await expect(footer.getByRole('img', { name: 'Rocket লোগো' })).toBeVisible();

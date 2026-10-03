@@ -466,6 +466,16 @@ areas.sort((a, b) => (a.district === b.district ? a.name.localeCompare(b.name) :
 
 const districtsBn = [...new Map(areas.map((a) => [a.districtBn, a.district])).entries()];
 
+// One object per line: 64 districts on one line is unreadable in a diff, and
+// this file is reviewed whenever the area table changes.
+const districtListLiteral = [
+  '[',
+  ...[...districtsBn]
+    .sort(([a], [b]) => a.localeCompare(b, 'bn'))
+    .map(([bn, en]) => `  { bn: ${JSON.stringify(bn)}, en: ${JSON.stringify(en)} },`),
+  ']',
+].join('\n');
+
 // ── Emit src/lib/areas.ts ────────────────────────────────────────────────────
 
 const BANNER = `/**
@@ -514,13 +524,70 @@ const BY_ID = new Map(AREAS.map((a) => [a.id, a]));
 /** Every district name in Bengali, for the order payload and admin filters. */
 export const ALL_DISTRICTS_BN: string[] = ${JSON.stringify(districtsBn.map(([bn]) => bn), null, 0)};
 
+/**
+ * The districts the checkout offers, in Bengali alphabetical order. The
+ * Bengali name is the value — it is what orders.district stores — and the
+ * English name rides along so the picker can be searched in either script.
+ */
+export const DISTRICTS: { bn: string; en: string }[] = ${districtListLiteral};
+
+const BY_DISTRICT = new Map<string, Area[]>();
+for (const area of AREAS) {
+  const list = BY_DISTRICT.get(area.districtBn);
+  if (list) list.push(area);
+  else BY_DISTRICT.set(area.districtBn, [area]);
+}
+// Bengali-alphabetical within a district. Once the district has cut 603 thanas
+// down to a dozen-odd, the list is read rather than searched, and it is read
+// in Bengali.
+for (const list of BY_DISTRICT.values()) {
+  list.sort((a, b) => a.nameBn.localeCompare(b.nameBn, 'bn'));
+}
+
+/** The thanas of one district. Empty for a district we do not ship to. */
+export function areasInDistrict(districtBn: string): Area[] {
+  return BY_DISTRICT.get(districtBn) ?? [];
+}
+
+/** True when this is a district the checkout offers. */
+export function isKnownDistrict(districtBn: string): boolean {
+  return BY_DISTRICT.has(districtBn);
+}
+
 export function findArea(id: string): Area | undefined {
   return BY_ID.get(id);
+}
+
+/**
+ * What to SHOW for a stored thana, anywhere an order is read back.
+ *
+ * orders.delivery_area holds either an id we generated ('dhanmondi-dhaka') or
+ * the text a customer wrote for a place we do not list. Printing the column
+ * raw turns the first case into machine output in the middle of an address, so
+ * every screen that shows an order goes through here.
+ */
+export function areaLabelBn(value: string): string {
+  return BY_ID.get(value)?.nameBn ?? value;
 }
 
 /** The zone the server will use. Unknown ids are charged the safe (higher) rate. */
 export function zoneForArea(id: string): DeliveryZone {
   return BY_ID.get(id)?.zone ?? 'outside_dhaka';
+}
+
+/**
+ * The zone a district alone implies — exactly what order_pricing.php falls
+ * back to (isDhakaDistrictServer) when the thana is a name it does not know.
+ *
+ * Note this is coarser than the thana rule: Dhaka DISTRICT includes Savar,
+ * Ashulia, Dhamrai, Keraniganj, Nawabganj and Dohar, which as thanas are
+ * outside_dhaka. Someone who types a place of their own inside Dhaka district
+ * is therefore quoted the city rate. That is the server's rule, not a guess
+ * made here, so the quote is always the charge — and the zone stays a visible,
+ * editable choice, which is where a wrong one gets corrected.
+ */
+export function zoneForDistrict(districtBn: string): DeliveryZone {
+  return districtBn === 'ঢাকা' ? 'inside_dhaka' : 'outside_dhaka';
 }
 
 /** Lowercase, strip punctuation, collapse spaces — applied to query and haystack alike. */

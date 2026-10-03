@@ -48,6 +48,7 @@ test('a completed order carries the click ids to the server', async ({ page, req
   await page.getByLabel('পূর্ণ নাম', { exact: true }).fill('টেস্ট গ্রাহক');
   await page.getByLabel('মোবাইল নম্বর', { exact: true }).fill('01715839274');
   await page.getByLabel('সম্পূর্ণ ঠিকানা', { exact: true }).fill('বাসা ১২, রোড ৩');
+  await page.getByLabel('জেলা', { exact: true }).selectOption('ঢাকা');
   const area = page.getByLabel('থানা / এলাকা', { exact: true });
   await area.click();
   await area.fill('dhanmondi');
@@ -67,6 +68,7 @@ test('an order with no ad click sends no click ids at all', async ({ page, reque
   await page.getByLabel('পূর্ণ নাম', { exact: true }).fill('টেস্ট গ্রাহক');
   await page.getByLabel('মোবাইল নম্বর', { exact: true }).fill('01715839274');
   await page.getByLabel('সম্পূর্ণ ঠিকানা', { exact: true }).fill('বাসা ১২, রোড ৩');
+  await page.getByLabel('জেলা', { exact: true }).selectOption('ঢাকা');
   const area = page.getByLabel('থানা / এলাকা', { exact: true });
   await area.click();
   await area.fill('dhanmondi');
@@ -113,6 +115,7 @@ test('an out-of-stock product open for pre-order sells, with the wait stated', a
   await page.getByLabel('পূর্ণ নাম', { exact: true }).fill('টেস্ট গ্রাহক');
   await page.getByLabel('মোবাইল নম্বর', { exact: true }).fill('01715839274');
   await page.getByLabel('সম্পূর্ণ ঠিকানা', { exact: true }).fill('বাসা ১২, রোড ৩');
+  await page.getByLabel('জেলা', { exact: true }).selectOption('ঢাকা');
   const area = page.getByLabel('থানা / এলাকা', { exact: true });
   await area.click();
   await area.fill('dhanmondi');

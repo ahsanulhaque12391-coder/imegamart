@@ -1,5 +1,8 @@
 import { describe, it, expect } from 'vitest';
-import { AREAS, findArea, searchAreas, zoneForArea, ALL_DISTRICTS_BN } from '@/lib/areas';
+import {
+  AREAS, findArea, searchAreas, zoneForArea, zoneForDistrict,
+  areasInDistrict, isKnownDistrict, ALL_DISTRICTS_BN, DISTRICTS,
+} from '@/lib/areas';
 
 /**
  * These assertions guard a pricing rule, not a UI detail: public/api/utils/areas.php
@@ -12,6 +15,41 @@ describe('delivery areas', () => {
     expect(ALL_DISTRICTS_BN).toHaveLength(64);
     expect(AREAS.length).toBeGreaterThan(500);
     expect(new Set(AREAS.map((a) => a.id)).size).toBe(AREAS.length);
+  });
+
+  it('offers every district to the picker, Bengali-alphabetical', () => {
+    expect(DISTRICTS).toHaveLength(ALL_DISTRICTS_BN.length);
+    expect(new Set(DISTRICTS.map((d) => d.bn))).toEqual(new Set(ALL_DISTRICTS_BN));
+    const bn = DISTRICTS.map((d) => d.bn);
+    expect(bn).toEqual([...bn].sort((a, b) => a.localeCompare(b, 'bn')));
+    // Both scripts, because the picker is read in one and searched in the other.
+    expect(DISTRICTS.find((d) => d.bn === 'ঢাকা')?.en).toBe('Dhaka');
+  });
+
+  it('scopes the thana list to its district, and nothing else', () => {
+    const dhaka = areasInDistrict('ঢাকা');
+    expect(dhaka.every((a) => a.districtBn === 'ঢাকা')).toBe(true);
+    expect(dhaka.map((a) => a.id)).toContain('dhanmondi-dhaka');
+    // Savar is Dhaka district even though it is charged the outside rate, so
+    // it has to appear in the list a Dhaka customer is shown.
+    expect(dhaka.map((a) => a.id)).toContain('savar-dhaka');
+    expect(areasInDistrict('খুলনা').map((a) => a.id)).not.toContain('dhanmondi-dhaka');
+    // Every area is reachable through exactly one district.
+    const total = ALL_DISTRICTS_BN.reduce((n, d) => n + areasInDistrict(d).length, 0);
+    expect(total).toBe(AREAS.length);
+    // An unknown district is empty rather than a crash.
+    expect(areasInDistrict('মঙ্গল')).toEqual([]);
+    expect(isKnownDistrict('ঢাকা')).toBe(true);
+    expect(isKnownDistrict('মঙ্গল')).toBe(false);
+  });
+
+  it('prices a hand-written thana by district, the way order_pricing.php does', () => {
+    // isDhakaDistrictServer(): Dhaka district is the city rate, everything
+    // else is not. Coarser than the thana rule on purpose — it is the only
+    // thing left when the thana is a name we do not have.
+    expect(zoneForDistrict('ঢাকা')).toBe('inside_dhaka');
+    expect(zoneForDistrict('গাজীপুর')).toBe('outside_dhaka');
+    expect(zoneForDistrict('')).toBe('outside_dhaka');
   });
 
   it('charges only Dhaka city thanas the inside-Dhaka rate', () => {

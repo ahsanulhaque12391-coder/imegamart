@@ -22,8 +22,8 @@ import { checkPhone, shouldBlockCOD, recordOrder, type FraudRecord } from '@/lib
 import { createBkashPayment, storePendingOrder } from '@/services/bkashService';
 import { storePayPulsePending } from '@/services/paypulseService';
 import { getBkashPaymentType } from '@/services/paymentConfig';
-import { zoneForArea, type Area, type DeliveryZone } from '@/lib/areas';
-import { loadBuyNowItem, clearBuyNowItem } from '@/lib/buyNowItem';
+import { zoneForArea, zoneForDistrict, type Area, type DeliveryZone } from '@/lib/areas';
+import { loadBuyNowItems, addBuyNowItem, clearBuyNowItem } from '@/lib/buyNowItem';
 import { getClickIds } from '@/lib/clickIds';
 import CouponField from '@/components/checkout/CouponField';
 import { useI18n } from '@/lib/i18n';
@@ -35,7 +35,7 @@ import type { CartItem, Product } from '@/types';
 export default function CheckoutPage() {
   const {
     items: cartItems, subtotal: cartSubtotal, couponDiscount: cartCouponDiscount,
-    getDeliveryCharge, deliveryKnown, clearCart, appliedCoupon, addToCart,
+    clearCart, appliedCoupon, addToCart,
   } = useCart();
   const { data: allProducts = [] } = useProducts();
   const [searchParams] = useSearchParams();
@@ -46,29 +46,34 @@ export default function CheckoutPage() {
   // cart was deliberately left intact, so this is a notice, not an error — the
   // order exists and is simply unpaid.
   const paymentCancelled = searchParams.get('payment') === 'cancelled';
-  useDeliveryCharges();
+  const { data: deliveryCharges } = useDeliveryCharges();
+
+  // Bumped whenever the Buy Now lines change in sessionStorage, which React
+  // cannot see on its own.
+  const [buyNowRevision, setBuyNowRevision] = useState(0);
 
   // Only the identity is stored; price, name and stock come from the catalogue
   // on every render, so a tab left open cannot check out at a stale price.
-  const buyNowLine = useMemo<CartItem | null>(() => {
-    if (!buyNowMode) return null;
-    const stored = loadBuyNowItem();
-    if (!stored) return null;
-    const product = allProducts.find((p) => p.id === stored.productId);
-    if (!product) return null;
-    const variant = stored.size || stored.color
-      ? { ...(stored.size ? { size: stored.size } : {}), ...(stored.color ? { color: stored.color } : {}) }
-      : undefined;
-    const available = getAvailableStock(product, variant);
-    if (available <= 0) return null;
-    return { product, quantity: Math.min(stored.quantity, available), selectedVariant: variant };
-  }, [buyNowMode, allProducts]);
+  const buyNowLines = useMemo<CartItem[]>(() => {
+    if (!buyNowMode) return [];
+    return loadBuyNowItems().flatMap((stored) => {
+      const product = allProducts.find((p) => p.id === stored.productId);
+      if (!product) return [];
+      const variant = stored.size || stored.color
+        ? { ...(stored.size ? { size: stored.size } : {}), ...(stored.color ? { color: stored.color } : {}) }
+        : undefined;
+      const available = getAvailableStock(product, variant);
+      if (available <= 0) return [];
+      return [{ product, quantity: Math.min(stored.quantity, available), selectedVariant: variant }];
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [buyNowMode, allProducts, buyNowRevision]);
 
   // Memoised: this array is an effect dependency, and a fresh one each render
   // would re-fire the begin_checkout tracking on every keystroke.
   const items = useMemo(
-    () => (buyNowMode ? (buyNowLine ? [buyNowLine] : []) : cartItems),
-    [buyNowMode, buyNowLine, cartItems],
+    () => (buyNowMode ? buyNowLines : cartItems),
+    [buyNowMode, buyNowLines, cartItems],
   );
   const itemCount = items.reduce((sum, i) => sum + i.quantity, 0);
   const subtotal = buyNowMode
@@ -151,12 +156,29 @@ export default function CheckoutPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [methodsKey, codBlocked, payment]);
 
-  const delivery = getDeliveryCharge(form.zone);
-  // What each card actually costs *this* order — getDeliveryCharge() applies the
-  // free-delivery threshold, so a qualifying cart shows ৳0 on both cards rather
-  // than advertising a charge the total then contradicts.
-  const insideDhakaPrice = getDeliveryCharge('inside_dhaka');
-  const outsideDhakaPrice = getDeliveryCharge('outside_dhaka');
+  const deliveryKnown = Boolean(deliveryCharges);
+  /**
+   * What delivery costs THIS order.
+   *
+   * Deliberately not the cart's getDeliveryCharge(): that one applies the
+   * free-delivery threshold to the CART subtotal, and in Buy Now mode the cart
+   * is a different set of products that this order will not contain. A big
+   * cart sitting untouched in the background could therefore show ৳0 delivery
+   * on a small Buy Now order — and orders.php, which prices against the lines
+   * actually submitted, would charge for it anyway. Same rule, same numbers,
+   * applied to the subtotal that is really being bought.
+   */
+  const chargeFor = useCallback((zone: DeliveryZone | ''): number | null => {
+    if (!deliveryCharges || !zone) return null;
+    if (deliveryCharges.freeDeliveryMinAmount && subtotal >= deliveryCharges.freeDeliveryMinAmount) return 0;
+    return zone === 'inside_dhaka' ? deliveryCharges.insideDhaka : deliveryCharges.outsideDhaka;
+  }, [deliveryCharges, subtotal]);
+
+  const delivery = chargeFor(form.zone);
+  // What each card actually costs this order, so a qualifying order shows ৳0 on
+  // both cards rather than advertising a charge the total then contradicts.
+  const insideDhakaPrice = chargeFor('inside_dhaka');
+  const outsideDhakaPrice = chargeFor('outside_dhaka');
   const zonePrices = insideDhakaPrice !== null && outsideDhakaPrice !== null
     ? { insideDhaka: insideDhakaPrice, outsideDhaka: outsideDhakaPrice }
     : null;
@@ -198,6 +220,18 @@ export default function CheckoutPage() {
   };
 
   /**
+   * The district is the first half of the answer, and changing it invalidates
+   * the second: the thana list below is scoped to it, so a thana chosen under
+   * the old district would now be somewhere else entirely. Both it and the
+   * zone it set are cleared, and the customer answers the thana again.
+   */
+  const handleDistrictChange = useCallback((districtBn: string) => {
+    setForm((f) => (f.district === districtBn ? f : { ...f, district: districtBn, area: '', zone: '' }));
+    setErrors((e) => ({ ...e, district: undefined, area: undefined, zone: undefined }));
+    setApiError('');
+  }, []);
+
+  /**
    * Choosing a thana fills the district and pre-selects its zone. The zone is
    * still a separate, editable field: auto-detection the customer cannot
    * correct is worse than none.
@@ -205,15 +239,30 @@ export default function CheckoutPage() {
   const handleAreaSelect = useCallback((area: Area) => {
     const zone = zoneForArea(area.id);
     setForm((f) => ({ ...f, area: area.id, district: area.districtBn, zone }));
-    setErrors((e) => ({ ...e, area: undefined, zone: undefined }));
+    setErrors((e) => ({ ...e, district: undefined, area: undefined, zone: undefined }));
     setApiError('');
     trackAddShippingInfo(ecomItems(), subtotal, zone);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [subtotal, items]);
 
-  const handleAreaClear = useCallback(() => {
-    setForm((f) => (f.area ? { ...f, area: '', district: '', zone: '' } : f));
-  }, []);
+  /**
+   * A thana we do not list, written by the customer. Nothing but the district
+   * is left to price it with, so the zone comes from zoneForDistrict — the
+   * same rule order_pricing.php applies to a thana it does not recognise, so
+   * the quote here is the charge there.
+   */
+  const handleAreaFreeText = useCallback((text: string) => {
+    if (!text) {
+      setForm((f) => (f.area ? { ...f, area: '', zone: '' } : f));
+      return;
+    }
+    const zone = zoneForDistrict(form.district);
+    setForm((f) => ({ ...f, area: text, zone }));
+    setErrors((e) => ({ ...e, area: undefined, zone: undefined }));
+    setApiError('');
+    trackAddShippingInfo(ecomItems(), subtotal, zone);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [form.district, subtotal, items]);
 
   const handleZoneChange = useCallback((zone: DeliveryZone) => {
     setForm((f) => ({ ...f, zone }));
@@ -222,9 +271,35 @@ export default function CheckoutPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [subtotal, items]);
 
-  const handleUpsellAdd = (product: Product) => {
-    if (addToCart(product)) toast.success(t('toast.added'));
-    else toast.error(t('toast.stockLimit'));
+  /**
+   * Add an upsell to THIS order.
+   *
+   * In Buy Now mode that is not the cart. It used to be: the button called
+   * addToCart(), the cart is not what a Buy Now checkout reads, and so the
+   * product was never in the summary, never in the total, and never in the
+   * order — while the button showed a tick. It went to the cart to be found
+   * later, which is not what "add" meant here.
+   *
+   * Returns whether the line was actually added, so the button can keep
+   * showing a plus when stock refused it.
+   */
+  const handleUpsellAdd = (product: Product): boolean => {
+    if (buyNowMode) {
+      if (getAvailableStock(product) <= 0) {
+        toast.error(t('toast.stockLimit'));
+        return false;
+      }
+      addBuyNowItem({ productId: product.id, quantity: 1 });
+      setBuyNowRevision((n) => n + 1);
+      toast.success(t('toast.added'));
+      return true;
+    }
+    if (addToCart(product)) {
+      toast.success(t('toast.added'));
+      return true;
+    }
+    toast.error(t('toast.stockLimit'));
+    return false;
   };
 
   const fail = (fieldErrors: FieldErrors) => {
@@ -413,7 +488,8 @@ export default function CheckoutPage() {
         // phone never travel through the payment page's URL or referrer.
         storePayPulsePending({
           orderId: confirmedOrderId,
-          customerName: f.name, customerPhone: f.phone, district: f.district, address: f.address,
+          customerName: f.name, customerPhone: f.phone,
+          district: f.district, area: f.area, address: f.address,
           items: summaryItems,
           subtotal: confirmedTotal - confirmedDelivery + confirmedDiscount,
           delivery: confirmedDelivery, discount: confirmedDiscount, total: confirmedTotal, payment,
@@ -455,7 +531,8 @@ export default function CheckoutPage() {
       clearCheckoutDraft();
       navigate('/order-confirmed', {
         state: {
-          orderId: confirmedOrderId, customerName: f.name, customerPhone: f.phone, district: f.district, address: f.address,
+          orderId: confirmedOrderId, customerName: f.name, customerPhone: f.phone,
+          district: f.district, area: f.area, address: f.address,
           items: summaryItems, subtotal: confirmedTotal - confirmedDelivery + confirmedDiscount,
           delivery: confirmedDelivery, discount: confirmedDiscount, total: confirmedTotal, payment,
         },
@@ -536,31 +613,31 @@ export default function CheckoutPage() {
             <input type="text" name="website_url" value={honeypot} onChange={(e) => setHoneypot(e.target.value)}
               className="absolute -left-[9999px] h-0 w-0 opacity-0" tabIndex={-1} autoComplete="off" aria-hidden="true" />
 
-            <form id="checkout-form" noValidate onSubmit={(e) => { e.preventDefault(); void handleSubmit(); }} className="space-y-5">
-              <section className="surface p-4 md:p-6" aria-labelledby="co-step-1">
-                <h2 id="co-step-1" className="mb-4 flex items-center gap-2.5 text-lg font-semibold">
-                  <span className="inline-flex h-7 w-7 items-center justify-center rounded-full bg-foreground text-sm font-bold text-background" aria-hidden="true">{fmt.number(1)}</span>
-                  {t('checkout.stepDetails')}
-                </h2>
+            {/* No cards and no numbered steps. A checkout that is one column
+                of fields does not need boxes drawn around parts of itself —
+                the headings already say where one answer ends and the next
+                begins, and every border was another line competing with the
+                form for attention. */}
+            <form id="checkout-form" noValidate onSubmit={(e) => { e.preventDefault(); void handleSubmit(); }} className="space-y-7">
+              <section aria-labelledby="co-step-1">
+                <h2 id="co-step-1" className="mb-3 text-xl font-semibold">{t('checkout.stepDetails')}</h2>
                 <div onBlur={lead.onFieldBlur}>
                   <DeliveryFields
                     idPrefix="co" form={form} errors={errors} onChange={handleChange}
                     onFocus={handleFormFocus} onPhoneBlur={() => setPhoneTouched(true)}
-                    onAreaSelect={handleAreaSelect} onAreaClear={handleAreaClear}
+                    onDistrictChange={handleDistrictChange}
+                    onAreaSelect={handleAreaSelect} onAreaFreeText={handleAreaFreeText}
                     onZoneChange={handleZoneChange} deliveryCharges={zonePrices}
                   />
                 </div>
               </section>
 
-              <section className="surface p-4 md:p-6">
+              <section className="border-t border-border pt-6">
                 <CouponField idPrefix="co" />
               </section>
 
-              <section className="surface p-4 md:p-6" aria-labelledby="co-step-2">
-                <h2 id="co-step-2" className="mb-4 flex items-center gap-2.5 text-lg font-semibold">
-                  <span className="inline-flex h-7 w-7 items-center justify-center rounded-full bg-foreground text-sm font-bold text-background" aria-hidden="true">{fmt.number(2)}</span>
-                  {t('checkout.stepPayment')}
-                </h2>
+              <section className="border-t border-border pt-6" aria-labelledby="co-step-2">
+                <h2 id="co-step-2" className="mb-3 text-xl font-semibold">{t('checkout.stepPayment')}</h2>
                 <PaymentMethodPicker
                   name="co-payment" options={paymentChoices} value={payment} codBlocked={codBlocked}
                   bkashGateway={bkashMerchantMode}
@@ -589,7 +666,9 @@ export default function CheckoutPage() {
           </div>
 
           <aside className="lg:sticky lg:top-24 lg:self-start" aria-labelledby="co-summary">
-            <div className="surface p-4 md:p-6">
+            {/* The summary is the one thing that is not the form, so it is set
+                apart by its ground rather than by a border. */}
+            <div className="rounded-xl bg-secondary/60 p-4 md:p-6">
               <h2 id="co-summary" className="mb-4 text-lg font-semibold">{t('checkout.summary')} ({t('cart.items', { count: fmt.number(itemCount) })})</h2>
               <ul className="mb-4 max-h-[320px] space-y-3 overflow-y-auto">
                 {items.map((item, idx) => (

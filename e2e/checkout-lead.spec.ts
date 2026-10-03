@@ -36,6 +36,9 @@ async function toCheckout(page: Page) {
 async function fillContact(page: Page, scope: Page | ReturnType<Page['getByRole']> = page) {
   await scope.getByLabel('পূর্ণ নাম', { exact: true }).fill('টেস্ট গ্রাহক');
   await scope.getByLabel('মোবাইল নম্বর', { exact: true }).fill('01712845630');
+  // District first: it is what scopes the thana list, and the thana field
+  // stays disabled until it is answered.
+  await scope.getByLabel('জেলা', { exact: true }).selectOption('ঢাকা');
   const areaInput = scope.getByLabel('থানা / এলাকা', { exact: true });
   await areaInput.click();
   await areaInput.fill('dhanmondi');

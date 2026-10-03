@@ -156,6 +156,83 @@
     @apply mt-1.5 flex items-start gap-1.5 text-sm font-medium text-destructive;
   }
 
+  /**
+   * Checkout's quiet field — the label lives inside the box and shrinks out of
+   * the way once there is a value.
+   *
+   * Deliberately NOT a change to .field-control, which the footer, contact,
+   * login and review forms all share: this shape only earns its keep where a
+   * column of fields is the whole screen and every label above a box is
+   * another line of text between the customer and paying.
+   *
+   * The label is a real <label for=...>, never a placeholder — a placeholder
+   * disappears exactly when someone looks up to check what they are filling
+   * in. It sits after the input in the DOM so the float can key off
+   * :placeholder-shown, which is why every control here carries
+   * placeholder=" ".
+   */
+  /**
+   * Checkout keeps a fixed total-and-order bar pinned to the bottom below lg,
+   * and a browser scrolling a field into view does not know it is there — it
+   * stops as soon as the field is technically on screen, which on a short
+   * phone is underneath the bar. Caught on a 390×664 iPhone: the thana field
+   * scrolled "into view" and then could not be tapped.
+   *
+   * scroll-margin-bottom reserves the bar's height during any scroll-into-view
+   * — the browser's own, tab-to-next-field, or an autofill jump — so the field
+   * lands above it. Zero from lg up, where the bar is not rendered.
+   */
+  .mfield,
+  .mgroup {
+    @apply scroll-mb-36 lg:scroll-mb-0;
+  }
+  .mfield {
+    @apply relative;
+  }
+  .mfield-control {
+    @apply block w-full min-h-14 rounded-xl border border-input bg-background px-3.5 pb-1.5 pt-6 text-base text-foreground transition-colors focus:border-foreground focus:outline-none focus:ring-1 focus:ring-foreground disabled:cursor-not-allowed disabled:bg-secondary disabled:text-muted-foreground;
+  }
+  .mfield-control[aria-invalid="true"] {
+    @apply border-destructive focus:border-destructive focus:ring-destructive;
+  }
+  .mfield-label {
+    @apply pointer-events-none absolute left-3.5 top-1/2 origin-left -translate-y-1/2 text-base text-muted-foreground transition-all duration-150;
+  }
+  .mfield-control:focus ~ .mfield-label,
+  .mfield-control:not(:placeholder-shown) ~ .mfield-label {
+    @apply top-2 translate-y-0 text-xs;
+  }
+  /* A textarea is taller than its first line, so its resting label belongs at
+     the top of the box rather than halfway down it. */
+  .mfield--tall .mfield-label {
+    @apply top-4 translate-y-0;
+  }
+  /* A select always has a value, so its label is always in the floated spot. */
+  .mfield--filled .mfield-label {
+    @apply top-2 translate-y-0 text-xs;
+  }
+
+  /**
+   * A list of choices as one bordered block with hairlines between the rows,
+   * rather than separate cards with gaps. Fewer edges on screen, and the rows
+   * read as the one question they are.
+   */
+  .mgroup {
+    @apply divide-y divide-border overflow-hidden rounded-xl border border-input;
+  }
+  .mgroup[aria-invalid="true"] {
+    @apply border-destructive;
+  }
+  .mgroup-row {
+    @apply relative flex cursor-pointer items-center gap-3 px-3.5 py-3.5 transition-colors;
+  }
+  /* The ring is what says "chosen". The fill is only there to carry it, so it
+     stays neutral — a saturated brand tint on the selected row made the one
+     answer the customer had already given the loudest thing on the page. */
+  .mgroup-row-on {
+    @apply bg-secondary ring-2 ring-inset ring-foreground;
+  }
+
   .surface {
     @apply rounded-xl border border-border bg-card;
   }

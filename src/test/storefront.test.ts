@@ -101,14 +101,29 @@ describe('checkout input handling', () => {
     expect(validateDelivery({ name: '', phone: '123', area: '', district: '', zone: '', address: ' ' }, t)).toEqual({
       name: 'error.nameRequired',
       phone: 'সঠিক ১১ সংখ্যার মোবাইল নম্বর দিন।',
+      district: 'error.districtRequired',
       area: 'error.areaRequired',
       zone: 'error.zoneRequired',
       address: 'error.addressRequired',
     });
-    // Free text is not an answer: a thana we do not recognise cannot price a
-    // delivery, so it must fail here rather than silently bill outside-Dhaka.
+    // A thana of the customer's own IS an answer: our table is upazila-level
+    // and Bangladesh is not, so a union or bazar has to be writable. The
+    // district is what prices it, exactly as order_pricing.php does.
     expect(validateDelivery(
-      { name: 'রহিম', phone: '০১৭১২৮৪৫৬৩০', area: 'not-a-real-thana', district: 'ঢাকা', zone: 'inside_dhaka', address: 'বাসা ১' }, t,
+      { name: 'রহিম', phone: '০১৭১২৮৪৫৬৩০', area: 'শ্রীপুর বাজার', district: 'গাজীপুর', zone: 'outside_dhaka', address: 'বাসা ১' }, t,
+    )).toEqual({});
+    // ...but it still has to be a word. One stray character is a slip.
+    expect(validateDelivery(
+      { name: 'রহিম', phone: '০১৭১২৮৪৫৬৩০', area: 'খ', district: 'গাজীপুর', zone: 'outside_dhaka', address: 'বাসা ১' }, t,
+    )).toEqual({ area: 'error.areaRequired' });
+    // A district we do not ship to cannot price anything, free text or not.
+    expect(validateDelivery(
+      { name: 'রহিম', phone: '০১৭১২৮৪৫৬৩০', area: 'মার্স', district: 'মঙ্গল', zone: 'outside_dhaka', address: 'বাসা ১' }, t,
+    )).toEqual({ district: 'error.districtRequired' });
+    // A real thana, but not one in the district above it: stale state, and the
+    // delivery would be priced for somewhere the customer did not choose.
+    expect(validateDelivery(
+      { name: 'রহিম', phone: '০১৭১২৮৪৫৬৩০', area: 'dhanmondi-dhaka', district: 'খুলনা', zone: 'inside_dhaka', address: 'বাসা ১' }, t,
     )).toEqual({ area: 'error.areaRequired' });
     // Bangla digits still pass; note 01712345678 would now be flagged as a
     // sequential pattern, so this fixture uses an ordinary number.

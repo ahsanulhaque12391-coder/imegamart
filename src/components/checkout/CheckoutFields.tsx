@@ -1,5 +1,5 @@
-import { AlertCircle, Banknote, Copy } from 'lucide-react';
-import { findArea, type Area, type DeliveryZone } from '@/lib/areas';
+import { AlertCircle, Banknote, ChevronDown, Copy } from 'lucide-react';
+import { DISTRICTS, findArea, isKnownDistrict, type Area, type DeliveryZone } from '@/lib/areas';
 import AreaCombobox from '@/components/checkout/AreaCombobox';
 import DeliveryZoneCards from '@/components/checkout/DeliveryZoneCards';
 import { useI18n } from '@/lib/i18n';
@@ -16,7 +16,10 @@ import type { PaymentSettings } from '@/lib/siteSettings';
 import { PaymentLogo } from '@/components/payment/PaymentLogo';
 
 export type FieldErrors = Partial<Record<keyof CheckoutDraft, string>>;
-export const FIELD_ORDER: (keyof CheckoutDraft)[] = ['name', 'phone', 'address', 'area', 'zone'];
+export const FIELD_ORDER: (keyof CheckoutDraft)[] = ['name', 'phone', 'address', 'district', 'area', 'zone'];
+
+/** The longest thana a customer may write for themselves. orders.php stores 120. */
+export const AREA_TEXT_MAX = 80;
 
 /** Same rules as before (and as orders.php): name, BD mobile 01[3-9]XXXXXXXX, district, address. */
 export function validateDelivery(form: CheckoutDraft, t: (k: string) => string): FieldErrors {
@@ -28,9 +31,16 @@ export function validateDelivery(form: CheckoutDraft, t: (k: string) => string):
   if (phoneVerdict.verdict !== 'ok') e.phone = phoneVerdict.message || PHONE_FORMAT_MESSAGE;
   const address = form.address.trim();
   if (!address || address.length > 500) e.address = t('error.addressRequired');
-  // The thana must be a row we recognise: free text cannot price a delivery,
-  // and order_pricing.php would silently fall back to the outside-Dhaka rate.
-  if (!form.area || !findArea(form.area)) e.area = t('error.areaRequired');
+  // The district has to be one we list. It is what orders.php stores and, for
+  // a thana written by hand, it is the only thing that can price the delivery.
+  if (!form.district || !isKnownDistrict(form.district)) e.district = t('error.districtRequired');
+  // The thana may be a row we recognise OR a place the customer wrote. What it
+  // may not be is blank, or a single stray character.
+  const area = form.area.trim();
+  const known = findArea(area);
+  if (!area) e.area = t('error.areaRequired');
+  else if (known && form.district && known.districtBn !== form.district) e.area = t('error.areaRequired');
+  else if (!known && (area.length < 2 || area.length > AREA_TEXT_MAX)) e.area = t('error.areaRequired');
   if (form.zone !== 'inside_dhaka' && form.zone !== 'outside_dhaka') e.zone = t('error.zoneRequired');
   return e;
 }
@@ -58,10 +68,12 @@ interface DeliveryFieldsProps {
   onFocus?: () => void;
   /** Fired when the phone field loses focus, so a complete entry can be judged. */
   onPhoneBlur?: () => void;
-  /** A thana was chosen: sets area, district and the auto-detected zone. */
+  /** A district was chosen, which re-scopes the thana list below it. */
+  onDistrictChange: (districtBn: string) => void;
+  /** A thana was chosen from the list: sets area, district and the zone. */
   onAreaSelect: (area: Area) => void;
-  /** The thana field was edited away from its selection. */
-  onAreaClear: () => void;
+  /** A thana we do not list, written by the customer. '' clears the field. */
+  onAreaFreeText: (text: string) => void;
   /** The customer overrode the auto-detected zone. */
   onZoneChange: (zone: DeliveryZone) => void;
   /** Live rates, so each zone card shows what it actually costs. */
@@ -70,84 +82,97 @@ interface DeliveryFieldsProps {
 
 export function DeliveryFields({
   idPrefix, form, errors, onChange, onFocus, onPhoneBlur,
-  onAreaSelect, onAreaClear, onZoneChange, deliveryCharges,
+  onDistrictChange, onAreaSelect, onAreaFreeText, onZoneChange, deliveryCharges,
 }: DeliveryFieldsProps) {
   const { t } = useI18n();
   const id = (f: string) => `${idPrefix}-${f}`;
-  const describedBy = (f: keyof CheckoutDraft, hasHint = false) =>
-    [hasHint ? id(`${f}-hint`) : '', errors[f] ? id(`${f}-error`) : ''].filter(Boolean).join(' ') || undefined;
+  const errorId = (f: keyof CheckoutDraft) => (errors[f] ? id(`${f}-error`) : undefined);
 
   return (
-    <div className="grid gap-4 sm:grid-cols-2">
-      <div>
-        <label htmlFor={id('name')} className="field-label">{t('checkout.nameLabel')}</label>
-        <input
-          id={id('name')} name="name" autoComplete="name" enterKeyHint="next" maxLength={100}
-          value={form.name} onChange={(e) => onChange('name', e.target.value)} onFocus={onFocus}
-          aria-required="true" aria-invalid={errors.name ? true : undefined} aria-describedby={describedBy('name')}
-          className="field-control"
-        />
+    <div className="grid gap-3 sm:grid-cols-2">
+      <div className="sm:col-span-2">
+        <div className="mfield">
+          <input
+            id={id('name')} name="name" autoComplete="name" enterKeyHint="next" maxLength={100}
+            placeholder=" "
+            value={form.name} onChange={(e) => onChange('name', e.target.value)} onFocus={onFocus}
+            aria-required="true" aria-invalid={errors.name ? true : undefined} aria-describedby={errorId('name')}
+            className="mfield-control"
+          />
+          <label htmlFor={id('name')} className="mfield-label">{t('checkout.nameLabel')}</label>
+        </div>
         <FieldError id={id('name-error')} message={errors.name} />
       </div>
 
-      <div>
-        <label htmlFor={id('phone')} className="field-label">{t('checkout.phoneLabel')}</label>
-        <input
-          id={id('phone')} name="tel" type="tel" inputMode="tel" autoComplete="tel" enterKeyHint="next" maxLength={20}
-          placeholder="01XXXXXXXXX"
-          value={form.phone} onChange={(e) => onChange('phone', e.target.value)} onFocus={onFocus}
-          onBlur={onPhoneBlur}
-          aria-required="true" aria-invalid={errors.phone ? true : undefined} aria-describedby={describedBy('phone', true)}
-          className="field-control tabular-nums"
-        />
-        {!errors.phone && <p id={id('phone-hint')} className="field-hint">{t('checkout.phoneHint')}</p>}
+      <div className="sm:col-span-2">
+        <div className="mfield">
+          <input
+            id={id('phone')} name="tel" type="tel" inputMode="tel" autoComplete="tel" enterKeyHint="next" maxLength={20}
+            placeholder=" "
+            value={form.phone} onChange={(e) => onChange('phone', e.target.value)} onFocus={onFocus}
+            onBlur={onPhoneBlur}
+            aria-required="true" aria-invalid={errors.phone ? true : undefined} aria-describedby={errorId('phone')}
+            className="mfield-control tabular-nums"
+          />
+          <label htmlFor={id('phone')} className="mfield-label">{t('checkout.phoneLabel')}</label>
+        </div>
         <FieldError id={id('phone-error')} message={errors.phone} />
       </div>
 
-
       <div className="sm:col-span-2">
-        <label htmlFor={id('address')} className="field-label">{t('checkout.addressLabel')}</label>
-        <textarea
-          id={id('address')} name="street-address" autoComplete="street-address" rows={3} maxLength={500}
-          value={form.address} onChange={(e) => onChange('address', e.target.value)} onFocus={onFocus}
-          aria-required="true" aria-invalid={errors.address ? true : undefined} aria-describedby={describedBy('address', true)}
-          className="field-control resize-y"
-        />
-        {!errors.address && <p id={id('address-hint')} className="field-hint">{t('checkout.addressHint')}</p>}
+        <div className="mfield mfield--tall">
+          <textarea
+            id={id('address')} name="street-address" autoComplete="street-address" rows={3} maxLength={500}
+            placeholder=" "
+            value={form.address} onChange={(e) => onChange('address', e.target.value)} onFocus={onFocus}
+            aria-required="true" aria-invalid={errors.address ? true : undefined} aria-describedby={errorId('address')}
+            className="mfield-control resize-y"
+          />
+          <label htmlFor={id('address')} className="mfield-label">{t('checkout.addressLabel')}</label>
+        </div>
         <FieldError id={id('address-error')} message={errors.address} />
       </div>
 
-      <div className="sm:col-span-2">
-        <label htmlFor={id('area')} className="field-label">{t('checkout.areaLabel')}</label>
-        <AreaCombobox
-          id={id('area')}
-          value={form.area}
-          onSelect={onAreaSelect}
-          onClear={onAreaClear}
-          onFocus={onFocus}
-          invalid={Boolean(errors.area)}
-          describedBy={describedBy('area', true)}
-        />
-        {!errors.area && <p id={id('area-hint')} className="field-hint">{t('checkout.areaHint')}</p>}
-        <FieldError id={id('area-error')} message={errors.area} />
+      {/* District first, because it is what narrows the thana list under it —
+          and, for a thana the customer writes themselves, it is the only thing
+          left that can price the delivery. */}
+      <div>
+        <div className="mfield mfield--filled">
+          <select
+            id={id('district')} name="district" autoComplete="address-level1"
+            value={form.district} onChange={(e) => onDistrictChange(e.target.value)} onFocus={onFocus}
+            aria-required="true" aria-invalid={errors.district ? true : undefined} aria-describedby={errorId('district')}
+            className="mfield-control appearance-none pr-10"
+          >
+            <option value="">{t('checkout.districtPlaceholder')}</option>
+            {DISTRICTS.map((d) => (
+              <option key={d.bn} value={d.bn}>{d.bn} · {d.en}</option>
+            ))}
+          </select>
+          <label htmlFor={id('district')} className="mfield-label">{t('checkout.districtLabel')}</label>
+          {/* appearance-none took the native arrow with it; drawn here so it
+              follows the theme the way a background image could not. */}
+          <ChevronDown
+            className="pointer-events-none absolute right-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
+            aria-hidden="true"
+          />
+        </div>
+        <FieldError id={id('district-error')} message={errors.district} />
       </div>
 
-      {/* District, shown rather than asked for.
-          It is already decided by the thana above — every thana belongs to
-          exactly one district — so asking again would be a field the customer
-          can only get wrong. Showing it read-only confirms we understood where
-          they are, which is what they want to check before paying. */}
-      <div className="sm:col-span-2">
-        <label htmlFor={id('district')} className="field-label">{t('checkout.districtLabel')}</label>
-        <output
-          id={id('district')}
-          className="field-control flex items-center bg-secondary/60 text-muted-foreground"
-          aria-live="polite"
-          aria-describedby={id('district-hint')}
-        >
-          {form.district || t('checkout.districtEmpty')}
-        </output>
-        <p id={id('district-hint')} className="field-hint">{t('checkout.districtAuto')}</p>
+      <div>
+        <AreaCombobox
+          id={id('area')}
+          label={t('checkout.areaLabel')}
+          district={form.district}
+          value={form.area}
+          onSelect={onAreaSelect}
+          onFreeText={onAreaFreeText}
+          onFocus={onFocus}
+          invalid={Boolean(errors.area)}
+          describedBy={errorId('area')}
+        />
+        <FieldError id={id('area-error')} message={errors.area} />
       </div>
 
       <div className="sm:col-span-2">
@@ -175,8 +200,6 @@ interface PaymentMethodPickerProps {
   codBlocked: boolean;
   /** bKash is settled through its live payment gateway rather than Send Money. */
   bkashGateway?: boolean;
-  /** 'grid' = two columns from sm (wide forms); 'list' = one column (narrow panels such as Quick Checkout). */
-  layout?: 'grid' | 'list';
 }
 
 /**
@@ -202,7 +225,7 @@ function orderAvailableFirst(options: PaymentOption[], codBlocked: boolean): Pay
   return [...options.filter(usable), ...options.filter((o) => !usable(o))];
 }
 
-export function PaymentMethodPicker({ name, options, value, onChange, codBlocked, bkashGateway = false, layout = 'grid' }: PaymentMethodPickerProps) {
+export function PaymentMethodPicker({ name, options, value, onChange, codBlocked, bkashGateway = false }: PaymentMethodPickerProps) {
   const { t } = useI18n();
   const describe = (o: PaymentOption, disabled: boolean): string => {
     if (disabled) return t('checkout.methodUnavailable');
@@ -214,7 +237,10 @@ export function PaymentMethodPicker({ name, options, value, onChange, codBlocked
   return (
     <fieldset>
       <legend className="sr-only">{t('checkout.paymentMethod')}</legend>
-      <div className={cn('grid gap-2', layout === 'grid' && 'sm:grid-cols-2')}>
+      {/* One block with hairlines, not a grid of cards: the methods are a
+          single question, and on a phone the two-column grid put a usable
+          method beside an unavailable one at the same visual weight. */}
+      <div className="mgroup">
         {orderAvailableFirst(options, codBlocked).map((o) => {
           const disabled = !o.available || (o.id === 'cod' && codBlocked);
           const selected = !disabled && value === o.id;
@@ -223,24 +249,27 @@ export function PaymentMethodPicker({ name, options, value, onChange, codBlocked
             <label
               key={o.id}
               className={cn(
-                'relative flex min-h-[3.75rem] items-center gap-3 rounded-lg border px-3 py-2.5 transition-colors',
-                'has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-primary',
-                selected ? 'border-primary bg-primary/5 ring-1 ring-primary' : 'border-input bg-background',
-                disabled ? 'cursor-not-allowed bg-secondary/50' : 'cursor-pointer hover:border-foreground/40',
+                'mgroup-row',
+                'has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:-outline-offset-2 has-[:focus-visible]:outline-primary',
+                selected && 'mgroup-row-on',
+                disabled ? 'cursor-not-allowed bg-secondary/40' : 'hover:bg-accent/20',
               )}
             >
               <input
                 type="radio" name={name} value={o.id} checked={selected} disabled={disabled}
                 onChange={() => onChange(o.id)} aria-describedby={descId}
-                className="h-5 w-5 shrink-0 accent-primary"
+                className="h-5 w-5 shrink-0 accent-foreground"
               />
+              {/* Wide enough for the md logo slot (76×32) with room to spare:
+                  a narrower box squeezes the lockups out of proportion, which
+                  is the one thing the provider marks may not do. */}
               <span className="inline-flex h-10 w-[5.25rem] shrink-0 items-center justify-center">
                 {o.id === 'cod'
-                  ? <Banknote className="h-7 w-7 text-foreground/75" aria-hidden="true" />
+                  ? <Banknote className="h-6 w-6 text-foreground/75" aria-hidden="true" />
                   : <PaymentLogo method={o.id as WalletMethodId} />}
               </span>
               <span className="min-w-0 flex-1">
-                <span className={cn('block text-[15px] font-semibold', disabled ? 'text-muted-foreground' : 'text-foreground')}>
+                <span className={cn('block text-[15px] font-medium', disabled ? 'text-muted-foreground' : 'text-foreground')}>
                   {o.id === 'cod' ? t('checkout.cod') : walletLabel(o.id as WalletMethodId)}
                 </span>
                 <span id={descId} className="block text-[13px] leading-snug text-muted-foreground">{describe(o, disabled)}</span>
