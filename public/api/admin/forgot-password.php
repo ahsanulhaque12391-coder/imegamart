@@ -57,6 +57,30 @@ if (!$user || (int)$user['is_active'] !== 1) {
 
 $email = normalizeAdminEmail((string)($user['email'] ?? $email));
 
+/**
+ * Per-ACCOUNT limit, on top of the per-IP one above.
+ *
+ * rateLimitKey() always folds the caller's IP into the key, so the 3/hour
+ * above is really 3 per hour PER IP — which stops one machine hammering, and
+ * does nothing about a hundred machines filling one admin's inbox with reset
+ * codes. This counts what was actually issued for this address, from anywhere.
+ *
+ * Checked only AFTER the account is confirmed to exist, so a refusal here
+ * cannot be used to tell a real admin address from a made-up one: an unknown
+ * address already returned the same cheerful success message above.
+ */
+const ADMIN_RESET_MAX_PER_HOUR = 5;
+$recent = $pdo->prepare(
+    'SELECT COUNT(*) FROM admin_password_resets
+      WHERE email = ? AND created_at > (NOW() - INTERVAL 1 HOUR)'
+);
+$recent->execute([$email]);
+if ((int) $recent->fetchColumn() >= ADMIN_RESET_MAX_PER_HOUR) {
+    serverLog("Password reset throttled for {$email}: more than " . ADMIN_RESET_MAX_PER_HOUR . ' in the last hour', 'WARNING');
+    // Same wording as the unknown-address answer, for the same reason.
+    jsonResponse(['success' => true, 'message' => 'If the email exists, a reset code has been sent.']);
+}
+
 // Generate secure token and OTP
 $resetToken = bin2hex(random_bytes(32)); // 64 chars
 $resetCode = str_pad(random_int(100000, 999999), 6, '0', STR_PAD_LEFT);
@@ -108,9 +132,36 @@ $htmlBody = "
 </body>
 </html>";
 
-// Send via SMTP mailer (falls back to PHP mail() if SMTP not configured)
-require_once __DIR__ . '/../utils/mailer.php';
-$fromEmail = defined('SMTP_FROM_EMAIL') && SMTP_FROM_EMAIL ? SMTP_FROM_EMAIL : ('forgotpass@' . (parse_url($domain, PHP_URL_HOST) ?: 'immbd.com'));
+/**
+ * Sent through the ADMIN mail profile, not the generic mailer.
+ *
+ * This used to call sendEmail(), which reads the legacy SMTP_* constants and
+ * so sent admin security mail from whatever generic mailbox happened to be
+ * configured — on this install, nothing, which is why no code ever arrived.
+ * MAIL_EVENT_PROFILES already maps admin_password_reset -> admin; the send
+ * just was not using it. The admin profile is its own mailbox
+ * (ADMIN_MAIL_* in the private .env) so a compromised shop mailbox cannot
+ * send password resets, and the three identities stay separate.
+ */
+require_once __DIR__ . '/../utils/mail_profiles.php';
+require_once __DIR__ . '/../utils/mail_transport.php';
+$mailProfile = mailProfileForEvent('admin_password_reset');
+
+// A plain-text alternative: some clients show it, and a mail with no text
+// part scores worse with spam filters.
+$textBody = "{$siteName} password reset
+
+"
+    . "Your 6-digit code: {$resetCode}
+"
+    . "It expires in 15 minutes.
+
+"
+    . ($resetLink ? "Or open: {$resetLink}
+
+" : '')
+    . "If you did not ask for this, ignore this email — your password has not changed.
+";
 
 try {
     $pdo->beginTransaction();
@@ -122,11 +173,19 @@ try {
     // Store the SHA-256, never the token itself.
     $stmt->execute([$email, resetHashToken($resetToken), $hashedCode, $expiresAt]);
 
-    $mailSent = sendEmail($email, "Password Reset Code - {$siteName}", $htmlBody, $fromEmail, $siteName);
+    $sendResult = mailSendVia(
+        $mailProfile,
+        $email,
+        (string) ($user['name'] ?? 'Admin'),
+        "Password Reset Code - {$siteName}",
+        $htmlBody,
+        $textBody
+    );
 
-    if (!$mailSent) {
+    if ($sendResult->status !== 'sent') {
+        // Roll back so no token is left usable for a code nobody received.
         $pdo->rollBack();
-        serverLog("Password reset email failed for: {$email}", 'ERROR');
+        serverLog("Password reset email failed for {$email} via '{$mailProfile}' profile: " . $sendResult->error, 'ERROR');
         jsonResponse(['success' => false, 'error' => 'Reset code email could not be sent right now. Please try again in a few minutes.'], 500);
     }
 
