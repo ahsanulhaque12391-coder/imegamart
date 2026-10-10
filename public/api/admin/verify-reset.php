@@ -80,12 +80,37 @@ if (!password_verify($code, $reset['reset_code'])) {
     jsonResponse(['error' => "Invalid code. {$remaining} attempts remaining."], 400);
 }
 
+/**
+ * Hand back a token the next step will accept.
+ *
+ * reset-password.php only takes a plaintext resetToken, and this file's own
+ * contract promises one. The code path never returned it: the emailed token
+ * cannot be recovered here (only its SHA-256 is stored) and returning that
+ * hash would publish a verifier. So the correct code earns a FRESH token,
+ * bound to this same row and returned exactly once.
+ *
+ * Without this the flow dead-ended: the browser checks `success && resetToken`,
+ * got success with no token, and fell through to its generic "Invalid code" —
+ * telling the admin their correct code was wrong.
+ *
+ * Replacing reset_token also retires the link that was emailed. Proving the
+ * code is the same act as spending the link; both must not stay usable.
+ * expires_at is untouched, so the original 15-minute window still applies.
+ */
+$freshToken = bin2hex(random_bytes(32));
+$bind = $pdo->prepare('UPDATE admin_password_resets SET reset_token = ? WHERE id = ? AND used = 0');
+$bind->execute([resetHashToken($freshToken), $reset['id']]);
+
+if ($bind->rowCount() !== 1) {
+    // Someone spent this row between the check above and here.
+    jsonResponse(['error' => 'This code has already been used. Please request a new one.'], 400);
+}
+
 serverLog("Reset code verified for: {$email}", 'INFO');
 
 jsonResponse([
     'success' => true,
-    // The stored value is a hash; returning it would be useless and
-    // publishing a verifier is never right. The caller keeps its own token.
     'verified' => true,
+    'resetToken' => $freshToken,
     'message' => 'Code verified. You can now set a new password.'
 ]);
