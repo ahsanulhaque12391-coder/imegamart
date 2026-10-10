@@ -182,7 +182,14 @@ try {
         $textBody
     );
 
-    if ($sendResult->status !== 'sent') {
+    /**
+     * 'accepted' is what a successful send returns — the SMTP server took the
+     * message. 'unknown' means the connection died after DATA, so it may well
+     * have gone out; keeping the token is the safe side of that coin, because
+     * discarding it would strand a code the admin is holding in their inbox.
+     * Only a definite 'failed' or a 'retryable' connect error rolls back.
+     */
+    if (!in_array($sendResult->status, ['accepted', 'unknown'], true)) {
         // Roll back so no token is left usable for a code nobody received.
         $pdo->rollBack();
         serverLog("Password reset email failed for {$email} via '{$mailProfile}' profile: " . $sendResult->error, 'ERROR');
