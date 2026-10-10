@@ -38,6 +38,8 @@ export interface Product {
   description: string;
   shortDescription?: string;
   price: number;
+  /** What the shop pays for it. undefined = never recorded, which is not zero. */
+  costPrice?: number;
   originalPrice?: number;
   images: string[];
   media?: ProductMedia[];

@@ -445,11 +445,23 @@ if ($method === 'POST') {
         $stmt->execute(array_values($orderRow));
         $dbOrderId = $pdo->lastInsertId();
 
-        $itemStmt = $pdo->prepare("INSERT INTO order_items (order_id, product_id, product_name, variant, quantity, price, total) VALUES (?, ?, ?, ?, ?, ?, ?)");
+        // cost_price may not exist yet on an install that has not migrated.
+        // Same approach as the optional order columns above: write it only when
+        // the table has it, so an un-migrated database still takes orders.
+        $itemCols = [];
+        $itemColRes = $pdo->query('SHOW COLUMNS FROM order_items');
+        while ($c = $itemColRes->fetch()) {
+            $itemCols[] = $c['Field'];
+        }
+        $storeCost = in_array('cost_price', $itemCols, true);
+
+        $itemStmt = $pdo->prepare($storeCost
+            ? "INSERT INTO order_items (order_id, product_id, product_name, variant, quantity, price, cost_price, total) VALUES (?, ?, ?, ?, ?, ?, ?, ?)"
+            : "INSERT INTO order_items (order_id, product_id, product_name, variant, quantity, price, total) VALUES (?, ?, ?, ?, ?, ?, ?)");
         $stockUpdateStmt = $pdo->prepare("UPDATE products SET stock = stock - ? WHERE id = ? AND stock >= ?");
 
         foreach ($pricedLines as $line) {
-            $itemStmt->execute([
+            $itemValues = [
                 $dbOrderId,
                 $line['productId'],
                 // The catalogue name, re-sanitized exactly as the catalogue stores it.
@@ -457,8 +469,14 @@ if ($method === 'POST') {
                 $line['variant'],
                 $line['quantity'],
                 $line['price'],
-                $line['price'] * $line['quantity'],
-            ]);
+            ];
+            if ($storeCost) {
+                // Frozen here on purpose: profit on a past order must not move
+                // when a supplier's price changes next month.
+                $itemValues[] = $line['costPrice'] ?? null;
+            }
+            $itemValues[] = $line['price'] * $line['quantity'];
+            $itemStmt->execute($itemValues);
 
             // ── SECURITY: Check stock deduction succeeded ──
             // A pre-order line has no stock to take. Stock stays at 0 rather

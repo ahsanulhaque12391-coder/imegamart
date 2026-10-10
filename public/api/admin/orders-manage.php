@@ -78,6 +78,56 @@ if ($method === 'GET' && ($action === '' || $action === 'list')) {
     $summaryStmt->execute($params);
     $summary = $summaryStmt->fetch() ?: [];
 
+    /**
+     * Profit over the same filtered set.
+     *
+     * Gross profit = what the customer paid for the GOODS, minus what those
+     * goods cost. Delivery is left out of both sides: the customer's delivery
+     * charge is money passed on to a courier whose bill this shop does not
+     * record, so folding it in would invent a margin. The discount is taken
+     * off revenue, because it is money genuinely not received.
+     *
+     * Cancelled and returned orders are excluded — no goods were sold.
+     *
+     * An order with ANY line whose cost was never recorded cannot be priced,
+     * and is counted in orders_missing_cost instead of being quietly treated
+     * as free stock. A profit figure that silently assumes zero cost is worse
+     * than no figure.
+     */
+    $profit = ['revenue' => 0.0, 'cost' => 0.0, 'gross' => 0.0, 'orders_costed' => 0, 'orders_missing_cost' => 0];
+    try {
+        $profitStmt = $pdo->prepare(
+            "SELECT
+                COALESCE(SUM(CASE WHEN t.missing = 0 THEN t.goods - t.discount ELSE 0 END), 0) AS revenue,
+                COALESCE(SUM(CASE WHEN t.missing = 0 THEN t.cost ELSE 0 END), 0)               AS cost,
+                COALESCE(SUM(CASE WHEN t.missing = 0 THEN 1 ELSE 0 END), 0)                    AS orders_costed,
+                COALESCE(SUM(CASE WHEN t.missing > 0 THEN 1 ELSE 0 END), 0)                    AS orders_missing_cost
+             FROM (
+                SELECT o.id,
+                       MIN(o.discount)                                       AS discount,
+                       COALESCE(SUM(oi.price * oi.quantity), 0)              AS goods,
+                       COALESCE(SUM(oi.cost_price * oi.quantity), 0)         AS cost,
+                       SUM(CASE WHEN oi.cost_price IS NULL THEN 1 ELSE 0 END) AS missing
+                  FROM orders o
+                  JOIN order_items oi ON oi.order_id = o.id
+                 WHERE $whereSql AND o.status NOT IN ('cancelled','returned')
+                 GROUP BY o.id
+             ) t"
+        );
+        $profitStmt->execute($params);
+        $pRow = $profitStmt->fetch() ?: [];
+        $profit['revenue'] = round((float) ($pRow['revenue'] ?? 0), 2);
+        $profit['cost'] = round((float) ($pRow['cost'] ?? 0), 2);
+        $profit['gross'] = round($profit['revenue'] - $profit['cost'], 2);
+        $profit['orders_costed'] = (int) ($pRow['orders_costed'] ?? 0);
+        $profit['orders_missing_cost'] = (int) ($pRow['orders_missing_cost'] ?? 0);
+    } catch (Throwable $e) {
+        // An install that has not migrated yet has no cost_price column. The
+        // orders page must still work; profit simply reports nothing.
+        serverLog('Profit summary unavailable: ' . $e->getMessage(), 'INFO');
+        $profit['unavailable'] = true;
+    }
+
     // Status tabs: counts over the full result of every OTHER filter (date,
     // search, payment, courier…) — deliberately ignoring the status filter, so
     // each tab shows how many orders it would list. The count and money totals
@@ -166,6 +216,18 @@ if ($method === 'GET' && ($action === '' || $action === 'list')) {
             'settledToMerchant' => (float) ($summary['settled_value'] ?? 0),
             'definition' => 'placedValue = sum of order totals in range. pendingCod is NOT revenue. '
                 . 'settledToMerchant counts only money actually settled, never dispatch or delivery.',
+        ],
+        'profit' => [
+            'available'         => empty($profit['unavailable']),
+            'goodsRevenue'      => $profit['revenue'],
+            'goodsCost'         => $profit['cost'],
+            'grossProfit'       => $profit['gross'],
+            'ordersCosted'      => $profit['orders_costed'],
+            'ordersMissingCost' => $profit['orders_missing_cost'],
+            'definition' => 'grossProfit = (item prices - discount) - item costs, for orders that are '
+                . 'neither cancelled nor returned. Delivery is excluded on BOTH sides: the shop does not '
+                . 'record what the courier charges it. Orders with any item that has no recorded cost are '
+                . 'left out entirely and counted in ordersMissingCost.',
         ],
         'permissions' => [
             'confirm' => orderCan($role, 'confirm'),

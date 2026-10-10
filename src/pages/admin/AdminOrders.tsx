@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { Search, RefreshCw, Loader2, Download, Eye, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight } from 'lucide-react';
+import { AlertTriangle, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, Download, Eye, Loader2, RefreshCw, Search } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { hasAdminRole } from '@/lib/adminAuth';
@@ -337,6 +337,38 @@ export default function AdminOrders() {
             </div>
           ))}
         </dl>
+      )}
+
+      {/* Profit, on its own row — it answers a different question from the
+          money tiles above, and it covers a different set of orders. */}
+      {data?.profit?.available && (
+        <div className="rounded-xl border bg-card p-3">
+          <dl className="grid grid-cols-2 gap-2 md:grid-cols-3">
+            {[
+              ['পণ্যের বিক্রি (ছাড় বাদে)', taka(data.profit.goodsRevenue)],
+              ['পণ্যের ক্রয়মূল্য', taka(data.profit.goodsCost)],
+              ['মোট লাভ', taka(data.profit.grossProfit)],
+            ].map(([label, value], i) => (
+              <div key={label}>
+                <dt className="text-[11px] text-muted-foreground">{label}</dt>
+                <dd className={`text-sm font-bold tabular-nums ${i === 2 ? (data.profit!.grossProfit >= 0 ? 'text-success' : 'text-destructive') : ''}`}>
+                  {value}
+                </dd>
+              </div>
+            ))}
+          </dl>
+          <p className="mt-2 text-[11px] leading-snug text-muted-foreground">
+            {data.profit.ordersCosted}টি অর্ডারের হিসাব। ডেলিভারি চার্জ ধরা হয়নি — কুরিয়ার কত নেয় তা
+            সাইটে রাখা হয় না, তাই ধরলে লাভটা বানানো হতো। বাতিল ও ফেরত অর্ডার বাদ।
+          </p>
+          {data.profit.ordersMissingCost > 0 && (
+            <p className="mt-1.5 flex items-start gap-1.5 text-[11px] font-medium leading-snug text-warning">
+              <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              {data.profit.ordersMissingCost}টি অর্ডার এই হিসাবের বাইরে — ওগুলোর কোনো পণ্যের ক্রয়মূল্য বসানো নেই।
+              Products-এ ক্রয়মূল্য দিলে পরের অর্ডারগুলো হিসাবে আসবে।
+            </p>
+          )}
+        </div>
       )}
 
       {/* Bulk actions */}

@@ -30,6 +30,7 @@ function installCoreTables(): array
             description TEXT,
             short_description VARCHAR(500) DEFAULT NULL,
             price DECIMAL(10,2) NOT NULL,
+            cost_price DECIMAL(10,2) DEFAULT NULL,
             original_price DECIMAL(10,2) DEFAULT NULL,
             images TEXT,
             media TEXT DEFAULT NULL,
@@ -103,6 +104,7 @@ function installCoreTables(): array
             variant VARCHAR(200) DEFAULT NULL,
             quantity INT NOT NULL DEFAULT 1,
             price DECIMAL(10,2) NOT NULL,
+            cost_price DECIMAL(10,2) DEFAULT NULL,
             total DECIMAL(10,2) NOT NULL,
             FOREIGN KEY (order_id) REFERENCES orders(id) ON DELETE CASCADE,
             FOREIGN KEY (product_id) REFERENCES products(id) ON DELETE SET NULL,
@@ -342,6 +344,20 @@ function installColumnAdditions(): array
         // global switch cannot strand an in-flight payment. NULL means the order
         // predates the feature and is handled as manual.
         ['orders', 'payment_verification_method', "payment_verification_method VARCHAR(20) DEFAULT NULL AFTER payment_status"],
+        /**
+         * Profit. cost_price is what the shop PAID for the item.
+         *
+         * NULL, never 0, when it is unknown: zero cost would report the whole
+         * sale as profit, which is a confident lie. Reporting treats NULL as
+         * "not known" and says how many orders it could not price.
+         *
+         * order_items.cost_price is a SNAPSHOT taken when the order is placed,
+         * for the same reason the line already copies the catalogue's name and
+         * price: re-reading today's cost would silently rewrite the profit on
+         * every past order the next time a supplier's price moved.
+         */
+        ['products', 'cost_price', 'cost_price DECIMAL(10,2) DEFAULT NULL AFTER price'],
+        ['order_items', 'cost_price', 'cost_price DECIMAL(10,2) DEFAULT NULL AFTER price'],
     ];
 }
 

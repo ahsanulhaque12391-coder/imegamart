@@ -45,6 +45,23 @@ export interface OrderSummary {
   definition: string;
 }
 
+/**
+ * Gross profit over the same filtered set.
+ *
+ * `ordersMissingCost` is not a footnote: those orders are left OUT of the
+ * figures entirely, because an item with no recorded cost would otherwise be
+ * counted as free and inflate the profit. The screen has to say so.
+ */
+export interface OrderProfit {
+  available: boolean;
+  goodsRevenue: number;
+  goodsCost: number;
+  grossProfit: number;
+  ordersCosted: number;
+  ordersMissingCost: number;
+  definition: string;
+}
+
 export interface OrderPermissions {
   confirm: boolean;
   dispatch: boolean;
@@ -66,6 +83,7 @@ export interface OrderList {
   range: { label: string; start: string; end: string };
   timezone: string;
   summary: OrderSummary;
+  profit?: OrderProfit;
   permissions: OrderPermissions;
 }
 

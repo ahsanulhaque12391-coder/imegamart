@@ -154,10 +154,17 @@ function orderPriceLines(PDO $pdo, array $lines): array
             throw new OrderLineException(sprintf('“%s”-এর কোনো অপশন নেই। কার্ট আপডেট করে আবার চেষ্টা করুন।', $name));
         }
 
+        // What the shop paid. NULL stays NULL: an unpriced item must report as
+        // "cost unknown", never as free, or its whole sale reads as profit.
+        $cost = array_key_exists('cost_price', $product) && $product['cost_price'] !== null
+            ? round((float) $product['cost_price'], 2)
+            : null;
+
         $out[] = [
             'productId' => (int) $product['id'],
             'name' => $name,
             'price' => $price,
+            'costPrice' => $cost,
             'quantity' => $line['quantity'],
             'variant' => $label,
             // True when this line is only orderable because the product is open

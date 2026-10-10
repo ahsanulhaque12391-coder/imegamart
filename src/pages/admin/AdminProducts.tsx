@@ -21,7 +21,7 @@ import ApiDebugPanel from "./products/ApiDebugPanel";
 interface RawProductRow {
   id?: string | number;
   name: string; slug: string; description?: string; short_description?: string;
-  price?: string | number; original_price?: string | number;
+  price?: string | number; original_price?: string | number; cost_price?: string | number | null;
   images?: string[]; media?: ProductMedia[];
   category?: string; category_slug?: string;
   stock?: string | number; sku?: string; weight?: string; brand?: string;
@@ -44,6 +44,9 @@ function mapApiProduct(p: RawProductRow): Product {
     description: p.description || '',
     shortDescription: p.short_description || undefined,
     price: Number(p.price),
+    // Null stays undefined: "no cost recorded" is a real state, distinct from
+    // a cost of zero, and the profit report depends on telling them apart.
+    costPrice: p.cost_price === null || p.cost_price === undefined ? undefined : Number(p.cost_price),
     originalPrice: p.original_price ? Number(p.original_price) : undefined,
     images: p.images || [],
     media: p.media || [],
@@ -99,7 +102,7 @@ export default function AdminProducts() {
 
   const [formData, setFormData] = useState({
     name: '', slug: '', description: '', shortDescription: '',
-    price: '', originalPrice: '', stock: '', sku: '', categorySlug: '',
+    price: '', costPrice: '', originalPrice: '', stock: '', sku: '', categorySlug: '',
     weight: '', brand: '',
     isFeatured: false, isTrending: false, isBestSeller: false,
     isNewArrival: false, isFlashSale: false,
@@ -154,7 +157,8 @@ export default function AdminProducts() {
     setFormData({
       name: product?.name || '', slug: product?.slug || '',
       description: product?.description || '', shortDescription: product?.shortDescription || '',
-      price: product?.price?.toString() || '', originalPrice: product?.originalPrice?.toString() || '',
+      price: product?.price?.toString() || '', costPrice: product?.costPrice?.toString() || '',
+      originalPrice: product?.originalPrice?.toString() || '',
       stock: product?.stock?.toString() || '', sku: product?.sku || '',
       categorySlug: product?.categorySlug || categoryList[0]?.slug || '',
       weight: product?.weight || '', brand: product?.brand || '',
@@ -206,6 +210,7 @@ export default function AdminProducts() {
       shortDescription: formData.shortDescription || null,
       price: parseFloat(formData.price),
       originalPrice: formData.originalPrice ? parseFloat(formData.originalPrice) : null,
+      costPrice: formData.costPrice === '' ? null : parseFloat(formData.costPrice),
       images: finalImages,
       media: mediaList,
       category: cat?.name || '',
@@ -802,10 +807,20 @@ export default function AdminProducts() {
                     <label htmlFor="prod-desc" className="text-xs font-medium mb-1.5 block text-muted-foreground">Description</label>
                     <textarea id="prod-desc" value={formData.description} onChange={e => updateField('description', e.target.value)} rows={4} className="w-full px-3.5 py-2.5 text-sm border rounded-lg resize-none focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all" />
                   </div>
-                  <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+                  <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
                     <div>
                       <label htmlFor="prod-price" className="text-xs font-medium mb-1.5 block text-muted-foreground">Price (৳) *</label>
                       <input id="prod-price" type="number" value={formData.price} onChange={e => updateField('price', e.target.value)} className="w-full px-3.5 py-2.5 text-sm border rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all" />
+                    </div>
+                    <div>
+                      <label htmlFor="prod-cost-price" className="text-xs font-medium mb-1.5 block text-muted-foreground">
+                        ক্রয়মূল্য / Cost
+                      </label>
+                      <input id="prod-cost-price" type="number" step="0.01" min="0" value={formData.costPrice}
+                        onChange={e => updateField('costPrice', e.target.value)}
+                        placeholder="লাভের হিসাবের জন্য"
+                        title="আপনি এই পণ্যটি কত টাকায় কেনেন। খালি রাখলে এই পণ্যের অর্ডারগুলো লাভের হিসাবে আসবে না।"
+                        className="w-full px-3.5 py-2.5 text-sm border rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all" />
                     </div>
                     <div>
                       <label htmlFor="prod-orig-price" className="text-xs font-medium mb-1.5 block text-muted-foreground">Original Price</label>

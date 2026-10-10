@@ -10,6 +10,24 @@ require_once __DIR__ . '/middleware/cache.php';
 require_once __DIR__ . '/utils/product_media.php';
 
 /**
+ * The cost price a request is asking for, or NULL when it is not stating one.
+ *
+ * Blank, missing and non-numeric all mean "not known" and must stay NULL.
+ * Coercing them to 0 would be the costly mistake here: a zero cost reports
+ * the entire sale as profit, and it does it silently, on every report, for
+ * as long as nobody notices.
+ */
+function productCostPrice(array $data): ?float
+{
+    $raw = $data['costPrice'] ?? $data['cost_price'] ?? null;
+    if ($raw === null || $raw === '' || !is_numeric($raw)) {
+        return null;
+    }
+    $value = round((float) $raw, 2);
+    return $value < 0 ? null : $value;
+}
+
+/**
  * Product FAQs: a list of {question, answer}. Blank rows are dropped so an
  * admin who adds a row and leaves it empty does not publish an empty accordion.
  */
@@ -79,6 +97,7 @@ function ensureProductColumns(PDO $pdo): void {
         'description' => 'LONGTEXT',
         'short_description' => 'TEXT',
         'price' => 'DECIMAL(10,2) DEFAULT 0',
+        'cost_price' => 'DECIMAL(10,2) DEFAULT NULL',
         'original_price' => 'DECIMAL(10,2) DEFAULT NULL',
         'images' => 'JSON',
         'media' => 'JSON',
@@ -173,7 +192,7 @@ if ($method === 'GET') {
         productsRespond($cached, 'HIT');
     }
 
-    $selectCols = "id, name, slug, short_description, price, original_price, images, media, category, category_slug, category_id, stock, sku, weight, brand, is_featured, is_trending, is_best_seller, is_new_arrival, is_flash_sale, flash_sale_end_date, rating, review_count, tags, variants, attributes, specifications, created_at";
+    $selectCols = "id, name, slug, short_description, price, cost_price, original_price, images, media, category, category_slug, category_id, stock, sku, weight, brand, is_featured, is_trending, is_best_seller, is_new_arrival, is_flash_sale, flash_sale_end_date, rating, review_count, tags, variants, attributes, specifications, created_at";
     // Columns added after an install may not exist yet, and GET must never run
     // DDL (ensureProductColumns() is a write-path concern). Select the optional
     // ones only where they are present, so an un-migrated database serves the
@@ -307,6 +326,9 @@ if ($method === 'POST') {
             'short_description' => $data['shortDescription'] ?? $data['short_description'] ?? null,
             'price' => floatval($data['price'] ?? 0),
             'original_price' => isset($data['originalPrice']) ? floatval($data['originalPrice']) : (isset($data['original_price']) ? floatval($data['original_price']) : null),
+            // What the shop pays for it. Blank stays NULL rather than 0: an
+            // unknown cost must read as unknown, not as free stock.
+            'cost_price' => productCostPrice($data),
             'images' => json_encode($data['images'] ?? [], JSON_UNESCAPED_UNICODE),
             'media' => json_encode($mediaResult['items'], JSON_UNESCAPED_UNICODE),
             'category' => $data['category'] ?? '',
@@ -381,12 +403,13 @@ if ($method === 'PUT') {
         $existingCols[] = $col['Field'];
     }
 
-    $allowed = ['name','slug','description','short_description','price','original_price','category','category_slug','category_id','stock','sku','weight','brand','is_featured','is_trending','is_best_seller','is_new_arrival','is_flash_sale','flash_sale_end_date','allow_preorder'];
+    $allowed = ['name','slug','description','short_description','price','cost_price','original_price','category','category_slug','category_id','stock','sku','weight','brand','is_featured','is_trending','is_best_seller','is_new_arrival','is_flash_sale','flash_sale_end_date','allow_preorder'];
     $fields = [];
     $params = [];
 
     $camelMap = [
         'shortDescription' => 'short_description', 'originalPrice' => 'original_price',
+        'costPrice' => 'cost_price',
         'allowPreorder' => 'allow_preorder',
         'categorySlug' => 'category_slug', 'categoryId' => 'category_id',
         'isFeatured' => 'is_featured', 'isTrending' => 'is_trending',
