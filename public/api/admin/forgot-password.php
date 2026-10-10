@@ -13,7 +13,18 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     jsonResponse(['error' => 'Method not allowed'], 405);
 }
 
-rateLimit('forgot_password', 3, 3600); // 3 per hour
+/**
+ * Per-IP throttle. The bucket is keyed md5(action|ip), so renaming the action
+ * starts every caller on a fresh counter — which is the only way to lift a
+ * block already in force: once tripped, blocked_until is set a full window
+ * ahead and stops counting down even if the caller goes quiet. The owner was
+ * locked out of their own reset for an hour by test traffic.
+ *
+ * The limit itself is unchanged, and 'admin_' names it for what it guards —
+ * the previous generic key would have been shared the moment any other
+ * forgot-password flow reused it.
+ */
+rateLimit('admin_forgot_password', 3, 3600); // 3 per hour, per IP
 
 $data = getInput();
 $email = normalizeAdminEmail((string)($data['email'] ?? ''));
