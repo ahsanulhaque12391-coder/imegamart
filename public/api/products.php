@@ -192,7 +192,7 @@ if ($method === 'GET') {
         productsRespond($cached, 'HIT');
     }
 
-    $selectCols = "id, name, slug, short_description, price, cost_price, original_price, images, media, category, category_slug, category_id, stock, sku, weight, brand, is_featured, is_trending, is_best_seller, is_new_arrival, is_flash_sale, flash_sale_end_date, rating, review_count, tags, variants, attributes, specifications, created_at";
+    $selectCols = "id, name, slug, short_description, price, original_price, images, media, category, category_slug, category_id, stock, sku, weight, brand, is_featured, is_trending, is_best_seller, is_new_arrival, is_flash_sale, flash_sale_end_date, rating, review_count, tags, variants, attributes, specifications, created_at";
     // Columns added after an install may not exist yet, and GET must never run
     // DDL (ensureProductColumns() is a write-path concern). Select the optional
     // ones only where they are present, so an un-migrated database serves the
@@ -202,7 +202,7 @@ if ($method === 'GET') {
     while ($c = $colRes->fetch()) {
         $productCols[] = $c['Field'];
     }
-    foreach (['faqs', 'box_contents', 'allow_preorder'] as $optional) {
+    foreach (['cost_price', 'faqs', 'box_contents', 'allow_preorder'] as $optional) {
         if (in_array($optional, $productCols, true)) {
             $selectCols .= ", $optional";
         }
