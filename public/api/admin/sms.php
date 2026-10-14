@@ -120,6 +120,15 @@ if ($action === 'save_settings') {
     }
     // Keep transactional templates free of marketing and keep the required prefix.
     $next['template_order_received'] = substr((string) $next['template_order_received'], 0, 480);
+    // One credit per order: reject a template whose longest realistic render needs a second segment.
+    $template = (string) $next['template_order_received'];
+    $longest = str_replace(['{order_id}', '{total}'], ['IM0000000000000', '9,99,999'],
+        strpos($template, 'I Mega Mart') === 0 ? $template : 'I Mega Mart: ' . ltrim($template));
+    $estimate = smsEstimateSegments($longest);
+    if ($estimate['segments'] > 1) {
+        jsonResponse(['success' => false, 'error' => 'SMS-টি ১ ক্রেডিটের বেশি লাগবে (' . $estimate['encoding']
+            . ', ' . $estimate['length'] . ' অক্ষর)। ইংরেজিতে ১৬০ বা বাংলায় ৭০ অক্ষরের মধ্যে রাখুন।'], 422);
+    }
 
     $pdo->prepare(
         "INSERT INTO site_settings (setting_key, setting_value) VALUES ('sms_settings', ?)

@@ -50,8 +50,9 @@ function smsSettings(PDO $pdo): array
     $defaults = [
         'enabled'            => false,   // live sending stays OFF until released
         'events'             => ['order_received' => true],
+        // English on purpose: GSM-7 fits 160 characters in one credit, Bangla (UCS-2) only 70.
         'template_order_received' =>
-            'I Mega Mart: আপনার অর্ডার #{order_id} পেয়েছি। মোট ৳{total}। যাচাই শেষে ডেলিভারির ব্যবস্থা করা হবে।',
+            "I Mega Mart\nOrder #{order_id} received.\nTotal: Tk {total}\nWe will call you to confirm.\nThank you!",
         'daily_send_cap'     => 500,
         'daily_segment_cap'  => 1500,
         'max_attempts'       => 5,

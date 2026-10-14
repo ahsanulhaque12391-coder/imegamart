@@ -99,6 +99,8 @@ $pdo->prepare("UPDATE orders SET status = 'cancelled' WHERE order_id = ?")->exec
 $reasons = orderRiskReasons($pdo, $riskOrder('MFSTEST-COD'));
 T::ok(count($reasons) === 1 && str_contains($reasons[0], '1টি'), 'an earlier cancelled order on the same phone is a reason');
 T::ok(orderRiskReasons($pdo, $riskOrder('MFSTEST-JUNK')) === [], 'an order never counts against itself');
-$risk = orderRiskMessage($pdo, $riskOrder('MFSTEST-COD'), $reasons);
+$plain = orderPlacedMessage($pdo, $riskOrder('MFSTEST-COD'), []);
+T::ok(str_contains($plain, 'নতুন অর্ডার') && !str_contains($plain, 'কারণ'), 'a clean order still alerts, without a warning');
+$risk = orderPlacedMessage($pdo, $riskOrder('MFSTEST-COD'), $reasons);
 T::ok(str_contains($risk, 'কনফার্মের আগে যাচাই করুন') && str_contains($risk, '• ' . $reasons[0]), 'the alert names the order as risky and says why');
 T::ok(str_contains($risk, 'ডেস্ক ল্যাম্প'), 'the alert lists what was ordered');

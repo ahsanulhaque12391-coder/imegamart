@@ -470,11 +470,11 @@ function leadHookReviewApproved(PDO $pdo, string $reviewRef, string $orderId): v
     }
 }
 
-/** Call AFTER the new order has committed. The worker alerts only if the customer looks risky. */
+/** Call AFTER the new order has committed. The alert is flagged when the customer looks risky. */
 function telegramOrderPlaced(PDO $pdo, string $orderId): void
 {
     try {
-        telegramEnqueue($pdo, 'order_risk:' . $orderId, 'order_risk', null, $orderId);
+        telegramEnqueue($pdo, 'order_new:' . $orderId, 'order_new', null, $orderId);
     } catch (Throwable $e) {
         serverLog('Telegram risk check skipped: ' . telegramRedact($e->getMessage()), 'WARN');
     }
@@ -767,22 +767,28 @@ function orderRiskReasons(PDO $pdo, array $order): array
     return $reasons;
 }
 
-function orderRiskMessage(PDO $pdo, array $order, array $reasons): string
+/** New-order alert; any $reasons turn it into a "check before confirming" warning. */
+function orderPlacedMessage(PDO $pdo, array $order, array $reasons): string
 {
     $method = strtolower((string) ($order['payment'] ?? 'cod'));
     $parts = [
-        '⚠️ I Mega Mart — ঝুঁকিপূর্ণ অর্ডার, কনফার্মের আগে যাচাই করুন',
+        $reasons ? '⚠️ I Mega Mart — ঝুঁকিপূর্ণ অর্ডার, কনফার্মের আগে যাচাই করুন' : '🛒 I Mega Mart — নতুন অর্ডার',
         'অর্ডার: ' . $order['order_id'],
         'নাম: ' . telegramNeutralize(html_entity_decode((string) $order['customer_name'], ENT_QUOTES | ENT_HTML5, 'UTF-8'), 60),
         'মোবাইল: ' . preg_replace('/\D/', '', (string) $order['customer_phone']),
-        'কারণ:',
-        '• ' . implode("\n• ", $reasons),
+        'ঠিকানা: ' . telegramNeutralize(html_entity_decode(trim($order['address'] . ', ' . $order['district'], ', '), ENT_QUOTES | ENT_HTML5, 'UTF-8'), 160),
+    ];
+    if ($reasons) {
+        $parts[] = 'কারণ:';
+        $parts[] = '• ' . implode("\n• ", $reasons);
+    }
+    array_push($parts,
         'পণ্য:',
         telegramItemLines(telegramOrderLines($pdo, (int) $order['id']), true),
         'মোট: ' . telegramMoney((float) $order['total']),
         'পেমেন্ট: ' . (TELEGRAM_PAYMENT_LABELS[$method] ?? telegramNeutralize($method, 20)),
-        'সময়: ' . telegramDhakaTime($pdo, $order['created_at'] ?? null),
-    ];
+        'সময়: ' . telegramDhakaTime($pdo, $order['created_at'] ?? null)
+    );
     return telegramBound(implode("\n", $parts));
 }
 

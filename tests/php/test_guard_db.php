@@ -123,7 +123,8 @@ T::group('sms: the template renders server values and says "received", not "conf
 T::same(true, strpos($message, 'I Mega Mart') === 0, 'the non-masking prefix leads the message');
 T::same(true, strpos($message, 'IMTEST0001') !== false, 'the order reference is present');
 T::same(true, strpos($message, '1,560') !== false, 'the server-calculated total is present');
-T::same(true, strpos($message, 'পেয়েছি') !== false, 'it says received');
+T::same(true, strpos($message, 'received') !== false, 'it says received');
+T::same(1, smsEstimateSegments($message)['segments'], 'the order SMS costs one credit');
 T::same(false, strpos($message, 'নিশ্চিত') !== false, 'it does not claim the order is confirmed');
 
 T::group('sms: template injection through the order id is neutralised');
