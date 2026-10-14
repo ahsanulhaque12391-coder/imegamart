@@ -8,14 +8,15 @@ import {
 import { checkAllCourierFraud, type CourierFraudResult } from '@/lib/courierFraudCheck';
 import { useToast } from '@/hooks/use-toast';
 
-// Pathao merchant-panel labels; anything unlisted is shown as Pathao sent it.
-const PATHAO_RATING_LABELS: Record<string, string> = {
-  fraud_customer: 'প্রতারক গ্রাহক',
-  risky_customer: 'ঝুঁকিপূর্ণ গ্রাহক',
-  new_customer: 'নতুন গ্রাহক',
-  moderate_customer: 'মোটামুটি গ্রাহক',
-  good_customer: 'ভালো গ্রাহক',
-  excellent_customer: 'চমৎকার গ্রাহক',
+// Pathao merchant-panel labels on a 5-step meter (level 0 = no history yet);
+// anything unlisted is shown as Pathao sent it, with no meter.
+const PATHAO_RATINGS: Record<string, { label: string; level: number; bar: string; text: string; hint: string }> = {
+  fraud_customer: { label: 'প্রতারক গ্রাহক', level: 1, bar: 'bg-red-600', text: 'text-red-600', hint: 'Pathao এই নম্বরকে প্রতারক হিসেবে চিহ্নিত করেছে। অগ্রিম পেমেন্ট নিয়ে পাঠানো নিরাপদ।' },
+  risky_customer: { label: 'ঝুঁকিপূর্ণ গ্রাহক', level: 2, bar: 'bg-orange-500', text: 'text-orange-600', hint: 'Pathao অনুযায়ী ঝুঁকি আছে। কল করে নিশ্চিত হয়ে পাঠান।' },
+  moderate_customer: { label: 'মোটামুটি গ্রাহক', level: 3, bar: 'bg-amber-400', text: 'text-amber-600', hint: 'Pathao অনুযায়ী মাঝারি। সাধারণভাবে পাঠানো যায়।' },
+  good_customer: { label: 'ভালো গ্রাহক', level: 4, bar: 'bg-lime-500', text: 'text-lime-700', hint: 'Pathao অনুযায়ী ভালো গ্রাহক।' },
+  excellent_customer: { label: 'চমৎকার গ্রাহক', level: 5, bar: 'bg-green-600', text: 'text-green-700', hint: 'Pathao অনুযায়ী খুব ভালো গ্রাহক।' },
+  new_customer: { label: 'নতুন গ্রাহক', level: 0, bar: 'bg-muted-foreground', text: 'text-muted-foreground', hint: 'Pathao-তে এই নম্বরের কোনো ইতিহাস নেই।' },
 };
 
 export default function AdminFraudChecker() {
@@ -239,14 +240,29 @@ export default function AdminFraudChecker() {
                       <p className="text-xs text-muted-foreground">{cr.error}</p>
                     )}
 
-                    {cr.available && cr.rating && (
-                      <p className="text-sm">
-                        Pathao রেটিং:{' '}
-                        <span className={`font-bold ${cr.flagged ? 'text-destructive' : 'text-foreground'}`}>
-                          {PATHAO_RATING_LABELS[cr.rating] ?? cr.rating.replace(/_/g, ' ')}
-                        </span>
-                      </p>
-                    )}
+                    {cr.available && cr.rating && (() => {
+                      const r = PATHAO_RATINGS[cr.rating];
+                      if (!r) return <p className="text-sm">Pathao রেটিং: <span className="font-bold">{cr.rating.replace(/_/g, ' ')}</span></p>;
+                      return (
+                        <div className="space-y-2">
+                          <div className="flex items-baseline justify-between gap-2">
+                            <span className="text-[11px] text-muted-foreground">গ্রাহকের রেটিং</span>
+                            <span className={`text-base font-bold ${r.text}`}>
+                              {r.label}{r.level > 0 && <span className="ml-1 text-xs font-semibold">({r.level}/5)</span>}
+                            </span>
+                          </div>
+                          <div className="grid grid-cols-5 gap-1" role="img" aria-label={`${r.label}${r.level > 0 ? `, ৫-এর মধ্যে ${r.level}` : ''}`}>
+                            {[1, 2, 3, 4, 5].map((i) => (
+                              <div key={i} className={`h-2.5 rounded-full ${i <= r.level ? r.bar : 'bg-secondary'}`} />
+                            ))}
+                          </div>
+                          <div className="flex justify-between text-[10px] text-muted-foreground">
+                            <span>ঝুঁকিপূর্ণ</span><span>নিরাপদ</span>
+                          </div>
+                          <p className="text-xs text-muted-foreground">{r.hint}</p>
+                        </div>
+                      );
+                    })()}
 
                     {cr.available && !cr.rating && (
                       <>
