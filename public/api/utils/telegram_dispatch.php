@@ -23,7 +23,7 @@ require_once __DIR__ . '/db_time.php';
 require_once __DIR__ . '/logger.php';
 require_once __DIR__ . '/checkout_leads.php';
 
-const TELEGRAM_EVENT_TYPES = ['lead', 'order_confirmed', 'test'];
+const TELEGRAM_EVENT_TYPES = ['lead', 'order_confirmed', 'order_risk', 'test'];
 const TELEGRAM_RETRY_BACKOFF = [60, 300, 900, 1800];
 
 /** Current revision row per registered destination; created (inactive) on first sight. */
@@ -92,7 +92,7 @@ function telegramActiveDestinations(PDO $pdo, array $registry, string $type, ?st
             if (!(int) $row['enabled']) {
                 continue;
             }
-            if (($type === 'lead' && !(int) $row['sub_lead']) || ($type === 'order_confirmed' && !(int) $row['sub_order'])) {
+            if (!(int) $row[$type === 'lead' ? 'sub_lead' : 'sub_order']) {
                 continue;
             }
         }
@@ -373,6 +373,17 @@ function telegramPrepare(PDO $pdo, array $d, array $event, array $registry): arr
         }
         $text = orderConfirmedMessage($pdo, (string) $event['order_id'], $leadRef);
         return $text === null ? ['stop' => 'cancelled', 'result' => 'order_missing'] : ['send' => $text];
+    }
+    if ($event['event_type'] === 'order_risk') {
+        // Evaluated here, in the worker, so the courier lookups never slow checkout.
+        $stmt = $pdo->prepare('SELECT * FROM orders WHERE order_id = ? LIMIT 1');
+        $stmt->execute([(string) $event['order_id']]);
+        $order = $stmt->fetch(PDO::FETCH_ASSOC);
+        if (!$order || in_array(strtolower((string) $order['status']), ['cancelled', 'returned'], true)) {
+            return ['stop' => 'cancelled', 'result' => 'order_not_open'];
+        }
+        $reasons = orderRiskReasons($pdo, $order);
+        return $reasons ? ['send' => orderRiskMessage($pdo, $order, $reasons)] : ['stop' => 'cancelled', 'result' => 'not_risky'];
     }
     return ['send' => telegramTestMessage($pdo, $d['dest_alias'], $d['bot_alias'])];
 }
@@ -773,7 +784,7 @@ function telegramSaveDestination(PDO $pdo, string $alias, array $input): array
             "UPDATE telegram_deliveries d JOIN telegram_events e ON e.id = d.event_id
                 SET d.status = 'cancelled', d.result = 'unsubscribed'
               WHERE d.dest_alias = ? AND d.status IN ('queued', 'retry', 'held')
-                AND ((? = 0) OR (e.event_type = 'lead' AND ? = 0) OR (e.event_type = 'order_confirmed' AND ? = 0))"
+                AND ((? = 0) OR (e.event_type = 'lead' AND ? = 0) OR (e.event_type IN ('order_confirmed', 'order_risk') AND ? = 0))"
         )->execute([$alias, $enabled ? 1 : 0, $subLead ? 1 : 0, $subOrder ? 1 : 0]);
     }
     return ['ok' => true, 'error' => ''];

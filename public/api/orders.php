@@ -617,6 +617,7 @@ if ($method === 'POST') {
         // Accepted checkout: link this browser session's opt-in draft and stop
         // its "did not checkout" alert. Best effort — never affects the order.
         leadHookOrderAccepted($pdo, $orderId, $paymentDeferred, $phone);
+        telegramOrderPlaced($pdo, $orderId);
 
         // Invalidate product cache (stock changed)
         cacheInvalidate('products:');

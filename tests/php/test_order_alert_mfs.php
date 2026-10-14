@@ -86,3 +86,19 @@ $pdo->prepare("UPDATE orders SET payment_status = 'paid' WHERE order_id = ?")->e
 $paid = orderConfirmedMessage($pdo, 'MFSTEST-PAID', null);
 T::ok(str_contains($paid, 'ট্রানজেকশন আইডি: PAID123456'), 'the evidence is still recorded in the alert');
 T::ok(!str_contains($paid, 'মিলিয়ে নিন'), 'no reconcile prompt once the payment is settled');
+
+// ── Risk alert: only orders with a reason to doubt them are flagged ─────────
+T::group('order alert/risk: history of cancelled orders');
+$riskOrder = static function (string $id) use ($pdo): array {
+    $stmt = $pdo->prepare('SELECT * FROM orders WHERE order_id = ?');
+    $stmt->execute([$id]);
+    return $stmt->fetch(PDO::FETCH_ASSOC);
+};
+T::ok(orderRiskReasons($pdo, $riskOrder('MFSTEST-COD')) === [], 'a customer with a clean history raises nothing');
+$pdo->prepare("UPDATE orders SET status = 'cancelled' WHERE order_id = ?")->execute(['MFSTEST-JUNK']);
+$reasons = orderRiskReasons($pdo, $riskOrder('MFSTEST-COD'));
+T::ok(count($reasons) === 1 && str_contains($reasons[0], '1টি'), 'an earlier cancelled order on the same phone is a reason');
+T::ok(orderRiskReasons($pdo, $riskOrder('MFSTEST-JUNK')) === [], 'an order never counts against itself');
+$risk = orderRiskMessage($pdo, $riskOrder('MFSTEST-COD'), $reasons);
+T::ok(str_contains($risk, 'কনফার্মের আগে যাচাই করুন') && str_contains($risk, '• ' . $reasons[0]), 'the alert names the order as risky and says why');
+T::ok(str_contains($risk, 'ডেস্ক ল্যাম্প'), 'the alert lists what was ordered');

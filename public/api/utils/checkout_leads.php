@@ -470,6 +470,16 @@ function leadHookReviewApproved(PDO $pdo, string $reviewRef, string $orderId): v
     }
 }
 
+/** Call AFTER the new order has committed. The worker alerts only if the customer looks risky. */
+function telegramOrderPlaced(PDO $pdo, string $orderId): void
+{
+    try {
+        telegramEnqueue($pdo, 'order_risk:' . $orderId, 'order_risk', null, $orderId);
+    } catch (Throwable $e) {
+        serverLog('Telegram risk check skipped: ' . telegramRedact($e->getMessage()), 'WARN');
+    }
+}
+
 /** Call AFTER the transaction that set status = 'confirmed' has committed. */
 function telegramOrderConfirmed(PDO $pdo, string $orderId): void
 {
@@ -707,6 +717,75 @@ function telegramMfsValue($raw, string $pattern): ?string
     return preg_match($pattern, $value) === 1 ? $value : null;
 }
 
+function telegramOrderLines(PDO $pdo, int $dbOrderId): array
+{
+    $items = $pdo->prepare('SELECT product_name AS name, variant, quantity, price FROM order_items WHERE order_id = ?');
+    $items->execute([$dbOrderId]);
+    return array_map(static function (array $r): array {
+        $r['name'] = html_entity_decode((string) $r['name'], ENT_QUOTES | ENT_HTML5, 'UTF-8');
+        return $r;
+    }, $items->fetchAll(PDO::FETCH_ASSOC));
+}
+
+const PATHAO_RISK_LABELS = ['fraud_customer' => 'প্রতারক গ্রাহক', 'risky_customer' => 'ঝুঁকিপূর্ণ গ্রাহক'];
+
+/**
+ * Why a new order should be checked by hand before it is confirmed; empty when
+ * nothing stands out. Every source is advisory: one that fails is skipped,
+ * never read as a verdict, and nothing here ever blocks the order.
+ */
+function orderRiskReasons(PDO $pdo, array $order): array
+{
+    $phone = preg_replace('/\D/', '', (string) $order['customer_phone']);
+    $reasons = [];
+    try {
+        if (leadRiskBlocked($pdo, $phone)) {
+            $reasons[] = 'নম্বরটি ব্লকলিস্টে আছে বা সন্দেহজনক';
+        }
+    } catch (Throwable $e) {
+        /* guard tables not migrated */
+    }
+    $stmt = $pdo->prepare(
+        "SELECT COUNT(*) FROM orders WHERE customer_phone = ? AND order_id <> ? AND LOWER(status) IN ('cancelled', 'returned')"
+    );
+    $stmt->execute([(string) $order['customer_phone'], (string) $order['order_id']]);
+    $bad = (int) $stmt->fetchColumn();
+    if ($bad > 0) {
+        $reasons[] = "এই নম্বরের আগের {$bad}টি অর্ডার বাতিল বা ফেরত হয়েছে";
+    }
+    require_once __DIR__ . '/../courier/PathaoMerchantRating.php';
+    if (PathaoMerchantRating::configured()) {
+        try {
+            $rating = (new PathaoMerchantRating($pdo))->rating($phone);
+            if (isset(PATHAO_RISK_LABELS[$rating])) {
+                $reasons[] = 'Pathao রেটিং: ' . PATHAO_RISK_LABELS[$rating];
+            }
+        } catch (Throwable $e) {
+            serverLog('Pathao rating skipped for risk alert: ' . $e->getMessage(), 'WARN');
+        }
+    }
+    return $reasons;
+}
+
+function orderRiskMessage(PDO $pdo, array $order, array $reasons): string
+{
+    $method = strtolower((string) ($order['payment'] ?? 'cod'));
+    $parts = [
+        '⚠️ I Mega Mart — ঝুঁকিপূর্ণ অর্ডার, কনফার্মের আগে যাচাই করুন',
+        'অর্ডার: ' . $order['order_id'],
+        'নাম: ' . telegramNeutralize(html_entity_decode((string) $order['customer_name'], ENT_QUOTES | ENT_HTML5, 'UTF-8'), 60),
+        'মোবাইল: ' . preg_replace('/\D/', '', (string) $order['customer_phone']),
+        'কারণ:',
+        '• ' . implode("\n• ", $reasons),
+        'পণ্য:',
+        telegramItemLines(telegramOrderLines($pdo, (int) $order['id']), true),
+        'মোট: ' . telegramMoney((float) $order['total']),
+        'পেমেন্ট: ' . (TELEGRAM_PAYMENT_LABELS[$method] ?? telegramNeutralize($method, 20)),
+        'সময়: ' . telegramDhakaTime($pdo, $order['created_at'] ?? null),
+    ];
+    return telegramBound(implode("\n", $parts));
+}
+
 /** Confirmation text from the immutable order snapshot and final total. */
 function orderConfirmedMessage(PDO $pdo, string $orderId, ?string $leadRef): ?string
 {
@@ -716,12 +795,7 @@ function orderConfirmedMessage(PDO $pdo, string $orderId, ?string $leadRef): ?st
     if (!$order) {
         return null;
     }
-    $items = $pdo->prepare('SELECT product_name AS name, variant, quantity, price FROM order_items WHERE order_id = ?');
-    $items->execute([(int) $order['id']]);
-    $lines = array_map(static function (array $r): array {
-        $r['name'] = html_entity_decode((string) $r['name'], ENT_QUOTES | ENT_HTML5, 'UTF-8');
-        return $r;
-    }, $items->fetchAll(PDO::FETCH_ASSOC));
+    $lines = telegramOrderLines($pdo, (int) $order['id']);
 
     $method = strtolower((string) ($order['payment'] ?? 'cod'));
     $paid = strtolower((string) ($order['payment_status'] ?? '')) === 'paid';

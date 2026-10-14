@@ -48,7 +48,7 @@ function tgDeliveryView(PDO $pdo, int $limit): array
         return [
             'id' => (int) $r['id'],
             'eventType' => $r['event_type'],
-            'reference' => $r['event_type'] === 'order_confirmed' ? (string) $r['order_id'] : ($r['event_type'] === 'lead' ? (string) $r['lead_ref'] : 'test'),
+            'reference' => $r['event_type'] === 'lead' ? (string) $r['lead_ref'] : ((string) $r['order_id'] ?: 'test'),
             'destination' => $r['dest_alias'],
             'bot' => $r['bot_alias'],
             'status' => $r['status'],
