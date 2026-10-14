@@ -253,6 +253,7 @@ export default function TrackingScripts() {
 
     // GTM dataLayer page_view
     pushDataLayerEvent('page_view', {
+      event_id: eventId, // GTM's Meta PageView tag dedups against the CAPI PageView below
       page_path: location.pathname + location.search,
       page_title: document.title,
       page_location: typeof window !== 'undefined' ? window.location.href : '',

@@ -35,6 +35,19 @@ export interface UserData {
 
 // ── Core push function ──
 
+// Meta/TikTok event id of the push in progress. A pixel tag in GTM passes it
+// as eventID so Meta deduplicates it against the same event sent by CAPI.
+let currentEventId: string | undefined;
+
+export function withEventId(eventId: string, push: () => void) {
+  currentEventId = eventId;
+  try {
+    push();
+  } finally {
+    currentEventId = undefined;
+  }
+}
+
 function ensureDataLayer(): Record<string, unknown>[] {
   if (typeof window === 'undefined') return [];
   window.dataLayer = window.dataLayer || [];
@@ -57,7 +70,7 @@ export function pushDataLayerEvent(
     dl.push({ ecommerce: null });
   }
 
-  dl.push({ event: eventName, ...payload });
+  dl.push({ event: eventName, ...(currentEventId && { event_id: currentEventId }), ...payload });
 
   // Debug log in development
   if (import.meta.env.DEV) {

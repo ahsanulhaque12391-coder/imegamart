@@ -6,6 +6,7 @@ import {
   dlAddPaymentInfo, dlRemoveFromCart, dlViewCart,
   dlViewItemList, dlSelectItem, dlAddShippingInfo,
   dlSearch,
+  withEventId,
   toGA4Item,
   type GA4Item,
 } from '@/lib/dataLayer';
@@ -62,7 +63,7 @@ export function trackSearch(query: string) {
   const eventId = generateEventId();
   logEvent('Search', { query });
 
-  dlSearch(query);
+  withEventId(eventId, () => dlSearch(query));
 
   if (config.fbPixelEnabled && config.fbPixelId) {
     fbq('track', 'Search', {
@@ -89,7 +90,7 @@ export function trackViewItemList(listId: string, listName: string, products: { 
   const ga4Items = products.slice(0, 20).map((p, idx) => toGA4Item(p, 1, { index: idx }));
   logEvent('ViewItemList', { listId, listName, count: products.length });
 
-  dlViewItemList(listId, listName, ga4Items);
+  withEventId(eventId, () => dlViewItemList(listId, listName, ga4Items));
 
   if (config.fbPixelEnabled && config.fbPixelId) {
     // Use trackCustom to avoid clashing with product-level ViewContent
@@ -130,7 +131,7 @@ export function trackViewContent(product: { id: string; name: string; price: num
   const eventId = generateEventId();
   logEvent('ViewContent', product);
 
-  dlViewItem(item);
+  withEventId(eventId, () => dlViewItem(item));
 
   if (config.fbPixelEnabled && config.fbPixelId) {
     fbq('track', 'ViewContent', {
@@ -180,7 +181,7 @@ export function trackAddToCart(
   const eventId = generateEventId();
   logEvent('AddToCart', { product: product.name, quantity, value });
 
-  dlAddToCart([item], value);
+  withEventId(eventId, () => dlAddToCart([item], value));
 
   if (config.fbPixelEnabled && config.fbPixelId) {
     fbq('track', 'AddToCart', {
@@ -231,7 +232,7 @@ export function trackRemoveFromCart(
   const eventId = generateEventId();
   logEvent('RemoveFromCart', { product: product.name, quantity });
 
-  dlRemoveFromCart([item], value);
+  withEventId(eventId, () => dlRemoveFromCart([item], value));
 
   if (config.fbPixelEnabled && config.fbPixelId) {
     fbq('trackCustom', 'RemoveFromCart', {
@@ -272,7 +273,7 @@ export function trackViewCart(items: GA4Item[], value: number) {
   const eventId = generateEventId();
   logEvent('ViewCart', { items: items.length, value });
 
-  dlViewCart(items, value);
+  withEventId(eventId, () => dlViewCart(items, value));
 
   if (config.fbPixelEnabled && config.fbPixelId) {
     fbq('trackCustom', 'ViewCart', {
@@ -315,7 +316,7 @@ export function trackInitiateCheckout(
   const eventId = generateEventId();
   logEvent('InitiateCheckout', { totalValue, numItems });
 
-  dlBeginCheckout(items, totalValue, coupon, userData);
+  withEventId(eventId, () => dlBeginCheckout(items, totalValue, coupon, userData));
 
   if (config.fbPixelEnabled && config.fbPixelId) {
     fbq('track', 'InitiateCheckout', {
@@ -359,7 +360,7 @@ export function trackAddShippingInfo(items: GA4Item[], value: number, shippingTi
   const eventId = generateEventId();
   logEvent('AddShippingInfo', { shippingTier, value });
 
-  dlAddShippingInfo(items, value, shippingTier);
+  withEventId(eventId, () => dlAddShippingInfo(items, value, shippingTier));
 
   if (config.fbPixelEnabled && config.fbPixelId) {
     fbq('trackCustom', 'AddShippingInfo', {
@@ -398,7 +399,7 @@ export function trackAddPaymentInfo(totalValue: number, paymentType: string, ite
   const eventId = generateEventId();
   logEvent('AddPaymentInfo', { paymentType, totalValue });
 
-  dlAddPaymentInfo(items, totalValue, paymentType);
+  withEventId(eventId, () => dlAddPaymentInfo(items, totalValue, paymentType));
 
   if (config.fbPixelEnabled && config.fbPixelId) {
     fbq('track', 'AddPaymentInfo', {
@@ -479,7 +480,7 @@ export function trackPurchase(
   // shipping as its own field, so sending the shipping-inclusive total here
   // would make GA4 report two different revenues for one order depending on
   // whether the event arrived via GTM or gtag.
-  dlPurchase(orderId, ga4Items, ga4Value, shipping, 0, coupon, userData);
+  withEventId(eventId, () => dlPurchase(orderId, ga4Items, ga4Value, shipping, 0, coupon, userData));
 
   if (config.fbPixelEnabled && config.fbPixelId) {
     fbq('track', 'Purchase', {

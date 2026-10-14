@@ -187,7 +187,8 @@ async function sendServerEvent(platform: 'facebook' | 'tiktok', payload: ServerE
 
 export async function sendFacebookCAPI(eventName: string, eventId: string, userData?: { name?: string; phone?: string; email?: string; district?: string }, customData?: ServerEventPayload['custom_data']) {
   const config = getTrackingConfig();
-  if (!config.fbPixelEnabled || !config.fbPixelId) return;
+  // Only the id gates CAPI: the "enabled" toggle is the site's own pixel script, which is off when GTM loads the pixel.
+  if (!config.fbPixelId) return;
 
   if (isDuplicateEvent(`fb:${eventName}`, eventId)) return;
   if (!isValidEventId(eventId)) return;
@@ -209,7 +210,7 @@ export async function sendFacebookCAPI(eventName: string, eventId: string, userD
 
 export async function sendTikTokCAPI(eventName: string, eventId: string, userData?: { name?: string; phone?: string; email?: string; district?: string }, customData?: ServerEventPayload['custom_data']) {
   const config = getTrackingConfig();
-  if (!config.tiktokPixelEnabled || !config.tiktokPixelId) return;
+  if (!config.tiktokPixelId) return;
 
   if (isDuplicateEvent(`tt:${eventName}`, eventId)) return;
   if (!isValidEventId(eventId)) return;
