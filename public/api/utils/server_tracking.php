@@ -5,6 +5,41 @@
  * even if the browser closes before frontend pixel fires.
  */
 
+require_once __DIR__ . '/client_ip.php';
+require_once __DIR__ . '/areas.php';
+
+// Bump when Meta deprecates it; track/facebook.php uses the same constant.
+const META_GRAPH_VERSION = 'v23.0';
+
+/**
+ * Meta matches `ct` as lowercase roman letters only, but the shop stores
+ * Bengali district names, whose hash never matches. The area slugs carry the
+ * English district as their shared suffix ("chakaria-coxs-bazar" -> coxsbazar).
+ */
+function trackingCityKey(string $district): string
+{
+    static $byName = null;
+    if ($byName === null) {
+        $byName = [];
+        foreach (areasMap() as $slug => $area) {
+            $parts = explode('-', $slug);
+            $prev = $byName[$area[1]] ?? null;
+            if ($prev === null) {
+                $byName[$area[1]] = $parts;
+                continue;
+            }
+            $common = [];
+            for ($i = 1; $i <= min(count($prev), count($parts)) && $prev[count($prev) - $i] === $parts[count($parts) - $i]; $i++) {
+                array_unshift($common, $parts[count($parts) - $i]);
+            }
+            $byName[$area[1]] = $common;
+        }
+    }
+    $district = trim($district);
+    $roman = isset($byName[$district]) ? implode('', $byName[$district]) : $district;
+    return preg_replace('/[^a-z]/', '', strtolower($roman)) ?? '';
+}
+
 /**
  * Generate a UUID v4 event ID for deduplication
  */
@@ -72,12 +107,16 @@ function buildTrackingPayload($eventName, $eventId, $orderData) {
     $phone = normalizePhoneForTracking($orderData['customer_phone'] ?? '');
     $email = strtolower(trim($orderData['customer_email'] ?? ''));
     $name = trim($orderData['customer_name'] ?? '');
-    $district = strtolower(trim($orderData['district'] ?? ''));
+    $district = trackingCityKey((string) ($orderData['district'] ?? ''));
 
     $userData = [
         'client_user_agent' => $_SERVER['HTTP_USER_AGENT'] ?? '',
-        'country' => 'BD',
+        'country' => hash('sha256', 'bd'), // Meta wants it hashed, lowercase ISO code
     ];
+    // Same visitor id the browser events carry (track/facebook.php), so Meta
+    // ties the server Purchase to that visitor's ViewContent/AddToCart.
+    $visitor = (string) ($_COOKIE['_imm_uid'] ?? '');
+    if ($visitor !== '') $userData['external_id'] = hash('sha256', $visitor);
 
     // Ad click identifiers. These are NOT hashed: fbc/fbp/ttclid are opaque
     // click tokens, and hashing them would make the event unattributable.
@@ -163,11 +202,11 @@ function fireToFacebookCAPI($payload) {
 
         $userData = $payload['user_data'];
         // Wrap array fields for FB format
-        foreach (['em', 'ph', 'fn', 'ln', 'ct'] as $k) {
+        foreach (['em', 'ph', 'fn', 'ln', 'ct', 'country', 'external_id'] as $k) {
             if (!empty($userData[$k])) $userData[$k] = [$userData[$k]];
         }
         unset($userData['ttclid']); // TikTok's token; Meta rejects unknown keys.
-        $userData['client_ip_address'] = $_SERVER['HTTP_X_FORWARDED_FOR'] ?? $_SERVER['REMOTE_ADDR'] ?? '';
+        $userData['client_ip_address'] = trustedClientIp();
 
         $event = [
             'event_name' => $payload['event_name'],
@@ -187,7 +226,7 @@ function fireToFacebookCAPI($payload) {
         $testEventCode = $cfg['fbTestEventCode'] ?? '';
         if ($testEventCode) $graphPayload['test_event_code'] = $testEventCode;
 
-        $url = "https://graph.facebook.com/v19.0/{$pixelId}/events";
+        $url = 'https://graph.facebook.com/' . META_GRAPH_VERSION . "/{$pixelId}/events";
         $ch = curl_init($url);
         curl_setopt_array($ch, [
             CURLOPT_POST => true,
@@ -237,13 +276,14 @@ function fireToTikTokCAPI($payload) {
 
         $userData = $payload['user_data'];
         $ttUser = [
-            'ip' => $_SERVER['HTTP_X_FORWARDED_FOR'] ?? $_SERVER['REMOTE_ADDR'] ?? '',
+            'ip' => trustedClientIp(),
             'user_agent' => $userData['client_user_agent'] ?? '',
         ];
         // Opaque click token, sent as-is: hashing it would break attribution.
         if (!empty($userData['ttclid'])) $ttUser['ttclid'] = $userData['ttclid'];
         if (!empty($userData['em'])) $ttUser['email'] = is_array($userData['em']) ? $userData['em'][0] : $userData['em'];
         if (!empty($userData['ph'])) $ttUser['phone'] = is_array($userData['ph']) ? $userData['ph'][0] : $userData['ph'];
+        if (!empty($userData['external_id'])) $ttUser['external_id'] = $userData['external_id'];
 
         $properties = [];
         $cd = $payload['custom_data'] ?? [];

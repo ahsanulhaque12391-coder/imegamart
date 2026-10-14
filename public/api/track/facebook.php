@@ -26,6 +26,7 @@ if (!$input) {
 // ── Load credentials from DB (secure — never from frontend) ──
 require_once __DIR__ . '/../config.php';
 require_once __DIR__ . '/../utils/client_ip.php';
+require_once __DIR__ . '/../utils/server_tracking.php';
 $pdo = getDB();
 $stmt = $pdo->prepare("SELECT setting_value FROM site_settings WHERE setting_key = 'tracking_config'");
 $stmt->execute();
@@ -140,7 +141,7 @@ if (!empty($tec)) {
 }
 
 // Send to Facebook Graph API
-$url = "https://graph.facebook.com/v19.0/{$pixelId}/events";
+$url = 'https://graph.facebook.com/' . META_GRAPH_VERSION . "/{$pixelId}/events";
 $payload = json_encode($graphPayload);
 
 $ch = curl_init($url);
