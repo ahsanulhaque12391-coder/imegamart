@@ -142,6 +142,19 @@ if ($method === 'POST') {
         logAndError('Cannot modify auth settings via this endpoint', 403);
     }
 
+    // GET never returns these secrets, so the admin form always posts them
+    // empty: an empty one means "unchanged", or every save would wipe them.
+    if ($key === 'tracking_config' && is_array($value)) {
+        $stmt = $pdo->prepare("SELECT setting_value FROM site_settings WHERE setting_key = 'tracking_config'");
+        $stmt->execute();
+        $saved = json_decode((string) $stmt->fetchColumn(), true) ?: [];
+        foreach (['fbAccessToken', 'tiktokAccessToken', 'ga4ApiSecret'] as $secret) {
+            if (trim((string) ($value[$secret] ?? '')) === '' && !empty($saved[$secret])) {
+                $value[$secret] = $saved[$secret];
+            }
+        }
+    }
+
     $encoded = is_string($value) ? $value : json_encode($value, JSON_UNESCAPED_UNICODE);
     $stmt = $pdo->prepare("INSERT INTO site_settings (setting_key, setting_value) VALUES (?, ?) ON DUPLICATE KEY UPDATE setting_value = ?");
     $stmt->execute([$key, $encoded, $encoded]);
