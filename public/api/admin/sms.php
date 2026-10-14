@@ -11,6 +11,7 @@ require_once __DIR__ . '/../config.php';
 require_once __DIR__ . '/../middleware/auth.php';
 require_once __DIR__ . '/../middleware/rate_limit.php';
 require_once __DIR__ . '/../utils/guard_schema.php';
+require_once __DIR__ . '/../utils/order_guard.php';  // guardAudit(), guardConfig(), bdPhone*()
 require_once __DIR__ . '/../sms/SmsDispatcher.php';
 require_once __DIR__ . '/../utils/mail_transport.php';
 
