@@ -320,12 +320,32 @@ if ($method === 'POST') {
                 ];
             }
 
-            // Pathao - no public fraud API
-            if (!empty($settings['pathao']['enabled']) && !empty($settings['pathao']['credentials']['client_id'])) {
+            // Pathao — merchant-panel customer rating (a label, no counts). Admin only:
+            // the public checkout check in fraud-check.php deliberately does not call it.
+            require_once __DIR__ . '/PathaoMerchantRating.php';
+            if (PathaoMerchantRating::configured()) {
+                $pathao = [
+                    'source' => 'pathao',
+                    'totalDelivered' => 0, 'totalReturned' => 0, 'totalPartial' => 0,
+                    'totalCancelled' => 0, 'totalParcels' => 0,
+                    'deliveryRate' => 0, 'returnRate' => 0,
+                ];
+                try {
+                    $rating = (new PathaoMerchantRating($pdo))->rating($phone);
+                    $results[] = $pathao + [
+                        'available' => true,
+                        'rating' => $rating,
+                        'flagged' => in_array($rating, ['fraud_customer', 'risky_customer'], true),
+                    ];
+                } catch (Exception $e) {
+                    serverLog('Pathao rating failed: ' . $e->getMessage(), 'WARN');
+                    $results[] = $pathao + ['available' => false, 'flagged' => false, 'error' => 'Pathao থেকে তথ্য পাওয়া যায়নি'];
+                }
+            } elseif (!empty($settings['pathao']['enabled']) && !empty($settings['pathao']['credentials']['client_id'])) {
                 $results[] = [
                     'source' => 'pathao',
                     'available' => false,
-                    'error' => 'Pathao তে Fraud Check API নেই',
+                    'error' => 'Pathao গ্রাহক রেটিং চালু নেই (.env-এ PATHAO_MERCHANT_USERNAME / PASSWORD দিন)',
                     'totalDelivered' => 0, 'totalReturned' => 0, 'totalPartial' => 0,
                     'totalCancelled' => 0, 'totalParcels' => 0,
                     'deliveryRate' => 0, 'returnRate' => 0, 'flagged' => false,

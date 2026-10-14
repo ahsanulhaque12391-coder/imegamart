@@ -8,6 +8,16 @@ import {
 import { checkAllCourierFraud, type CourierFraudResult } from '@/lib/courierFraudCheck';
 import { useToast } from '@/hooks/use-toast';
 
+// Pathao merchant-panel labels; anything unlisted is shown as Pathao sent it.
+const PATHAO_RATING_LABELS: Record<string, string> = {
+  fraud_customer: 'প্রতারক গ্রাহক',
+  risky_customer: 'ঝুঁকিপূর্ণ গ্রাহক',
+  new_customer: 'নতুন গ্রাহক',
+  moderate_customer: 'মোটামুটি গ্রাহক',
+  good_customer: 'ভালো গ্রাহক',
+  excellent_customer: 'চমৎকার গ্রাহক',
+};
+
 export default function AdminFraudChecker() {
   const [data, setData] = useState<FraudData>(getFraudData);
   const [activeTab, setActiveTab] = useState<'check' | 'blacklist' | 'settings'>('check');
@@ -229,7 +239,16 @@ export default function AdminFraudChecker() {
                       <p className="text-xs text-muted-foreground">{cr.error}</p>
                     )}
 
-                    {cr.available && (
+                    {cr.available && cr.rating && (
+                      <p className="text-sm">
+                        Pathao রেটিং:{' '}
+                        <span className={`font-bold ${cr.flagged ? 'text-destructive' : 'text-foreground'}`}>
+                          {PATHAO_RATING_LABELS[cr.rating] ?? cr.rating.replace(/_/g, ' ')}
+                        </span>
+                      </p>
+                    )}
+
+                    {cr.available && !cr.rating && (
                       <>
                         <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                           <div className="bg-green-50 dark:bg-green-950/30 rounded-lg p-2.5 text-center">

@@ -14,6 +14,8 @@ export interface CourierFraudResult {
   deliveryRate: number;
   returnRate: number;
   flagged: boolean;
+  /** Pathao only: its merchant-panel label (e.g. "fraud_customer"); Pathao gives no counts. */
+  rating?: string;
 }
 
 /**
