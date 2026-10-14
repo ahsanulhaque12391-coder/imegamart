@@ -65,18 +65,24 @@ export default function TrackingScripts() {
       },
     });
 
-    // If gtag already exists, this run is an UPGRADE (the visitor just pressed
-    // Accept) and the GA4 init block below will be skipped by its own guard.
-    // Consent Mode has to hear about it explicitly or GA4 stays denied for the
-    // rest of the session.
-    if (typeof window.gtag === 'function') {
-      window.gtag('consent', 'update', {
-        ad_storage: state,
-        ad_user_data: state,
-        ad_personalization: state,
-        analytics_storage: state,
-      });
-    }
+    // Consent Mode only reads gtag() commands, never a plain dataLayer object,
+    // so GTM's consent checks need this whether or not GA4 is loaded directly.
+    // A second run is an UPGRADE (the visitor just pressed Accept).
+    const firstRun = typeof window.gtag !== 'function';
+    const gtag = firstRun
+      ? function gtag() {
+          // gtag() must push the Arguments object itself, not an array copy.
+          // eslint-disable-next-line prefer-rest-params
+          (window.dataLayer as unknown[]).push(arguments);
+        }
+      : window.gtag!;
+    window.gtag = gtag as typeof window.gtag;
+    (gtag as (...args: unknown[]) => void)('consent', firstRun ? 'default' : 'update', {
+      ad_storage: state,
+      ad_user_data: state,
+      ad_personalization: state,
+      analytics_storage: state,
+    });
 
     // ── 3. Facebook Domain Verification ──
     if (config.fbDomainVerification) {
@@ -135,12 +141,6 @@ export default function TrackingScripts() {
         initScript.innerHTML = `
           window.dataLayer = window.dataLayer || [];
           function gtag(){dataLayer.push(arguments);}
-          gtag('consent', 'default', {
-            'ad_storage': '${state}',
-            'ad_user_data': '${state}',
-            'ad_personalization': '${state}',
-            'analytics_storage': '${state}'
-          });
           gtag('js', new Date());
           gtag('config', '${config.ga4Id}', { send_page_view: false });
         `;
