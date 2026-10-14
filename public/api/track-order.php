@@ -81,11 +81,19 @@ function trackOrderDetail(array $order, array $items): array
     ];
 }
 
-/** Columns the two branches below both read. */
-const TRACK_ORDER_COLUMNS = 'id, order_id, customer_name, customer_phone, customer_email, district,
-    delivery_area, delivery_zone, address, subtotal, delivery, discount, total, coupon_code,
-    payment, payment_status, payment_phone, payment_txn_id, status, tracking_number, courier_name,
-    created_at, confirmed_at, paid_at, dispatched_at, delivered_at';
+// Columns the two branches below both read. Columns added after the first install are selected only where this database
+// already has them: naming a missing one 500s the whole page (live, 2026-10-14,
+// on delivery_area). trackOrderDetail() defaults every optional field.
+$trackOrderColumns = 'id, order_id, customer_name, customer_phone, district, address, subtotal,
+    delivery, total, payment, status, tracking_number, courier_name, created_at';
+$existingOrderColumns = $pdo->query('SHOW COLUMNS FROM orders')->fetchAll(PDO::FETCH_COLUMN);
+foreach (['customer_email', 'delivery_area', 'delivery_zone', 'discount', 'coupon_code', 'payment_status',
+          'payment_phone', 'payment_txn_id', 'confirmed_at', 'paid_at', 'dispatched_at', 'delivered_at'] as $optional) {
+    if (in_array($optional, $existingOrderColumns, true)) {
+        $trackOrderColumns .= ", $optional";
+    }
+}
+define('TRACK_ORDER_COLUMNS', $trackOrderColumns);
 
 // If order_id provided, return single order
 if ($orderId) {
