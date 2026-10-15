@@ -37,7 +37,8 @@
         "https://connect.facebook.net/en_US/fbevents.js");
         // Advanced matching: our visitor id, the same external_id the server copy sends.
         var uid = (d.cookie.match(/(?:^|; )_imm_uid=([^;]+)/) || [])[1];
-        fbq('init', id, uid ? { external_id: decodeURIComponent(uid) } : {});
+        // The id is written literally (as in Meta's own snippet); some checkers only read that form.
+        fbq('init', '%VITE_META_PIXEL_ID%', uid ? { external_id: decodeURIComponent(uid) } : {});
         w.__immFbInit = true; // the GTM tag then re-inits only to add a customer's details
         var pv = w.crypto && w.crypto.randomUUID ? w.crypto.randomUUID() : Date.now().toString(36) + "_" + Math.random().toString(36).slice(2, 12);
         w.__immFirstPageViewId = pv;
