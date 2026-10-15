@@ -72,6 +72,8 @@ const ProductCard = forwardRef<HTMLElement, ProductCardProps>(function ProductCa
         ref={ref}
         className="group relative flex h-full flex-col"
       >
+        {/* Photo and its overlay buttons share one box, so the buttons sit on the photo. */}
+        <div className="relative">
         <Link to={href} onClick={handleSelectItem} tabIndex={-1} aria-hidden="true" className="relative block aspect-[4/5] overflow-hidden rounded-2xl bg-secondary/60">
           <OptimizedImage
             src={product.images[0]}
@@ -125,6 +127,7 @@ const ProductCard = forwardRef<HTMLElement, ProductCardProps>(function ProductCa
             </button>
           </>
         )}
+        </div>
 
         <div className="flex flex-1 flex-col gap-1 px-0.5 pt-2.5">
           <h3 className="text-[15px] font-normal leading-[1.45] text-foreground md:text-base">
