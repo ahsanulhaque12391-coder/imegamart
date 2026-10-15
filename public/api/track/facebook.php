@@ -106,6 +106,15 @@ $userData['client_user_agent'] = $rawUser['client_user_agent'] ?? ($_SERVER['HTT
 // script-written cookies; preferring the browser's copy would hand that back.
 $userData['fbc'] = (string) ($_COOKIE['_fbc'] ?? $rawUser['fbc'] ?? '');
 $userData['fbp'] = (string) ($_COOKIE['_fbp'] ?? $rawUser['fbp'] ?? '');
+// The ad click's first event can arrive before track/identity.php has set _fbc:
+// take the click id from the landing URL itself so that event still attributes.
+if ($userData['fbc'] === '') {
+    parse_str((string) parse_url((string) ($input['page_url'] ?? ''), PHP_URL_QUERY), $query);
+    $fbclid = trim((string) ($query['fbclid'] ?? ''));
+    if (preg_match('/^[A-Za-z0-9_\-]{10,500}$/', $fbclid)) {
+        $userData['fbc'] = 'fb.1.' . (int) floor(microtime(true) * 1000) . '.' . $fbclid;
+    }
+}
 if ($userData['fbc'] === '') unset($userData['fbc']);
 if ($userData['fbp'] === '') unset($userData['fbp']);
 

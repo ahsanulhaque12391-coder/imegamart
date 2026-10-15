@@ -76,6 +76,19 @@ function getConsistentExternalId(): string {
   return getFirstPartyCookie();
 }
 
+// Hashed match keys the visitor typed at checkout, kept so every later event from
+// this browser carries them too (Meta: phone/email lift reported conversions).
+const MATCH_KEY = 'imm_match';
+type MatchKeys = Pick<ServerEventPayload['user_data'], 'em' | 'ph' | 'fn' | 'ln' | 'city'>;
+
+function storedMatch(): MatchKeys {
+  try {
+    return JSON.parse(localStorage.getItem(MATCH_KEY) || '{}') as MatchKeys;
+  } catch {
+    return {};
+  }
+}
+
 async function buildUserData(userData?: { name?: string; phone?: string; email?: string; district?: string }): Promise<ServerEventPayload['user_data']> {
   const externalId = getConsistentExternalId();
 
@@ -105,6 +118,18 @@ async function buildUserData(userData?: { name?: string; phone?: string; email?:
     result.city = userData.district.trim();
   }
   result.country = 'BD';
+
+  const typed: MatchKeys = { em: result.em, ph: result.ph, fn: result.fn, ln: result.ln, city: result.city };
+  if (typed.ph || typed.em) {
+    try {
+      localStorage.setItem(MATCH_KEY, JSON.stringify({ ...storedMatch(), ...JSON.parse(JSON.stringify(typed)) }));
+    } catch { /* storage blocked: this event still carries them */ }
+  } else {
+    // Only fill what this event lacks; anything typed now wins.
+    for (const [key, value] of Object.entries(storedMatch()) as [keyof MatchKeys, string][]) {
+      if (value && !result[key]) result[key] = value;
+    }
+  }
 
   return result;
 }
