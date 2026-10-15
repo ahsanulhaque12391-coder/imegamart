@@ -32,3 +32,6 @@ e2e/playwright-report
 private/.env
 private/.env.*
 !private/.env.example
+
+# graphify generated knowledge graph
+graphify-out

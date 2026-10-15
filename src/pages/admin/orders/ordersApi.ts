@@ -31,6 +31,10 @@ export interface OrderRow {
   tracking: string;
   rowVersion: number;
   createdAt: string;
+  /** The fulfilment steps allowed from here, so a card can offer the next one. */
+  nextFulfilment: Fulfilment[];
+  /** What the order contains — name, variant and quantity only. */
+  items: { name: string; variant: string; quantity: number }[];
   /** Timestamps rendered in Asia/Dhaka by the server. */
   dhaka?: Partial<Record<'placed' | 'confirmed' | 'paid' | 'dispatched' | 'delivered' | 'settled', string>>;
 }

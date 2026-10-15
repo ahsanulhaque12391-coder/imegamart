@@ -64,6 +64,7 @@ const AdminThemes = lazy(() => import('./pages/admin/AdminThemes'));
 const AdminReviews = lazy(() => import('./pages/admin/AdminReviews'));
 const AdminSubscribers = lazy(() => import('./pages/admin/AdminSubscribers'));
 const AdminPayments = lazy(() => import('./pages/admin/AdminPayments'));
+const AdminMoney = lazy(() => import('./pages/admin/AdminMoney'));
 const AdminLeads = lazy(() => import('./pages/admin/AdminLeads'));
 const AdminDatabase = lazy(() => import('./pages/admin/AdminDatabase'));
 
@@ -296,6 +297,7 @@ function AppRoutes() {
         <Route path="reviews" element={<AdminReviews />} />
         <Route path="subscribers" element={<AdminSubscribers />} />
         <Route path="payments" element={<AdminPayments />} />
+        <Route path="money" element={<AdminMoney />} />
         <Route path="leads" element={<AdminLeads />} />
         <Route path="database" element={<AdminDatabase />} />
       </Route>

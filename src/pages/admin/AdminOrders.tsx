@@ -1,21 +1,22 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
-import { AlertTriangle, ChevronLeft, Trash2, ChevronRight, ChevronsLeft, ChevronsRight, Download, Eye, Loader2, RefreshCw, Search } from 'lucide-react';
+import { Link, useSearchParams } from 'react-router-dom';
+import { ChevronLeft, Trash2, ChevronRight, ChevronsLeft, ChevronsRight, Download, Loader2, RefreshCw, Search, Wallet } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { hasAdminRole } from '@/lib/adminAuth';
+import { getAdminRoutes } from '@/lib/adminPath';
 import { authFetch } from '@/lib/apiFetch';
 import { getErrorMessage } from '@/lib/errors';
 import { saveBlob } from '@/lib/csv';
 import { getCourierConfig, fetchCourierConfig } from '@/lib/courierConfig';
 import { updateOrder, deleteOrder } from '@/services/api';
-import { PaymentMethodName } from '@/components/payment/PaymentLogo';
 import OrderDetailPanel from './orders/OrderDetailPanel';
-import { loadTrust, TrustBadge, type Trust } from './orders/CustomerTrust';
+import OrderCard, { type Risk } from './orders/OrderCard';
+import { loadTrust, type Trust } from './orders/CustomerTrust';
 import {
   listOrders, bulkUpdateOrders, updateOrderState, deleteCancelledOrders,
   FULFILMENT_LABELS, PAYMENT_STATUS_LABELS, SETTLEMENT_LABELS, STATUS_TABS, RANGE_PRESETS, DATE_BASES, SORTS,
-  type OrderList, type OrderDetail, type Fulfilment, type BulkResult,
+  type OrderList, type OrderDetail, type OrderRow, type Fulfilment, type BulkResult,
 } from './orders/ordersApi';
 
 async function sendToCourierApi(courierName: string, orderId: string, orderData: Record<string, unknown>) {
@@ -35,19 +36,6 @@ const PER_PAGE = [25, 50, 100];
 const BULK_TARGETS: Fulfilment[] = ['confirmed', 'processing', 'ready_to_ship', 'dispatched', 'delivered', 'cancelled'];
 
 const taka = (n: number) => `৳${Number(n || 0).toLocaleString('en-IN')}`;
-
-const fulfilmentTone: Record<Fulfilment, string> = {
-  received: 'bg-amber-100 text-amber-800',
-  confirmed: 'bg-blue-100 text-blue-800',
-  processing: 'bg-purple-100 text-purple-800',
-  ready_to_ship: 'bg-cyan-100 text-cyan-800',
-  dispatched: 'bg-indigo-100 text-indigo-800',
-  delivered: 'bg-emerald-100 text-emerald-800',
-  cancelled: 'bg-red-100 text-red-800',
-  returned: 'bg-gray-100 text-gray-800',
-};
-
-type Risk = 'safe' | 'medium' | 'high';
 
 export default function AdminOrders() {
   const [params, setParams] = useSearchParams();
@@ -249,6 +237,19 @@ export default function AdminOrders() {
     }
   };
 
+  // One step forward from a card. rowVersion makes the server refuse it if
+  // someone else changed the order since this page loaded.
+  const handleAdvance = async (order: OrderRow, to: Fulfilment) => {
+    try {
+      await updateOrderState({ orderId: order.orderId, dimension: 'fulfilment', to, rowVersion: order.rowVersion, reason: 'order card' });
+      toast.success(`${order.orderId} — ${FULFILMENT_LABELS[to]}`);
+    } catch (err) {
+      toast.error(getErrorMessage(err) || 'আপডেট করা যায়নি।');
+    } finally {
+      setReload((n) => n + 1);
+    }
+  };
+
   const handleDelete = async (orderId: string): Promise<boolean> => {
     if (!window.confirm(`অর্ডার ${orderId} মুছে ফেলতে চান? স্টক ফেরত আসবে।`)) return false;
     try {
@@ -354,54 +355,16 @@ export default function AdminOrders() {
         </p>
       </div>
 
-      {/* Full-result summary */}
+      {/* The full money picture (paid, COD, settled, profit) lives on the Money page. */}
       {data && (
-        <dl className="grid grid-cols-2 gap-2 md:grid-cols-3 lg:grid-cols-6">
-          {[
-            ['অর্ডার', String(data.summary.orderCount)],
-            ['মোট অর্ডার মূল্য', taka(data.summary.placedValue)],
-            ['পরিশোধিত', taka(data.summary.paidValue)],
-            ['বাকি COD (আয় নয়)', taka(data.summary.pendingCod)],
-            ['দোকানে জমা (COD)', taka(data.summary.settledToMerchant)],
-            ['ফেরত দেওয়া', taka(data.summary.refundedValue)],
-          ].map(([label, value]) => (
-            <div key={label} className="rounded-lg border bg-card p-2.5">
-              <dt className="text-[11px] text-muted-foreground">{label}</dt>
-              <dd className="text-sm font-bold tabular-nums">{value}</dd>
-            </div>
-          ))}
-        </dl>
-      )}
-
-      {/* Profit, on its own row — it answers a different question from the
-          money tiles above, and it covers a different set of orders. */}
-      {data?.profit?.available && (
-        <div className="rounded-xl border bg-card p-3">
-          <dl className="grid grid-cols-2 gap-2 md:grid-cols-3">
-            {[
-              ['পণ্যের বিক্রি (ছাড় বাদে)', taka(data.profit.goodsRevenue)],
-              ['পণ্যের ক্রয়মূল্য', taka(data.profit.goodsCost)],
-              ['মোট লাভ', taka(data.profit.grossProfit)],
-            ].map(([label, value], i) => (
-              <div key={label}>
-                <dt className="text-[11px] text-muted-foreground">{label}</dt>
-                <dd className={`text-sm font-bold tabular-nums ${i === 2 ? (data.profit!.grossProfit >= 0 ? 'text-success' : 'text-destructive') : ''}`}>
-                  {value}
-                </dd>
-              </div>
-            ))}
-          </dl>
-          <p className="mt-2 text-[11px] leading-snug text-muted-foreground">
-            {data.profit.ordersCosted}টি অর্ডারের হিসাব। ডেলিভারি চার্জ ধরা হয়নি — কুরিয়ার কত নেয় তা
-            সাইটে রাখা হয় না, তাই ধরলে লাভটা বানানো হতো। বাতিল ও ফেরত অর্ডার বাদ।
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border bg-card px-3 py-2 text-sm">
+          <p>
+            <span className="font-bold tabular-nums">{data.summary.orderCount}</span>টি অর্ডার ·{' '}
+            মোট <span className="font-bold tabular-nums">{taka(data.summary.placedValue)}</span>
           </p>
-          {data.profit.ordersMissingCost > 0 && (
-            <p className="mt-1.5 flex items-start gap-1.5 text-[11px] font-medium leading-snug text-warning">
-              <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-              {data.profit.ordersMissingCost}টি অর্ডার এই হিসাবের বাইরে — ওগুলোর কোনো পণ্যের ক্রয়মূল্য বসানো নেই।
-              Products-এ ক্রয়মূল্য দিলে পরের অর্ডারগুলো হিসাবে আসবে।
-            </p>
-          )}
+          <Link to={getAdminRoutes().money} className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline">
+            <Wallet className="h-3.5 w-3.5" aria-hidden="true" /> টাকার পুরো হিসাব
+          </Link>
         </div>
       )}
 
@@ -453,69 +416,33 @@ export default function AdminOrders() {
           <p className="text-sm text-muted-foreground">এই ফিল্টারে কোনো অর্ডার নেই।</p>
         </div>
       ) : (
-        <div className={`overflow-x-auto rounded-lg border bg-background ${loading ? 'opacity-60' : ''}`} aria-busy={loading}>
-          <table className="w-full text-sm">
-            <thead>
-              <tr className="border-b bg-secondary/30 text-left text-xs text-muted-foreground">
-                {permissions?.bulk && (
-                  <th className="w-10 px-3 py-2.5">
-                    <input type="checkbox" aria-label="এই পাতার সব অর্ডার নির্বাচন" checked={allOnPageSelected}
-                      onChange={(e) => setSelected(e.target.checked ? new Set(rows.map((r) => r.orderId)) : new Set())} />
-                  </th>
-                )}
-                <th className="px-3 py-2.5 font-medium">অর্ডার</th>
-                <th className="px-3 py-2.5 font-medium">গ্রাহক</th>
-                <th className="px-3 py-2.5 font-medium">মোট</th>
-                <th className="px-3 py-2.5 font-medium">পেমেন্ট</th>
-                <th className="px-3 py-2.5 font-medium">অবস্থা</th>
-                <th className="px-3 py-2.5 font-medium">COD সেটেলমেন্ট</th>
-                <th className="px-3 py-2.5 font-medium">{DATE_BASES.find((b) => b.value === basis)?.label}</th>
-                <th className="px-3 py-2.5 font-medium">ঝুঁকি</th>
-                <th className="px-3 py-2.5 font-medium"><span className="sr-only">বিস্তারিত</span></th>
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((order) => (
-                <tr key={order.orderId} className={`border-b last:border-0 hover:bg-secondary/20 ${selected.has(order.orderId) ? 'bg-primary/5' : ''}`}>
-                  {permissions?.bulk && (
-                    <td className="px-3 py-2.5">
-                      <input type="checkbox" aria-label={`${order.orderId} নির্বাচন`} checked={selected.has(order.orderId)}
-                        onChange={(e) => setSelected((prev) => { const next = new Set(prev); if (e.target.checked) next.add(order.orderId); else next.delete(order.orderId); return next; })} />
-                    </td>
-                  )}
-                  <td className="px-3 py-2.5 font-mono text-xs font-medium">{order.orderId}</td>
-                  <td className="px-3 py-2.5">
-                    <span className="block font-medium">{order.customerName}</span>
-                    <span className="block text-xs tabular-nums text-muted-foreground">{order.customerPhone}</span>
-                    {/^01[3-9]\d{8}$/.test(order.customerPhone) && <TrustBadge trust={trust[order.customerPhone]} />}
-                  </td>
-                  <td className="px-3 py-2.5 font-medium tabular-nums">{taka(order.total)}</td>
-                  <td className="px-3 py-2.5">
-                    <PaymentMethodName method={order.payment} codLabel="COD" className="text-xs font-medium" />
-                    <span className="mt-0.5 block text-[11px] text-muted-foreground">{PAYMENT_STATUS_LABELS[order.paymentStatus] ?? order.paymentStatus}</span>
-                  </td>
-                  <td className="px-3 py-2.5">
-                    <span className={`rounded-full px-2 py-0.5 text-[11px] font-medium ${fulfilmentTone[order.fulfilment]}`}>{FULFILMENT_LABELS[order.fulfilment]}</span>
-                    {order.tracking && <span className="mt-0.5 block text-[11px] text-muted-foreground">{order.courier}: {order.tracking}</span>}
-                  </td>
-                  <td className="px-3 py-2.5 text-xs text-muted-foreground">{order.payment === 'cod' ? SETTLEMENT_LABELS[order.settlement] ?? order.settlement : '—'}</td>
-                  <td className="whitespace-nowrap px-3 py-2.5 text-xs tabular-nums text-muted-foreground">{order.dhaka?.[basisKey] || '—'}</td>
-                  <td className="px-3 py-2.5 text-[11px]">
-                    {risk[order.customerPhone] === 'high' ? <span className="rounded-full bg-destructive/10 px-2 py-0.5 font-medium text-destructive">উচ্চ</span>
-                      : risk[order.customerPhone] === 'medium' ? <span className="rounded-full bg-yellow-100 px-2 py-0.5 font-medium text-yellow-800">মাঝারি</span>
-                      : risk[order.customerPhone] === 'safe' ? <span className="rounded-full bg-emerald-100 px-2 py-0.5 font-medium text-emerald-800">নিরাপদ</span>
-                      : <span className="text-muted-foreground">—</span>}
-                  </td>
-                  <td className="px-3 py-2.5">
-                    <button type="button" onClick={() => setDetailId(order.orderId)} aria-label={`${order.orderId} বিস্তারিত`}
-                      className="inline-flex h-9 w-9 items-center justify-center rounded-lg hover:bg-secondary">
-                      <Eye className="h-4 w-4" aria-hidden="true" />
-                    </button>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+        <div className={loading ? 'opacity-60' : ''} aria-busy={loading}>
+          {permissions?.bulk && (
+            <label className="mb-2 inline-flex items-center gap-2 text-xs text-muted-foreground">
+              <input type="checkbox" checked={allOnPageSelected}
+                onChange={(e) => setSelected(e.target.checked ? new Set(rows.map((r) => r.orderId)) : new Set())} />
+              এই পাতার সব অর্ডার নির্বাচন
+            </label>
+          )}
+          <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+            {rows.map((order) => (
+              <OrderCard
+                key={order.orderId}
+                order={order}
+                dateLabel={DATE_BASES.find((b) => b.value === basis)?.label ?? ''}
+                dateValue={order.dhaka?.[basisKey] ?? ''}
+                trust={trust[order.customerPhone]}
+                risk={risk[order.customerPhone]}
+                selectable={!!permissions?.bulk}
+                selected={selected.has(order.orderId)}
+                onSelect={(checked) => setSelected((prev) => { const next = new Set(prev); if (checked) next.add(order.orderId); else next.delete(order.orderId); return next; })}
+                canConfirm={!!permissions?.confirm}
+                canDispatch={!!permissions?.dispatch}
+                onOpen={() => setDetailId(order.orderId)}
+                onAdvance={(to) => handleAdvance(order, to)}
+              />
+            ))}
+          </div>
         </div>
       )}
 

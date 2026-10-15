@@ -63,6 +63,7 @@ export function getAdminRoutes(basePath?: string) {
     coupons: `${base}/coupons`,
     courier: `${base}/courier`,
     payments: `${base}/payments`,
+    money: `${base}/money`,
     content: `${base}/content`,
     fraud: `${base}/fraud`,
     orderGuard: `${base}/order-guard`,
