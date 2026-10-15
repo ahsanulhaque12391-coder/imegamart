@@ -59,6 +59,9 @@ META_HTML = r"""<script>
   // Advanced matching: the pixel hashes these itself. Re-init when the
   // checkout supplies them; otherwise init once per page load.
   var match = {};
+  // Keep the visitor id index.html gave the pixel when re-initialising with a customer's details.
+  var uid = (document.cookie.match(/(?:^|; )_imm_uid=([^;]+)/) || [])[1];
+  if (uid) match.external_id = decodeURIComponent(uid);
   if (ud) {
     if (ud.email) match.em = ud.email;
     if (ud.phone_number) match.ph = String(ud.phone_number).replace(/\D/g, '');
