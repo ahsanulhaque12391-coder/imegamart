@@ -4,9 +4,7 @@ import { getTrackingConfig, loadTrackingConfigFromApi } from '@/lib/trackingConf
 import { pushDataLayerEvent } from '@/lib/dataLayer';
 import { generateEventId } from '@/lib/eventId';
 import { sendServerSideEvent } from '@/lib/serverTracking';
-import { getConsentStatus } from '@/lib/cookieConsent';
 import { primeTrackingIdentity } from '@/lib/trackingUtils';
-import CookieConsent from '@/components/CookieConsent';
 
 /** Which ids a config actually carries — the thing that decides what loads. */
 const configKey = (c: ReturnType<typeof getTrackingConfig>) =>
@@ -16,7 +14,6 @@ const configKey = (c: ReturnType<typeof getTrackingConfig>) =>
 export default function TrackingScripts() {
   const location = useLocation();
   const [initialized, setInitialized] = useState(false);
-  const [showConsent, setShowConsent] = useState(true);
   /**
    * What the last init actually ran with. A boolean "have we initialised"
    * is not enough: a visitor can press Accept BEFORE the config has arrived,
@@ -205,10 +202,10 @@ export default function TrackingScripts() {
     setInitialized(true);
   }, []);
 
-  // ── Start measuring, whatever the banner says ──────────────────────────────
+  // ── Start measuring ────────────────────────────────────────────────────────
+  // The owner removed the cookie banner (2026-10-15): every visitor is
+  // measured, and the privacy policy says so.
   useEffect(() => {
-    const consent = getConsentStatus();
-    if (consent) setShowConsent(false);
 
     // First-party identity cookies, set by the server so Safari cannot cut
     // them to seven days. Not gated on consent: these are the shop's own
@@ -220,34 +217,18 @@ export default function TrackingScripts() {
 
     const cachedConfig = getTrackingConfig();
     if (anythingConfigured(cachedConfig)) {
-      // Measured unless the visitor declined (the owner's choice for this shop).
-      initializeTracking(consent !== 'declined');
+      initializeTracking(true);
     }
 
     // Refresh the config from the API. Re-initialise if anything that matters
-    // has moved since the last run — the ids arriving for the first time, or
-    // the visitor having answered the banner while this was in flight.
+    // has moved since the last run, such as the ids arriving for the first time.
     loadTrackingConfigFromApi().then((freshConfig) => {
       if (!anythingConfigured(freshConfig)) return;
-      const granted = getConsentStatus() !== 'declined';
       const last = applied.current;
-      if (!last || last.granted !== granted || last.ids !== configKey(freshConfig)) {
-        initializeTracking(granted);
+      if (!last || last.ids !== configKey(freshConfig)) {
+        initializeTracking(true);
       }
     }).catch(() => {});
-  }, [initializeTracking]);
-
-  // Pressing Accept re-runs init with granted: Consent Mode is updated to
-  // granted and the Meta/TikTok pixels, held back until now, are injected.
-  const handleConsentAccept = useCallback(() => {
-    initializeTracking(true);
-    setShowConsent(false);
-  }, [initializeTracking]);
-
-  // Decline withdraws Consent Mode at once; GTM's Meta tag also checks the stored answer.
-  const handleConsentDecline = useCallback(() => {
-    initializeTracking(false);
-    setShowConsent(false);
   }, [initializeTracking]);
 
   // ── Track page views on route change ──
@@ -306,5 +287,5 @@ export default function TrackingScripts() {
     return sendPageView;
   }, [location.pathname, location.search, initialized]);
 
-  return showConsent ? <CookieConsent onAccept={handleConsentAccept} onDecline={handleConsentDecline} /> : null;
+  return null;
 }

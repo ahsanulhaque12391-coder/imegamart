@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AlertCircle, ExternalLink, Loader2, Play } from 'lucide-react';
 import { useI18n } from '@/lib/i18n';
-import { getConsentStatus } from '@/lib/cookieConsent';
 import { YOUTUBE_EMBED_HOST, youtubeThumbnailUrl, youtubeWatchUrl, type YouTubeRef } from '@/lib/youtube';
 import { loadYouTubeIframeApi, youtubeErrorInfo, type VideoErrorInfo, type YTPlayer } from '@/lib/youtubePlayer';
 
@@ -31,7 +30,6 @@ export default function YouTubeVideo({ video, title }: YouTubeVideoProps) {
   const timerRef = useRef<number>();
   const [phase, setPhase] = useState<Phase>('idle');
   const [error, setError] = useState<(VideoErrorInfo & { code: string }) | null>(null);
-  const [remoteThumb] = useState(() => getConsentStatus() === 'accepted');
 
   const teardown = useCallback(() => {
     window.clearTimeout(timerRef.current);
@@ -114,9 +112,7 @@ export default function YouTubeVideo({ video, title }: YouTubeVideoProps) {
             aria-label={`${t('video.play')}: ${title}`}
             className="group absolute inset-0 flex flex-col items-center justify-center gap-2 overflow-hidden px-4 text-center text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-4px] focus-visible:outline-white"
           >
-            {remoteThumb && (
-              <img src={youtubeThumbnailUrl(video.id)} alt="" className="absolute inset-0 h-full w-full object-cover" decoding="async" />
-            )}
+            <img src={youtubeThumbnailUrl(video.id)} alt="" className="absolute inset-0 h-full w-full object-cover" decoding="async" />
             <span className="absolute inset-0 bg-black/45" aria-hidden="true" />
             <span className="relative inline-flex h-16 w-16 items-center justify-center rounded-full bg-white text-neutral-900 shadow-lg transition-transform group-hover:scale-105" aria-hidden="true">
               {phase === 'loading'

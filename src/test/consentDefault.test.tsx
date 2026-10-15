@@ -3,7 +3,7 @@ import { render } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import TrackingScripts from '@/components/TrackingScripts';
 
-// The owner's rule: measured unless the visitor pressed Decline.
+// The owner removed the cookie banner: every visitor is measured.
 const consentDefault = () => {
   const entry = ((window as unknown as { dataLayer?: unknown[] }).dataLayer ?? [])
     .find((e) => e && typeof e === 'object' && (e as ArrayLike<unknown>)[0] === 'consent') as ArrayLike<unknown> | undefined;
@@ -19,14 +19,14 @@ describe('consent default', () => {
     vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(new Response('{}'))));
   });
 
-  it('grants consent to a visitor who has not answered the banner', () => {
+  it('grants consent to every visitor', () => {
     render(<MemoryRouter><TrackingScripts /></MemoryRouter>);
     expect(consentDefault()).toBe('granted');
   });
 
-  it('denies it to a visitor who pressed Decline', () => {
+  it('ignores an answer left over from the old banner', () => {
     localStorage.setItem('imegamart_cookie_consent', 'declined');
     render(<MemoryRouter><TrackingScripts /></MemoryRouter>);
-    expect(consentDefault()).toBe('denied');
+    expect(consentDefault()).toBe('granted');
   });
 });

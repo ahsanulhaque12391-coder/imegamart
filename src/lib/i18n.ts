@@ -438,10 +438,6 @@ export const translations: Record<string, Record<Lang, string>> = {
   'track.stepReceived': { bn: 'অর্ডার গৃহীত', en: 'Order received' },
 
   // ── Cookie consent ──
-  'cookie.label': { bn: 'কুকি সম্মতি', en: 'Cookie consent' },
-  'cookie.text': { bn: 'সাইট চালাতে প্রয়োজনীয় কুকি সবসময় ব্যবহৃত হয়। আমরা বিজ্ঞাপন ও বিশ্লেষণের কুকিও ব্যবহার করি; না চাইলে "Decline" চাপুন।', en: 'Essential cookies keep the site working. We also use advertising and analytics cookies; press Decline to turn them off.' },
-  'cookie.accept': { bn: 'সম্মতি দিন', en: 'Accept' },
-  'cookie.decline': { bn: 'প্রত্যাখ্যান', en: 'Decline' },
 
   // ── Misc ──
   'whatsapp.label': { bn: 'WhatsApp-এ চ্যাট করুন', en: 'Chat on WhatsApp' },

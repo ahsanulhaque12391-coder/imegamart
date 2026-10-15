@@ -5,7 +5,6 @@ import OptimizedImage from '@/components/ui/optimized-image';
 import YouTubeVideo from '@/components/product/YouTubeVideo';
 import { useI18n } from '@/lib/i18n';
 import { useFormat } from '@/lib/format';
-import { getConsentStatus } from '@/lib/cookieConsent';
 import { toGalleryVideos, type GalleryVideo } from '@/lib/productMedia';
 import { youtubeThumbnailUrl } from '@/lib/youtube';
 
@@ -90,7 +89,6 @@ function ProductMediaGallery({ images, media, productName, eager, variantImages 
   const touchX = useRef<number | null>(null);
   const { t } = useI18n();
   const fmt = useFormat();
-  const [remoteThumbs] = useState(() => getConsentStatus() === 'accepted');
 
   useEffect(() => { setActiveIndex(0); }, [variantImages]);
 
@@ -191,7 +189,7 @@ function ProductMediaGallery({ images, media, productName, eager, variantImages 
               );
             }
             const thumb = item.kind === 'youtube'
-              ? (remoteThumbs ? youtubeThumbnailUrl(item.video.id) : undefined)
+              ? youtubeThumbnailUrl(item.video.id)
               : item.kind === 'file' ? item.thumbnail : undefined;
             return (
               <button

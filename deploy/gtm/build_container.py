@@ -45,8 +45,6 @@ META_HTML = r"""<script>
 (function () {
   var PIXEL = String({{Meta Pixel ID}} || '');
   if (!/^[0-9]{6,20}$/.test(PIXEL) || /^0+$/.test(PIXEL)) return;
-  // Runs for every visitor except one who pressed Decline on the cookie banner.
-  try { if (localStorage.getItem('imegamart_cookie_consent') === 'declined') return; } catch (e) {}
   !function(f,b,e,v,n,t,s){if(f.fbq)return;n=f.fbq=function(){n.callMethod?
   n.callMethod.apply(n,arguments):n.queue.push(arguments)};if(!f._fbq)f._fbq=n;
   n.push=n;n.loaded=!0;n.version='2.0';n.queue=[];t=b.createElement(e);t.async=!0;
@@ -126,8 +124,7 @@ tags = [
         'tagId': '3', 'name': 'Meta Pixel - All events (deduplicated with CAPI)', 'type': 'html',
         'parameter': [tpl('html', META_HTML), tpl('supportDocumentWrite', 'false', 'BOOLEAN')],
         'firingTriggerId': ['11'], 'tagFiringOption': 'ONCE_PER_EVENT',
-        # No GTM consent check: the tag itself skips visitors who pressed Decline,
-        # so a visitor who never answers the banner is still measured.
+        # No consent check: the shop has no cookie banner and discloses the tags in its privacy policy.
         'consentSettings': {'consentStatus': 'NOT_NEEDED'},
     }),
 ]
