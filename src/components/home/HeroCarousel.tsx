@@ -3,31 +3,36 @@ import { Link } from 'react-router-dom';
 import { ChevronLeft, ChevronRight, Pause, Play } from 'lucide-react';
 import { useHeroSlides, useHeroSideBanner } from '@/hooks/useSettings';
 import OptimizedImage from '@/components/ui/optimized-image';
-import { useSiteSettings } from '@/lib/siteSettings';
 import { useI18n } from '@/lib/i18n';
 import { useFormat } from '@/lib/format';
 import { Button } from '@/components/ui/button';
-import type { HeroSlide, HeroSideBanner } from '@/types';
+import type { HeroSlide } from '@/types';
 
 const AUTOPLAY_MS = 6000;
-const frame = 'relative aspect-[16/10] w-full overflow-hidden rounded-xl bg-secondary sm:aspect-[2/1] lg:aspect-[3/1] lg:max-h-[420px]';
-// Beside the square side banner the slider takes the row's height instead of its own ratio.
-const framed = (withSide: boolean) => withSide ? `${frame} lg:aspect-auto lg:h-[380px] lg:max-h-none` : frame;
+// Ghorer Bazar layout: a 5:2 slider and, beside it, a 5:4 box — at a 2:1 column
+// split both come out the same height. Upload 1000×400 slides and a 500×400 box.
+const frame = 'group relative aspect-[5/2] w-full overflow-hidden rounded-lg bg-secondary';
+const sideFrame = 'relative block aspect-[5/4] w-full overflow-hidden rounded-lg bg-secondary';
 
 function prefersReducedMotion() {
   return typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 }
 
-function Cta({ slide }: { slide: HeroSlide }) {
-  if (!slide.ctaText || !slide.ctaLink) return null;
-  const external = /^https?:\/\//.test(slide.ctaLink);
+/** Text is part of the artwork, so the slide is just the picture — whole, over a blurred fill for any leftover band. */
+function Banner({ src, alt, sizes, priority }: { src: string; alt: string; sizes: string; priority?: boolean }) {
   return (
-    <Button asChild className="mt-4 h-11 w-fit self-start md:mt-6">
-      {external
-        ? <a href={slide.ctaLink} target="_blank" rel="noopener noreferrer">{slide.ctaText}</a>
-        : <Link to={slide.ctaLink}>{slide.ctaText}</Link>}
-    </Button>
+    <>
+      <img src={src} alt="" aria-hidden="true" className="absolute inset-0 h-full w-full scale-110 object-cover blur-2xl" decoding="async" />
+      <OptimizedImage src={src} alt={alt} widths={[640, 960, 1280, 1920]} sizes={sizes} priority={priority} placeholder={false} fit="contain" className="absolute inset-0" />
+    </>
   );
+}
+
+function MaybeLink({ to, className, children }: { to?: string; className: string; children: React.ReactNode }) {
+  if (!to) return <div className={className}>{children}</div>;
+  return /^https?:\/\//.test(to)
+    ? <a href={to} target="_blank" rel="noopener noreferrer" className={className}>{children}</a>
+    : <Link to={to} className={className}>{children}</Link>;
 }
 
 /** Shown when no slide is configured (or settings are unavailable) — no promotional claims. */
@@ -42,43 +47,24 @@ function FallbackHero() {
   );
 }
 
-/** The square promo box (1:1) beside the slider; full width under it on small screens. */
-function SideBanner({ banner }: { banner: HeroSideBanner }) {
-  const image = (
-    <OptimizedImage
-      src={banner.image}
-      alt={banner.alt || ''}
-      widths={[480, 760]}
-      sizes="(min-width: 1024px) 380px, 100vw"
-      priority
-      placeholder={false}
-      fit="contain"
-      className="absolute inset-0"
-    />
-  );
-  const box = 'relative block aspect-square w-full overflow-hidden rounded-xl bg-secondary lg:h-[380px] lg:w-[380px]';
-  if (!banner.link) return <div className={box}>{image}</div>;
-  return /^https?:\/\//.test(banner.link)
-    ? <a href={banner.link} target="_blank" rel="noopener noreferrer" className={box}>{image}</a>
-    : <Link to={banner.link} className={box}>{image}</Link>;
-}
-
 export default function HeroCarousel() {
   const { data: side } = useHeroSideBanner();
-  if (!side) return <HeroSlider withSide={false} />;
   return (
     <section className="container pt-4 md:pt-6">
-      <div className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_380px] lg:gap-4">
-        <HeroSlider withSide />
-        <SideBanner banner={side} />
+      <div className={side ? 'grid gap-3 lg:grid-cols-[2fr_1fr] lg:gap-5' : ''}>
+        <HeroSlider />
+        {side && (
+          <MaybeLink to={side.link} className={sideFrame}>
+            <Banner src={side.image} alt={side.alt || ''} sizes="(min-width: 1024px) 33vw, 100vw" priority />
+          </MaybeLink>
+        )}
       </div>
     </section>
   );
 }
 
-function HeroSlider({ withSide }: { withSide: boolean }) {
+function HeroSlider() {
   const { data, isLoading } = useHeroSlides();
-  const overlay = useSiteSettings().heroOverlay;
   const { t } = useI18n();
   const fmt = useFormat();
   const slides = (data ?? []).filter((s: HeroSlide) => s.isActive && s.image);
@@ -101,104 +87,61 @@ function HeroSlider({ withSide }: { withSide: boolean }) {
     return () => window.clearInterval(id);
   }, [autoplay, userPaused, hoverPaused, go]);
 
-  if (isLoading) {
-    const box = <div className={`${framed(withSide)} animate-pulse`} />;
-    return withSide ? box : <section className="container pt-4 md:pt-6">{box}</section>;
-  }
-
-  if (count === 0) {
-    return withSide ? <FallbackHero /> : <section className="container pt-4 md:pt-6"><FallbackHero /></section>;
-  }
+  if (isLoading) return <div className={`${frame} animate-pulse`} />;
+  if (count === 0) return <FallbackHero />;
 
   const slide = slides[Math.min(current, count - 1)];
-  // Admin overlay strength (0–50) → scrim opacity; a floor keeps text readable.
-  const scrim = Math.min(0.8, Math.max(0.45, 0.35 + ((overlay?.enabled === false ? 10 : overlay?.bgOpacity ?? 20) / 100)));
+  const arrow = 'absolute top-1/2 hidden h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full bg-background/90 text-foreground opacity-0 shadow transition-opacity hover:bg-background focus-visible:opacity-100 group-hover:opacity-100 md:inline-flex';
 
-  const Wrapper = withSide ? 'div' : 'section';
   return (
-    <Wrapper
-      className={withSide ? 'min-w-0' : 'container pt-4 md:pt-6'}
+    <div
+      className={`min-w-0 ${frame}`}
       aria-roledescription="carousel"
       aria-label={t('hero.label')}
       onMouseEnter={() => setHoverPaused(true)}
       onMouseLeave={() => setHoverPaused(false)}
       onFocusCapture={() => setHoverPaused(true)}
       onBlurCapture={() => setHoverPaused(false)}
+      onTouchStart={(e) => { touchX.current = e.touches[0].clientX; }}
+      onTouchEnd={(e) => {
+        if (touchX.current === null) return;
+        const dx = e.changedTouches[0].clientX - touchX.current;
+        if (Math.abs(dx) > 40) { go(dx < 0 ? 1 : -1); setUserPaused(true); }
+        touchX.current = null;
+      }}
     >
-      <div
-        className={framed(withSide)}
-        onTouchStart={(e) => { touchX.current = e.touches[0].clientX; }}
-        onTouchEnd={(e) => {
-          if (touchX.current === null) return;
-          const dx = e.changedTouches[0].clientX - touchX.current;
-          if (Math.abs(dx) > 40) { go(dx < 0 ? 1 : -1); setUserPaused(true); }
-          touchX.current = null;
-        }}
-      >
-        <div
-          key={slide.id ?? current}
-          className="absolute inset-0 animate-in fade-in duration-500"
-          role="group"
-          aria-roledescription="slide"
-          aria-label={t('hero.slide', { n: fmt.number(current + 1), total: fmt.number(count) })}
-        >
-          {/* The whole banner stays visible (contain); a blurred copy fills the frame's leftover bands. */}
-          <img src={slide.image} alt="" aria-hidden="true" className="absolute inset-0 h-full w-full scale-110 object-cover blur-2xl" decoding="async" />
-          <OptimizedImage
-            src={slide.image}
-            alt={slide.title || ''}
-            widths={[640, 960, 1280, 1920]}
-            sizes="100vw"
-            priority={current === 0}
-            placeholder={false}
-            fit="contain"
-            className="absolute inset-0"
-          />
-          <div
-            className="absolute inset-0 md:hidden"
-            style={{ background: `linear-gradient(to top, rgb(0 0 0 / ${scrim}) 0%, rgb(0 0 0 / ${scrim * 0.4}) 55%, transparent 100%)` }}
-            aria-hidden="true"
-          />
-          <div
-            className="absolute inset-0 hidden md:block"
-            style={{ background: `linear-gradient(to right, rgb(0 0 0 / ${scrim}) 0%, rgb(0 0 0 / ${scrim * 0.45}) 45%, transparent 75%)` }}
-            aria-hidden="true"
-          />
-          <div className="absolute inset-x-0 bottom-0 p-4 pb-12 text-white md:inset-y-0 md:flex md:max-w-[55%] md:flex-col md:justify-center md:p-10 lg:p-14">
-            {slide.title && <h2 className="text-xl font-bold leading-snug md:text-3xl lg:text-4xl">{slide.title}</h2>}
-            {slide.subtitle && <p className="mt-1.5 line-clamp-2 text-sm text-white/90 md:mt-3 md:text-lg">{slide.subtitle}</p>}
-            <Cta slide={slide} />
-          </div>
-        </div>
+      <MaybeLink key={slide.id ?? current} to={slide.ctaLink} className="absolute inset-0 block animate-in fade-in duration-500">
+        <span role="group" aria-roledescription="slide"
+          aria-label={t('hero.slide', { n: fmt.number(current + 1), total: fmt.number(count) })}>
+          <Banner src={slide.image} alt={slide.title || slide.ctaText || ''} sizes="(min-width: 1024px) 66vw, 100vw" priority={current === 0} />
+        </span>
+      </MaybeLink>
 
-        {count > 1 && (
-          <>
-            <button type="button" onClick={() => { go(-1); setUserPaused(true); }} aria-label={t('hero.prev')}
-              className="absolute left-3 top-1/2 hidden h-11 w-11 -translate-y-1/2 items-center justify-center rounded-lg bg-background/90 text-foreground hover:bg-background md:inline-flex">
-              <ChevronLeft className="h-5 w-5" aria-hidden="true" />
-            </button>
-            <button type="button" onClick={() => { go(1); setUserPaused(true); }} aria-label={t('hero.next')}
-              className="absolute right-3 top-1/2 hidden h-11 w-11 -translate-y-1/2 items-center justify-center rounded-lg bg-background/90 text-foreground hover:bg-background md:inline-flex">
-              <ChevronRight className="h-5 w-5" aria-hidden="true" />
-            </button>
-            <div className="absolute bottom-1 right-2 flex items-center">
-              {slides.map((s, i) => (
-                <button key={s.id ?? i} type="button" onClick={() => { setCurrent(i); setUserPaused(true); }}
-                  aria-label={t('hero.goTo', { n: fmt.number(i + 1) })} aria-current={i === current ? 'true' : undefined}
-                  className="inline-flex h-11 w-11 items-center justify-center">
-                  <span className={`block h-2 rounded-full transition-all ${i === current ? 'w-5 bg-white' : 'w-2 bg-white/60'}`} />
-                </button>
-              ))}
-              {autoplay && (
-                <button type="button" onClick={() => setUserPaused((p) => !p)} aria-label={userPaused ? t('hero.play') : t('hero.pause')}
-                  className="ml-1 inline-flex h-10 w-10 items-center justify-center rounded-lg text-white hover:bg-white/15">
-                  {userPaused ? <Play className="h-4 w-4" aria-hidden="true" /> : <Pause className="h-4 w-4" aria-hidden="true" />}
-                </button>
-              )}
-            </div>
-          </>
-        )}
-      </div>
-    </Wrapper>
+      {count > 1 && (
+        <>
+          <button type="button" onClick={() => { go(-1); setUserPaused(true); }} aria-label={t('hero.prev')} className={`${arrow} left-3`}>
+            <ChevronLeft className="h-5 w-5" aria-hidden="true" />
+          </button>
+          <button type="button" onClick={() => { go(1); setUserPaused(true); }} aria-label={t('hero.next')} className={`${arrow} right-3`}>
+            <ChevronRight className="h-5 w-5" aria-hidden="true" />
+          </button>
+          <div className="absolute bottom-1 left-3 flex items-center">
+            {slides.map((s, i) => (
+              <button key={s.id ?? i} type="button" onClick={() => { setCurrent(i); setUserPaused(true); }}
+                aria-label={t('hero.goTo', { n: fmt.number(i + 1) })} aria-current={i === current ? 'true' : undefined}
+                className="inline-flex h-8 w-6 items-center justify-center">
+                <span className={`block h-2 w-2 rounded-full shadow ${i === current ? 'bg-primary' : 'bg-white/80'}`} />
+              </button>
+            ))}
+            {autoplay && (
+              <button type="button" onClick={() => setUserPaused((p) => !p)} aria-label={userPaused ? t('hero.play') : t('hero.pause')}
+                className="ml-1 inline-flex h-8 w-8 items-center justify-center rounded-full text-white/90 hover:bg-black/20">
+                {userPaused ? <Play className="h-3.5 w-3.5" aria-hidden="true" /> : <Pause className="h-3.5 w-3.5" aria-hidden="true" />}
+              </button>
+            )}
+          </div>
+        </>
+      )}
+    </div>
   );
 }

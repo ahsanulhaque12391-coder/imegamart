@@ -154,12 +154,8 @@ export default function HeroManager() {
               </button>
             </div>
           </div>
-          <input aria-label="স্লাইডের শিরোনাম" value={slide.title || ''} onChange={e => updateSlide(i, 'title', e.target.value)} className="w-full px-3 py-2 text-sm border rounded-lg" placeholder="Title" />
-          <input aria-label="স্লাইডের উপশিরোনাম" value={slide.subtitle || ''} onChange={e => updateSlide(i, 'subtitle', e.target.value)} className="w-full px-3 py-2 text-sm border rounded-lg" placeholder="Subtitle" />
-          <div className="grid grid-cols-2 gap-2">
-            <input aria-label="বাটনের লেখা" value={slide.ctaText || ''} onChange={e => updateSlide(i, 'ctaText', e.target.value)} className="w-full px-3 py-2 text-sm border rounded-lg" placeholder="CTA Text" />
-            <input aria-label="বাটনের লিংক" value={slide.ctaLink || ''} onChange={e => updateSlide(i, 'ctaLink', e.target.value)} className="w-full px-3 py-2 text-sm border rounded-lg" placeholder="CTA Link" />
-          </div>
+          <input aria-label="স্লাইডের শিরোনাম" value={slide.title || ''} onChange={e => updateSlide(i, 'title', e.target.value)} className="w-full px-3 py-2 text-sm border rounded-lg" placeholder="Image description (alt)" />
+          <input aria-label="বাটনের লিংক" value={slide.ctaLink || ''} onChange={e => updateSlide(i, 'ctaLink', e.target.value)} className="w-full px-3 py-2 text-sm border rounded-lg" placeholder="Link when the slide is clicked, e.g. /shop" />
           <ImageUpload
             compact
             value={slide.image}
@@ -178,7 +174,7 @@ export default function HeroManager() {
               }
             }}
             optimizeOptions={{ maxWidth: 1920, maxSizeMB: 2, quality: 0.95 }}
-            label="হিরো ছবি আপলোড"
+            label="হিরো ছবি আপলোড (1000 × 400, লেখা ছবির মধ্যেই দিন)"
           />
         </div>
       ))}
@@ -191,7 +187,7 @@ export default function HeroManager() {
   );
 }
 
-/** The square (1:1) promo box shown beside the hero slider. */
+/** The 5:4 promo box shown beside the hero slider (Ghorer Bazar layout). */
 function SideBannerManager() {
   const [banner, setBanner] = useState<HeroSideBanner>({ image: '', link: '/shop', alt: '', isActive: true });
   const [saving, setSaving] = useState(false);
@@ -224,8 +220,8 @@ function SideBannerManager() {
     <div className="mt-6 space-y-2 rounded-lg border p-3">
       <div className="flex items-center justify-between">
         <div>
-          <p className="text-sm font-medium">Side box banner (1:1)</p>
-          <p className="text-xs text-muted-foreground">Square image shown beside the hero slider. Upload a 1:1 image, e.g. 800 × 800.</p>
+          <p className="text-sm font-medium">Side box banner (5:4)</p>
+          <p className="text-xs text-muted-foreground">Shown beside the slider at the same height. Upload a 500 × 400 image (5:4); put any text inside the image.</p>
         </div>
         <label className="inline-flex items-center gap-1.5 text-xs">
           <input type="checkbox" checked={banner.isActive} onChange={(e) => setBanner({ ...banner, isActive: e.target.checked })} className="rounded" />

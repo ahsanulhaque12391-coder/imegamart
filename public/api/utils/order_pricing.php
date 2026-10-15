@@ -105,15 +105,23 @@ function validateCouponServer(PDO $pdo, ?string $couponCode, float $subtotal): a
 }
 
 // ── Helper: Generate unique order ID ──
+/**
+ * Short, readable order id: "IM" + 6 characters such as IM7K4Q9P. The
+ * alphabet drops 0/O and 1/I/L so it can be read out over the phone.
+ */
 function generateUniqueOrderId(PDO $pdo): string {
-    $maxAttempts = 5;
-    for ($i = 0; $i < $maxAttempts; $i++) {
-        $id = 'IM' . strtoupper(bin2hex(random_bytes(4))) . substr(time(), -4);
-        $check = $pdo->prepare("SELECT COUNT(*) FROM orders WHERE order_id = ?");
-        $check->execute([$id]);
-        if ((int)$check->fetchColumn() === 0) return $id;
+    $alphabet = '23456789ABCDEFGHJKMNPQRSTUVWXYZ';
+    $check = $pdo->prepare("SELECT COUNT(*) FROM orders WHERE order_id = ?");
+    for ($len = 6; $len <= 10; $len++) {
+        for ($i = 0; $i < 5; $i++) {
+            $id = 'IM';
+            for ($c = 0; $c < $len; $c++) {
+                $id .= $alphabet[random_int(0, strlen($alphabet) - 1)];
+            }
+            $check->execute([$id]);
+            if ((int) $check->fetchColumn() === 0) return $id;
+        }
     }
-    // Fallback with full timestamp + random
-    return 'IM' . time() . bin2hex(random_bytes(3));
+    return 'IM' . time() . strtoupper(bin2hex(random_bytes(3)));
 }
 
