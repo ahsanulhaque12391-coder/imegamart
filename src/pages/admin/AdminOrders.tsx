@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { AlertTriangle, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, Download, Eye, Loader2, RefreshCw, Search } from 'lucide-react';
+import { AlertTriangle, ChevronLeft, Trash2, ChevronRight, ChevronsLeft, ChevronsRight, Download, Eye, Loader2, RefreshCw, Search } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { hasAdminRole } from '@/lib/adminAuth';
@@ -11,8 +11,9 @@ import { getCourierConfig, fetchCourierConfig } from '@/lib/courierConfig';
 import { updateOrder, deleteOrder } from '@/services/api';
 import { PaymentMethodName } from '@/components/payment/PaymentLogo';
 import OrderDetailPanel from './orders/OrderDetailPanel';
+import { loadTrust, TrustBadge, type Trust } from './orders/CustomerTrust';
 import {
-  listOrders, bulkUpdateOrders, updateOrderState,
+  listOrders, bulkUpdateOrders, updateOrderState, deleteCancelledOrders,
   FULFILMENT_LABELS, PAYMENT_STATUS_LABELS, SETTLEMENT_LABELS, STATUS_TABS, RANGE_PRESETS, DATE_BASES, SORTS,
   type OrderList, type OrderDetail, type Fulfilment, type BulkResult,
 } from './orders/ordersApi';
@@ -63,6 +64,8 @@ export default function AdminOrders() {
   const [exporting, setExporting] = useState(false);
   const [searchText, setSearchText] = useState(params.get('search') ?? '');
   const [risk, setRisk] = useState<Record<string, Risk>>({});
+  const [trust, setTrust] = useState<Record<string, Trust | null>>({});
+  const [purging, setPurging] = useState(false);
   const [courierConfig, setCourierConfig] = useState(getCourierConfig());
   const canManage = hasAdminRole('admin', 'moderator');
 
@@ -131,6 +134,37 @@ export default function AdminOrders() {
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [data]);
+
+  // Courier trust (Steadfast delivery ratio + Pathao rating) for each phone,
+  // one at a time so a page of 100 orders does not burst the courier APIs.
+  useEffect(() => {
+    let stop = false;
+    const phones = [...new Set((data?.rows ?? []).map((r) => r.customerPhone).filter((p) => /^01[3-9]\d{8}$/.test(p)))];
+    (async () => {
+      for (const phone of phones) {
+        const t = await loadTrust(phone);
+        if (stop) return;
+        setTrust((prev) => (phone in prev ? prev : { ...prev, [phone]: t }));
+      }
+    })();
+    return () => { stop = true; };
+  }, [data]);
+
+  const handleDeleteCancelled = async () => {
+    const n = data?.statusCounts?.cancelled ?? 0;
+    if (purging || !window.confirm(`সব বাতিল অর্ডার${n ? ` (${n}টি)` : ''} স্থায়ীভাবে মুছে ফেলবেন? এটি আর ফেরানো যাবে না।`)) return;
+    setPurging(true);
+    try {
+      const { deleted } = await deleteCancelledOrders();
+      toast.success(`${deleted}টি বাতিল অর্ডার মুছে ফেলা হয়েছে।`);
+      setSelected(new Set());
+      setReload((x) => x + 1);
+    } catch (err) {
+      toast.error(getErrorMessage(err) || 'মুছে ফেলা যায়নি।');
+    } finally {
+      setPurging(false);
+    }
+  };
 
   const permissions = data?.permissions;
   const rows = data?.rows ?? [];
@@ -371,6 +405,15 @@ export default function AdminOrders() {
         </div>
       )}
 
+      {activeStatus === 'cancelled' && permissions?.delete && rows.length > 0 && (
+        <div className="flex justify-end">
+          <Button size="sm" variant="destructive" onClick={handleDeleteCancelled} disabled={purging}>
+            {purging ? <Loader2 className="mr-1 h-3.5 w-3.5 animate-spin" aria-hidden="true" /> : <Trash2 className="mr-1 h-3.5 w-3.5" aria-hidden="true" />}
+            সব বাতিল অর্ডার মুছুন
+          </Button>
+        </div>
+      )}
+
       {/* Bulk actions */}
       {permissions?.bulk && selected.size > 0 && (
         <div className="flex flex-wrap items-center gap-2 rounded-xl border border-primary/20 bg-primary/5 px-3 py-2">
@@ -444,6 +487,7 @@ export default function AdminOrders() {
                   <td className="px-3 py-2.5">
                     <span className="block font-medium">{order.customerName}</span>
                     <span className="block text-xs tabular-nums text-muted-foreground">{order.customerPhone}</span>
+                    {/^01[3-9]\d{8}$/.test(order.customerPhone) && <TrustBadge trust={trust[order.customerPhone]} />}
                   </td>
                   <td className="px-3 py-2.5 font-medium tabular-nums">{taka(order.total)}</td>
                   <td className="px-3 py-2.5">

@@ -265,7 +265,16 @@ if ($method === 'POST') {
             requireAdmin(['admin', 'moderator']);
             $phone = sanitize($data['phone'] ?? '', 20);
             if (!$phone) logAndError('ফোন নম্বর আবশ্যক', 400);
-            
+
+            // The orders list asks for every phone on the page; a courier's
+            // history barely moves within hours, so answer repeats from cache.
+            require_once __DIR__ . '/../middleware/cache.php';
+            $fraudCacheKey = 'fraud_check:' . preg_replace('/\D/', '', $phone);
+            if (empty($data['refresh'])) {
+                $cachedFraud = cacheGet($fraudCacheKey);
+                if (is_array($cachedFraud)) jsonResponse(['success' => true, 'data' => $cachedFraud, 'cached' => true]);
+            }
+
             $results = [];
             $manager = new CourierManager($pdo);
             $settings = $manager->getSettings();
@@ -281,7 +290,7 @@ if ($method === 'POST') {
                     $returned = intval($d['return_count'] ?? $d['total_return'] ?? $d['returned'] ?? 0);
                     $partial = intval($d['partial_delivered_count'] ?? $d['partial'] ?? 0);
                     $cancelled = intval($d['cancelled_count'] ?? $d['cancelled'] ?? 0);
-                    $total = intval($d['total_parcel'] ?? $d['total_count'] ?? 0) ?: ($delivered + $returned + $partial + $cancelled);
+                    $total = intval($d['total_parcels'] ?? $d['total_parcel'] ?? $d['total_count'] ?? 0) ?: ($delivered + $returned + $partial + $cancelled);
                     $flagged = ($d['fraud_status'] ?? 0) == 1 || !empty($d['is_fraud']) || !empty($d['flagged']);
                     
                     $results[] = [
@@ -352,6 +361,9 @@ if ($method === 'POST') {
                 ];
             }
             
+            // Only complete answers are cached, so a courier outage is retried next time.
+            $complete = !array_filter($results, fn($r) => empty($r['available']) && ($r['source'] ?? '') !== 'redx');
+            if ($complete) cacheSet($fraudCacheKey, $results, 6 * 3600);
             jsonResponse(['success' => true, 'data' => $results]);
             break;
 

@@ -70,6 +70,7 @@ export interface OrderPermissions {
   settle: boolean;
   bulk: boolean;
   edit?: boolean;
+  delete?: boolean;
 }
 
 export interface OrderList {
@@ -211,6 +212,11 @@ export function updateOrderState(change: {
 
 export function bulkUpdateOrders(orderIds: string[], dimension: 'fulfilment', to: Fulfilment, reason: string): Promise<BulkResult> {
   return post<BulkResult>({ action: 'bulk', orderIds, dimension, to, reason });
+}
+
+/** Permanently removes every cancelled order (admin only); returns how many went. */
+export function deleteCancelledOrders(): Promise<{ deleted: number }> {
+  return post<{ deleted: number }>({ action: 'delete_cancelled' });
 }
 
 // ── Labels ────────────────────────────────────────────────────────────────

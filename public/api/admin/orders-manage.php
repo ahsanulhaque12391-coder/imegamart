@@ -32,7 +32,7 @@ $role = (string) ($authUser['role'] ?? 'viewer');
 function orderCan(string $role, string $capability): bool
 {
     static $matrix = [
-        'admin'     => ['view', 'confirm', 'edit', 'dispatch', 'refund', 'export', 'settle', 'bulk'],
+        'admin'     => ['view', 'confirm', 'edit', 'dispatch', 'refund', 'export', 'settle', 'bulk', 'delete'],
         'moderator' => ['view', 'confirm', 'edit', 'dispatch', 'bulk'],
         'viewer'    => ['view'],
     ];
@@ -236,6 +236,7 @@ if ($method === 'GET' && ($action === '' || $action === 'list')) {
             'export' => orderCan($role, 'export'),
             'settle' => orderCan($role, 'settle'),
             'bulk' => orderCan($role, 'bulk'),
+            'delete' => orderCan($role, 'delete'),
         ],
     ]]);
 }
@@ -595,6 +596,42 @@ if ($action === 'bulk') {
         'failed' => count($orderIds) - $succeeded,
         'results' => $results,
     ]]);
+}
+
+/**
+ * One-click cleanup of cancelled orders. Only rows whose status is
+ * 'cancelled' at delete time go, whatever the browser sent. Stock is left
+ * alone: a cancel already settled it (bKash cancels return it, staff cancels
+ * leave it to the operator), so a delete must not count it a second time.
+ */
+if ($method === 'POST' && $action === 'delete_cancelled') {
+    orderRequire($role, 'delete');
+    $pdo->beginTransaction();
+    try {
+        $ids = $pdo->query("SELECT order_id FROM orders WHERE status = 'cancelled' LIMIT 1000 FOR UPDATE")->fetchAll(PDO::FETCH_COLUMN);
+        if ($ids) {
+            $in = implode(',', array_fill(0, count($ids), '?'));
+            foreach (['order_timeline', 'purchase_context'] as $table) {
+                try {
+                    $pdo->prepare("DELETE FROM `$table` WHERE order_id IN ($in)")->execute($ids);
+                } catch (PDOException $e) {
+                    // An install without this table has nothing to clean up.
+                }
+            }
+            // order_items go with their order (ON DELETE CASCADE).
+            $pdo->prepare("DELETE FROM orders WHERE status = 'cancelled' AND order_id IN ($in)")->execute($ids);
+        }
+        $pdo->commit();
+    } catch (Throwable $e) {
+        if ($pdo->inTransaction()) {
+            $pdo->rollBack();
+        }
+        serverLog('Cancelled-order delete failed: ' . $e->getMessage(), 'ERROR');
+        jsonResponse(['success' => false, 'error' => 'বাতিল অর্ডার মুছে ফেলা যায়নি।'], 500);
+    }
+    guardAudit($pdo, $adminId, 'order_delete_cancelled', '', count($ids) . ' deleted');
+    serverLog('Cancelled orders deleted: ' . count($ids));
+    jsonResponse(['success' => true, 'data' => ['deleted' => count($ids)]]);
 }
 
 logAndError('Unknown action', 400);
