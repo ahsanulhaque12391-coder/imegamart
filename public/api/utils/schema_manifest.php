@@ -2085,6 +2085,50 @@ return array (
         ),
       ),
     ),
+    'purchase_context' => 
+    array (
+      'create' => 'CREATE TABLE IF NOT EXISTS `purchase_context` (
+  `order_id` varchar(50) NOT NULL,
+  `fbc` varchar(255) DEFAULT NULL,
+  `fbp` varchar(255) DEFAULT NULL,
+  `fbclid` varchar(255) DEFAULT NULL,
+  `ttclid` varchar(255) DEFAULT NULL,
+  `client_ip` varchar(64) DEFAULT NULL,
+  `user_agent` varchar(500) DEFAULT NULL,
+  `visitor_id` varchar(100) DEFAULT NULL,
+  `ga_client_id` varchar(100) DEFAULT NULL,
+  `created_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`order_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4',
+      'columns' => 
+      array (
+        'order_id' => 'varchar(50) NOT NULL',
+        'fbc' => 'varchar(255) DEFAULT NULL',
+        'fbp' => 'varchar(255) DEFAULT NULL',
+        'fbclid' => 'varchar(255) DEFAULT NULL',
+        'ttclid' => 'varchar(255) DEFAULT NULL',
+        'client_ip' => 'varchar(64) DEFAULT NULL',
+        'user_agent' => 'varchar(500) DEFAULT NULL',
+        'visitor_id' => 'varchar(100) DEFAULT NULL',
+        'ga_client_id' => 'varchar(100) DEFAULT NULL',
+        'created_at' => 'datetime NOT NULL DEFAULT CURRENT_TIMESTAMP',
+      ),
+      'indexes' => 
+      array (
+        'PRIMARY' => 
+        array (
+          'unique' => true,
+          'columns' => 
+          array (
+            0 => 'order_id',
+          ),
+          'prefix' => 
+          array (
+            0 => NULL,
+          ),
+        ),
+      ),
+    ),
     'purchase_events' => 
     array (
       'create' => 'CREATE TABLE IF NOT EXISTS `purchase_events` (
