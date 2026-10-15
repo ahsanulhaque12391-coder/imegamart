@@ -58,8 +58,9 @@ test('every visitor is measured: there is no cookie banner to answer', async ({ 
   // The owner removed the banner on 2026-10-15; the privacy policy discloses the tags.
   await page.goto('/');
   await expect.poll(() => hasScript(page, 'gtm-script')).toBe(true);
-  await expect.poll(() => hasScript(page, 'fb-pixel-script')).toBe(true);
-  await expect.poll(() => hasScript(page, 'tt-pixel-script')).toBe(true);
+  // Test hosts (127.0.0.1) never load the real pixels, so e2e runs send nothing to Meta/TikTok.
+  expect(await hasScript(page, 'fb-pixel-script')).toBe(false);
+  expect(await hasScript(page, 'tt-pixel-script')).toBe(false);
   expect(await consentState(page)).toMatchObject({
     ad_storage: 'granted',
     ad_user_data: 'granted',

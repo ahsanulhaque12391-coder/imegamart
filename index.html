@@ -9,6 +9,9 @@
          Consent is granted: the shop has no cookie banner and its privacy policy
          names these tags. -->
     <script>
+      // Test and dev hosts (e2e on 127.0.0.1, vite on localhost) must never send to the
+      // real GTM container or Meta pixel: one e2e run once pushed ~3,200 fake events.
+      window.__immLive = !/^(localhost|127\.|0\.0\.0\.0|\[::1\])|\.(local|test|localhost)$/.test(location.hostname);
       (function (w, d, id) {
         if (!/^GTM-[A-Z0-9]+$/.test(id)) return;
         d.currentScript.id = "gtm-script"; // TrackingScripts sees this and does not load GTM twice
@@ -19,7 +22,7 @@
         var s = d.createElement("script");
         s.async = true;
         s.src = "https://www.googletagmanager.com/gtm.js?id=" + id;
-        d.head.appendChild(s);
+        if (w.__immLive) d.head.appendChild(s);
       })(window, document, "%VITE_GTM_ID%");
     </script>
     <!-- Meta Pixel base code in the page source, as Meta installs it, so Meta's own
@@ -29,7 +32,7 @@
          route changes and every other event come from the GTM tag. -->
     <script>
       (function (w, d, id) {
-        if (!/^[0-9]{6,20}$/.test(id)) return;
+        if (!/^[0-9]{6,20}$/.test(id) || !w.__immLive) return;
         !function(f,b,e,v,n,t,s){if(f.fbq)return;n=f.fbq=function(){n.callMethod?
         n.callMethod.apply(n,arguments):n.queue.push(arguments)};if(!f._fbq)f._fbq=n;
         n.push=n;n.loaded=!0;n.version="2.0";n.queue=[];t=b.createElement(e);t.async=!0;

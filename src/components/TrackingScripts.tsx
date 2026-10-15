@@ -84,6 +84,9 @@ export default function TrackingScripts() {
       analytics_storage: state,
     });
 
+    // Test/dev hosts never load third-party tags (index.html sets __immLive).
+    const live = (window as { __immLive?: boolean }).__immLive !== false;
+
     // ── 3. Facebook Domain Verification ──
     if (config.fbDomainVerification) {
       let metaTag = document.querySelector('meta[name="facebook-domain-verification"]');
@@ -96,7 +99,7 @@ export default function TrackingScripts() {
     }
 
     // ── 5. Google Tag Manager (supports server-side container) ──
-    if (config.gtmEnabled && config.gtmId) {
+    if (live && config.gtmEnabled && config.gtmId) {
       if (!document.getElementById('gtm-script')) {
         // Use server-side GTM URL if configured, otherwise default Google
         const gtmHost = config.gtmServerUrl
@@ -128,7 +131,7 @@ export default function TrackingScripts() {
     }
 
     // ── 5. Google Analytics 4 (gtag.js) ──
-    if (config.ga4Enabled && config.ga4Id) {
+    if (live && config.ga4Enabled && config.ga4Id) {
       if (!document.getElementById('ga4-script')) {
         const gtagScript = document.createElement('script');
         gtagScript.id = 'ga4-script';
@@ -152,7 +155,7 @@ export default function TrackingScripts() {
     // Meta and TikTok have no consent-mode equivalent: the script either loads
     // and drops third-party cookies or it does not. So these two wait for a
     // yes. Their CAPI counterparts do not — see serverTracking.ts.
-    if (granted && config.fbPixelEnabled && config.fbPixelId) {
+    if (live && granted && config.fbPixelEnabled && config.fbPixelId) {
       if (!document.getElementById('fb-pixel-script')) {
         const script = document.createElement('script');
         script.id = 'fb-pixel-script';
@@ -177,7 +180,7 @@ export default function TrackingScripts() {
     }
 
     // ── 7. TikTok Pixel ──
-    if (granted && config.tiktokPixelEnabled && config.tiktokPixelId) {
+    if (live && granted && config.tiktokPixelEnabled && config.tiktokPixelId) {
       if (!document.getElementById('tt-pixel-script')) {
         const script = document.createElement('script');
         script.id = 'tt-pixel-script';
