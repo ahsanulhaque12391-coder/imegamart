@@ -10,7 +10,8 @@ $uri = $_SERVER['REQUEST_URI'] ?? '/';
 $uri = strtok($uri, '?'); // strip query string for matching
 
 // ── Detect page type ──
-$isProduct = preg_match('#^/product/([a-zA-Z0-9_-]+)#', $uri, $productMatch);
+// Slugs may hold spaces or non-ASCII ("Combo Offer"), so take the whole segment and decode it.
+$isProduct = preg_match('#^/product/([^/]+)#', $uri, $productMatch);
 $isShop = str_starts_with($uri, '/shop');
 $isCategory = $isShop && !empty($_GET['cat']);
 
@@ -19,19 +20,15 @@ $siteUrl = defined('SITE_DOMAIN') && SITE_DOMAIN !== '*' ? rtrim(SITE_DOMAIN, '/
 
 // Fetch site settings (supports both legacy flat keys and new site_branding JSON blob)
 $siteName = 'I Mega Mart';
-$siteDesc = 'বাংলাদেশের বিশ্বস্ত অনলাইন শপ';
+$siteDesc = 'Trusted online shop in Bangladesh. Cash on delivery nationwide.';
 $siteLogo = $siteUrl . '/logo.png';
 try {
-    $stmt = $pdo->query("SELECT `key`, `value` FROM settings WHERE `key` IN ('siteName','siteDescription','logoUrl','site_branding')");
+    $stmt = $pdo->query("SELECT setting_key AS `key`, setting_value AS `value` FROM site_settings WHERE setting_key = 'site_branding'");
     while ($row = $stmt->fetch()) {
-        if ($row['key'] === 'siteName' && $row['value']) $siteName = $row['value'];
-        if ($row['key'] === 'siteDescription' && $row['value']) $siteDesc = $row['value'];
-        if ($row['key'] === 'logoUrl' && $row['value']) $siteLogo = resolveUrl($row['value'], $siteUrl);
         if ($row['key'] === 'site_branding' && $row['value']) {
             $branding = json_decode($row['value'], true);
             if (is_array($branding)) {
                 if (!empty($branding['siteName'])) $siteName = $branding['siteName'];
-                if (!empty($branding['siteTagline']) && $siteDesc === 'বাংলাদেশের বিশ্বস্ত অনলাইন শপ') $siteDesc = $branding['siteTagline'];
                 if (!empty($branding['logoUrl'])) {
                     $logo = trim($branding['logoUrl']);
                     // Skip data:/blob: URIs (cannot be shared across origins)
@@ -55,7 +52,7 @@ $meta = [
 ];
 
 if ($isProduct && !empty($productMatch[1])) {
-    $slug = $productMatch[1];
+    $slug = rawurldecode($productMatch[1]);
     try {
         $stmt = $pdo->prepare("SELECT id, name, slug, short_description, description, price, original_price, images, stock, brand, category, sku, rating, review_count FROM products WHERE slug = ? LIMIT 1");
         $stmt->execute([$slug]);
@@ -71,7 +68,7 @@ if ($isProduct && !empty($productMatch[1])) {
             $meta['title'] = $p['name'] . ' | ' . $siteName;
             $meta['description'] = $desc ?: $p['name'];
             $meta['image'] = !empty($images[0]) ? resolveUrl($images[0], $siteUrl) : $siteLogo;
-            $meta['url'] = $siteUrl . '/product/' . $p['slug'];
+            $meta['url'] = $siteUrl . '/product/' . rawurlencode($p['slug']);
             $meta['type'] = 'product';
 
             // Product-specific OG tags
@@ -147,7 +144,7 @@ header('Cache-Control: public, max-age=300, stale-while-revalidate=60');
 header('X-Prerender: bot');
 
 $html = '<!DOCTYPE html>
-<html lang="bn" dir="ltr">
+<html lang="en" dir="ltr">
 <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -159,12 +156,10 @@ $html = '<!DOCTYPE html>
     <meta property="og:title" content="' . e($meta['title']) . '" />
     <meta property="og:description" content="' . e($meta['description']) . '" />
     <meta property="og:image" content="' . e($meta['image']) . '" />
-    <meta property="og:image:width" content="1200" />
-    <meta property="og:image:height" content="630" />
     <meta property="og:url" content="' . e($meta['url']) . '" />
     <meta property="og:type" content="' . e($meta['type']) . '" />
     <meta property="og:site_name" content="' . e($siteName) . '" />
-    <meta property="og:locale" content="bn_BD" />
+    <meta property="og:locale" content="en_US" />
 ' . $meta['extra'] . '
     <!-- Twitter Card -->
     <meta name="twitter:card" content="summary_large_image" />

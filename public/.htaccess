@@ -24,7 +24,7 @@ RewriteRule ^product-feed\.xml$ /api/product-feed.php [L]
 RewriteRule ^google-feed\.xml$ /api/google-feed.php [L]
 
 # ── Bot Prerender — serve OG meta tags to crawlers ──
-RewriteCond %{HTTP_USER_AGENT} (facebookexternalhit|Facebot|Twitterbot|LinkedInBot|WhatsApp|TelegramBot|Slackbot|Discordbot|Pinterest|Googlebot|bingbot|Baiduspider|Applebot|TikTok|Bytespider|Sogou|YandexBot|DuckDuckBot|Seznambot) [NC]
+RewriteCond %{HTTP_USER_AGENT} (facebookexternalhit|Facebot|Twitterbot|LinkedInBot|WhatsApp|TelegramBot|Slackbot|Discordbot|Pinterest|TikTok|Bytespider) [NC]
 RewriteCond %{REQUEST_URI} !^/api/ [NC]
 RewriteCond %{REQUEST_URI} !^/uploads/ [NC]
 RewriteCond %{REQUEST_FILENAME} !-f

@@ -18,10 +18,10 @@
 
 require_once __DIR__ . '/../middleware/cache.php';
 
-// Flip to true (here or define it in config.local.php) only AFTER the frontend
-// sends X-CSRF-Token on every POST/PUT/DELETE. While false, CSRF is not enforced.
+// On since 2026-10-16: authFetch sends X-CSRF-Token on every POST/PUT/DELETE.
+// A config.local.php may still define it false to switch enforcement off.
 if (!defined('CSRF_ENFORCE')) {
-    define('CSRF_ENFORCE', false);
+    define('CSRF_ENFORCE', true);
 }
 
 const IM_ADMIN_COOKIE = 'im_admin_token';
@@ -48,12 +48,20 @@ function setSessionCookie(string $name, string $value, int $maxAgeSeconds, bool 
     ]);
 }
 
+/**
+ * The CSRF token for a session, derived from the session token with a server
+ * key. Stateless on purpose: a cleared cache or temp folder must not lock an
+ * admin out of every save.
+ */
+function csrfForToken(string $token): string {
+    $key = hash('sha256', (defined('DB_PASS') ? DB_PASS : '') . ':' . (defined('DB_NAME') ? DB_NAME : '') . ':csrf', true);
+    return hash_hmac('sha256', $token, $key);
+}
+
 // ── Admin session cookie + CSRF token ──
 function setAdminAuthCookie(string $token): void {
     setSessionCookie(IM_ADMIN_COOKIE, $token, 60 * 60 * 24, true);        // 24h, httpOnly
-    $csrf = bin2hex(random_bytes(16));
-    cacheSet('csrf:' . $token, $csrf, 60 * 60 * 24);
-    setSessionCookie(IM_CSRF_COOKIE, $csrf, 60 * 60 * 24, false);         // readable by SPA
+    setSessionCookie(IM_CSRF_COOKIE, csrfForToken($token), 60 * 60 * 24, false); // readable by SPA
 }
 
 function clearAdminAuthCookie(): void {
@@ -98,6 +106,10 @@ function verifyCsrfForToken(string $token): bool {
     if ($sent === '' || $token === '') {
         return false;
     }
-    $expected = cacheGet('csrf:' . $token);
-    return is_string($expected) && hash_equals($expected, (string)$sent);
+    if (hash_equals(csrfForToken($token), (string) $sent)) {
+        return true;
+    }
+    // Sessions opened before the stateless token kept a random one in the cache.
+    $legacy = cacheGet('csrf:' . $token);
+    return is_string($legacy) && hash_equals($legacy, (string) $sent);
 }
