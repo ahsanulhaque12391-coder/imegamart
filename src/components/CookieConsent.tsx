@@ -6,10 +6,11 @@ import { Button } from '@/components/ui/button';
 
 interface Props {
   onAccept: () => void;
+  onDecline: () => void;
 }
 
-/** Consent behaviour is unchanged: third-party tags load only after "Accept". */
-export default function CookieConsent({ onAccept }: Props) {
+/** Measurement runs unless the visitor presses "Decline", which turns it off at once. */
+export default function CookieConsent({ onAccept, onDecline }: Props) {
   const [visible, setVisible] = useState(false);
   const { t } = useI18n();
   const location = useLocation();
@@ -31,7 +32,7 @@ export default function CookieConsent({ onAccept }: Props) {
   const decide = (status: 'accepted' | 'declined') => {
     setConsentStatus(status);
     setVisible(false);
-    if (status === 'accepted') onAccept();
+    if (status === 'accepted') onAccept(); else onDecline();
   };
 
   return (

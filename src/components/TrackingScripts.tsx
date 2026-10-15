@@ -220,7 +220,8 @@ export default function TrackingScripts() {
 
     const cachedConfig = getTrackingConfig();
     if (anythingConfigured(cachedConfig)) {
-      initializeTracking(consent === 'accepted');
+      // Measured unless the visitor declined (the owner's choice for this shop).
+      initializeTracking(consent !== 'declined');
     }
 
     // Refresh the config from the API. Re-initialise if anything that matters
@@ -228,7 +229,7 @@ export default function TrackingScripts() {
     // the visitor having answered the banner while this was in flight.
     loadTrackingConfigFromApi().then((freshConfig) => {
       if (!anythingConfigured(freshConfig)) return;
-      const granted = getConsentStatus() === 'accepted';
+      const granted = getConsentStatus() !== 'declined';
       const last = applied.current;
       if (!last || last.granted !== granted || last.ids !== configKey(freshConfig)) {
         initializeTracking(granted);
@@ -240,6 +241,12 @@ export default function TrackingScripts() {
   // granted and the Meta/TikTok pixels, held back until now, are injected.
   const handleConsentAccept = useCallback(() => {
     initializeTracking(true);
+    setShowConsent(false);
+  }, [initializeTracking]);
+
+  // Decline withdraws Consent Mode at once; GTM's Meta tag also checks the stored answer.
+  const handleConsentDecline = useCallback(() => {
+    initializeTracking(false);
     setShowConsent(false);
   }, [initializeTracking]);
 
@@ -299,5 +306,5 @@ export default function TrackingScripts() {
     return sendPageView;
   }, [location.pathname, location.search, initialized]);
 
-  return showConsent ? <CookieConsent onAccept={handleConsentAccept} /> : null;
+  return showConsent ? <CookieConsent onAccept={handleConsentAccept} onDecline={handleConsentDecline} /> : null;
 }
