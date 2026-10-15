@@ -22,6 +22,22 @@
         d.head.appendChild(s);
       })(window, document, "%VITE_GTM_ID%");
     </script>
+    <!-- Meta Pixel base code in the page source, as Meta installs it, so Meta's own
+         Pixel Helper / Data Advisor and pixel checkers find the pixel. Only init here:
+         PageView and every other event come from the GTM Meta tag, carrying the
+         event_id the server copy (CAPI) shares, so nothing is counted twice. -->
+    <script>
+      (function (w, d, id) {
+        if (!/^[0-9]{6,20}$/.test(id)) return;
+        !function(f,b,e,v,n,t,s){if(f.fbq)return;n=f.fbq=function(){n.callMethod?
+        n.callMethod.apply(n,arguments):n.queue.push(arguments)};if(!f._fbq)f._fbq=n;
+        n.push=n;n.loaded=!0;n.version="2.0";n.queue=[];t=b.createElement(e);t.async=!0;
+        t.src=v;s=b.getElementsByTagName(e)[0];s.parentNode.insertBefore(t,s)}(w,d,"script",
+        "https://connect.facebook.net/en_US/fbevents.js");
+        w.fbq("init", id);
+        w.__immFbInit = true; // the GTM tag then re-inits only to add a customer's details
+      })(window, document, "%VITE_META_PIXEL_ID%");
+    </script>
     <meta name="theme-color" content="#c41919" />
     <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1" />
     <meta http-equiv="X-Content-Type-Options" content="nosniff" />
