@@ -28,6 +28,7 @@ interface ServerEventPayload {
     fn?: string;
     ln?: string;
     ct?: string;
+    city?: string;
     country?: string;
     client_user_agent?: string;
     fbc?: string;
@@ -99,8 +100,9 @@ async function buildUserData(userData?: { name?: string; phone?: string; email?:
     if (parts[0]) result.fn = await sha256(parts[0].toLowerCase());
     if (parts.length > 1) result.ln = await sha256(parts.slice(1).join(' ').toLowerCase());
   }
+  // Raw: the server turns the Bengali district into the roman name Meta matches on.
   if (userData?.district) {
-    result.ct = await sha256(userData.district.trim().toLowerCase());
+    result.city = userData.district.trim();
   }
   result.country = 'BD';
 

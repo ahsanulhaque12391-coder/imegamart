@@ -54,6 +54,40 @@ function normalizePhoneForTracking($raw) {
 }
 
 /**
+ * Hashed match keys (ph, fn, ln, ct, em) from the most recent order placed in
+ * the browser with this _imm_uid visitor id, or [] for a visitor who never ordered.
+ * shortcut: purchase_context.visitor_id has no index; add one if it grows past ~100k rows.
+ */
+function trackingKnownCustomer(PDO $pdo, string $visitorId): array
+{
+    try {
+        $stmt = $pdo->prepare(
+            "SELECT o.*
+               FROM purchase_context c JOIN orders o ON o.order_id = c.order_id
+              WHERE c.visitor_id = ? ORDER BY c.created_at DESC LIMIT 1"
+        );
+        $stmt->execute([$visitorId]);
+        $row = $stmt->fetch(PDO::FETCH_ASSOC);
+    } catch (Throwable $e) {
+        return []; // context table not created yet
+    }
+    if (!$row) {
+        return [];
+    }
+    $keys = [];
+    $phone = normalizePhoneForTracking((string) $row['customer_phone']);
+    if ($phone !== '') $keys['ph'] = hash('sha256', $phone);
+    $parts = preg_split('/\s+/', trim((string) $row['customer_name'])) ?: [];
+    if (($parts[0] ?? '') !== '') $keys['fn'] = hash('sha256', mb_strtolower($parts[0]));
+    if (count($parts) > 1) $keys['ln'] = hash('sha256', mb_strtolower(implode(' ', array_slice($parts, 1))));
+    $city = trackingCityKey((string) $row['district']);
+    if ($city !== '') $keys['ct'] = hash('sha256', $city);
+    $email = strtolower(trim((string) ($row['customer_email'] ?? '')));
+    if ($email !== '') $keys['em'] = hash('sha256', $email);
+    return $keys;
+}
+
+/**
  * Build a standardized tracking payload
  */
 function buildTrackingPayload($eventName, $eventId, $orderData) {

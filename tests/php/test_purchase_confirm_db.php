@@ -54,3 +54,9 @@ $pdo->exec("INSERT INTO orders (order_id, customer_name, customer_phone, distric
             VALUES ('IMCONF2', 'x', '01712845631', 'ঢাকা', 'y', 100, 60, 0, 160, 'cod', 'cancelled')");
 T::same('', purchaseOnOrderConfirmed($pdo, 'IMCONF2'), 'a cancelled order sends nothing');
 T::same('9876.5432', purchaseGaClientId('GA1.1.9876.5432'), 'the GA4 client id comes from the _ga cookie');
+
+T::group('tracking: a returning customer is matched on every event');
+$known = trackingKnownCustomer($pdo, 'v-1');
+T::same(hash('sha256', '8801712845630'), $known['ph'] ?? null, "the browser's last order supplies the hashed phone");
+T::same(hash('sha256', 'kurigram'), $known['ct'] ?? null, 'and the roman district');
+T::same([], trackingKnownCustomer($pdo, 'never-ordered'), 'a visitor who never ordered gets nothing');

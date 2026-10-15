@@ -85,6 +85,10 @@ if (!empty($rawUser['ln']) && strlen($rawUser['ln']) === 64) {
 // City/Country
 if (!empty($rawUser['ct']) && strlen($rawUser['ct']) === 64) {
     $userData['ct'] = [$rawUser['ct']];
+} elseif (!empty($rawUser['city'])) {
+    // Sent raw: Meta only matches the roman district name, which the browser cannot derive.
+    $city = trackingCityKey((string) $rawUser['city']);
+    if ($city !== '') $userData['ct'] = [hash('sha256', $city)];
 }
 if (!empty($rawUser['country'])) {
     $userData['country'] = hash('sha256', strtolower($rawUser['country']));
@@ -112,6 +116,14 @@ if (!empty($rawUser['external_id'])) {
 $fpc = (string) ($_COOKIE['_imm_uid'] ?? $rawUser['fpc_id'] ?? '');
 if (empty($userData['external_id']) && $fpc !== '') {
     $userData['external_id'] = hash('sha256', $fpc);
+}
+
+// A returning customer: fill what this event lacks from the last order placed
+// in this browser, so every page view of a known buyer matches, not only checkout.
+if ($fpc !== '') {
+    foreach (trackingKnownCustomer($pdo, $fpc) as $key => $hash) {
+        if (empty($userData[$key])) $userData[$key] = [$hash];
+    }
 }
 
 // Build event
