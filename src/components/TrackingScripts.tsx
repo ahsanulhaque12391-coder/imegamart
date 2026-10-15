@@ -251,22 +251,34 @@ export default function TrackingScripts() {
     const eventId = generateEventId();
     const testOpts = config.fbTestEventCode ? { eventID: eventId, test_event_code: config.fbTestEventCode } : { eventID: eventId };
 
-    // GTM dataLayer page_view
-    pushDataLayerEvent('page_view', {
-      event_id: eventId, // GTM's Meta PageView tag dedups against the CAPI PageView below
-      page_path: location.pathname + location.search,
-      page_title: document.title,
-      page_location: typeof window !== 'undefined' ? window.location.href : '',
-    });
-
-    // GA4 page_view
-    if (config.ga4Enabled && config.ga4Id && typeof window.gtag === 'function') {
-      window.gtag('event', 'page_view', {
-        page_path: location.pathname + location.search,
+    // Helmet sets the new page's <title> after this effect, and a product page
+    // only once its data loads, so a page_view sent now carries the PREVIOUS
+    // page's title. Send it when the title changes, after 1.5 s at most, or
+    // when the visitor navigates on first — whichever comes first.
+    const pagePath = location.pathname + location.search;
+    const pageLocation = window.location.href;
+    const titleBefore = document.title;
+    let pageViewSent = false;
+    const sendPageView = () => {
+      if (pageViewSent) return;
+      pageViewSent = true;
+      titleObserver.disconnect();
+      window.clearTimeout(titleTimer);
+      pushDataLayerEvent('page_view', {
+        event_id: eventId, // GTM's Meta PageView tag dedups against the CAPI PageView below
+        page_path: pagePath,
         page_title: document.title,
-        page_location: window.location.href,
+        page_location: pageLocation,
       });
-    }
+      if (config.ga4Enabled && config.ga4Id && typeof window.gtag === 'function') {
+        window.gtag('event', 'page_view', { page_path: pagePath, page_title: document.title, page_location: pageLocation });
+      }
+    };
+    const titleObserver = new MutationObserver(() => {
+      if (document.title !== titleBefore) sendPageView();
+    });
+    titleObserver.observe(document.head, { subtree: true, childList: true, characterData: true });
+    const titleTimer = window.setTimeout(sendPageView, 1500);
 
     // FB Pixel PageView
     if (config.fbPixelEnabled && config.fbPixelId && typeof window.fbq === 'function') {
@@ -284,6 +296,7 @@ export default function TrackingScripts() {
     if (import.meta.env.DEV) {
       console.log(`%c[Tracking] PageView → ${location.pathname}`, 'color:#6366f1;font-weight:bold');
     }
+    return sendPageView;
   }, [location.pathname, location.search, initialized]);
 
   return showConsent ? <CookieConsent onAccept={handleConsentAccept} /> : null;
