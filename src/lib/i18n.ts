@@ -114,6 +114,7 @@ export const translations: Record<string, Record<Lang, string>> = {
   // ── Product card / price / rating ──
   'card.cart': { bn: 'কার্ট', en: 'Cart' },
   'card.buy': { bn: 'কিনুন', en: 'Buy' },
+  'card.add': { bn: 'যোগ করুন', en: 'Add' },
   'card.outOfStock': { bn: 'স্টক শেষ', en: 'Out of stock' },
   'card.addToCartAria': { bn: '{{name}} কার্টে যোগ করুন', en: 'Add {{name}} to cart' },
   'card.buyNowAria': { bn: '{{name}} এখনই কিনুন', en: 'Buy {{name}} now' },
@@ -208,6 +209,8 @@ export const translations: Record<string, Record<Lang, string>> = {
   'cart.color': { bn: 'রং', en: 'Colour' },
   'cart.each': { bn: 'প্রতিটি', en: 'each' },
   'cart.remove': { bn: '{{name}} কার্ট থেকে সরান', en: 'Remove {{name}} from cart' },
+  'cart.haveCoupon': { bn: 'কুপন আছে?', en: 'Have a coupon?' },
+  'cart.trustLine': { bn: 'ক্যাশ অন ডেলিভারি · ৭ দিনে রিটার্ন', en: 'Cash on delivery · 7-day returns' },
   'cart.removeShort': { bn: 'সরান', en: 'Remove' },
   'cart.continueShopping': { bn: 'আরও শপিং করুন', en: 'Continue shopping' },
   'cart.orderSummary': { bn: 'অর্ডার সারাংশ', en: 'Order summary' },

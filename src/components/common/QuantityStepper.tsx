@@ -21,13 +21,13 @@ export default function QuantityStepper({ value, onChange, min = 1, max, label, 
   const atMax = max !== undefined && value >= max;
 
   return (
-    <div role="group" aria-label={label} className={cn('inline-flex items-center rounded-lg border border-input bg-background', className)}>
+    <div role="group" aria-label={label} className={cn('inline-flex items-center rounded-full border border-input bg-background', className)}>
       <button
         type="button"
         onClick={() => onChange(Math.max(min, value - 1))}
         disabled={value <= min}
         aria-label={t('product.decrease')}
-        className={cn(btn, 'inline-flex items-center justify-center rounded-l-lg text-foreground transition-colors hover:bg-secondary disabled:cursor-not-allowed disabled:text-muted-foreground/50')}
+        className={cn(btn, 'inline-flex items-center justify-center rounded-full text-foreground transition-colors hover:bg-secondary disabled:cursor-not-allowed disabled:text-muted-foreground/50')}
       >
         <Minus className="h-4 w-4" aria-hidden="true" />
       </button>
@@ -39,7 +39,7 @@ export default function QuantityStepper({ value, onChange, min = 1, max, label, 
         onClick={() => onChange(max !== undefined ? Math.min(max, value + 1) : value + 1)}
         disabled={atMax}
         aria-label={t('product.increase')}
-        className={cn(btn, 'inline-flex items-center justify-center rounded-r-lg text-foreground transition-colors hover:bg-secondary disabled:cursor-not-allowed disabled:text-muted-foreground/50')}
+        className={cn(btn, 'inline-flex items-center justify-center rounded-full text-foreground transition-colors hover:bg-secondary disabled:cursor-not-allowed disabled:text-muted-foreground/50')}
       >
         <Plus className="h-4 w-4" aria-hidden="true" />
       </button>

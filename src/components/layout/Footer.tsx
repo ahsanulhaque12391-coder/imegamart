@@ -131,7 +131,7 @@ export default function Footer() {
   }
 
   return (
-    <footer className="border-t border-border bg-secondary/60 pb-[calc(4rem+env(safe-area-inset-bottom))] md:pb-0">
+    <footer className="border-t border-border bg-secondary/60 pb-[calc(6rem+env(safe-area-inset-bottom))] md:pb-0">
       <div className="container py-10 md:py-12">
         <div className="grid gap-8 md:grid-cols-[1.3fr_1fr_1fr_1.3fr] md:gap-10">
           <div>

@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Helmet } from 'react-helmet-async';
-import { Trash2, ShoppingBag, ArrowRight, Loader2, X } from 'lucide-react';
+import { ShoppingBag, ArrowRight, Loader2, X, Tag, Banknote } from 'lucide-react';
 import { useCart } from '@/contexts/CartContext';
 import { Button } from '@/components/ui/button';
 import OptimizedImage from '@/components/ui/optimized-image';
@@ -19,6 +19,7 @@ export default function CartPage() {
   const [couponCode, setCouponCode] = useState('');
   const [couponError, setCouponError] = useState('');
   const [couponBusy, setCouponBusy] = useState(false);
+  const [couponOpen, setCouponOpen] = useState(false);
   const trackedView = useRef(false);
   const { t } = useI18n();
   const fmt = useFormat();
@@ -76,22 +77,25 @@ export default function CartPage() {
 
         <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_380px] lg:gap-10">
           <section aria-label={t('cart.title')}>
-            <ul className="divide-y divide-border rounded-xl border border-border">
+            <ul className="divide-y divide-border border-y border-border">
               {items.map((item, idx) => {
                 const variantText = [
                   item.selectedVariant?.size ? `${t('cart.size')}: ${item.selectedVariant.size}` : '',
                   item.selectedVariant?.color ? `${t('cart.color')}: ${item.selectedVariant.color}` : '',
                 ].filter(Boolean).join(' · ');
                 return (
-                  <li key={`${item.product.id}-${item.selectedVariant?.size || ''}-${item.selectedVariant?.color || ''}-${idx}`} className="flex gap-3 p-3 md:gap-4 md:p-4">
+                  <li key={`${item.product.id}-${item.selectedVariant?.size || ''}-${item.selectedVariant?.color || ''}-${idx}`} className="flex gap-3 py-4 sm:gap-4 md:py-5">
                     <Link to={`/product/${item.product.slug}`} className="shrink-0" tabIndex={-1} aria-hidden="true">
-                      <OptimizedImage src={item.product.images[0]} alt="" widths={[160, 240]} sizes="(min-width: 768px) 96px, 80px" fit="contain" placeholder={false} className="h-20 w-20 rounded-lg border border-border bg-white md:h-24 md:w-24" />
+                      <OptimizedImage src={item.product.images[0]} alt="" widths={[160, 240]} sizes="(min-width: 768px) 96px, 80px" fit="contain" placeholder={false} className="h-20 w-20 overflow-hidden rounded-2xl bg-secondary/60 sm:h-24 sm:w-24" />
                     </Link>
                     <div className="flex min-w-0 flex-1 flex-col gap-1">
-                      <Link to={`/product/${item.product.slug}`} className="line-clamp-2 min-h-6 text-[15px] font-medium leading-snug hover:text-primary md:text-base">{item.product.name}</Link>
+                      <div className="flex items-start justify-between gap-3">
+                        <Link to={`/product/${item.product.slug}`} className="line-clamp-2 min-h-6 text-[15px] leading-snug hover:text-primary md:text-base">{item.product.name}</Link>
+                        <span className="hidden shrink-0 text-base font-semibold tabular-nums sm:block">{fmt.price(item.product.price * item.quantity)}</span>
+                      </div>
                       {variantText && <p className="text-sm text-muted-foreground">{variantText}</p>}
                       <p className="text-sm text-muted-foreground tabular-nums">{fmt.price(item.product.price)} {t('cart.each')}</p>
-                      <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
+                      <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-2">
                         <QuantityStepper
                           value={item.quantity}
                           max={maxQuantity(item)}
@@ -99,19 +103,16 @@ export default function CartPage() {
                           label={`${t('product.quantity')}: ${item.product.name}`}
                           onChange={(q) => updateQuantity(item.product.id, q, item.selectedVariant)}
                         />
-                        <div className="flex items-center gap-2">
-                          <span className="text-base font-bold tabular-nums">{fmt.price(item.product.price * item.quantity)}</span>
-                          <button
-                            type="button"
-                            onClick={() => removeFromCart(item.product.id, item.selectedVariant)}
-                            aria-label={t('cart.remove', { name: item.product.name })}
-                            className="inline-flex h-11 min-w-11 items-center justify-center gap-1.5 rounded-lg px-2 text-sm font-medium text-muted-foreground transition-colors hover:bg-destructive/5 hover:text-destructive"
-                          >
-                            <Trash2 className="h-4 w-4" aria-hidden="true" />
-                            <span className="hidden sm:inline">{t('cart.removeShort')}</span>
-                          </button>
-                        </div>
+                        <button
+                          type="button"
+                          onClick={() => removeFromCart(item.product.id, item.selectedVariant)}
+                          aria-label={t('cart.remove', { name: item.product.name })}
+                          className="inline-flex min-h-11 items-center text-sm text-muted-foreground underline underline-offset-4 transition-colors hover:text-destructive"
+                        >
+                          {t('cart.removeShort')}
+                        </button>
                       </div>
+                      <span className="mt-1 text-base font-semibold tabular-nums sm:hidden">{fmt.price(item.product.price * item.quantity)}</span>
                     </div>
                   </li>
                 );
@@ -123,7 +124,7 @@ export default function CartPage() {
           </section>
 
           <aside className="lg:sticky lg:top-24 lg:self-start" aria-labelledby="cart-summary">
-            <div className="surface p-4 md:p-6">
+            <div className="rounded-2xl border border-border bg-card p-5 shadow-sm md:p-6">
               <h2 id="cart-summary" className="mb-4 text-lg font-semibold">{t('cart.orderSummary')}</h2>
 
               {appliedCoupon ? (
@@ -133,6 +134,10 @@ export default function CartPage() {
                     <X className="h-4 w-4" aria-hidden="true" />{t('cart.removeCoupon')}
                   </button>
                 </div>
+              ) : !couponOpen ? (
+                <button type="button" onClick={() => setCouponOpen(true)} className="mb-4 inline-flex min-h-11 items-center gap-2 text-sm text-muted-foreground underline underline-offset-4 hover:text-foreground">
+                  <Tag className="h-4 w-4" aria-hidden="true" />{t('cart.haveCoupon')}
+                </button>
               ) : (
                 <form onSubmit={handleApplyCoupon} className="mb-4" noValidate>
                   <label htmlFor="cart-coupon" className="field-label">{t('cart.couponLabel')}</label>
@@ -144,6 +149,7 @@ export default function CartPage() {
                       aria-invalid={couponError ? true : undefined}
                       aria-describedby={couponError ? 'cart-coupon-error' : undefined}
                       className="field-control min-h-11 flex-1 uppercase"
+                      autoFocus
                     />
                     <Button type="submit" variant="outline" disabled={!couponCode.trim() || couponBusy} className="shrink-0">
                       {couponBusy && <Loader2 className="animate-spin" aria-hidden="true" />}{t('cart.applyCoupon')}
@@ -159,15 +165,18 @@ export default function CartPage() {
                 <div className="flex justify-between gap-4"><dt className="text-muted-foreground">{t('cart.deliveryCharge')}</dt><dd className="text-muted-foreground">{t('cart.atCheckout')}</dd></div>
                 <div className="flex items-baseline justify-between gap-4 border-t border-border pt-3">
                   <dt className="font-semibold">{t('cart.totalExclDelivery')}</dt>
-                  <dd className="text-xl font-bold tabular-nums">{fmt.price(Math.max(0, subtotal - couponDiscount))}</dd>
+                  <dd className="text-2xl font-bold tabular-nums">{fmt.price(Math.max(0, subtotal - couponDiscount))}</dd>
                 </div>
               </dl>
               <p className="mt-3 text-sm text-muted-foreground">{t('cart.deliveryNote')}</p>
               {appliedCoupon && <p className="mt-1 text-sm text-muted-foreground">{t('cart.couponFinal')}</p>}
 
-              <Button size="lg" className="mt-5 w-full" onClick={goToCheckout}>
+              <Button size="lg" className="mt-5 h-12 w-full rounded-full text-base" onClick={goToCheckout}>
                 {t('cart.placeOrder')}<ArrowRight aria-hidden="true" />
               </Button>
+              <p className="mt-3 flex items-center justify-center gap-1.5 text-sm text-muted-foreground">
+                <Banknote className="h-4 w-4" aria-hidden="true" />{t('cart.trustLine')}
+              </p>
             </div>
           </aside>
         </div>

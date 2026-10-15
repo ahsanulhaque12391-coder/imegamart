@@ -70,9 +70,9 @@ const ProductCard = forwardRef<HTMLElement, ProductCardProps>(function ProductCa
     <>
       <article
         ref={ref}
-        className="group relative flex h-full flex-col overflow-hidden rounded-xl border border-border bg-card transition-colors hover:border-foreground/25"
+        className="group relative flex h-full flex-col"
       >
-        <Link to={href} onClick={handleSelectItem} tabIndex={-1} aria-hidden="true" className="relative block aspect-[4/5] bg-white">
+        <Link to={href} onClick={handleSelectItem} tabIndex={-1} aria-hidden="true" className="relative block aspect-[4/5] overflow-hidden rounded-2xl bg-secondary/60">
           <OptimizedImage
             src={product.images[0]}
             alt=""
@@ -90,33 +90,44 @@ const ProductCard = forwardRef<HTMLElement, ProductCardProps>(function ProductCa
               sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 300px"
               fit="contain"
               placeholder={false}
-              className="absolute inset-0 hidden bg-white p-3 opacity-0 transition-opacity duration-200 group-hover:opacity-100 md:block"
+              className="absolute inset-0 hidden bg-secondary opacity-0 transition-opacity duration-200 group-hover:opacity-100 md:block"
             />
           )}
           {outOfStock ? (
-            <span className="absolute left-2 top-2 rounded-md bg-foreground/85 px-2 py-1 text-xs font-semibold text-background">
+            <span className="absolute left-2.5 top-2.5 rounded-full bg-foreground/85 px-2.5 py-1 text-xs font-semibold text-background">
               {t('card.outOfStock')}
             </span>
           ) : discount > 0 ? (
-            <span className="absolute left-2 top-2 rounded-md bg-primary px-2 py-1 text-xs font-semibold text-primary-foreground">
+            <span className="absolute left-2.5 top-2.5 rounded-full bg-primary px-2.5 py-1 text-xs font-semibold text-primary-foreground">
               {t('price.off', { pct: fmt.number(discount) })}
             </span>
           ) : null}
         </Link>
 
         {!outOfStock && !needsOptions && (
-          <button
-            type="button"
-            onClick={() => setQuickViewOpen(true)}
-            aria-label={t('card.quickView', { name: product.name })}
-            className="absolute right-2 top-2 hidden h-10 w-10 items-center justify-center rounded-lg border border-border bg-background text-foreground opacity-0 transition-opacity hover:border-foreground/30 focus-visible:opacity-100 group-hover:opacity-100 md:inline-flex"
-          >
-            <Eye className="h-4 w-4" aria-hidden="true" />
-          </button>
+          <>
+            <button
+              type="button"
+              onClick={() => setQuickViewOpen(true)}
+              aria-label={t('card.quickView', { name: product.name })}
+              className="absolute right-2.5 top-2.5 hidden h-10 w-10 items-center justify-center rounded-full bg-background text-foreground opacity-0 shadow-sm transition-opacity focus-visible:opacity-100 group-hover:opacity-100 md:inline-flex"
+            >
+              <Eye className="h-4 w-4" aria-hidden="true" />
+            </button>
+            {/* Desktop: the add button sits on the photo, shown on hover (phones keep the icon button below). */}
+            <button
+              type="button"
+              onClick={handleAdd}
+              aria-label={t('card.addToCartAria', { name: product.name })}
+              className="absolute bottom-2.5 right-2.5 hidden h-10 items-center gap-1.5 rounded-full bg-background px-4 text-sm font-semibold text-foreground opacity-0 shadow-sm transition-all hover:bg-foreground hover:text-background focus-visible:opacity-100 group-hover:opacity-100 md:inline-flex"
+            >
+              <ShoppingCart className="h-4 w-4" aria-hidden="true" />{t('card.add')}
+            </button>
+          </>
         )}
 
-        <div className="flex flex-1 flex-col gap-1.5 p-3 md:p-4">
-          <h3 className="text-[15px] font-medium leading-[1.45] text-foreground md:text-base">
+        <div className="flex flex-1 flex-col gap-1 px-0.5 pt-2.5">
+          <h3 className="text-[15px] font-normal leading-[1.45] text-foreground md:text-base">
             <Link to={href} onClick={handleSelectItem} className="line-clamp-2 min-h-[2.9em] hover:text-primary">
               {product.name}
             </Link>
@@ -130,7 +141,7 @@ const ProductCard = forwardRef<HTMLElement, ProductCardProps>(function ProductCa
               <Link
                 to={href}
                 onClick={handleSelectItem}
-                className="inline-flex h-11 items-center justify-center rounded-lg border border-primary px-3 text-sm font-semibold text-primary transition-colors hover:bg-primary/5"
+                className="inline-flex h-11 items-center justify-center rounded-full border border-primary px-3 text-sm font-semibold text-primary transition-colors hover:bg-primary/5"
               >
                 {t('card.chooseOptions')}
               </Link>
@@ -141,7 +152,7 @@ const ProductCard = forwardRef<HTMLElement, ProductCardProps>(function ProductCa
                   disabled={outOfStock}
                   onClick={handleBuyNow}
                   aria-label={t('card.buyNowAria', { name: product.name })}
-                  className="inline-flex h-11 min-w-0 flex-1 items-center justify-center rounded-lg bg-primary px-3 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary/90 disabled:bg-secondary disabled:text-muted-foreground"
+                  className="inline-flex h-11 min-w-0 flex-1 items-center justify-center rounded-full bg-primary px-3 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary/90 disabled:bg-secondary disabled:text-muted-foreground"
                 >
                   {outOfStock ? t('card.outOfStock') : t('card.buy')}
                 </button>
@@ -150,7 +161,7 @@ const ProductCard = forwardRef<HTMLElement, ProductCardProps>(function ProductCa
                   disabled={outOfStock}
                   onClick={handleAdd}
                   aria-label={t('card.addToCartAria', { name: product.name })}
-                  className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-input text-foreground transition-colors hover:border-foreground/40 hover:bg-secondary disabled:cursor-not-allowed disabled:text-muted-foreground/50"
+                  className={`inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-input text-foreground transition-colors hover:border-foreground/40 hover:bg-secondary disabled:cursor-not-allowed disabled:text-muted-foreground/50 ${outOfStock ? '' : 'md:hidden'}`}
                 >
                   <ShoppingCart className="h-[18px] w-[18px]" aria-hidden="true" />
                 </button>
