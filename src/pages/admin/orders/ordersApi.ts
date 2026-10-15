@@ -33,6 +33,10 @@ export interface OrderRow {
   createdAt: string;
   /** Timestamps rendered in Asia/Dhaka by the server. */
   dhaka?: Partial<Record<'placed' | 'confirmed' | 'paid' | 'dispatched' | 'delivered' | 'settled', string>>;
+  /** Lines on the order, for the order cards. */
+  items?: { name: string; variant: string; quantity: number }[];
+  /** Fulfilment steps allowed from the current state. */
+  nextFulfilment?: Fulfilment[];
 }
 
 export interface OrderSummary {
@@ -222,69 +226,69 @@ export function deleteCancelledOrders(): Promise<{ deleted: number }> {
 // ── Labels ────────────────────────────────────────────────────────────────
 
 export const FULFILMENT_LABELS: Record<Fulfilment, string> = {
-  received: 'অর্ডার পাওয়া',
-  confirmed: 'নিশ্চিত',
-  processing: 'প্রসেসিং',
-  ready_to_ship: 'পাঠানোর জন্য প্রস্তুত',
-  dispatched: 'কুরিয়ারে পাঠানো',
-  delivered: 'ডেলিভারি হয়েছে',
-  cancelled: 'বাতিল',
-  returned: 'ফেরত',
+  received: 'New',
+  confirmed: 'Confirmed',
+  processing: 'Processing',
+  ready_to_ship: 'Ready to ship',
+  dispatched: 'With courier',
+  delivered: 'Delivered',
+  cancelled: 'Cancelled',
+  returned: 'Returned',
 };
 
 export const PAYMENT_STATUS_LABELS: Record<string, string> = {
-  pending: 'পেমেন্ট বাকি',
-  paid: 'পরিশোধিত',
-  failed: 'ব্যর্থ',
-  partially_refunded: 'আংশিক ফেরত',
-  refunded: 'ফেরত দেওয়া',
+  pending: 'Unpaid',
+  paid: 'Paid',
+  failed: 'Failed',
+  partially_refunded: 'Partly refunded',
+  refunded: 'Refunded',
 };
 
 export const SETTLEMENT_LABELS: Record<string, string> = {
-  not_collected: 'সংগ্রহ হয়নি',
-  collected_by_courier: 'কুরিয়ার সংগ্রহ করেছে',
-  settled_to_merchant: 'দোকানে জমা হয়েছে',
+  not_collected: 'Not collected',
+  collected_by_courier: 'With courier',
+  settled_to_merchant: 'Received by shop',
 };
 
 /** Status tabs, by the status stored on the order. */
 export const STATUS_TABS: { value: string; label: string }[] = [
-  { value: 'all', label: 'সব' },
-  { value: 'pending', label: 'অর্ডার পাওয়া' },
-  { value: 'confirmed', label: 'নিশ্চিত' },
-  { value: 'processing', label: 'প্রসেসিং' },
-  { value: 'ready', label: 'পাঠানোর জন্য প্রস্তুত' },
-  { value: 'shipped', label: 'কুরিয়ারে পাঠানো' },
-  { value: 'delivered', label: 'ডেলিভারি হয়েছে' },
-  { value: 'cancelled', label: 'বাতিল' },
-  { value: 'returned', label: 'ফেরত' },
+  { value: 'all', label: 'All' },
+  { value: 'pending', label: 'New' },
+  { value: 'confirmed', label: 'Confirmed' },
+  { value: 'processing', label: 'Processing' },
+  { value: 'ready', label: 'Ready to ship' },
+  { value: 'shipped', label: 'With courier' },
+  { value: 'delivered', label: 'Delivered' },
+  { value: 'cancelled', label: 'Cancelled' },
+  { value: 'returned', label: 'Returned' },
 ];
 
 export const RANGE_PRESETS: { value: string; label: string }[] = [
-  { value: 'all', label: 'সব সময়' },
-  { value: 'today', label: 'আজ' },
-  { value: 'yesterday', label: 'গতকাল' },
-  { value: 'last7', label: 'শেষ ৭ দিন' },
-  { value: 'last30', label: 'শেষ ৩০ দিন' },
-  { value: 'this_month', label: 'এই মাস' },
-  { value: 'prev_month', label: 'গত মাস' },
-  { value: 'custom', label: 'নির্দিষ্ট তারিখ' },
+  { value: 'all', label: 'All time' },
+  { value: 'today', label: 'Today' },
+  { value: 'yesterday', label: 'Yesterday' },
+  { value: 'last7', label: 'Last 7 days' },
+  { value: 'last30', label: 'Last 30 days' },
+  { value: 'this_month', label: 'This month' },
+  { value: 'prev_month', label: 'Last month' },
+  { value: 'custom', label: 'Custom dates' },
 ];
 
 export const DATE_BASES: { value: string; label: string }[] = [
-  { value: 'placed', label: 'অর্ডারের তারিখ' },
-  { value: 'confirmed', label: 'নিশ্চিতের তারিখ' },
-  { value: 'paid', label: 'পেমেন্টের তারিখ' },
-  { value: 'dispatched', label: 'পাঠানোর তারিখ' },
-  { value: 'delivered', label: 'ডেলিভারির তারিখ' },
-  { value: 'closed', label: 'বন্ধের তারিখ' },
-  { value: 'settled', label: 'সেটেলমেন্টের তারিখ' },
+  { value: 'placed', label: 'Order date' },
+  { value: 'confirmed', label: 'Confirmed date' },
+  { value: 'paid', label: 'Payment date' },
+  { value: 'dispatched', label: 'Dispatch date' },
+  { value: 'delivered', label: 'Delivery date' },
+  { value: 'closed', label: 'Closed date' },
+  { value: 'settled', label: 'Settlement date' },
 ];
 
 export const SORTS: { value: string; label: string }[] = [
-  { value: 'created_at:desc', label: 'নতুন আগে' },
-  { value: 'created_at:asc', label: 'পুরাতন আগে' },
-  { value: 'total:desc', label: 'মোট: বেশি → কম' },
-  { value: 'total:asc', label: 'মোট: কম → বেশি' },
-  { value: 'customer_name:asc', label: 'গ্রাহকের নাম' },
-  { value: 'delivered_at:desc', label: 'সাম্প্রতিক ডেলিভারি' },
+  { value: 'created_at:desc', label: 'Newest first' },
+  { value: 'created_at:asc', label: 'Oldest first' },
+  { value: 'total:desc', label: 'Total: high → low' },
+  { value: 'total:asc', label: 'Total: low → high' },
+  { value: 'customer_name:asc', label: 'Customer name' },
+  { value: 'delivered_at:desc', label: 'Recently delivered' },
 ];

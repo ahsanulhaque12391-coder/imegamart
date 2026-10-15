@@ -10,7 +10,7 @@ import {
   LayoutDashboard, Package, ShoppingCart, FolderOpen, Ticket,
   Truck, ShieldAlert, FileText, Settings, LogOut, Menu, X,
   Activity, HardDrive, CreditCard, ScrollText, Palette, MessageSquare, Mail,
-  ChevronLeft, ShieldCheck, Inbox, Database,
+  ChevronLeft, ShieldCheck, Inbox, Database, Wallet,
 } from 'lucide-react';
 import adminLogo from '@/assets/admin-logo.png';
 
@@ -33,6 +33,7 @@ export default function AdminLayout() {
     { label: 'Dashboard', icon: LayoutDashboard, href: routes.dashboard },
     { label: 'Products', icon: Package, href: routes.products },
     { label: 'Orders', icon: ShoppingCart, href: routes.orders },
+    { label: 'Money', icon: Wallet, href: routes.money },
     { label: 'Leads', icon: Inbox, href: routes.leads },
     { label: 'Categories', icon: FolderOpen, href: routes.categories },
     { label: 'Coupons', icon: Ticket, href: routes.coupons },

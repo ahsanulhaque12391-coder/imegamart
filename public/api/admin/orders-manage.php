@@ -191,8 +191,29 @@ if ($method === 'GET' && ($action === '' || $action === 'list')) {
             'dispatchedAt'  => $r['dispatched_at'],
             'deliveredAt'   => $r['delivered_at'],
             'settledAt'     => $r['settled_at'],
+            'nextFulfilment' => FULFILMENT_TRANSITIONS[fulfilmentState((string) $r['status'])] ?? [],
         ];
     }, $listStmt->fetchAll());
+
+    // What each order on this page contains, for the order cards — one query per page.
+    if ($rows) {
+        $dbIds = array_column($rows, 'id');
+        $in = implode(',', array_fill(0, count($dbIds), '?'));
+        $itemStmt = $pdo->prepare("SELECT order_id, product_name, variant, quantity FROM order_items WHERE order_id IN ($in) ORDER BY id");
+        $itemStmt->execute($dbIds);
+        $byOrder = [];
+        foreach ($itemStmt->fetchAll() as $it) {
+            $byOrder[(int) $it['order_id']][] = [
+                'name' => (string) $it['product_name'],
+                'variant' => (string) ($it['variant'] ?? ''),
+                'quantity' => (int) $it['quantity'],
+            ];
+        }
+        foreach ($rows as &$row) {
+            $row['items'] = $byOrder[$row['id']] ?? [];
+        }
+        unset($row);
+    }
 
     $count = (int) ($summary['order_count'] ?? 0);
     jsonResponse(['success' => true, 'data' => [

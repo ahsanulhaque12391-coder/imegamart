@@ -1,6 +1,10 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { AlertTriangle, ChevronLeft, Trash2, ChevronRight, ChevronsLeft, ChevronsRight, Download, Eye, Loader2, RefreshCw, Search } from 'lucide-react';
+import {
+  AlertTriangle, Banknote, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, CircleDollarSign, Download, Eye,
+  LayoutGrid, List, Loader2, PackageCheck, RefreshCw, RotateCcw, Search, ShoppingBag, SlidersHorizontal, Trash2,
+  TrendingUp, Truck, Wallet, X,
+} from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { hasAdminRole } from '@/lib/adminAuth';
@@ -11,6 +15,7 @@ import { getCourierConfig, fetchCourierConfig } from '@/lib/courierConfig';
 import { updateOrder, deleteOrder } from '@/services/api';
 import { PaymentMethodName } from '@/components/payment/PaymentLogo';
 import OrderDetailPanel from './orders/OrderDetailPanel';
+import OrderCard, { RiskBadge, fulfilmentTone, taka, type Risk } from './orders/OrderCard';
 import { loadTrust, TrustBadge, type Trust } from './orders/CustomerTrust';
 import {
   listOrders, bulkUpdateOrders, updateOrderState, deleteCancelledOrders,
@@ -31,23 +36,11 @@ async function sendToCourierApi(courierName: string, orderId: string, orderData:
 
 /** Every filter lives in the URL: reload, back/forward and shared links keep it. */
 const FILTER_KEYS = ['status', 'search', 'range', 'from', 'to', 'dateBasis', 'paymentStatus', 'paymentMethod', 'settlement', 'sort', 'dir'] as const;
-const PER_PAGE = [25, 50, 100];
+const PER_PAGE = [24, 48, 96];
 const BULK_TARGETS: Fulfilment[] = ['confirmed', 'processing', 'ready_to_ship', 'dispatched', 'delivered', 'cancelled'];
-
-const taka = (n: number) => `৳${Number(n || 0).toLocaleString('en-IN')}`;
-
-const fulfilmentTone: Record<Fulfilment, string> = {
-  received: 'bg-amber-100 text-amber-800',
-  confirmed: 'bg-blue-100 text-blue-800',
-  processing: 'bg-purple-100 text-purple-800',
-  ready_to_ship: 'bg-cyan-100 text-cyan-800',
-  dispatched: 'bg-indigo-100 text-indigo-800',
-  delivered: 'bg-emerald-100 text-emerald-800',
-  cancelled: 'bg-red-100 text-red-800',
-  returned: 'bg-gray-100 text-gray-800',
-};
-
-type Risk = 'safe' | 'medium' | 'high';
+const QUICK_RANGES = ['all', 'today', 'yesterday', 'last7', 'last30', 'this_month'];
+const PAYMENT_METHODS: [string, string][] = [['cod', 'Cash on delivery'], ['bkash', 'bKash'], ['nagad', 'Nagad'], ['rocket', 'Rocket'], ['upay', 'upay']];
+const field = 'rounded-lg border bg-background px-3 py-2 text-sm';
 
 export default function AdminOrders() {
   const [params, setParams] = useSearchParams();
@@ -66,13 +59,16 @@ export default function AdminOrders() {
   const [risk, setRisk] = useState<Record<string, Risk>>({});
   const [trust, setTrust] = useState<Record<string, Trust | null>>({});
   const [purging, setPurging] = useState(false);
+  const [stepBusy, setStepBusy] = useState<Record<string, string>>({});
+  const [showFilters, setShowFilters] = useState(false);
   const [courierConfig, setCourierConfig] = useState(getCourierConfig());
   const canManage = hasAdminRole('admin', 'moderator');
 
   const page = Math.max(1, Number(params.get('page') || 1) || 1);
-  const perPage = PER_PAGE.includes(Number(params.get('perPage'))) ? Number(params.get('perPage')) : 25;
+  const perPage = PER_PAGE.includes(Number(params.get('perPage'))) ? Number(params.get('perPage')) : 24;
   const activeStatus = params.get('status') || 'all';
   const range = params.get('range') || 'all';
+  const view = params.get('view') === 'table' ? 'table' : 'cards';
 
   const setFilter = useCallback((patch: Record<string, string | null>, keepPage = false) => {
     setParams((prev) => {
@@ -113,15 +109,14 @@ export default function AdminOrders() {
     setError('');
     listOrders(query)
       .then((result) => { if (!cancelled) setData(result); })
-      .catch((err) => { if (!cancelled) setError(getErrorMessage(err) || 'অর্ডার লোড করা যায়নি।'); })
+      .catch((err) => { if (!cancelled) setError(getErrorMessage(err) || 'Could not load orders.'); })
       .finally(() => { if (!cancelled) setLoading(false); });
     return () => { cancelled = true; };
   }, [query, reload]);
 
   useEffect(() => { fetchCourierConfig().then(setCourierConfig).catch(() => {}); }, []);
 
-  // Courier-history risk for the phones on this page (display only — it is
-  // not a filter, because the server cannot filter on it).
+  // Order-history risk for the phones on this page (display only — the server cannot filter on it).
   useEffect(() => {
     const phones = [...new Set((data?.rows ?? []).map((r) => r.customerPhone).filter((p) => /^01[3-9]\d{8}$/.test(p) && !risk[p]))];
     phones.forEach(async (phone) => {
@@ -136,7 +131,7 @@ export default function AdminOrders() {
   }, [data]);
 
   // Courier trust (Steadfast delivery ratio + Pathao rating) for each phone,
-  // one at a time so a page of 100 orders does not burst the courier APIs.
+  // one at a time so a page of orders does not burst the courier APIs.
   useEffect(() => {
     let stop = false;
     const phones = [...new Set((data?.rows ?? []).map((r) => r.customerPhone).filter((p) => /^01[3-9]\d{8}$/.test(p)))];
@@ -150,25 +145,25 @@ export default function AdminOrders() {
     return () => { stop = true; };
   }, [data]);
 
+  const permissions = data?.permissions;
+  const rows = data?.rows ?? [];
+  const allOnPageSelected = rows.length > 0 && rows.every((r) => selected.has(r.orderId));
+
   const handleDeleteCancelled = async () => {
     const n = data?.statusCounts?.cancelled ?? 0;
-    if (purging || !window.confirm(`সব বাতিল অর্ডার${n ? ` (${n}টি)` : ''} স্থায়ীভাবে মুছে ফেলবেন? এটি আর ফেরানো যাবে না।`)) return;
+    if (purging || !window.confirm(`Permanently delete ALL cancelled orders${n ? ` (${n})` : ''}? This cannot be undone.`)) return;
     setPurging(true);
     try {
       const { deleted } = await deleteCancelledOrders();
-      toast.success(`${deleted}টি বাতিল অর্ডার মুছে ফেলা হয়েছে।`);
+      toast.success(`${deleted} cancelled order${deleted === 1 ? '' : 's'} deleted.`);
       setSelected(new Set());
       setReload((x) => x + 1);
     } catch (err) {
-      toast.error(getErrorMessage(err) || 'মুছে ফেলা যায়নি।');
+      toast.error(getErrorMessage(err) || 'Could not delete.');
     } finally {
       setPurging(false);
     }
   };
-
-  const permissions = data?.permissions;
-  const rows = data?.rows ?? [];
-  const allOnPageSelected = rows.length > 0 && rows.every((r) => selected.has(r.orderId));
 
   const handleExport = async () => {
     setExporting(true);
@@ -184,9 +179,9 @@ export default function AdminOrders() {
       }
       const name = /filename="([^"]+)"/.exec(res.headers.get('Content-Disposition') || '')?.[1] || 'orders.csv';
       saveBlob(await res.blob(), name);
-      toast.success(`CSV ডাউনলোড হয়েছে — এই ফিল্টারের ${data?.summary.orderCount ?? ''}টি অর্ডার।`);
+      toast.success(`CSV downloaded — ${data?.summary.orderCount ?? ''} orders in this filter.`);
     } catch (err) {
-      toast.error('এক্সপোর্ট ব্যর্থ: ' + getErrorMessage(err));
+      toast.error('Export failed: ' + getErrorMessage(err));
     } finally {
       setExporting(false);
     }
@@ -194,19 +189,34 @@ export default function AdminOrders() {
 
   const handleBulk = async () => {
     if (selected.size === 0 || bulkBusy) return;
-    if (bulkTo === 'cancelled' && !window.confirm(`${selected.size}টি অর্ডার বাতিল করবেন?`)) return;
+    if (bulkTo === 'cancelled' && !window.confirm(`Cancel ${selected.size} orders?`)) return;
     setBulkBusy(true);
     try {
       const result = await bulkUpdateOrders([...selected], 'fulfilment', bulkTo, bulkReason.trim() || 'bulk action');
       setBulkResult(result);
-      if (result.failed === 0) toast.success(`${result.succeeded}টি অর্ডার আপডেট হয়েছে`);
-      else toast.warning(`${result.succeeded}টি আপডেট হয়েছে, ${result.failed}টি হয়নি — কারণ নিচে দেখুন`);
+      if (result.failed === 0) toast.success(`${result.succeeded} orders updated`);
+      else toast.warning(`${result.succeeded} updated, ${result.failed} not — see why below`);
       setSelected(new Set());
       setReload((n) => n + 1);
     } catch (err) {
-      toast.error('একসাথে আপডেট ব্যর্থ: ' + getErrorMessage(err));
+      toast.error('Bulk update failed: ' + getErrorMessage(err));
     } finally {
       setBulkBusy(false);
+    }
+  };
+
+  /** One-tap status change from an order card. */
+  const handleStep = async (orderId: string, rowVersion: number, to: Fulfilment) => {
+    if (to === 'cancelled' && !window.confirm(`Cancel order ${orderId}?`)) return;
+    setStepBusy((b) => ({ ...b, [orderId]: to }));
+    try {
+      await updateOrderState({ orderId, dimension: 'fulfilment', to, rowVersion, reason: 'quick action' });
+      toast.success(`${orderId} → ${FULFILMENT_LABELS[to]}`);
+      setReload((n) => n + 1);
+    } catch (err) {
+      toast.error(`${orderId}: ${getErrorMessage(err)}`);
+    } finally {
+      setStepBusy((b) => { const next = { ...b }; delete next[orderId]; return next; });
     }
   };
 
@@ -235,29 +245,29 @@ export default function AdminOrders() {
       const result = await sendToCourierApi(courier, order.orderId, orderData);
       const trackingId = result?.consignment_id || result?.tracking_code || result?.tracking_id;
       // Never invent a tracking number: without one the booking is not confirmed.
-      if (!trackingId) throw new Error('কুরিয়ার কোনো ট্র্যাকিং নম্বর দেয়নি — কুরিয়ার প্যানেলে যাচাই করুন।');
+      if (!trackingId) throw new Error('The courier returned no tracking number — check the courier panel.');
       await updateOrder(order.orderId, { trackingNumber: String(trackingId), courierName: label });
       if (order.nextFulfilment.includes('dispatched')) {
         await updateOrderState({ orderId: order.orderId, dimension: 'fulfilment', to: 'dispatched', reason: `${label}: ${trackingId}` });
       } else {
-        toast.info('কুরিয়ার বুক হয়েছে। অবস্থা “পাঠানোর জন্য প্রস্তুত” করে তারপর “কুরিয়ারে পাঠানো” করুন।');
+        toast.info('Courier booked. Set the order to "Ready to ship", then "With courier".');
       }
-      toast.success(`${label} — ${order.orderId} — ট্র্যাকিং: ${trackingId}`);
+      toast.success(`${label} — ${order.orderId} — tracking: ${trackingId}`);
       setReload((n) => n + 1);
     } catch (err) {
-      toast.error(`কুরিয়ার: ${getErrorMessage(err)}`);
+      toast.error(`Courier: ${getErrorMessage(err)}`);
     }
   };
 
   const handleDelete = async (orderId: string): Promise<boolean> => {
-    if (!window.confirm(`অর্ডার ${orderId} মুছে ফেলতে চান? স্টক ফেরত আসবে।`)) return false;
+    if (!window.confirm(`Delete order ${orderId}? Its stock will be returned.`)) return false;
     try {
       await deleteOrder(orderId);
-      toast.success(`অর্ডার ${orderId} মুছে ফেলা হয়েছে`);
+      toast.success(`Order ${orderId} deleted`);
       setReload((n) => n + 1);
       return true;
     } catch (err) {
-      toast.error('মুছতে সমস্যা: ' + getErrorMessage(err));
+      toast.error('Could not delete: ' + getErrorMessage(err));
       return false;
     }
   };
@@ -268,210 +278,295 @@ export default function AdminOrders() {
   const totalPages = Math.max(1, data?.totalPages ?? 1);
   const goPage = (n: number) => setFilter({ page: String(Math.min(Math.max(1, n), totalPages)) }, true);
 
+  // Every filter that narrows the list, as a removable chip.
+  const chips: { key: string; label: string; clear: Record<string, null> }[] = [];
+  if (params.get('search')) chips.push({ key: 'search', label: `Search: ${params.get('search')}`, clear: { search: null } });
+  if (range !== 'all') {
+    const r = RANGE_PRESETS.find((x) => x.value === range)?.label ?? range;
+    const dates = range === 'custom' ? ` ${params.get('from') ?? '…'} → ${params.get('to') ?? '…'}` : '';
+    chips.push({ key: 'range', label: `${r}${dates}`, clear: { range: null, from: null, to: null } });
+  }
+  if (basis !== 'placed') chips.push({ key: 'basis', label: `By ${DATE_BASES.find((b) => b.value === basis)?.label}`, clear: { dateBasis: null } });
+  if (params.get('paymentStatus')) chips.push({ key: 'ps', label: PAYMENT_STATUS_LABELS[params.get('paymentStatus')!] ?? params.get('paymentStatus')!, clear: { paymentStatus: null } });
+  if (params.get('paymentMethod')) chips.push({ key: 'pm', label: PAYMENT_METHODS.find(([v]) => v === params.get('paymentMethod'))?.[1] ?? params.get('paymentMethod')!, clear: { paymentMethod: null } });
+  if (params.get('settlement')) chips.push({ key: 'st', label: `COD: ${SETTLEMENT_LABELS[params.get('settlement')!] ?? params.get('settlement')}`, clear: { settlement: null } });
+  const clearAll = () => {
+    setSearchText('');
+    setFilter({ search: null, range: null, from: null, to: null, dateBasis: null, paymentStatus: null, paymentMethod: null, settlement: null, status: null });
+  };
+  const advancedCount = chips.filter((c) => c.key !== 'search' && c.key !== 'range').length;
+
+  const s = data?.summary;
+  const moneyCards = s ? [
+    { label: 'Orders', value: String(s.orderCount), icon: ShoppingBag, tone: 'text-blue-600 bg-blue-50' },
+    { label: 'Order value', value: taka(s.placedValue), icon: CircleDollarSign, tone: 'text-violet-600 bg-violet-50' },
+    { label: 'Average order', value: taka(s.orderCount ? s.placedValue / s.orderCount : 0), icon: TrendingUp, tone: 'text-sky-600 bg-sky-50' },
+    { label: 'Money received', value: taka(s.paidValue), icon: Wallet, tone: 'text-emerald-600 bg-emerald-50', hint: 'Paid orders' },
+    { label: 'COD still to collect', value: taka(s.pendingCod), icon: Truck, tone: 'text-amber-600 bg-amber-50', hint: 'Not income yet' },
+    { label: 'COD received by shop', value: taka(s.settledToMerchant), icon: Banknote, tone: 'text-teal-600 bg-teal-50' },
+    { label: 'Refunded', value: taka(s.refundedValue), icon: RotateCcw, tone: 'text-rose-600 bg-rose-50' },
+    { label: 'Delivered', value: String(data?.statusCounts?.delivered ?? 0), icon: PackageCheck, tone: 'text-green-600 bg-green-50', hint: 'Orders in this period' },
+  ] : [];
+
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-xl font-heading font-bold">অর্ডার {data ? `(${data.summary.orderCount})` : ''}</h2>
+        <div>
+          <h2 className="text-xl font-heading font-bold">Orders</h2>
+          {data && <p className="text-xs text-muted-foreground">{data.range.label} · {data.summary.orderCount} orders · times in Asia/Dhaka</p>}
+        </div>
         <div className="flex flex-wrap justify-end gap-2">
+          <div className="inline-flex rounded-lg border p-0.5" role="group" aria-label="View">
+            <button type="button" aria-pressed={view === 'cards'} onClick={() => setFilter({ view: null }, true)}
+              className={`inline-flex h-8 items-center gap-1 rounded-md px-2.5 text-xs font-medium ${view === 'cards' ? 'bg-primary text-primary-foreground' : 'hover:bg-secondary'}`}>
+              <LayoutGrid className="h-3.5 w-3.5" aria-hidden="true" /> Cards
+            </button>
+            <button type="button" aria-pressed={view === 'table'} onClick={() => setFilter({ view: 'table' }, true)}
+              className={`inline-flex h-8 items-center gap-1 rounded-md px-2.5 text-xs font-medium ${view === 'table' ? 'bg-primary text-primary-foreground' : 'hover:bg-secondary'}`}>
+              <List className="h-3.5 w-3.5" aria-hidden="true" /> Table
+            </button>
+          </div>
           {permissions?.export && (
             <Button size="sm" variant="outline" onClick={handleExport} disabled={exporting || !data || data.summary.orderCount === 0}
-              title="এই ফিল্টারের সব অর্ডার (সব পাতা), সর্বোচ্চ ২০,০০০">
+              title="Every order in this filter (all pages), up to 20,000">
               {exporting ? <Loader2 className="mr-1 h-4 w-4 animate-spin" aria-hidden="true" /> : <Download className="mr-1 h-4 w-4" aria-hidden="true" />}
-              CSV Export
+              Export CSV
             </Button>
           )}
           <Button size="sm" variant="outline" onClick={() => setReload((n) => n + 1)} disabled={loading}>
-            <RefreshCw className={`mr-1 h-4 w-4 ${loading ? 'animate-spin' : ''}`} aria-hidden="true" /> রিফ্রেশ
+            <RefreshCw className={`mr-1 h-4 w-4 ${loading ? 'animate-spin' : ''}`} aria-hidden="true" /> Refresh
           </Button>
         </div>
       </div>
 
-      {/* Filters */}
-      <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
-        <div className="relative sm:col-span-2">
-          <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
-          <label htmlFor="order-search" className="sr-only">অর্ডার খুঁজুন</label>
-          <input id="order-search" value={searchText} onChange={(e) => setSearchText(e.target.value)}
-            placeholder="অর্ডার নম্বর, নাম, ফোন বা ইমেইল…"
-            className="w-full rounded-lg border py-2 pl-9 pr-3 text-sm focus:outline-none focus:ring-1 focus:ring-primary" />
-        </div>
-        <select aria-label="সময়সীমা" value={range} onChange={(e) => setFilter({ range: e.target.value === 'all' ? null : e.target.value, ...(e.target.value !== 'custom' ? { from: null, to: null } : {}) })}
-          className="rounded-lg border bg-background px-3 py-2 text-sm">
-          {RANGE_PRESETS.map((r) => <option key={r.value} value={r.value}>{r.label}</option>)}
-        </select>
-        <select aria-label="কোন তারিখ ধরে" value={basis} onChange={(e) => setFilter({ dateBasis: e.target.value === 'placed' ? null : e.target.value })}
-          className="rounded-lg border bg-background px-3 py-2 text-sm">
-          {DATE_BASES.map((b) => <option key={b.value} value={b.value}>তারিখ: {b.label}</option>)}
-        </select>
-        {range === 'custom' && (
-          <div className="flex flex-wrap items-center gap-2 sm:col-span-2">
-            <label className="text-sm" htmlFor="order-from">থেকে</label>
-            <input id="order-from" type="date" value={params.get('from') ?? ''} onChange={(e) => setFilter({ from: e.target.value || null })}
-              className="rounded-lg border bg-background px-3 py-2 text-sm" />
-            <label className="text-sm" htmlFor="order-to">পর্যন্ত (সহ)</label>
-            <input id="order-to" type="date" value={params.get('to') ?? ''} onChange={(e) => setFilter({ to: e.target.value || null })}
-              className="rounded-lg border bg-background px-3 py-2 text-sm" />
-          </div>
-        )}
-        <select aria-label="পেমেন্টের অবস্থা" value={params.get('paymentStatus') ?? ''} onChange={(e) => setFilter({ paymentStatus: e.target.value || null })}
-          className="rounded-lg border bg-background px-3 py-2 text-sm">
-          <option value="">সব পেমেন্ট অবস্থা</option>
-          {Object.entries(PAYMENT_STATUS_LABELS).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
-        </select>
-        <select aria-label="পেমেন্ট পদ্ধতি" value={params.get('paymentMethod') ?? ''} onChange={(e) => setFilter({ paymentMethod: e.target.value || null })}
-          className="rounded-lg border bg-background px-3 py-2 text-sm">
-          <option value="">সব পেমেন্ট পদ্ধতি</option>
-          <option value="cod">ক্যাশ অন ডেলিভারি</option>
-          <option value="bkash">bKash</option>
-          <option value="nagad">Nagad</option>
-          <option value="rocket">Rocket</option>
-          <option value="upay">upay</option>
-        </select>
-        <select aria-label="COD সেটেলমেন্ট" value={params.get('settlement') ?? ''} onChange={(e) => setFilter({ settlement: e.target.value || null })}
-          className="rounded-lg border bg-background px-3 py-2 text-sm">
-          <option value="">সব সেটেলমেন্ট</option>
-          {Object.entries(SETTLEMENT_LABELS).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
-        </select>
-        <select aria-label="সাজানো" value={sortValue} onChange={(e) => { const [sort, dir] = e.target.value.split(':'); setFilter({ sort: sort === 'created_at' ? null : sort, dir: dir === 'desc' ? null : dir }); }}
-          className="rounded-lg border bg-background px-3 py-2 text-sm">
-          {SORTS.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}
-        </select>
-      </div>
-
-      {/* Status tabs — counts ignore only the status filter */}
-      <div>
-        <div className="flex gap-1 overflow-x-auto pb-1 scrollbar-hide" role="group" aria-label="অবস্থা অনুযায়ী">
-          {STATUS_TABS.map((tab) => (
-            <button key={tab.value} type="button" aria-pressed={activeStatus === tab.value}
-              onClick={() => setFilter({ status: tab.value === 'all' ? null : tab.value })}
-              className={`min-h-9 shrink-0 rounded-md px-3 text-xs font-medium transition-colors ${activeStatus === tab.value ? 'bg-primary text-primary-foreground' : 'bg-secondary hover:bg-secondary/80'}`}>
-              {tab.label} ({data?.statusCounts?.[tab.value] ?? 0})
-            </button>
-          ))}
-        </div>
-        <p className="mt-1 text-[11px] text-muted-foreground">
-          ট্যাবের সংখ্যা: তারিখ, সার্চ ও পেমেন্টের ফিল্টার মেনে পুরো ডেটা থেকে (অবস্থার ফিল্টার বাদে)। নিচের মোট ও টাকার হিসাব: নির্বাচিত ট্যাবসহ সব ফিল্টারের পুরো ফলাফল — শুধু এই পাতার নয়। সময়: Asia/Dhaka।
-        </p>
-      </div>
-
-      {/* Full-result summary */}
-      {data && (
-        <dl className="grid grid-cols-2 gap-2 md:grid-cols-3 lg:grid-cols-6">
-          {[
-            ['অর্ডার', String(data.summary.orderCount)],
-            ['মোট অর্ডার মূল্য', taka(data.summary.placedValue)],
-            ['পরিশোধিত', taka(data.summary.paidValue)],
-            ['বাকি COD (আয় নয়)', taka(data.summary.pendingCod)],
-            ['দোকানে জমা (COD)', taka(data.summary.settledToMerchant)],
-            ['ফেরত দেওয়া', taka(data.summary.refundedValue)],
-          ].map(([label, value]) => (
-            <div key={label} className="rounded-lg border bg-card p-2.5">
+      {/* Money for the whole filtered result, one card each */}
+      {s && (
+        <dl className="grid grid-cols-2 gap-2 sm:grid-cols-4 xl:grid-cols-8">
+          {moneyCards.map(({ label, value, icon: Icon, tone, hint }) => (
+            <div key={label} className="rounded-xl border bg-card p-3 shadow-sm">
+              <div className={`mb-2 inline-flex h-8 w-8 items-center justify-center rounded-lg ${tone}`}><Icon className="h-4 w-4" aria-hidden="true" /></div>
               <dt className="text-[11px] text-muted-foreground">{label}</dt>
-              <dd className="text-sm font-bold tabular-nums">{value}</dd>
+              <dd className="text-base font-bold tabular-nums leading-tight">{value}</dd>
+              {hint && <p className="text-[10px] text-muted-foreground">{hint}</p>}
             </div>
           ))}
         </dl>
       )}
 
-      {/* Profit, on its own row — it answers a different question from the
-          money tiles above, and it covers a different set of orders. */}
       {data?.profit?.available && (
-        <div className="rounded-xl border bg-card p-3">
-          <dl className="grid grid-cols-2 gap-2 md:grid-cols-3">
+        <div className="rounded-xl border bg-card p-3 shadow-sm">
+          <dl className="grid grid-cols-3 gap-2">
             {[
-              ['পণ্যের বিক্রি (ছাড় বাদে)', taka(data.profit.goodsRevenue)],
-              ['পণ্যের ক্রয়মূল্য', taka(data.profit.goodsCost)],
-              ['মোট লাভ', taka(data.profit.grossProfit)],
+              ['Goods sold (after discount)', taka(data.profit.goodsRevenue)],
+              ['Goods cost', taka(data.profit.goodsCost)],
+              ['Gross profit', taka(data.profit.grossProfit)],
             ].map(([label, value], i) => (
               <div key={label}>
                 <dt className="text-[11px] text-muted-foreground">{label}</dt>
-                <dd className={`text-sm font-bold tabular-nums ${i === 2 ? (data.profit!.grossProfit >= 0 ? 'text-success' : 'text-destructive') : ''}`}>
-                  {value}
-                </dd>
+                <dd className={`text-sm font-bold tabular-nums ${i === 2 ? (data.profit!.grossProfit >= 0 ? 'text-success' : 'text-destructive') : ''}`}>{value}</dd>
               </div>
             ))}
           </dl>
           <p className="mt-2 text-[11px] leading-snug text-muted-foreground">
-            {data.profit.ordersCosted}টি অর্ডারের হিসাব। ডেলিভারি চার্জ ধরা হয়নি — কুরিয়ার কত নেয় তা
-            সাইটে রাখা হয় না, তাই ধরলে লাভটা বানানো হতো। বাতিল ও ফেরত অর্ডার বাদ।
+            Covers {data.profit.ordersCosted} orders. Delivery charges are left out (the site does not know what the courier charges); cancelled and returned orders are excluded.
           </p>
           {data.profit.ordersMissingCost > 0 && (
             <p className="mt-1.5 flex items-start gap-1.5 text-[11px] font-medium leading-snug text-warning">
               <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-              {data.profit.ordersMissingCost}টি অর্ডার এই হিসাবের বাইরে — ওগুলোর কোনো পণ্যের ক্রয়মূল্য বসানো নেই।
-              Products-এ ক্রয়মূল্য দিলে পরের অর্ডারগুলো হিসাবে আসবে।
+              {data.profit.ordersMissingCost} orders are left out because a product in them has no cost price. Add cost prices under Products to include them.
             </p>
           )}
         </div>
       )}
 
+      {/* Filters */}
+      <div className="space-y-2 rounded-xl border bg-card p-3 shadow-sm">
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="relative min-w-[220px] flex-1">
+            <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
+            <label htmlFor="order-search" className="sr-only">Search orders</label>
+            <input id="order-search" value={searchText} onChange={(e) => setSearchText(e.target.value)}
+              placeholder="Order ID, name, phone or email…"
+              className="w-full rounded-lg border py-2 pl-9 pr-8 text-sm focus:outline-none focus:ring-1 focus:ring-primary" />
+            {searchText && (
+              <button type="button" onClick={() => setSearchText('')} aria-label="Clear search" className="absolute right-2 top-1/2 -translate-y-1/2 rounded p-0.5 text-muted-foreground hover:text-foreground">
+                <X className="h-4 w-4" aria-hidden="true" />
+              </button>
+            )}
+          </div>
+          <select aria-label="Sort" value={sortValue} onChange={(e) => { const [sort, dir] = e.target.value.split(':'); setFilter({ sort: sort === 'created_at' ? null : sort, dir: dir === 'desc' ? null : dir }); }} className={field}>
+            {SORTS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+          </select>
+          <Button size="sm" variant={showFilters ? 'default' : 'outline'} onClick={() => setShowFilters((v) => !v)} aria-expanded={showFilters}>
+            <SlidersHorizontal className="mr-1 h-4 w-4" aria-hidden="true" /> Filters{advancedCount ? ` (${advancedCount})` : ''}
+          </Button>
+        </div>
+
+        <div className="flex flex-wrap gap-1.5" role="group" aria-label="Date range">
+          {QUICK_RANGES.map((value) => (
+            <button key={value} type="button" aria-pressed={range === value}
+              onClick={() => setFilter({ range: value === 'all' ? null : value, from: null, to: null })}
+              className={`h-8 rounded-full border px-3 text-xs font-medium transition-colors ${range === value ? 'border-primary bg-primary text-primary-foreground' : 'hover:bg-secondary'}`}>
+              {RANGE_PRESETS.find((r) => r.value === value)?.label}
+            </button>
+          ))}
+          <button type="button" aria-pressed={range === 'custom'} onClick={() => { setFilter({ range: 'custom' }); setShowFilters(true); }}
+            className={`h-8 rounded-full border px-3 text-xs font-medium transition-colors ${range === 'custom' ? 'border-primary bg-primary text-primary-foreground' : 'hover:bg-secondary'}`}>
+            Custom dates
+          </button>
+        </div>
+
+        {showFilters && (
+          <div className="grid gap-2 border-t pt-3 sm:grid-cols-2 lg:grid-cols-4">
+            {range === 'custom' && (
+              <div className="flex flex-wrap items-center gap-2 sm:col-span-2">
+                <label className="text-xs text-muted-foreground" htmlFor="order-from">From</label>
+                <input id="order-from" type="date" value={params.get('from') ?? ''} onChange={(e) => setFilter({ from: e.target.value || null })} className={field} />
+                <label className="text-xs text-muted-foreground" htmlFor="order-to">To (inclusive)</label>
+                <input id="order-to" type="date" value={params.get('to') ?? ''} onChange={(e) => setFilter({ to: e.target.value || null })} className={field} />
+              </div>
+            )}
+            <select aria-label="Date basis" value={basis} onChange={(e) => setFilter({ dateBasis: e.target.value === 'placed' ? null : e.target.value })} className={field}>
+              {DATE_BASES.map((b) => <option key={b.value} value={b.value}>Dates by: {b.label}</option>)}
+            </select>
+            <select aria-label="Payment status" value={params.get('paymentStatus') ?? ''} onChange={(e) => setFilter({ paymentStatus: e.target.value || null })} className={field}>
+              <option value="">Any payment status</option>
+              {Object.entries(PAYMENT_STATUS_LABELS).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+            </select>
+            <select aria-label="Payment method" value={params.get('paymentMethod') ?? ''} onChange={(e) => setFilter({ paymentMethod: e.target.value || null })} className={field}>
+              <option value="">Any payment method</option>
+              {PAYMENT_METHODS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+            </select>
+            <select aria-label="COD settlement" value={params.get('settlement') ?? ''} onChange={(e) => setFilter({ settlement: e.target.value || null })} className={field}>
+              <option value="">Any COD settlement</option>
+              {Object.entries(SETTLEMENT_LABELS).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+            </select>
+          </div>
+        )}
+
+        {chips.length > 0 && (
+          <div className="flex flex-wrap items-center gap-1.5">
+            {chips.map((c) => (
+              <span key={c.key} className="inline-flex items-center gap-1 rounded-full bg-secondary px-2.5 py-1 text-xs">
+                {c.label}
+                <button type="button" aria-label={`Remove ${c.label}`} onClick={() => { if (c.key === 'search') setSearchText(''); setFilter(c.clear); }} className="rounded-full hover:text-destructive">
+                  <X className="h-3 w-3" aria-hidden="true" />
+                </button>
+              </span>
+            ))}
+            <button type="button" onClick={clearAll} className="text-xs font-medium text-primary hover:underline">Clear all</button>
+          </div>
+        )}
+      </div>
+
+      {/* Status tabs — counts ignore only the status filter */}
+      <div className="flex gap-1.5 overflow-x-auto pb-1 scrollbar-hide" role="group" aria-label="By status">
+        {STATUS_TABS.map((tab) => (
+          <button key={tab.value} type="button" aria-pressed={activeStatus === tab.value}
+            onClick={() => setFilter({ status: tab.value === 'all' ? null : tab.value })}
+            className={`inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-lg border px-3 text-xs font-medium transition-colors ${activeStatus === tab.value ? 'border-primary bg-primary text-primary-foreground' : 'bg-card hover:bg-secondary'}`}>
+            {tab.label}
+            <span className={`rounded-full px-1.5 text-[10px] tabular-nums ${activeStatus === tab.value ? 'bg-white/20' : 'bg-secondary'}`}>{data?.statusCounts?.[tab.value] ?? 0}</span>
+          </button>
+        ))}
+      </div>
+
       {activeStatus === 'cancelled' && permissions?.delete && rows.length > 0 && (
         <div className="flex justify-end">
           <Button size="sm" variant="destructive" onClick={handleDeleteCancelled} disabled={purging}>
             {purging ? <Loader2 className="mr-1 h-3.5 w-3.5 animate-spin" aria-hidden="true" /> : <Trash2 className="mr-1 h-3.5 w-3.5" aria-hidden="true" />}
-            সব বাতিল অর্ডার মুছুন
+            Delete all cancelled orders
           </Button>
         </div>
       )}
 
       {/* Bulk actions */}
+      {permissions?.bulk && rows.length > 0 && (
+        <div className="flex flex-wrap items-center gap-2 text-sm">
+          <label className="inline-flex items-center gap-1.5">
+            <input type="checkbox" checked={allOnPageSelected} onChange={(e) => setSelected(e.target.checked ? new Set(rows.map((r) => r.orderId)) : new Set())} />
+            Select all on this page
+          </label>
+        </div>
+      )}
       {permissions?.bulk && selected.size > 0 && (
-        <div className="flex flex-wrap items-center gap-2 rounded-xl border border-primary/20 bg-primary/5 px-3 py-2">
-          <span className="text-sm font-medium">{selected.size}টি নির্বাচিত</span>
-          <label htmlFor="bulk-to" className="text-sm">অবস্থা করুন:</label>
+        <div className="sticky top-2 z-10 flex flex-wrap items-center gap-2 rounded-xl border border-primary/30 bg-background/95 px-3 py-2 shadow-md backdrop-blur">
+          <span className="text-sm font-medium">{selected.size} selected</span>
+          <label htmlFor="bulk-to" className="text-sm">Set to:</label>
           <select id="bulk-to" value={bulkTo} onChange={(e) => setBulkTo(e.target.value as Fulfilment)} className="rounded-lg border bg-background px-2 py-1.5 text-sm">
             {BULK_TARGETS.filter((to) => to !== 'dispatched' || permissions.dispatch).map((to) => <option key={to} value={to}>{FULFILMENT_LABELS[to]}</option>)}
           </select>
-          <label htmlFor="bulk-reason" className="sr-only">কারণ</label>
-          <input id="bulk-reason" value={bulkReason} onChange={(e) => setBulkReason(e.target.value)} placeholder="কারণ (ঐচ্ছিক)" maxLength={200}
+          <label htmlFor="bulk-reason" className="sr-only">Reason</label>
+          <input id="bulk-reason" value={bulkReason} onChange={(e) => setBulkReason(e.target.value)} placeholder="Reason (optional)" maxLength={200}
             className="min-w-0 flex-1 rounded-lg border bg-background px-2 py-1.5 text-sm" />
           <Button size="sm" onClick={handleBulk} disabled={bulkBusy}>
-            {bulkBusy && <Loader2 className="mr-1 h-3.5 w-3.5 animate-spin" aria-hidden="true" />} প্রয়োগ করুন
+            {bulkBusy && <Loader2 className="mr-1 h-3.5 w-3.5 animate-spin" aria-hidden="true" />} Apply
           </Button>
-          <Button size="sm" variant="ghost" onClick={() => setSelected(new Set())}>বাতিল</Button>
-          <p className="basis-full text-[11px] text-muted-foreground">প্রতিটি অর্ডারের বর্তমান অবস্থা থেকে যে পরিবর্তন বৈধ, শুধু সেটিই হবে; বাকিগুলো কারণসহ আলাদা দেখানো হবে।</p>
+          <Button size="sm" variant="ghost" onClick={() => setSelected(new Set())}>Clear</Button>
+          <p className="basis-full text-[11px] text-muted-foreground">Only changes allowed from each order's current status are applied; the rest are listed with the reason.</p>
         </div>
       )}
       {bulkResult && bulkResult.failed > 0 && (
         <div role="status" className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm">
-          <p className="font-medium">{bulkResult.succeeded}টি আপডেট হয়েছে, {bulkResult.failed}টি হয়নি:</p>
+          <p className="font-medium">{bulkResult.succeeded} updated, {bulkResult.failed} not:</p>
           <ul className="mt-1 list-disc pl-5">
             {bulkResult.results.filter((r) => !r.ok).map((r) => <li key={r.orderId}><span className="font-mono">{r.orderId}</span> — {r.error}</li>)}
           </ul>
-          <Button size="sm" variant="ghost" className="mt-1" onClick={() => setBulkResult(null)}>ঠিক আছে</Button>
+          <Button size="sm" variant="ghost" className="mt-1" onClick={() => setBulkResult(null)}>OK</Button>
         </div>
       )}
 
       {error ? (
         <div role="alert" className="rounded-lg border border-destructive/40 bg-destructive/5 p-4 text-sm text-destructive">
-          {error} <Button size="sm" variant="outline" className="ml-2" onClick={() => setReload((n) => n + 1)}>আবার চেষ্টা করুন</Button>
+          {error} <Button size="sm" variant="outline" className="ml-2" onClick={() => setReload((n) => n + 1)}>Try again</Button>
         </div>
       ) : !data && loading ? (
-        <div className="py-12 text-center"><Loader2 className="mx-auto h-6 w-6 animate-spin text-muted-foreground" aria-label="লোড হচ্ছে" /></div>
+        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+          {Array.from({ length: 6 }, (_, i) => <div key={i} className="h-56 animate-pulse rounded-xl border bg-secondary/40" />)}
+        </div>
       ) : rows.length === 0 ? (
-        <div className="rounded-lg border bg-secondary/20 py-12 text-center">
-          <p className="text-sm text-muted-foreground">এই ফিল্টারে কোনো অর্ডার নেই।</p>
+        <div className="rounded-xl border bg-secondary/20 py-12 text-center">
+          <p className="text-sm text-muted-foreground">No orders match these filters.</p>
+          {chips.length > 0 && <Button size="sm" variant="outline" className="mt-3" onClick={clearAll}>Clear filters</Button>}
+        </div>
+      ) : view === 'cards' ? (
+        <div className={`grid gap-3 sm:grid-cols-2 xl:grid-cols-3 transition-opacity ${loading ? 'opacity-60' : ''}`} aria-busy={loading}>
+          {rows.map((order) => (
+            <OrderCard
+              key={order.orderId}
+              order={order}
+              date={order.dhaka?.[basisKey]}
+              trust={trust[order.customerPhone]}
+              risk={risk[order.customerPhone]}
+              selectable={Boolean(permissions?.bulk)}
+              selected={selected.has(order.orderId)}
+              busyStep={stepBusy[order.orderId]}
+              onSelect={(checked) => setSelected((prev) => { const next = new Set(prev); if (checked) next.add(order.orderId); else next.delete(order.orderId); return next; })}
+              onStep={(to) => handleStep(order.orderId, order.rowVersion, to)}
+              onOpen={() => setDetailId(order.orderId)}
+            />
+          ))}
         </div>
       ) : (
-        <div className={`overflow-x-auto rounded-lg border bg-background ${loading ? 'opacity-60' : ''}`} aria-busy={loading}>
+        <div className={`overflow-x-auto rounded-xl border bg-background ${loading ? 'opacity-60' : ''}`} aria-busy={loading}>
           <table className="w-full text-sm">
             <thead>
               <tr className="border-b bg-secondary/30 text-left text-xs text-muted-foreground">
                 {permissions?.bulk && (
                   <th className="w-10 px-3 py-2.5">
-                    <input type="checkbox" aria-label="এই পাতার সব অর্ডার নির্বাচন" checked={allOnPageSelected}
+                    <input type="checkbox" aria-label="Select every order on this page" checked={allOnPageSelected}
                       onChange={(e) => setSelected(e.target.checked ? new Set(rows.map((r) => r.orderId)) : new Set())} />
                   </th>
                 )}
-                <th className="px-3 py-2.5 font-medium">অর্ডার</th>
-                <th className="px-3 py-2.5 font-medium">গ্রাহক</th>
-                <th className="px-3 py-2.5 font-medium">মোট</th>
-                <th className="px-3 py-2.5 font-medium">পেমেন্ট</th>
-                <th className="px-3 py-2.5 font-medium">অবস্থা</th>
-                <th className="px-3 py-2.5 font-medium">COD সেটেলমেন্ট</th>
+                <th className="px-3 py-2.5 font-medium">Order</th>
+                <th className="px-3 py-2.5 font-medium">Customer</th>
+                <th className="px-3 py-2.5 font-medium">Total</th>
+                <th className="px-3 py-2.5 font-medium">Payment</th>
+                <th className="px-3 py-2.5 font-medium">Status</th>
+                <th className="px-3 py-2.5 font-medium">COD settlement</th>
                 <th className="px-3 py-2.5 font-medium">{DATE_BASES.find((b) => b.value === basis)?.label}</th>
-                <th className="px-3 py-2.5 font-medium">ঝুঁকি</th>
-                <th className="px-3 py-2.5 font-medium"><span className="sr-only">বিস্তারিত</span></th>
+                <th className="px-3 py-2.5 font-medium">Risk</th>
+                <th className="px-3 py-2.5 font-medium"><span className="sr-only">Details</span></th>
               </tr>
             </thead>
             <tbody>
@@ -479,7 +574,7 @@ export default function AdminOrders() {
                 <tr key={order.orderId} className={`border-b last:border-0 hover:bg-secondary/20 ${selected.has(order.orderId) ? 'bg-primary/5' : ''}`}>
                   {permissions?.bulk && (
                     <td className="px-3 py-2.5">
-                      <input type="checkbox" aria-label={`${order.orderId} নির্বাচন`} checked={selected.has(order.orderId)}
+                      <input type="checkbox" aria-label={`Select ${order.orderId}`} checked={selected.has(order.orderId)}
                         onChange={(e) => setSelected((prev) => { const next = new Set(prev); if (e.target.checked) next.add(order.orderId); else next.delete(order.orderId); return next; })} />
                     </td>
                   )}
@@ -500,14 +595,9 @@ export default function AdminOrders() {
                   </td>
                   <td className="px-3 py-2.5 text-xs text-muted-foreground">{order.payment === 'cod' ? SETTLEMENT_LABELS[order.settlement] ?? order.settlement : '—'}</td>
                   <td className="whitespace-nowrap px-3 py-2.5 text-xs tabular-nums text-muted-foreground">{order.dhaka?.[basisKey] || '—'}</td>
-                  <td className="px-3 py-2.5 text-[11px]">
-                    {risk[order.customerPhone] === 'high' ? <span className="rounded-full bg-destructive/10 px-2 py-0.5 font-medium text-destructive">উচ্চ</span>
-                      : risk[order.customerPhone] === 'medium' ? <span className="rounded-full bg-yellow-100 px-2 py-0.5 font-medium text-yellow-800">মাঝারি</span>
-                      : risk[order.customerPhone] === 'safe' ? <span className="rounded-full bg-emerald-100 px-2 py-0.5 font-medium text-emerald-800">নিরাপদ</span>
-                      : <span className="text-muted-foreground">—</span>}
-                  </td>
+                  <td className="px-3 py-2.5">{risk[order.customerPhone] ? <RiskBadge risk={risk[order.customerPhone]} /> : <span className="text-muted-foreground">—</span>}</td>
                   <td className="px-3 py-2.5">
-                    <button type="button" onClick={() => setDetailId(order.orderId)} aria-label={`${order.orderId} বিস্তারিত`}
+                    <button type="button" onClick={() => setDetailId(order.orderId)} aria-label={`Details for ${order.orderId}`}
                       className="inline-flex h-9 w-9 items-center justify-center rounded-lg hover:bg-secondary">
                       <Eye className="h-4 w-4" aria-hidden="true" />
                     </button>
@@ -521,20 +611,20 @@ export default function AdminOrders() {
 
       {/* Pagination */}
       {data && data.total > 0 && (
-        <nav className="flex flex-wrap items-center justify-between gap-2 text-sm" aria-label="পাতা">
+        <nav className="flex flex-wrap items-center justify-between gap-2 text-sm" aria-label="Pages">
           <p className="text-muted-foreground">
-            {data.total}টির মধ্যে {(page - 1) * perPage + 1}–{Math.min(page * perPage, data.total)} · পাতা {page} / {totalPages}
+            {(page - 1) * perPage + 1}–{Math.min(page * perPage, data.total)} of {data.total} · page {page} / {totalPages}
           </p>
           <div className="flex items-center gap-1">
-            <label htmlFor="per-page" className="sr-only">প্রতি পাতায়</label>
-            <select id="per-page" value={perPage} onChange={(e) => setFilter({ perPage: e.target.value === '25' ? null : e.target.value })}
+            <label htmlFor="per-page" className="sr-only">Per page</label>
+            <select id="per-page" value={perPage} onChange={(e) => setFilter({ perPage: e.target.value === '24' ? null : e.target.value })}
               className="mr-2 rounded-lg border bg-background px-2 py-1.5 text-sm">
-              {PER_PAGE.map((n) => <option key={n} value={n}>প্রতি পাতায় {n}</option>)}
+              {PER_PAGE.map((n) => <option key={n} value={n}>{n} per page</option>)}
             </select>
-            <Button size="sm" variant="outline" onClick={() => goPage(1)} disabled={page <= 1} aria-label="প্রথম পাতা"><ChevronsLeft className="h-4 w-4" aria-hidden="true" /></Button>
-            <Button size="sm" variant="outline" onClick={() => goPage(page - 1)} disabled={page <= 1} aria-label="আগের পাতা"><ChevronLeft className="h-4 w-4" aria-hidden="true" /></Button>
-            <Button size="sm" variant="outline" onClick={() => goPage(page + 1)} disabled={page >= totalPages} aria-label="পরের পাতা"><ChevronRight className="h-4 w-4" aria-hidden="true" /></Button>
-            <Button size="sm" variant="outline" onClick={() => goPage(totalPages)} disabled={page >= totalPages} aria-label="শেষ পাতা"><ChevronsRight className="h-4 w-4" aria-hidden="true" /></Button>
+            <Button size="sm" variant="outline" onClick={() => goPage(1)} disabled={page <= 1} aria-label="First page"><ChevronsLeft className="h-4 w-4" aria-hidden="true" /></Button>
+            <Button size="sm" variant="outline" onClick={() => goPage(page - 1)} disabled={page <= 1} aria-label="Previous page"><ChevronLeft className="h-4 w-4" aria-hidden="true" /></Button>
+            <Button size="sm" variant="outline" onClick={() => goPage(page + 1)} disabled={page >= totalPages} aria-label="Next page"><ChevronRight className="h-4 w-4" aria-hidden="true" /></Button>
+            <Button size="sm" variant="outline" onClick={() => goPage(totalPages)} disabled={page >= totalPages} aria-label="Last page"><ChevronsRight className="h-4 w-4" aria-hidden="true" /></Button>
           </div>
         </nav>
       )}
