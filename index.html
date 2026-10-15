@@ -3,6 +3,25 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <!-- Google Tag Manager, in the page source so it starts before the app bundle and
+         pixel checkers can see it. The id comes from VITE_GTM_ID at build time; with no
+         id nothing loads and TrackingScripts falls back to the Admin -> Tracking id.
+         Consent is granted: the shop has no cookie banner and its privacy policy
+         names these tags. -->
+    <script>
+      (function (w, d, id) {
+        if (!/^GTM-[A-Z0-9]+$/.test(id)) return;
+        d.currentScript.id = "gtm-script"; // TrackingScripts sees this and does not load GTM twice
+        w.dataLayer = w.dataLayer || [];
+        w.gtag = w.gtag || function () { w.dataLayer.push(arguments); };
+        w.gtag("consent", "default", { ad_storage: "granted", ad_user_data: "granted", ad_personalization: "granted", analytics_storage: "granted" });
+        w.dataLayer.push({ "gtm.start": new Date().getTime(), event: "gtm.js" });
+        var s = d.createElement("script");
+        s.async = true;
+        s.src = "https://www.googletagmanager.com/gtm.js?id=" + id;
+        d.head.appendChild(s);
+      })(window, document, "%VITE_GTM_ID%");
+    </script>
     <meta name="theme-color" content="#c41919" />
     <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1" />
     <meta http-equiv="X-Content-Type-Options" content="nosniff" />
