@@ -145,6 +145,12 @@ if ($method === 'POST') {
     // GET never returns these secrets, so the admin form always posts them
     // empty: an empty one means "unchanged", or every save would wipe them.
     if ($key === 'tracking_config' && is_array($value)) {
+        // ga4Id is published to every visitor, so a secret pasted into it by
+        // mistake would leak. Only a real Measurement ID is accepted.
+        $ga4Id = trim((string) ($value['ga4Id'] ?? ''));
+        if ($ga4Id !== '' && !preg_match('/^G-[A-Z0-9]{4,20}$/', $ga4Id)) {
+            logAndError('GA4 Measurement ID "G-" দিয়ে শুরু হয় (যেমন G-8FT8N01G1W)। API secret এই ঘরে নয়, নিচের "Measurement Protocol API Secret" ঘরে দিন।', 422);
+        }
         $stmt = $pdo->prepare("SELECT setting_value FROM site_settings WHERE setting_key = 'tracking_config'");
         $stmt->execute();
         $saved = json_decode((string) $stmt->fetchColumn(), true) ?: [];

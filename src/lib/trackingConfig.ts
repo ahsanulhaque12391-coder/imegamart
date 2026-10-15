@@ -105,9 +105,10 @@ export async function persistTrackingConfig(config: TrackingConfigAdmin): Promis
 /** Admin: load full config including tokens (for admin form only) */
 export async function loadTrackingConfigForAdmin(): Promise<TrackingConfigAdmin> {
   try {
-    const { getSettings } = await import('@/services/api');
-    const remote = await getSettings();
-    const tracking = remote.tracking_config;
+    // The public settings list is cached for minutes; loading the form from it
+    // and saving wrote those stale values back over newer ones.
+    const { getAdminSetting } = await import('@/services/api');
+    const tracking = await getAdminSetting<TrackingConfigAdmin | string>('tracking_config');
     if (tracking) {
       const parsed = typeof tracking === 'string' ? JSON.parse(tracking) : tracking;
       return { ...adminDefaults, ...parsed };

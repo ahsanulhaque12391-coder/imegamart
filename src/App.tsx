@@ -3,6 +3,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { BrowserRouter, Route, Routes, useLocation, useNavigationType } from 'react-router-dom';
 import { HelmetProvider } from 'react-helmet-async';
 import { Toaster as SonnerToaster } from '@/components/ui/sonner';
+import { Toaster } from '@/components/ui/toaster';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { CartProvider } from '@/contexts/CartContext';
 import { MobileMenuProvider } from '@/contexts/MobileMenuContext';
@@ -324,6 +325,8 @@ const App = () => (
               <TooltipProvider>
                 <BrowserRouter>
                   <SonnerToaster position="top-center" />
+                  {/* The admin pages report through useToast(); without this they saved silently. */}
+                  <Toaster />
                   <ScrollManager />
                   <Suspense fallback={<PageLoader />}>
                     <AppRoutes />
