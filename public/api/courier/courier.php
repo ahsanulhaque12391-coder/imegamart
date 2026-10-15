@@ -92,7 +92,7 @@ if ($method === 'POST') {
                 $settings = $manager->getSettings();
                 $config = $settings[$courierName] ?? null;
                 if (!$config || empty($config['credentials'])) {
-                    logAndError("'$courierName' কনফিগার করা হয়নি। প্রথমে credentials সেভ করুন তারপর টেস্ট করুন।", 400);
+                    logAndError("'$courierName' is not configured. Save the credentials first, then test.", 400);
                 }
                 // Temporarily create courier instance for testing
                 try {
@@ -109,7 +109,7 @@ if ($method === 'POST') {
                         logAndError("Unknown courier: $courierName", 400);
                     }
                 } catch (Exception $e) {
-                    jsonResponse(['success' => false, 'error' => 'Courier তৈরি করতে ব্যর্থ: ' . $e->getMessage()], 400);
+                    jsonResponse(['success' => false, 'error' => 'Could not create the courier: ' . $e->getMessage()], 400);
                 }
             }
             
@@ -124,22 +124,22 @@ if ($method === 'POST') {
                         $storeName = $firstStore['store_name'] ?? $firstStore['name'] ?? '';
                         $storeInfo = $storeId ? " — Store ID: $storeId ($storeName)" : '';
                     }
-                    jsonResponse(['success' => true, 'message' => 'Pathao সংযুক্ত হয়েছে!' . $storeInfo, 'data' => ['stores' => $stores]]);
+                    jsonResponse(['success' => true, 'message' => 'Pathao connected!' . $storeInfo, 'data' => ['stores' => $stores]]);
                 } elseif ($courierName === 'steadfast') {
                     $balance = $courier->getBalance();
-                    jsonResponse(['success' => true, 'message' => 'Steadfast সংযুক্ত হয়েছে!', 'data' => $balance]);
+                    jsonResponse(['success' => true, 'message' => 'Steadfast connected!', 'data' => $balance]);
                 } elseif ($courierName === 'redx') {
                     $stores = $courier->getStores();
-                    jsonResponse(['success' => true, 'message' => 'RedX সংযুক্ত হয়েছে!', 'data' => ['stores' => $stores]]);
+                    jsonResponse(['success' => true, 'message' => 'RedX connected!', 'data' => ['stores' => $stores]]);
                 }
             } catch (Exception $e) {
                 $errMsg = $e->getMessage();
                 // Add helpful hints for common Pathao errors
                 if ($courierName === 'pathao') {
                     if (strpos($errMsg, '401') !== false || strpos($errMsg, 'Unauthorized') !== false) {
-                        $errMsg .= ' — Client ID, Secret, Username বা Password ভুল হতে পারে।';
+                        $errMsg .= ' — the Client ID, Secret, Username or Password may be wrong.';
                     } elseif (strpos($errMsg, 'Could not resolve') !== false || strpos($errMsg, 'curl') !== false) {
-                        $errMsg .= ' — Base URL চেক করুন। Production: https://api-hermes.pathao.com/aladdin/api/v1';
+                        $errMsg .= ' — check the Base URL. Production: https://api-hermes.pathao.com/aladdin/api/v1';
                     }
                 }
                 jsonResponse(['success' => false, 'error' => $errMsg], 400);
@@ -264,7 +264,7 @@ if ($method === 'POST') {
         case 'fraud_check':
             requireAdmin(['admin', 'moderator']);
             $phone = sanitize($data['phone'] ?? '', 20);
-            if (!$phone) logAndError('ফোন নম্বর আবশ্যক', 400);
+            if (!$phone) logAndError('Phone number is required', 400);
 
             // The orders list asks for every phone on the page; a courier's
             // history barely moves within hours, so answer repeats from cache.
@@ -322,7 +322,7 @@ if ($method === 'POST') {
                 $results[] = [
                     'source' => 'redx',
                     'available' => false,
-                    'error' => 'RedX তে Fraud Check API নেই',
+                    'error' => 'RedX has no fraud check API',
                     'totalDelivered' => 0, 'totalReturned' => 0, 'totalPartial' => 0,
                     'totalCancelled' => 0, 'totalParcels' => 0,
                     'deliveryRate' => 0, 'returnRate' => 0, 'flagged' => false,
@@ -348,13 +348,13 @@ if ($method === 'POST') {
                     ];
                 } catch (Exception $e) {
                     serverLog('Pathao rating failed: ' . $e->getMessage(), 'WARN');
-                    $results[] = $pathao + ['available' => false, 'flagged' => false, 'error' => 'Pathao থেকে তথ্য পাওয়া যায়নি'];
+                    $results[] = $pathao + ['available' => false, 'flagged' => false, 'error' => 'Could not get data from Pathao'];
                 }
             } elseif (!empty($settings['pathao']['enabled']) && !empty($settings['pathao']['credentials']['client_id'])) {
                 $results[] = [
                     'source' => 'pathao',
                     'available' => false,
-                    'error' => 'Pathao গ্রাহক রেটিং চালু নেই (.env-এ PATHAO_MERCHANT_USERNAME / PASSWORD দিন)',
+                    'error' => 'Pathao customer rating is off (set PATHAO_MERCHANT_USERNAME / PASSWORD in .env)',
                     'totalDelivered' => 0, 'totalReturned' => 0, 'totalPartial' => 0,
                     'totalCancelled' => 0, 'totalParcels' => 0,
                     'deliveryRate' => 0, 'returnRate' => 0, 'flagged' => false,

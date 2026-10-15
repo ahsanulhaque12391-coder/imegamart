@@ -182,22 +182,22 @@ export default function AdminProducts() {
   const handleSave = async () => {
     if (savingRef.current) return;
     if (!formData.name.trim() || !formData.price) {
-      toast.error('নাম এবং দাম আবশ্যক');
+      toast.error('Name and price are required');
       return;
     }
     if (imageUploading) {
-      toast.error('ছবি আপলোড শেষ হলে আবার সেভ করুন');
+      toast.error('Save again once the images finish uploading');
       return;
     }
     if (productImages.length === 0) {
-      toast.warning('কোনো ছবি যোগ করা হয়নি — placeholder ব্যবহার হবে', { duration: 3000 });
+      toast.warning('No image added — a placeholder will be used', { duration: 3000 });
     }
     savingRef.current = true;
     setSaving(true);
 
     const safeImages = productImages.filter(img => !img.startsWith('data:'));
     if (safeImages.length < productImages.length) {
-      toast.warning('কিছু ছবি সার্ভারে আপলোড হয়নি — বাদ দেওয়া হয়েছে', { duration: 3000 });
+      toast.warning('Some images did not upload to the server — they were left out', { duration: 3000 });
     }
 
     const finalImages = safeImages.length > 0 ? safeImages : ['/placeholder.svg'];
@@ -235,17 +235,17 @@ export default function AdminProducts() {
     try {
       if (editProduct) {
         await updateProduct(Number(editProduct.id), payload);
-        toast.success('প্রোডাক্ট আপডেট হয়েছে');
+        toast.success('Product updated');
       } else {
         await createProduct(payload);
-        toast.success('প্রোডাক্ট যোগ হয়েছে');
+        toast.success('Product added');
       }
       refreshStorefrontProducts();
       setShowForm(false);
       loadData();
     } catch (err) {
       if (import.meta.env.DEV) console.error('Product save error:', err);
-      const msg = getErrorMessage(err) || 'সেভ করতে সমস্যা হয়েছে';
+      const msg = getErrorMessage(err) || 'Could not save';
       toast.error(msg, { duration: 8000 });
     }
     savingRef.current = false;
@@ -253,14 +253,14 @@ export default function AdminProducts() {
   };
 
   const handleDelete = async (product: Product) => {
-    if (!confirm(`"${product.name}" মুছে ফেলতে চান?`)) return;
+    if (!confirm(`"${product.name}" Delete this?`)) return;
     try {
       await deleteProduct(Number(product.id));
-      toast.success('প্রোডাক্ট মুছে ফেলা হয়েছে');
+      toast.success('Product deleted');
       refreshStorefrontProducts();
       loadData();
     } catch (err) {
-      toast.error(getErrorMessage(err) || 'মুছতে সমস্যা হয়েছে');
+      toast.error(getErrorMessage(err) || 'Could not delete');
     }
   };
 
@@ -282,18 +282,18 @@ export default function AdminProducts() {
 
   const handleBulkDelete = async () => {
     if (selectedIds.size === 0) return;
-    if (!confirm(`${selectedIds.size} টি প্রোডাক্ট মুছে ফেলতে চান?`)) return;
+    if (!confirm(`${selectedIds.size}  products — delete them?`)) return;
     setBulkDeleting(true);
     try {
       const ids = Array.from(selectedIds).join(',');
       await authFetch(`/api/products.php?id=${ids}`, {
         method: 'DELETE',
       });
-      toast.success(`${selectedIds.size} টি প্রোডাক্ট মুছে ফেলা হয়েছে`);
+      toast.success(`${selectedIds.size}  products deleted`);
       setSelectedIds(new Set());
       loadData();
     } catch (err) {
-      toast.error(getErrorMessage(err) || 'মুছতে সমস্যা হয়েছে');
+      toast.error(getErrorMessage(err) || 'Could not delete');
     }
     setBulkDeleting(false);
   };
@@ -305,7 +305,7 @@ export default function AdminProducts() {
     try {
       const text = await file.text();
       const lines = text.split('\n').filter(l => l.trim());
-      if (lines.length < 2) { toast.error('CSV ফাইলে কমপক্ষে ১টি প্রোডাক্ট থাকা দরকার'); setCsvUploading(false); return; }
+      if (lines.length < 2) { toast.error('The CSV file needs at least 1 product'); setCsvUploading(false); return; }
       
       const headers = lines[0].split(',').map(h => h.trim().toLowerCase());
       const nameIdx = headers.findIndex(h => h === 'name' || h === 'নাম');
@@ -318,7 +318,7 @@ export default function AdminProducts() {
       const imageIdx = headers.findIndex(h => h === 'image' || h === 'ছবি');
 
       if (nameIdx === -1 || priceIdx === -1) {
-        toast.error('CSV এ "name" ও "price" কলাম আবশ্যক');
+        toast.error('The CSV needs "name" and "price" columns');
         setCsvUploading(false);
         return;
       }
@@ -349,10 +349,10 @@ export default function AdminProducts() {
           success++;
         } catch { failed++; }
       }
-      toast.success(`${success} টি প্রোডাক্ট আপলোড হয়েছে${failed > 0 ? `, ${failed} টি ব্যর্থ` : ''}`);
+      toast.success(`${success}  products uploaded${failed > 0 ? `, ${failed}  failed` : ''}`);
       loadData();
     } catch (err) {
-      toast.error('CSV পড়তে সমস্যা: ' + (getErrorMessage(err) || ''));
+      toast.error('Could not read the CSV: ' + (getErrorMessage(err) || ''));
     }
     setCsvUploading(false);
     if (csvInputRef.current) csvInputRef.current.value = '';
@@ -364,7 +364,7 @@ export default function AdminProducts() {
       : productList;
     
     if (productsToExport.length === 0) {
-      toast.error('এক্সপোর্ট করার মতো কোনো প্রোডাক্ট নেই');
+      toast.error('No products to export');
       return;
     }
 
@@ -411,7 +411,7 @@ export default function AdminProducts() {
     a.download = `products-export-${new Date().toISOString().slice(0, 10)}.json`;
     a.click();
     URL.revokeObjectURL(url);
-    toast.success(`${productsToExport.length} টি প্রোডাক্ট এক্সপোর্ট হয়েছে`);
+    toast.success(`${productsToExport.length}  products exported`);
   };
 
   // ─── JSON Import ───
@@ -424,12 +424,12 @@ export default function AdminProducts() {
       const data = JSON.parse(text);
       const products: Product[] = data.products || data;
       if (!Array.isArray(products) || products.length === 0) {
-        toast.error('ভ্যালিড প্রোডাক্ট ডাটা পাওয়া যায়নি');
+        toast.error('No valid product data found');
         setJsonImporting(false);
         return;
       }
 
-      if (!confirm(`${products.length} টি প্রোডাক্ট ইম্পোর্ট করতে চান?`)) {
+      if (!confirm(`${products.length}  products — import them?`)) {
         setJsonImporting(false);
         if (jsonInputRef.current) jsonInputRef.current.value = '';
         return;
@@ -469,10 +469,10 @@ export default function AdminProducts() {
           failed++;
         }
       }
-      toast.success(`${success} টি প্রোডাক্ট ইম্পোর্ট হয়েছে${failed > 0 ? `, ${failed} টি ব্যর্থ` : ''}`);
+      toast.success(`${success}  products imported${failed > 0 ? `, ${failed}  failed` : ''}`);
       loadData();
     } catch (err) {
-      toast.error('JSON ফাইল পড়তে সমস্যা: ' + (getErrorMessage(err) || ''));
+      toast.error('Could not read the JSON file: ' + (getErrorMessage(err) || ''));
     }
     setJsonImporting(false);
     if (jsonInputRef.current) jsonInputRef.current.value = '';
@@ -485,11 +485,11 @@ export default function AdminProducts() {
     // and rebuilds it); what the admin pasted is never rendered as-is.
     const item = mediaFromUrl(url);
     if (!item) {
-      setVideoError('এই লিংকটি গ্রহণযোগ্য নয়। YouTube (youtube.com/watch?v=…, youtu.be/…, Shorts, embed বা live), Vimeo অথবা MP4 লিংক দিন।');
+      setVideoError('This link is not accepted. Use a YouTube (youtube.com/watch?v=…, youtu.be/…, Shorts, embed or live), Vimeo or MP4 link.');
       return;
     }
     if (mediaList.some(m => mediaKey(m) === mediaKey(item))) {
-      setVideoError('এই ভিডিওটি আগেই যোগ করা আছে।');
+      setVideoError('This video is already added.');
       return;
     }
     setMediaList(prev => [...prev, item]);
@@ -501,11 +501,11 @@ export default function AdminProducts() {
     const file = e.target.files?.[0];
     if (!file) return;
     if (!file.type.startsWith('video/')) {
-      setVideoError('শুধুমাত্র ভিডিও ফাইল আপলোড করুন (.mp4, .webm)');
+      setVideoError('Upload video files only (.mp4, .webm)');
       return;
     }
     if (file.size > 50 * 1024 * 1024) {
-      setVideoError('ভিডিও ফাইল ৫০MB এর বেশি হতে পারবে না');
+      setVideoError('Video files cannot be over 50MB');
       return;
     }
     setVideoError('');
@@ -513,9 +513,9 @@ export default function AdminProducts() {
     try {
       const uploaded = await uploadImage(file);
       setMediaList(prev => [...prev, { type: 'mp4', url: uploaded.url }]);
-      toast.success('ভিডিও আপলোড হয়েছে');
+      toast.success('Video uploaded');
     } catch (err) {
-      setVideoError('ভিডিও আপলোড ব্যর্থ: ' + (getErrorMessage(err) || ''));
+      setVideoError('Video upload failed: ' + (getErrorMessage(err) || ''));
     }
     setImageUploading(false);
     e.target.value = '';
@@ -534,9 +534,9 @@ export default function AdminProducts() {
     try {
       const url = await serverUploadImage(result.blob, result.fileName);
       setProductImages(prev => [...prev, url]);
-      toast.success('ছবি আপলোড হয়েছে');
+      toast.success('Image uploaded');
     } catch {
-      toast.error('সার্ভারে ছবি আপলোড ব্যর্থ — সার্ভার কনফিগারেশন চেক করুন', { duration: 5000 });
+      toast.error('Image upload to the server failed — check the server configuration', { duration: 5000 });
     } finally {
       setImageUploading(false);
     }
@@ -596,14 +596,14 @@ export default function AdminProducts() {
 
       {selectedIds.size > 0 && (
         <div className="flex items-center gap-3 bg-primary/5 border border-primary/20 rounded-xl px-4 py-2.5 flex-wrap">
-          <span className="text-sm font-medium">{selectedIds.size} টি সিলেক্টেড</span>
+          <span className="text-sm font-medium">{selectedIds.size}  selected</span>
           <Button size="sm" variant="outline" onClick={handleExportProducts} className="h-8 gap-1.5">
-            <Download className="w-3.5 h-3.5" /> এক্সপোর্ট
+            <Download className="w-3.5 h-3.5" /> Export
           </Button>
           <Button size="sm" variant="destructive" onClick={handleBulkDelete} disabled={bulkDeleting} className="h-8 gap-1.5">
-            {bulkDeleting ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Trash2 className="w-3.5 h-3.5" />} সব মুছুন
+            {bulkDeleting ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Trash2 className="w-3.5 h-3.5" />} Delete all
           </Button>
-          <Button size="sm" variant="ghost" onClick={() => setSelectedIds(new Set())} className="h-8 text-xs">বাতিল</Button>
+          <Button size="sm" variant="ghost" onClick={() => setSelectedIds(new Set())} className="h-8 text-xs">Cancel</Button>
         </div>
       )}
 
@@ -623,10 +623,10 @@ export default function AdminProducts() {
         <select value={sortOrder} onChange={e => setSortOrder(e.target.value as 'newest' | 'oldest' | 'price-asc' | 'price-desc')}
           aria-label="Sort order"
           className="px-3 py-2.5 text-sm border rounded-lg bg-card">
-          <option value="newest">নতুন আগে</option>
-          <option value="oldest">পুরাতন আগে</option>
-          <option value="price-asc">দাম কম → বেশি</option>
-          <option value="price-desc">দাম বেশি → কম</option>
+          <option value="newest">Newest first</option>
+          <option value="oldest">Oldest first</option>
+          <option value="price-asc">Price low → high</option>
+          <option value="price-desc">Price high → low</option>
         </select>
       </div>
 
@@ -636,7 +636,7 @@ export default function AdminProducts() {
           <thead>
             <tr className="border-b bg-secondary/30">
               <th className="px-3 py-3 w-10">
-                <button type="button" onClick={toggleSelectAll} aria-label="সব প্রোডাক্ট নির্বাচন" aria-pressed={selectedIds.size === filtered.length && filtered.length > 0} className="p-1">
+                <button type="button" onClick={toggleSelectAll} aria-label="Select all products" aria-pressed={selectedIds.size === filtered.length && filtered.length > 0} className="p-1">
                   {selectedIds.size === filtered.length && filtered.length > 0
                     ? <CheckSquare className="w-4 h-4 text-primary" />
                     : <Square className="w-4 h-4 text-muted-foreground" />}
@@ -660,7 +660,7 @@ export default function AdminProducts() {
               return (
                 <tr key={p.id} className={`border-b last:border-0 hover:bg-secondary/20 transition-colors ${selectedIds.has(p.id) ? 'bg-primary/5' : ''}`}>
                   <td className="px-3 py-2">
-                    <button type="button" onClick={() => toggleSelect(p.id)} aria-label={`${p.name} নির্বাচন`} className="inline-flex h-6 w-6 items-center justify-center">
+                    <button type="button" onClick={() => toggleSelect(p.id)} aria-label={`${p.name} Select`} className="inline-flex h-6 w-6 items-center justify-center">
                       {selectedIds.has(p.id) ? <CheckSquare className="w-4 h-4 text-primary" /> : <Square className="w-4 h-4 text-muted-foreground" />}
                     </button>
                   </td>
@@ -708,8 +708,8 @@ export default function AdminProducts() {
                   </td>
                   <td className="px-4 py-2">
                     <div className="flex gap-1">
-                      <button type="button" onClick={() => openForm(p)} aria-label={`${p.name} সম্পাদনা`} className="p-1.5 rounded hover:bg-secondary"><Edit2 className="w-3.5 h-3.5" aria-hidden="true" /></button>
-                      <button type="button" onClick={() => handleDelete(p)} aria-label={`${p.name} মুছুন`} className="p-1.5 rounded hover:bg-destructive/10 text-destructive"><Trash2 className="w-3.5 h-3.5" aria-hidden="true" /></button>
+                      <button type="button" onClick={() => openForm(p)} aria-label={`${p.name} Edit`} className="p-1.5 rounded hover:bg-secondary"><Edit2 className="w-3.5 h-3.5" aria-hidden="true" /></button>
+                      <button type="button" onClick={() => handleDelete(p)} aria-label={`${p.name} Delete`} className="p-1.5 rounded hover:bg-destructive/10 text-destructive"><Trash2 className="w-3.5 h-3.5" aria-hidden="true" /></button>
                     </div>
                   </td>
                 </tr>
@@ -725,7 +725,7 @@ export default function AdminProducts() {
         {filtered.map(p => (
           <div key={p.id} className={`bg-card border rounded-xl p-3 ${selectedIds.has(p.id) ? 'border-primary/40 bg-primary/5' : ''}`}>
             <div className="flex gap-3">
-              <button type="button" onClick={() => toggleSelect(p.id)} aria-label={`${p.name} নির্বাচন`} className="-m-1 inline-flex h-6 w-6 shrink-0 self-start items-center justify-center">
+              <button type="button" onClick={() => toggleSelect(p.id)} aria-label={`${p.name} Select`} className="-m-1 inline-flex h-6 w-6 shrink-0 self-start items-center justify-center">
                 {selectedIds.has(p.id) ? <CheckSquare className="w-4 h-4 text-primary" /> : <Square className="w-4 h-4 text-muted-foreground" />}
               </button>
               <img src={p.images[0] || '/placeholder.svg'} alt={p.name} className="w-14 h-14 rounded-lg object-cover shrink-0" />
@@ -814,12 +814,12 @@ export default function AdminProducts() {
                     </div>
                     <div>
                       <label htmlFor="prod-cost-price" className="text-xs font-medium mb-1.5 block text-muted-foreground">
-                        ক্রয়মূল্য / Cost
+                        Cost price
                       </label>
                       <input id="prod-cost-price" type="number" step="0.01" min="0" value={formData.costPrice}
                         onChange={e => updateField('costPrice', e.target.value)}
-                        placeholder="লাভের হিসাবের জন্য"
-                        title="আপনি এই পণ্যটি কত টাকায় কেনেন। খালি রাখলে এই পণ্যের অর্ডারগুলো লাভের হিসাবে আসবে না।"
+                        placeholder="for profit reports"
+                        title="What you pay for this product. Leave it empty and its orders are left out of profit reports."
                         className="w-full px-3.5 py-2.5 text-sm border rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all" />
                     </div>
                     <div>
@@ -875,7 +875,7 @@ export default function AdminProducts() {
                         <ImagePlus className="w-4 h-4 text-primary" />
                         <label className="text-sm font-medium">Product Images ({productImages.length})</label>
                       </div>
-                      <span className="text-[10px] text-muted-foreground">প্রথম ছবিটি প্রধান ছবি হিসেবে দেখাবে</span>
+                      <span className="text-[10px] text-muted-foreground">The first image is shown as the main image</span>
                     </div>
 
                     {productImages.length > 0 && (
@@ -908,12 +908,12 @@ export default function AdminProducts() {
                       onUpload={addProductImage}
                       onClear={() => {}}
                       optimizeOptions={{ maxWidth: 1200, maxHeight: 1500, targetRatioW: 4, targetRatioH: 5, maxSizeMB: 1, quality: 0.92 }}
-                      label={productImages.length === 0 ? 'প্রথম ছবি আপলোড করুন' : 'আরও ছবি যোগ করুন'}
+                      label={productImages.length === 0 ? 'Upload the first image' : 'Add more images'}
                     />
 
                     {imageUploading && (
                       <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                        <Loader2 className="w-3.5 h-3.5 animate-spin" /> আপলোড হচ্ছে...
+                        <Loader2 className="w-3.5 h-3.5 animate-spin" /> Uploading...
                       </div>
                     )}
                   </div>
@@ -921,8 +921,8 @@ export default function AdminProducts() {
                   {variantList.some(v => v.color) && (
                     <div className="bg-primary/5 border border-primary/20 rounded-xl p-3">
                       <p className="text-xs text-muted-foreground">
-                        💡 <strong>Variant Images:</strong> প্রতিটি কালার variant-এ আলাদা ছবি সেট করতে "Variants" ট্যাবে যান।
-                        কাস্টমার color সিলেক্ট করলে সেই variant-এর ছবি দেখবে।
+                        💡 <strong>Variant Images:</strong> To set a separate image for each colour variant, go to the "Variants" tab.
+                        Customers see that variant’s image when they pick the colour.
                       </p>
                     </div>
                   )}
@@ -934,7 +934,7 @@ export default function AdminProducts() {
                     </div>
 
                     {mediaList.filter(m => m.type !== 'image').length > 0 && (
-                      <ul className="flex flex-wrap gap-3" aria-label="যোগ করা ভিডিও">
+                      <ul className="flex flex-wrap gap-3" aria-label="Added videos">
                         {mediaList.filter(m => m.type !== 'image').map((m) => (
                           <li key={mediaKey(m)} className="flex flex-col items-start gap-1.5">
                             <div className="w-24 h-16 border rounded-lg overflow-hidden bg-secondary">
@@ -945,17 +945,17 @@ export default function AdminProducts() {
                             <button
                               type="button"
                               onClick={() => removeMedia(mediaList.indexOf(m))}
-                              aria-label={`ভিডিও সরান: ${m.url}`}
+                              aria-label={`Remove video: ${m.url}`}
                               className="inline-flex min-h-9 items-center gap-1 rounded-md border border-destructive/40 px-2.5 text-xs font-medium text-destructive hover:bg-destructive/10"
                             >
-                              <X className="w-3.5 h-3.5" aria-hidden="true" /> সরান
+                              <X className="w-3.5 h-3.5" aria-hidden="true" /> Remove
                             </button>
                           </li>
                         ))}
                       </ul>
                     )}
                     <p className="text-[11px] text-muted-foreground">
-                      সেভ করার পর ভিডিওটি পণ্যের পেজে ছবির পাশে “পণ্যের ভিডিও” হিসেবে দেখাবে। সরিয়ে সেভ করলে পেজ থেকেও সরে যাবে।
+                      After saving, the video shows next to the images on the product page as “Product video”. Remove it and save to take it off the page.
                     </p>
 
                     <div className="flex gap-2 flex-wrap">
@@ -979,9 +979,9 @@ export default function AdminProducts() {
                       <input ref={mp4InputRef} type="file" accept="video/mp4,video/webm,video/*" onChange={handleMp4FileUpload} className="hidden" />
                       <Button type="button" size="sm" variant="outline" onClick={() => mp4InputRef.current?.click()} disabled={imageUploading} className="gap-1.5">
                         {imageUploading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Upload className="w-3.5 h-3.5" />}
-                        MP4 ফাইল আপলোড
+                        Upload MP4 file
                       </Button>
-                      <span className="text-[10px] text-muted-foreground">সর্বোচ্চ ৫০MB</span>
+                      <span className="text-[10px] text-muted-foreground">Up to 50MB</span>
                     </div>
 
                     {videoError && <p className="text-xs text-destructive">{videoError}</p>}

@@ -53,22 +53,22 @@ interface SmsStatus {
 
 
 const MAIL_PROFILE_LABELS: Record<string, string> = {
-  customer: 'কাস্টমার (সাইনআপ যাচাই ও পাসওয়ার্ড রিসেট)',
-  admin: 'অ্যাডমিন (পাসওয়ার্ড রিসেট ও নিরাপত্তা বার্তা)',
-  order: 'অর্ডার (রসিদ ও অর্ডার আপডেট)',
+  customer: 'Customer (sign-up verification and password reset)',
+  admin: 'Admin (password reset and security notices)',
+  order: 'Orders (receipts and order updates)',
 };
 
 const GUARD_API = '/api/admin/order-guard.php';
 const SMS_API = '/api/admin/sms.php';
 
 const REASON_LABELS: Record<string, string> = {
-  suspicious_pattern: 'সন্দেহজনক প্যাটার্ন',
-  repeated_digits: 'একই সংখ্যা বারবার',
-  sequential_digits: 'ধারাবাহিক সংখ্যা',
-  configured_number: 'কনফিগার করা নম্বর',
-  invalid_phone: 'ভুল ফরম্যাট',
-  blacklisted: 'ব্ল্যাকলিস্ট',
-  behaviour: 'আচরণগত যাচাই',
+  suspicious_pattern: 'Suspicious pattern',
+  repeated_digits: 'Repeated digits',
+  sequential_digits: 'Sequential digits',
+  configured_number: 'Configured number',
+  invalid_phone: 'Wrong format',
+  blacklisted: 'Blacklist',
+  behaviour: 'Behaviour check',
 };
 
 function StatusPill({ value }: { value: string }) {
@@ -103,7 +103,7 @@ export default function AdminOrderGuard() {
     const res = await authFetch(url, init);
     const body = await res.json().catch(() => ({}));
     if (!res.ok || body?.success === false) {
-      throw new Error(body?.error || `অনুরোধ ব্যর্থ (${res.status})`);
+      throw new Error(body?.error || `Request failed (${res.status})`);
     }
     return body;
   }, []);
@@ -121,7 +121,7 @@ export default function AdminOrderGuard() {
         setOutbox((await call(`${SMS_API}?view=outbox&limit=50`)).data || []);
       }
     } catch (err) {
-      toast({ title: 'লোড করা যায়নি', description: getErrorMessage(err), variant: 'destructive' });
+      toast({ title: 'Could not load', description: getErrorMessage(err), variant: 'destructive' });
     } finally {
       setLoading(false);
     }
@@ -135,7 +135,7 @@ export default function AdminOrderGuard() {
       toast({ title: okMessage });
       await load();
     } catch (err) {
-      toast({ title: 'কাজটি করা যায়নি', description: getErrorMessage(err), variant: 'destructive' });
+      toast({ title: 'Could not do that', description: getErrorMessage(err), variant: 'destructive' });
     }
   };
 
@@ -154,7 +154,7 @@ export default function AdminOrderGuard() {
       <div className="flex items-center gap-2">
         <ShieldAlert className="h-5 w-5 text-primary" />
         <h1 className="text-xl font-bold">Order Guard &amp; SMS</h1>
-        <Button variant="outline" size="sm" className="ml-auto" onClick={() => void load()} disabled={loading} aria-label="রিফ্রেশ">
+        <Button variant="outline" size="sm" className="ml-auto" onClick={() => void load()} disabled={loading} aria-label="Refresh">
           {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}
         </Button>
       </div>
@@ -177,9 +177,9 @@ export default function AdminOrderGuard() {
       {tab === 'review' && (
         <div className="space-y-3">
           <p className="text-sm text-muted-foreground">
-            এগুলো এখনো অর্ডার নয়। অনুমোদন দিলে স্টক ও মোট আবার যাচাই করে তবেই অর্ডার তৈরি হবে; বাতিল করলে কোনো SMS যাবে না।
+            These are not orders yet. Approving re-checks stock and totals before creating the order; rejecting sends no SMS.
           </p>
-          {reviews.length === 0 && <p className="text-sm">কোনো অপেক্ষমাণ অনুরোধ নেই।</p>}
+          {reviews.length === 0 && <p className="text-sm">No pending requests.</p>}
           {reviews.map((row) => (
             <div key={row.id} className="rounded-lg border p-3 text-sm">
               <div className="flex flex-wrap items-center gap-3">
@@ -191,11 +191,11 @@ export default function AdminOrderGuard() {
                 </span>
                 <span className="text-muted-foreground">{row.createdAt}</span>
                 <div className="ml-auto flex gap-2">
-                  <Button size="sm" onClick={() => void post(GUARD_API, { action: 'approve_review', reviewRef: row.reviewRef }, 'অর্ডার তৈরি হয়েছে')}>
-                    <Check className="mr-1 h-4 w-4" />অনুমোদন
+                  <Button size="sm" onClick={() => void post(GUARD_API, { action: 'approve_review', reviewRef: row.reviewRef }, 'Order created')}>
+                    <Check className="mr-1 h-4 w-4" />Approve
                   </Button>
-                  <Button size="sm" variant="outline" onClick={() => void post(GUARD_API, { action: 'reject_review', reviewRef: row.reviewRef }, 'বাতিল করা হয়েছে')}>
-                    <X className="mr-1 h-4 w-4" />বাতিল
+                  <Button size="sm" variant="outline" onClick={() => void post(GUARD_API, { action: 'reject_review', reviewRef: row.reviewRef }, 'Rejected')}>
+                    <X className="mr-1 h-4 w-4" />Cancelled
                   </Button>
                 </div>
               </div>
@@ -208,7 +208,7 @@ export default function AdminOrderGuard() {
       {tab === 'attempts' && (
         <div className="space-y-2">
           <p className="text-sm text-muted-foreground">
-            এগুলো সাময়িক বাধা, স্থায়ী ব্ল্যাকলিস্ট নয়। যে কেউ অন্যের নম্বর লিখতে পারে, তাই প্যাটার্নের কারণে কাউকে স্থায়ীভাবে ব্লক করা হয় না।
+            These are temporary blocks, not a permanent blacklist. Anyone can type someone else's number, so nobody is blocked for good because of a pattern.
           </p>
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
@@ -226,13 +226,13 @@ export default function AdminOrderGuard() {
                     <td className="p-2">{row.blockedUntil || '—'}</td>
                     <td className="p-2">
                       <Button size="sm" variant="outline"
-                        onClick={() => void post(GUARD_API, { action: 'unblock', scope: row.scope, value: row.value }, 'ব্লক সরানো হয়েছে')}>
+                        onClick={() => void post(GUARD_API, { action: 'unblock', scope: row.scope, value: row.value }, 'Block removed')}>
                         <Unlock className="mr-1 h-4 w-4" />Unblock
                       </Button>
                     </td>
                   </tr>
                 ))}
-                {attempts.length === 0 && <tr><td className="p-2" colSpan={6}>কিছু নেই।</td></tr>}
+                {attempts.length === 0 && <tr><td className="p-2" colSpan={6}>Nothing here.</td></tr>}
               </tbody>
             </table>
           </div>
@@ -244,23 +244,23 @@ export default function AdminOrderGuard() {
         <div className="space-y-3">
           <p className="text-sm text-muted-foreground">
             {tab === 'blacklist'
-              ? 'নিশ্চিতভাবে প্রমাণিত হলে তবেই ব্ল্যাকলিস্ট করুন। একটি টাইপো, একটি রিটার্ন বা শেয়ার করা IP প্রতারণার প্রমাণ নয়।'
-              : 'সত্যিকারের গ্রাহকের নম্বর প্যাটার্নে আটকে গেলে এখানে যোগ করুন। অ্যালাউলিস্ট কখনো ফরম্যাট যাচাই, পেমেন্ট যাচাই বা মূল্য যাচাই বাদ দেয় না।'}
+              ? 'Only blacklist when fraud is proven. A typo, one return or a shared IP is not proof.'
+              : 'Add a real customer’s number here if a pattern blocks it. The allowlist never skips format, payment or price checks.'}
           </p>
           {isAdmin && (
             <div className="flex flex-wrap items-end gap-2 rounded-lg border p-3">
               <div>
-                <label className="mb-1 block text-xs font-medium" htmlFor="og-phone">মোবাইল নম্বর</label>
+                <label className="mb-1 block text-xs font-medium" htmlFor="og-phone">Mobile number</label>
                 <input id="og-phone" value={newPhone} onChange={(e) => setNewPhone(e.target.value)}
                   placeholder="01XXXXXXXXX" className="rounded-lg border px-3 py-2 font-mono text-sm" />
               </div>
               <div className="flex-1">
-                <label className="mb-1 block text-xs font-medium" htmlFor="og-reason">কারণ</label>
+                <label className="mb-1 block text-xs font-medium" htmlFor="og-reason">Reason</label>
                 <input id="og-reason" value={newReason} onChange={(e) => setNewReason(e.target.value)}
                   className="w-full rounded-lg border px-3 py-2 text-sm" />
               </div>
-              <Button onClick={() => { void post(GUARD_API, { action: 'list_add', listType: tab, phone: newPhone, reason: newReason }, 'যোগ করা হয়েছে'); setNewPhone(''); setNewReason(''); }}>
-                যোগ করুন
+              <Button onClick={() => { void post(GUARD_API, { action: 'list_add', listType: tab, phone: newPhone, reason: newReason }, 'Added'); setNewPhone(''); setNewReason(''); }}>
+                Add
               </Button>
             </div>
           )}
@@ -275,18 +275,18 @@ export default function AdminOrderGuard() {
                     <td className="p-2 font-mono">{row.phone}</td>
                     <td className="p-2">{row.reason || '—'}</td>
                     <td className="p-2">{row.created_at}</td>
-                    <td className="p-2">{row.expires_at || 'কখনো না'}</td>
+                    <td className="p-2">{row.expires_at || 'Never'}</td>
                     <td className="p-2">
                       {isAdmin && (
                         <Button size="sm" variant="outline"
-                          onClick={() => void post(GUARD_API, { action: 'list_remove', listType: tab, phone: row.phone }, 'সরানো হয়েছে')}>
-                          সরান
+                          onClick={() => void post(GUARD_API, { action: 'list_remove', listType: tab, phone: row.phone }, 'Removed')}>
+                          Remove
                         </Button>
                       )}
                     </td>
                   </tr>
                 ))}
-                {(tab === 'blacklist' ? blacklist : allowlist).length === 0 && <tr><td className="p-2" colSpan={5}>কিছু নেই।</td></tr>}
+                {(tab === 'blacklist' ? blacklist : allowlist).length === 0 && <tr><td className="p-2" colSpan={5}>Nothing here.</td></tr>}
               </tbody>
             </table>
           </div>
@@ -297,18 +297,18 @@ export default function AdminOrderGuard() {
       {tab === 'sms' && smsStatus && (
         <div className="space-y-4">
           <div className="rounded-lg border p-3 text-sm">
-            <h2 className="mb-2 font-semibold">কনফিগারেশন</h2>
+            <h2 className="mb-2 font-semibold">Configuration</h2>
             {/* Presence indicators only — the username and API key are never sent here. */}
             <ul className="grid gap-1 sm:grid-cols-2">
-              <li>লাইভ পাঠানো: <strong>{smsStatus.status.liveSending ? 'চালু' : 'বন্ধ'}</strong></li>
-              <li>.env ফাইল: <strong>{smsStatus.status.envFileLoaded ? 'পাওয়া গেছে' : 'পাওয়া যায়নি'}</strong></li>
-              <li>MIM ইউজারনেম: <strong>{smsStatus.status.credentials.username ? 'সেট আছে' : 'নেই'}</strong></li>
-              <li>MIM API key: <strong>{smsStatus.status.credentials.apiKey ? 'সেট আছে' : 'নেই'}</strong></li>
-              <li>Sender ID: <strong>{smsStatus.status.credentials.sender ? 'সেট আছে' : 'নেই'}</strong></li>
-              <li>আজ পাঠানো: <strong>{smsStatus.usage.sent}</strong> / {smsStatus.settings.daily_send_cap}</li>
+              <li>Live sending: <strong>{smsStatus.status.liveSending ? 'On' : 'Off'}</strong></li>
+              <li>.env file: <strong>{smsStatus.status.envFileLoaded ? 'Found' : 'Not found'}</strong></li>
+              <li>MIM username: <strong>{smsStatus.status.credentials.username ? 'Set' : 'None'}</strong></li>
+              <li>MIM API key: <strong>{smsStatus.status.credentials.apiKey ? 'Set' : 'None'}</strong></li>
+              <li>Sender ID: <strong>{smsStatus.status.credentials.sender ? 'Set' : 'None'}</strong></li>
+              <li>Sent today: <strong>{smsStatus.usage.sent}</strong> / {smsStatus.settings.daily_send_cap}</li>
             </ul>
             <p className="mt-2 text-xs text-muted-foreground">
-              ইউজারনেম ও API key শুধু সার্ভারের প্রাইভেট .env ফাইলে থাকে — এখানে কখনো দেখানো বা লেখা যায় না।
+              The username and API key live only in the server's private .env file — they are never shown or entered here.
             </p>
             {smsStatus.status.permissionWarning && (
               <p className="mt-2 flex items-center gap-2 text-xs text-amber-700">
@@ -318,10 +318,10 @@ export default function AdminOrderGuard() {
           </div>
 
           <div className="rounded-lg border p-3 text-sm">
-            <h2 className="mb-2 font-semibold">ইমেইল প্রোফাইল (৩টি আলাদা প্রেরক)</h2>
+            <h2 className="mb-2 font-semibold">Email profiles (3 separate senders)</h2>
             <p className="mb-2 text-xs text-muted-foreground">
-              SMTP হোস্ট, পোর্ট ও পাসওয়ার্ড এখনো দেওয়া হয়নি — তাই ইমেইল পাঠানো বন্ধ।
-              মানগুলো শুধু সার্ভারের প্রাইভেট <code className="font-mono">.env</code> ফাইলে বসবে, এখানে নয়।
+              SMTP host, port and password are not set yet — so email sending is off.
+              The values go only in the server's private <code className="font-mono">.env</code> file, not here.
             </p>
             <div className="grid gap-2">
               {Object.entries(smsStatus.mail?.profiles || {}).map(([key, p]) => (
@@ -329,19 +329,19 @@ export default function AdminOrderGuard() {
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="font-medium">{MAIL_PROFILE_LABELS[key] || key}</span>
                     <span className={`rounded px-2 py-0.5 text-xs ${p.configured ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-900'}`}>
-                      {p.configured ? 'কনফিগার হয়েছে' : 'অসম্পূর্ণ'}
+                      {p.configured ? 'Configured' : 'Incomplete'}
                     </span>
                     <span className="ml-auto font-mono text-xs text-muted-foreground">{p.from_address}</span>
                   </div>
                   {!p.configured && p.missing?.length > 0 && (
                     <p className="mt-1 text-xs text-muted-foreground">
-                      বাকি আছে: <code className="font-mono">{p.missing.join(', ')}</code>
+                      Missing: <code className="font-mono">{p.missing.join(', ')}</code>
                     </p>
                   )}
                   {isAdmin && p.configured && (
                     <Button size="sm" variant="outline" className="mt-2"
-                      onClick={() => void post(SMS_API, { action: 'mail_health', profile: key }, 'SMTP সংযোগ যাচাই হয়েছে')}>
-                      সংযোগ যাচাই করুন
+                      onClick={() => void post(SMS_API, { action: 'mail_health', profile: key }, 'SMTP connection verified')}>
+                      Test connection
                     </Button>
                   )}
                 </div>
@@ -350,22 +350,22 @@ export default function AdminOrderGuard() {
           </div>
 
           <div className="rounded-lg border p-3 text-sm">
-            <h2 className="mb-2 font-semibold">বার্তার নমুনা</h2>
+            <h2 className="mb-2 font-semibold">Message preview</h2>
             <p className="rounded bg-secondary p-2 font-mono text-xs">{smsStatus.templatePreview.text}</p>
             <p className="mt-1 text-xs text-muted-foreground">
-              {smsStatus.templatePreview.length} অক্ষর · {smsStatus.templatePreview.segments} সেগমেন্ট · {smsStatus.templatePreview.encoding}
+              {smsStatus.templatePreview.length} characters · {smsStatus.templatePreview.segments} segments · {smsStatus.templatePreview.encoding}
             </p>
           </div>
 
           {isAdmin && (
             <div className="flex flex-wrap items-end gap-2 rounded-lg border p-3">
               <div>
-                <label className="mb-1 block text-xs font-medium" htmlFor="og-test">টেস্ট SMS (আপনার নিজের নম্বর)</label>
+                <label className="mb-1 block text-xs font-medium" htmlFor="og-test">Test SMS (your own number)</label>
                 <input id="og-test" value={testPhone} onChange={(e) => setTestPhone(e.target.value)}
                   placeholder="01XXXXXXXXX" className="rounded-lg border px-3 py-2 font-mono text-sm" />
               </div>
-              <Button onClick={() => void post(SMS_API, { action: 'test_send', phone: testPhone }, 'টেস্ট বার্তা পাঠানো হয়েছে')}>
-                <Send className="mr-1 h-4 w-4" />পাঠান
+              <Button onClick={() => void post(SMS_API, { action: 'test_send', phone: testPhone }, 'Test message sent')}>
+                <Send className="mr-1 h-4 w-4" />Send
               </Button>
             </div>
           )}
@@ -387,20 +387,20 @@ export default function AdminOrderGuard() {
                     <td className="p-2 text-xs text-muted-foreground">{row.lastError || '—'}</td>
                     <td className="p-2">
                       {row.status === 'failed' && (
-                        <Button size="sm" variant="outline" onClick={() => void post(SMS_API, { action: 'retry', id: row.id }, 'আবার চেষ্টা করা হবে')}>
+                        <Button size="sm" variant="outline" onClick={() => void post(SMS_API, { action: 'retry', id: row.id }, 'Will retry')}>
                           Retry
                         </Button>
                       )}
                       {row.status === 'unknown' && (
                         // Deliberately no Retry: resending could double-message a customer.
-                        <Button size="sm" variant="outline" onClick={() => void post(SMS_API, { action: 'reconcile', id: row.id }, 'ডেলিভারি রিপোর্ট যাচাই হয়েছে')}>
-                          DLR যাচাই
+                        <Button size="sm" variant="outline" onClick={() => void post(SMS_API, { action: 'reconcile', id: row.id }, 'Delivery report checked')}>
+                          Check DLR
                         </Button>
                       )}
                     </td>
                   </tr>
                 ))}
-                {outbox.length === 0 && <tr><td className="p-2" colSpan={7}>কোনো বার্তা নেই।</td></tr>}
+                {outbox.length === 0 && <tr><td className="p-2" colSpan={7}>No messages.</td></tr>}
               </tbody>
             </table>
           </div>
@@ -424,7 +424,7 @@ export default function AdminOrderGuard() {
                   <td className="p-2 text-xs">{String(row.details ?? '')}</td>
                 </tr>
               ))}
-              {audit.length === 0 && <tr><td className="p-2" colSpan={5}>কিছু নেই।</td></tr>}
+              {audit.length === 0 && <tr><td className="p-2" colSpan={5}>Nothing here.</td></tr>}
             </tbody>
           </table>
         </div>

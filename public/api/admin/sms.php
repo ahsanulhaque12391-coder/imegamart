@@ -127,8 +127,8 @@ if ($action === 'save_settings') {
         strpos($template, 'I Mega Mart') === 0 ? $template : 'I Mega Mart: ' . ltrim($template));
     $estimate = smsEstimateSegments($longest);
     if ($estimate['segments'] > 1) {
-        jsonResponse(['success' => false, 'error' => 'SMS-টি ১ ক্রেডিটের বেশি লাগবে (' . $estimate['encoding']
-            . ', ' . $estimate['length'] . ' অক্ষর)। ইংরেজিতে ১৬০ বা বাংলায় ৭০ অক্ষরের মধ্যে রাখুন।'], 422);
+        jsonResponse(['success' => false, 'error' => 'This SMS would cost more than 1 credit (' . $estimate['encoding']
+            . ', ' . $estimate['length'] . ' characters). Keep it within 160 English or 70 Bangla characters.'], 422);
     }
 
     $pdo->prepare(
@@ -159,17 +159,17 @@ if ($action === 'test_send') {
     // Refuse the documentation's example numbers outright.
     if (bdPhoneSuspiciousPattern($canonical['local'], guardConfig($pdo)) !== '') {
         jsonResponse(['success' => false,
-            'error' => 'টেস্টের জন্য একটি বাস্তব, সচল নম্বর ব্যবহার করুন।'], 422);
+            'error' => 'Use a real, working number for the test.'], 422);
     }
 
     $provider = smsResolveProvider($pdo);
     if ($provider === null) {
         jsonResponse(['success' => false,
-            'error' => 'SMS চালু নেই অথবা .env ফাইলে MIM তথ্য পাওয়া যায়নি।',
+            'error' => 'SMS is off or the MIM details are missing from .env.',
             'status' => smsConfigStatus($pdo)], 409);
     }
 
-    $message = 'I Mega Mart: টেস্ট বার্তা। কোনো পদক্ষেপ নেওয়ার প্রয়োজন নেই।';
+    $message = 'I Mega Mart: test message. No action needed.';
     $result = $provider->send($canonical['msisdn'], $message);
     $est = smsEstimateSegments($message);
 
@@ -201,11 +201,11 @@ if ($action === 'retry') {
     }
     if ($row['status'] === 'unknown') {
         jsonResponse(['success' => false,
-            'error' => 'এই বার্তাটির ফলাফল অনিশ্চিত। ডেলিভারি রিপোর্ট যাচাই করে তবেই সিদ্ধান্ত নিন — সরাসরি আবার পাঠালে গ্রাহক দুইবার বার্তা পেতে পারেন।',
+            'error' => 'This message’s result is uncertain. Check the delivery report before deciding — resending directly could give the customer two messages.',
             'code' => 'unknown_requires_manual_resolution'], 409);
     }
     if (!in_array($row['status'], ['failed', 'suppressed'], true)) {
-        jsonResponse(['success' => false, 'error' => 'শুধু failed বার্তা আবার চেষ্টা করা যায়।'], 409);
+        jsonResponse(['success' => false, 'error' => 'Only failed messages can be retried.'], 409);
     }
     smsMark($pdo, $id, ['status' => 'queued', 'attempts' => 0, 'next_attempt_at' => dbNow($pdo),
         'last_error' => null, 'lease_owner' => null, 'leased_until' => null]);

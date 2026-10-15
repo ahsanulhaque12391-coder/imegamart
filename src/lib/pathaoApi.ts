@@ -108,10 +108,10 @@ function getBaseUrl(): string {
 async function issueToken(): Promise<PathaoToken> {
   const config = getCourierConfig().pathao;
 
-  if (!config.clientId?.trim()) throw new Error('Pathao Client ID সেট করা হয়নি');
-  if (!config.clientSecret?.trim()) throw new Error('Pathao Client Secret সেট করা হয়নি');
-  if (!config.username?.trim()) throw new Error('Pathao Username সেট করা হয়নি');
-  if (!config.password?.trim()) throw new Error('Pathao Password সেট করা হয়নি');
+  if (!config.clientId?.trim()) throw new Error('Pathao client ID is not set');
+  if (!config.clientSecret?.trim()) throw new Error('Pathao client secret is not set');
+  if (!config.username?.trim()) throw new Error('Pathao username is not set');
+  if (!config.password?.trim()) throw new Error('Pathao password is not set');
 
   const res = await fetch(`${getBaseUrl()}/issue-token`, {
     method: 'POST',
@@ -143,7 +143,7 @@ async function issueToken(): Promise<PathaoToken> {
 
   // Pathao returns: { access_token, refresh_token, token_type, expires_in }
   if (!data.access_token) {
-    throw new Error('Pathao token response-এ access_token পাওয়া যায়নি');
+    throw new Error('No access_token in the Pathao token response');
   }
 
   const token: PathaoToken = {
@@ -287,7 +287,7 @@ export async function pathaoGetCities() {
  * GET /cities/{city_id}/zone-list
  */
 export async function pathaoGetZones(cityId: number) {
-  if (!cityId) throw new Error('City ID আবশ্যক');
+  if (!cityId) throw new Error('City ID is required');
   return pathaoFetch(`/cities/${cityId}/zone-list`);
 }
 
@@ -296,7 +296,7 @@ export async function pathaoGetZones(cityId: number) {
  * GET /zones/{zone_id}/area-list
  */
 export async function pathaoGetAreas(zoneId: number) {
-  if (!zoneId) throw new Error('Zone ID আবশ্যক');
+  if (!zoneId) throw new Error('Zone ID is required');
   return pathaoFetch(`/zones/${zoneId}/area-list`);
 }
 
@@ -343,13 +343,13 @@ export async function pathaoCreateOrder(params: {
   item_description?: string;
 }) {
   // Validate required fields
-  if (!params.store_id) throw new Error('Store ID আবশ্যক');
-  if (!params.merchant_order_id?.trim()) throw new Error('Order ID আবশ্যক');
-  if (!params.recipient_name?.trim()) throw new Error('প্রাপকের নাম আবশ্যক');
-  if (!params.recipient_phone?.trim()) throw new Error('প্রাপকের ফোন নম্বর আবশ্যক');
-  if (!params.recipient_address?.trim()) throw new Error('প্রাপকের ঠিকানা আবশ্যক');
-  if (!params.recipient_city) throw new Error('প্রাপকের শহর আবশ্যক');
-  if (!params.recipient_zone) throw new Error('প্রাপকের জোন আবশ্যক');
+  if (!params.store_id) throw new Error('Store ID is required');
+  if (!params.merchant_order_id?.trim()) throw new Error('Order ID is required');
+  if (!params.recipient_name?.trim()) throw new Error('Recipient name is required');
+  if (!params.recipient_phone?.trim()) throw new Error('Recipient phone is required');
+  if (!params.recipient_address?.trim()) throw new Error('Recipient address is required');
+  if (!params.recipient_city) throw new Error('Recipient city is required');
+  if (!params.recipient_zone) throw new Error('Recipient zone is required');
 
   return pathaoFetch('/orders', {
     method: 'POST',
@@ -362,7 +362,7 @@ export async function pathaoCreateOrder(params: {
  * GET /orders/{consignment_id}
  */
 export async function pathaoTrackOrder(consignmentId: string) {
-  if (!consignmentId?.trim()) throw new Error('Consignment ID আবশ্যক');
+  if (!consignmentId?.trim()) throw new Error('Consignment ID is required');
   return pathaoFetch(`/orders/${consignmentId.trim()}`);
 }
 

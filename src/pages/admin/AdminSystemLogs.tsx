@@ -29,63 +29,63 @@ function getSuggestedFix(log: LogEntry): { cause: string; fix: string; code?: st
 
   if (msg.includes('database connection failed') || msg.includes('could not find driver') || msg.includes('pdo')) {
     return {
-      cause: 'Database সংযোগ ব্যর্থ হয়েছে — সম্ভবত private/.env এ ভুল credentials আছে বা MySQL সার্ভিস বন্ধ।',
-      fix: 'private/.env এ DB_HOST, DB_NAME, DB_USER, DB_PASS চেক করুন। MySQL সার্ভিস চালু আছে কিনা নিশ্চিত করুন।',
-      code: `# private/.env — web root এর বাইরে রাখুন\nDB_HOST=localhost\nDB_NAME=your_db\nDB_USER=your_user\nDB_PASS=your_pass`,
+      cause: 'Database connection failed — probably wrong credentials in private/.env, or MySQL is down.',
+      fix: 'Check DB_HOST, DB_NAME, DB_USER and DB_PASS in private/.env. Make sure MySQL is running.',
+      code: `# private/.env — keep it outside the web root\nDB_HOST=localhost\nDB_NAME=your_db\nDB_USER=your_user\nDB_PASS=your_pass`,
     };
   }
   if (msg.includes('table') && (msg.includes("doesn't exist") || msg.includes('not found'))) {
     const tableMatch = msg.match(/table\s+'?(\w+)'?/i);
     return {
-      cause: `Database এ "${tableMatch?.[1] || 'unknown'}" টেবিল পাওয়া যায়নি।`,
-      fix: '/api/setup.php রান করুন যাতে সব টেবিল তৈরি হয়।',
-      code: `// Browser এ visit করুন:\n// https://yourdomain.com/api/setup.php?key=YOUR_SETUP_KEY`,
+      cause: `The database has no "${tableMatch?.[1] || 'unknown'}" table.`,
+      fix: 'Run /api/setup.php to create every table.',
+      code: `// Open in the browser:\n// https://yourdomain.com/api/setup.php?key=YOUR_SETUP_KEY`,
     };
   }
   if (msg.includes('smtp') || msg.includes('mail') || msg.includes('email') && msg.includes('fail')) {
     return {
-      cause: 'Email পাঠাতে ব্যর্থ — SMTP credentials ভুল বা সার্ভার unreachable।',
-      fix: 'private/.env এ ORDER_MAIL_HOST, ORDER_MAIL_PORT, ORDER_MAIL_USER, ORDER_MAIL_PASS চেক করুন।',
-      code: `# private/.env (CUSTOMER_MAIL_ / ADMIN_MAIL_ prefix-ও একইভাবে কাজ করে)\nORDER_MAIL_HOST=mail.yourdomain.com\nORDER_MAIL_PORT=465\nORDER_MAIL_USER=you@domain.com\nORDER_MAIL_PASS=your_password`,
+      cause: 'Email sending failed — wrong SMTP credentials or the server is unreachable.',
+      fix: 'Check ORDER_MAIL_HOST, ORDER_MAIL_PORT, ORDER_MAIL_USER and ORDER_MAIL_PASS in private/.env.',
+      code: `# private/.env (CUSTOMER_MAIL_ / ADMIN_MAIL_ prefixes work the same)\nORDER_MAIL_HOST=mail.yourdomain.com\nORDER_MAIL_PORT=465\nORDER_MAIL_USER=you@domain.com\nORDER_MAIL_PASS=your_password`,
     };
   }
   if (msg.includes('rate limit') || msg.includes('too many requests')) {
     return {
-      cause: 'Rate limit hit — অনেকগুলো request এসেছে একই IP বা endpoint থেকে।',
-      fix: '/tmp/rate_limits/ ফোল্ডারটি clear করুন অথবা rate limit threshold বাড়ান।',
-      code: `// SSH দিয়ে clear করুন:\nrm -rf /tmp/rate_limits/*`,
+      cause: 'Rate limit hit — too many requests from one IP or to one endpoint.',
+      fix: 'Clear the /tmp/rate_limits/ folder or raise the rate limit threshold.',
+      code: `// Clear over SSH:\nrm -rf /tmp/rate_limits/*`,
     };
   }
   if (msg.includes('unauthorized') || msg.includes('invalid token') || msg.includes('auth')) {
     return {
-      cause: 'Authentication ব্যর্থ — expired বা invalid token।',
-      fix: 'আবার login করুন। সমস্যা থাকলে site_settings টেবিল থেকে auth_token_ entries clear করুন।',
+      cause: 'Authentication failed — expired or invalid token.',
+      fix: 'Log in again. If it persists, clear the auth_token_ entries from the site_settings table.',
     };
   }
   if (msg.includes('file_put_contents') || msg.includes('permission denied') || msg.includes('mkdir')) {
     return {
-      cause: 'File/Directory permission সমস্যা — PHP write করতে পারছে না।',
-      fix: 'uploads, logs, tmp ফোল্ডারে 755/777 permission দিন।',
+      cause: 'File/directory permission problem — PHP cannot write.',
+      fix: 'Give the uploads, logs and tmp folders 755/777 permissions.',
       code: `chmod -R 755 /path/to/uploads\nchmod -R 755 /path/to/logs`,
     };
   }
   if (msg.includes('cors') || msg.includes('access-control')) {
     return {
-      cause: 'CORS error — ফ্রন্টএন্ড ও ব্যাকএন্ড ডোমেইন মিসম্যাচ।',
-      fix: 'private/.env এ SITE_DOMAIN সেট করুন আপনার ফ্রন্টএন্ড URL দিয়ে।',
+      cause: 'CORS error — frontend and backend domains do not match.',
+      fix: 'Set SITE_DOMAIN in private/.env to your frontend URL.',
       code: `# private/.env\nSITE_DOMAIN=https://yourdomain.com`,
     };
   }
   if (msg.includes('json') && (msg.includes('parse') || msg.includes('decode') || msg.includes('syntax'))) {
     return {
-      cause: 'API response parse হচ্ছে না — সম্ভবত PHP error output JSON ভেঙে দিচ্ছে।',
-      fix: 'php.ini এ display_errors = Off করুন এবং error_log চেক করুন।',
+      cause: 'The API response cannot be parsed — PHP error output is probably breaking the JSON.',
+      fix: 'Set display_errors = Off in php.ini and check error_log.',
     };
   }
   if (log.level === 'ERROR' || log.level === 'CRITICAL') {
     return {
-      cause: 'সার্ভারে একটি ত্রুটি ঘটেছে।',
-      fix: 'উপরের error message এবং URI দেখে সংশ্লিষ্ট PHP ফাইলটি চেক করুন।',
+      cause: 'An error happened on the server.',
+      fix: 'Check the PHP file named by the error message and URI above.',
     };
   }
   return null;
@@ -216,7 +216,7 @@ export default function AdminSystemLogs() {
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
             <label htmlFor="log-search" className="sr-only">Search logs</label>
             <input id="log-search" value={search} onChange={e => setSearch(e.target.value)}
-              aria-label="লগ খুঁজুন"
+              aria-label="Search logs"
               className="w-full pl-9 pr-3 py-2 text-sm border rounded-lg focus:outline-none focus:ring-1 focus:ring-primary bg-background"
               placeholder="Search logs..." />
           </div>
@@ -272,11 +272,11 @@ export default function AdminSystemLogs() {
                           {fix && isExpanded && (
                             <div className="mt-2 p-3 bg-primary/5 border border-primary/20 rounded-lg space-y-2" onClick={e => e.stopPropagation()}>
                               <div>
-                                <p className="text-[11px] font-medium text-destructive">🔍 সম্ভাব্য কারণ:</p>
+                                <p className="text-[11px] font-medium text-destructive">🔍 Likely cause:</p>
                                 <p className="text-xs text-muted-foreground">{fix.cause}</p>
                               </div>
                               <div>
-                                <p className="text-[11px] font-medium text-primary">🔧 সমাধান:</p>
+                                <p className="text-[11px] font-medium text-primary">🔧 Fix:</p>
                                 <p className="text-xs text-muted-foreground">{fix.fix}</p>
                               </div>
                               {fix.code && (

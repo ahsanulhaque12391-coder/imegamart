@@ -57,7 +57,7 @@ export default function SectionsManager() {
   const addSection = () => {
     const newSection: HomeSectionConfig = {
       id: `section_${Date.now()}`,
-      title: '🆕 নতুন সেকশন',
+      title: '🆕 New section',
       icon: 'Package',
       filter: 'all' as SectionFilterType,
       visible: true,
@@ -70,7 +70,7 @@ export default function SectionsManager() {
   };
 
   const removeSection = (id: string) => {
-    if (!confirm('এই সেকশন ডিলিট করতে চান?')) return;
+    if (!confirm('Delete this section?')) return;
     setItems(prev => prev.filter(s => s.id !== id));
     if (expandedId === id) setExpandedId(null);
   };
@@ -84,36 +84,36 @@ export default function SectionsManager() {
     const sorted = items.map((s, i) => ({ ...s, sortOrder: i + 1 }));
     await persistSiteSettings({ ...settings, homeSections: sorted });
     setSaving(false);
-    toast.success('সেকশন সেটিংস সেভ হয়েছে');
+    toast.success('Section settings saved');
   };
 
   const duplicateSection = (section: HomeSectionConfig) => {
     const dup: HomeSectionConfig = {
       ...section,
       id: `section_${Date.now()}`,
-      title: section.title + ' (কপি)',
+      title: section.title + ' (copy)',
       sortOrder: items.length + 1,
     };
     setItems(prev => [...prev, dup]);
     setExpandedId(dup.id);
-    toast.success('সেকশন কপি হয়েছে');
+    toast.success('Section copied');
   };
 
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between flex-wrap gap-2">
         <div>
-          <h3 className="text-sm font-heading font-bold">হোমপেজ সেকশন ম্যানেজার</h3>
-          <p className="text-xs text-muted-foreground mt-0.5">সেকশন যোগ/মুছুন, অর্ডার পরিবর্তন করুন, কতটি পণ্য দেখাবে সেট করুন।</p>
+          <h3 className="text-sm font-heading font-bold">Homepage sections</h3>
+          <p className="text-xs text-muted-foreground mt-0.5">Add or remove sections, change their order and set how many products each shows.</p>
         </div>
-        <Button size="sm" onClick={addSection}><Plus className="w-3.5 h-3.5 mr-1" /> নতুন সেকশন</Button>
+        <Button size="sm" onClick={addSection}><Plus className="w-3.5 h-3.5 mr-1" /> New section</Button>
       </div>
 
       {/* Stats bar */}
       <div className="flex gap-3 text-xs text-muted-foreground">
-        <span className="inline-flex items-center gap-1"><LayoutGrid className="w-3 h-3" /> মোট: {items.length}</span>
-        <span className="inline-flex items-center gap-1"><Eye className="w-3 h-3" /> দৃশ্যমান: {items.filter(s => s.visible).length}</span>
-        <span className="inline-flex items-center gap-1"><EyeOff className="w-3 h-3" /> লুকানো: {items.filter(s => !s.visible).length}</span>
+        <span className="inline-flex items-center gap-1"><LayoutGrid className="w-3 h-3" /> Total: {items.length}</span>
+        <span className="inline-flex items-center gap-1"><Eye className="w-3 h-3" /> Visible: {items.filter(s => s.visible).length}</span>
+        <span className="inline-flex items-center gap-1"><EyeOff className="w-3 h-3" /> Hidden: {items.filter(s => !s.visible).length}</span>
       </div>
 
       {/* Section list */}
@@ -148,14 +148,14 @@ export default function SectionsManager() {
                   <div className="flex items-center gap-2 mt-0.5 text-[10px] text-muted-foreground">
                     <span className="inline-flex items-center gap-0.5">
                       {section.scrollable ? <ScrollText className="w-2.5 h-2.5" /> : <LayoutGrid className="w-2.5 h-2.5" />}
-                      {section.scrollable ? 'স্ক্রল' : 'গ্রিড'}
+                      {section.scrollable ? 'Scroll' : 'Grid'}
                     </span>
                     <span>•</span>
                     <span>{FILTER_OPTIONS.find(f => f.value === section.filter)?.label || section.filter}</span>
                     <span>•</span>
                     <span className="inline-flex items-center gap-0.5">
                       <Hash className="w-2.5 h-2.5" />
-                      {section.productCount || (section.scrollable ? 20 : 12)} পণ্য
+                      {section.productCount || (section.scrollable ? 20 : 12)} products
                     </span>
                   </div>
                 </button>
@@ -165,7 +165,7 @@ export default function SectionsManager() {
                   <button
                     onClick={() => updateSection(section.id, 'visible', !section.visible)}
                     className={`p-1.5 rounded-md transition-colors ${section.visible ? 'text-primary hover:bg-primary/10' : 'text-muted-foreground hover:bg-secondary'}`}
-                    title={section.visible ? 'লুকান' : 'দেখান'}
+                    title={section.visible ? 'Hide' : 'Show'}
                   >
                     {section.visible ? <Eye className="w-3.5 h-3.5" /> : <EyeOff className="w-3.5 h-3.5" />}
                   </button>
@@ -179,18 +179,18 @@ export default function SectionsManager() {
               {isExpanded && (
                 <div className="border-t p-3 space-y-3 bg-secondary/5">
                   <div>
-                    <label className="text-xs font-medium text-muted-foreground mb-1 block">সেকশন টাইটেল</label>
+                    <label className="text-xs font-medium text-muted-foreground mb-1 block">Section title</label>
                     <input
                       value={section.title}
                       onChange={e => updateSection(section.id, 'title', e.target.value)}
                       className="w-full px-3 py-2 text-sm border rounded-lg focus:outline-none focus:ring-1 focus:ring-primary bg-card"
-                      placeholder="যেমন: ⭐ ফিচার্ড প্রোডাক্ট"
+                      placeholder="e.g. ⭐ Featured products"
                     />
                   </div>
 
                   <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
                     <div>
-                      <label className="text-xs font-medium text-muted-foreground mb-1 block">ফিল্টার</label>
+                      <label className="text-xs font-medium text-muted-foreground mb-1 block">Filter</label>
                       <select
                         value={section.filter}
                         onChange={e => updateSection(section.id, 'filter', e.target.value)}
@@ -203,7 +203,7 @@ export default function SectionsManager() {
                     </div>
 
                     <div>
-                      <label className="text-xs font-medium text-muted-foreground mb-1 block">পণ্য সংখ্যা</label>
+                      <label className="text-xs font-medium text-muted-foreground mb-1 block">Number of products</label>
                       <input
                         type="number"
                         min={1}
@@ -215,19 +215,19 @@ export default function SectionsManager() {
                     </div>
 
                     <div>
-                      <label className="text-xs font-medium text-muted-foreground mb-1 block">লেআউট</label>
+                      <label className="text-xs font-medium text-muted-foreground mb-1 block">Layout</label>
                       <div className="flex gap-1">
                         <button
                           onClick={() => updateSection(section.id, 'scrollable', false)}
                           className={`flex-1 px-3 py-2 text-xs rounded-lg border transition-all ${!section.scrollable ? 'bg-primary text-primary-foreground border-primary' : 'bg-card text-muted-foreground border-border hover:border-foreground/20'}`}
                         >
-                          <LayoutGrid className="w-3 h-3 mx-auto mb-0.5" /> গ্রিড
+                          <LayoutGrid className="w-3 h-3 mx-auto mb-0.5" /> Grid
                         </button>
                         <button
                           onClick={() => updateSection(section.id, 'scrollable', true)}
                           className={`flex-1 px-3 py-2 text-xs rounded-lg border transition-all ${section.scrollable ? 'bg-primary text-primary-foreground border-primary' : 'bg-card text-muted-foreground border-border hover:border-foreground/20'}`}
                         >
-                          <ScrollText className="w-3 h-3 mx-auto mb-0.5" /> স্ক্রল
+                          <ScrollText className="w-3 h-3 mx-auto mb-0.5" /> Scroll
                         </button>
                       </div>
                     </div>
@@ -241,10 +241,10 @@ export default function SectionsManager() {
                           className="sr-only peer" />
                         <div className="w-8 h-4 bg-secondary rounded-full peer peer-checked:bg-primary transition-colors after:content-[''] after:absolute after:top-0.5 after:left-[2px] after:bg-background after:rounded-full after:h-3 after:w-3 after:transition-all peer-checked:after:translate-x-full" />
                       </div>
-                      <span className="font-medium">{section.visible ? 'দৃশ্যমান' : 'লুকানো'}</span>
+                      <span className="font-medium">{section.visible ? 'Visible' : 'Hidden'}</span>
                     </label>
                     <button onClick={() => duplicateSection(section)} className="text-xs text-primary hover:underline font-medium">
-                      ডুপ্লিকেট
+                      Duplicate
                     </button>
                   </div>
                 </div>
@@ -257,16 +257,16 @@ export default function SectionsManager() {
       {items.length === 0 && (
         <div className="text-center py-8 border-2 border-dashed rounded-xl">
           <LayoutGrid className="w-8 h-8 text-muted-foreground/30 mx-auto mb-2" />
-          <p className="text-sm text-muted-foreground">কোনো সেকশন নেই।</p>
+          <p className="text-sm text-muted-foreground">No sections.</p>
           <Button size="sm" variant="outline" onClick={addSection} className="mt-3">
-            <Plus className="w-3.5 h-3.5 mr-1" /> প্রথম সেকশন যোগ করুন
+            <Plus className="w-3.5 h-3.5 mr-1" /> Add the first section
           </Button>
         </div>
       )}
 
       <Button onClick={handleSave} disabled={saving} className="w-full sm:w-auto">
         {saving && <Loader2 className="w-4 h-4 mr-1 animate-spin" />}
-        <Save className="w-4 h-4 mr-1" /> সেকশন সেভ করুন
+        <Save className="w-4 h-4 mr-1" /> Save sections
       </Button>
     </div>
   );

@@ -331,16 +331,16 @@ function buildWelcomeEmail(string $name): string {
   </td></tr>
   <!-- Body -->
   <tr><td style="padding:40px;">
-    <h2 style="margin:0 0 16px;color:#333;font-size:22px;">স্বাগতম, {$name}! 🎉</h2>
+    <h2 style="margin:0 0 16px;color:#333;font-size:22px;">Welcome, {$name}! 🎉</h2>
     <p style="color:#555;font-size:16px;line-height:1.6;margin:0 0 20px;">
-      আপনার অ্যাকাউন্ট সফলভাবে তৈরি হয়েছে। এখন থেকে আপনি আমাদের ওয়েবসাইটে লগইন করে শপিং করতে পারবেন।
+      Your account has been created. You can now log in to our website and shop.
     </p>
     <p style="color:#555;font-size:16px;line-height:1.6;margin:0 0 24px;">
       Hello {$name}, your account has been created successfully. You can now login and start using our website.
     </p>
     <table cellpadding="0" cellspacing="0" style="margin:0 auto;">
     <tr><td style="background:#ff6b35;border-radius:8px;padding:14px 32px;">
-      <a href="{$siteUrl}" style="color:#ffffff;text-decoration:none;font-size:16px;font-weight:600;">শপিং শুরু করুন →</a>
+      <a href="{$siteUrl}" style="color:#ffffff;text-decoration:none;font-size:16px;font-weight:600;">Start shopping →</a>
     </td></tr>
     </table>
   </td></tr>

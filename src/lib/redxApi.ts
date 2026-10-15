@@ -14,7 +14,7 @@ import { getCourierConfig } from './courierConfig';
 async function redxFetch(endpoint: string, options: RequestInit = {}) {
   const config = getCourierConfig().redx;
   if (!config.apiToken?.trim()) {
-    throw new Error('RedX API Token সেট করা হয়নি');
+    throw new Error('RedX API token is not set');
   }
 
   const baseUrl = config.baseUrl?.trim() || 'https://openapi.redx.com.bd/v1.0.0-beta';
@@ -61,13 +61,13 @@ export async function redxCreateOrder(params: {
   value?: number;
   pickup_store_id?: number;
 }) {
-  if (!params.customer_name?.trim()) throw new Error('কাস্টমারের নাম আবশ্যক');
-  if (!params.customer_phone?.trim()) throw new Error('কাস্টমারের ফোন নম্বর আবশ্যক');
-  if (!params.delivery_address?.trim()) throw new Error('ডেলিভারি ঠিকানা আবশ্যক');
+  if (!params.customer_name?.trim()) throw new Error('Customer name is required');
+  if (!params.customer_phone?.trim()) throw new Error('Customer phone is required');
+  if (!params.delivery_address?.trim()) throw new Error('Delivery address is required');
 
   const phone = params.customer_phone.replace(/\s+/g, '');
   if (!/^01[3-9]\d{8}$/.test(phone)) {
-    throw new Error('সঠিক বাংলাদেশী ফোন নম্বর দিন (01XXXXXXXXX)');
+    throw new Error('Enter a valid Bangladeshi phone number (01XXXXXXXXX)');
   }
 
   return redxFetch('/parcel', {
@@ -85,7 +85,7 @@ export async function redxCreateOrder(params: {
  * GET /parcel/track/{tracking_id}
  */
 export async function redxTrackParcel(trackingId: string) {
-  if (!trackingId?.trim()) throw new Error('Tracking ID আবশ্যক');
+  if (!trackingId?.trim()) throw new Error('Tracking ID is required');
   return redxFetch(`/parcel/track/${trackingId.trim()}`);
 }
 
@@ -94,7 +94,7 @@ export async function redxTrackParcel(trackingId: string) {
  * GET /parcel/details/{tracking_id}
  */
 export async function redxGetParcelDetails(trackingId: string) {
-  if (!trackingId?.trim()) throw new Error('Tracking ID আবশ্যক');
+  if (!trackingId?.trim()) throw new Error('Tracking ID is required');
   return redxFetch(`/parcel/details/${trackingId.trim()}`);
 }
 

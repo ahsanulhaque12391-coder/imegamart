@@ -46,7 +46,7 @@ function isRawPhpSourceResponse(rawBody: string): boolean {
 }
 
 function getPhpExecutionError(): Error {
-  return new Error('এই environment-এ PHP API execute হচ্ছে না, তাই product save হবে না। Live PHP hosting-এ test করুন বা latest frontend publish/update দিন।');
+  return new Error('The PHP API is not running in this environment, so products cannot be saved. Test on live PHP hosting or publish the latest frontend.');
 }
 
 // ─── Debug Log System ───

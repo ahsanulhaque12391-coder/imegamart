@@ -165,17 +165,17 @@ export default function AdminSettings() {
                 className="w-full px-3 py-2 text-sm border rounded-lg bg-background" />
             </div>
             <Button size="sm" disabled={changingPass} onClick={async () => {
-              if (!currentPass || !newPass) { toast({ title: 'সব ফিল্ড পূরণ করুন', variant: 'destructive' }); return; }
-              if (newPass !== confirmPass) { toast({ title: 'পাসওয়ার্ড মিলছে না', variant: 'destructive' }); return; }
-              if (newPass.length < 8) { toast({ title: 'পাসওয়ার্ড কমপক্ষে ৮ অক্ষর হতে হবে', variant: 'destructive' }); return; }
-              if (!/[A-Za-z]/.test(newPass) || !/[0-9]/.test(newPass)) { toast({ title: 'পাসওয়ার্ডে অক্ষর ও সংখ্যা দুটোই থাকতে হবে', variant: 'destructive' }); return; }
+              if (!currentPass || !newPass) { toast({ title: 'Fill in every field', variant: 'destructive' }); return; }
+              if (newPass !== confirmPass) { toast({ title: 'Passwords do not match', variant: 'destructive' }); return; }
+              if (newPass.length < 8) { toast({ title: 'Password must be at least 8 characters', variant: 'destructive' }); return; }
+              if (!/[A-Za-z]/.test(newPass) || !/[0-9]/.test(newPass)) { toast({ title: 'Password must contain both letters and numbers', variant: 'destructive' }); return; }
               setChangingPass(true);
               try {
                 await changePassword(currentPass, newPass);
-                toast({ title: '✅ পাসওয়ার্ড আপডেট হয়েছে' });
+                toast({ title: '✅ Password updated' });
                 setCurrentPass(''); setNewPass(''); setConfirmPass('');
               } catch (err) {
-                toast({ title: 'পাসওয়ার্ড পরিবর্তন ব্যর্থ', description: getErrorMessage(err), variant: 'destructive' });
+                toast({ title: 'Password change failed', description: getErrorMessage(err), variant: 'destructive' });
               }
               setChangingPass(false);
             }}>
@@ -190,20 +190,20 @@ export default function AdminSettings() {
                 <Shield className="w-4 h-4 text-primary" />
                 <h3 className="text-sm font-heading font-bold">Admin / Moderator / Viewer Access</h3>
               </div>
-              <p className="text-xs text-muted-foreground">এখান থেকে যাকে email দিয়ে add করবেন, সে ওই email দিয়েই login ও forgot password ব্যবহার করতে পারবে।</p>
+              <p className="text-xs text-muted-foreground">Whoever you add here by email can log in and use forgot password with that email.</p>
 
               <div className="grid md:grid-cols-2 gap-3">
                 <div>
                   <label className="text-sm font-medium mb-1 block">Name</label>
-                  <input aria-label="অ্যাডমিনের নাম" value={adminForm.name} onChange={e => setAdminForm(prev => ({ ...prev, name: e.target.value }))} className="w-full px-3 py-2 text-sm border rounded-lg bg-background" placeholder="যেমন: Hridoy" />
+                  <input aria-label="Admin name" value={adminForm.name} onChange={e => setAdminForm(prev => ({ ...prev, name: e.target.value }))} className="w-full px-3 py-2 text-sm border rounded-lg bg-background" placeholder="e.g. Hridoy" />
                 </div>
                 <div>
                   <label className="text-sm font-medium mb-1 block">Email</label>
-                  <input type="email" aria-label="অ্যাডমিনের ইমেইল" value={adminForm.email} onChange={e => setAdminForm(prev => ({ ...prev, email: e.target.value }))} className="w-full px-3 py-2 text-sm border rounded-lg bg-background" placeholder="user@domain.com" />
+                  <input type="email" aria-label="Admin email" value={adminForm.email} onChange={e => setAdminForm(prev => ({ ...prev, email: e.target.value }))} className="w-full px-3 py-2 text-sm border rounded-lg bg-background" placeholder="user@domain.com" />
                 </div>
                 <div>
                   <label className="text-sm font-medium mb-1 block">Role</label>
-                  <select aria-label="অ্যাডমিনের রোল" value={adminForm.role} onChange={e => setAdminForm(prev => ({ ...prev, role: e.target.value as AdminRole }))} className="w-full px-3 py-2 text-sm border rounded-lg bg-background">
+                  <select aria-label="Admin role" value={adminForm.role} onChange={e => setAdminForm(prev => ({ ...prev, role: e.target.value as AdminRole }))} className="w-full px-3 py-2 text-sm border rounded-lg bg-background">
                     <option value="admin">Admin</option>
                     <option value="moderator">Moderator</option>
                     <option value="viewer">Viewer</option>
@@ -211,7 +211,7 @@ export default function AdminSettings() {
                 </div>
                 <div>
                   <label className="text-sm font-medium mb-1 block">Password {editingAdminId ? '(optional)' : '(optional)'}</label>
-                  <input type="text" aria-label="অ্যাডমিনের পাসওয়ার্ড" value={adminForm.password} onChange={e => setAdminForm(prev => ({ ...prev, password: e.target.value }))} className="w-full px-3 py-2 text-sm border rounded-lg bg-background" placeholder="Blank রাখলে temp password generate হবে" />
+                  <input type="text" aria-label="Admin password" value={adminForm.password} onChange={e => setAdminForm(prev => ({ ...prev, password: e.target.value }))} className="w-full px-3 py-2 text-sm border rounded-lg bg-background" placeholder="Leave blank to generate a temporary password" />
                 </div>
               </div>
 
@@ -224,7 +224,7 @@ export default function AdminSettings() {
               <div className="flex gap-2 flex-wrap">
                 <Button disabled={savingAdmin} onClick={async () => {
                   if (!adminForm.name.trim() || !adminForm.email.trim()) {
-                    toast({ title: 'Name and email দিন', variant: 'destructive' });
+                    toast({ title: 'Enter a name and email', variant: 'destructive' });
                     return;
                   }
                   setSavingAdmin(true);
@@ -234,7 +234,7 @@ export default function AdminSettings() {
                       toast({ title: '✅ Admin user updated' });
                     } else {
                       const res = await createAdminUser({ name: adminForm.name.trim(), email: adminForm.email.trim(), role: adminForm.role, password: adminForm.password || undefined });
-                      toast({ title: '✅ Admin user created', description: res.temporaryPassword ? `Temp password: ${res.temporaryPassword}` : 'Forgot password দিয়েও reset করা যাবে।' });
+                      toast({ title: 'It can also be reset with Forgot password.', description: res.temporaryPassword ? `Temp password: ${res.temporaryPassword}` : 'It can also be reset with Forgot password.' });
                     }
                     setAdminForm({ name: '', email: '', role: 'viewer', password: '', isActive: true });
                     setEditingAdminId(null);
@@ -274,7 +274,7 @@ export default function AdminSettings() {
                       </Button>
                       {session?.id !== user.id && (
                         <Button variant="outline" size="sm" className="text-destructive border-destructive/30 hover:bg-destructive/5" onClick={async () => {
-                          if (!confirm(`"${user.name}" (${user.email}) কে ডিলিট করতে চান? এটি undo করা যাবে না।`)) return;
+                          if (!confirm(`"${user.name}" (${user.email})? This cannot be undone.`)) return;
                           try {
                             await deleteAdminUser(user.id);
                             toast({ title: '✅ Admin user deleted' });
@@ -303,7 +303,7 @@ export default function AdminSettings() {
             <div>
               <label htmlFor="site-meta" className="text-sm font-medium mb-1 block">Meta Description / Tagline</label>
               <textarea id="site-meta" value={branding.siteTagline} onChange={e => setBranding({ ...branding, siteTagline: e.target.value })}
-                rows={2} className="w-full px-3 py-2 text-sm border rounded-lg resize-none bg-background" placeholder="বাংলাদেশের বিশ্বস্ত অনলাইন শপ" />
+                rows={2} className="w-full px-3 py-2 text-sm border rounded-lg resize-none bg-background" placeholder="Trusted online shop in Bangladesh" />
             </div>
             <div>
               <label className="text-sm font-medium mb-1 block">Site Logo</label>
@@ -312,7 +312,7 @@ export default function AdminSettings() {
                 onUpload={({ url }) => setBranding({ ...branding, logoUrl: url })}
                 onClear={() => setBranding({ ...branding, logoUrl: '' })}
                 optimizeOptions={{ maxWidth: 640, maxHeight: 160, maxSizeMB: 0.12, quality: 0.95, fitMode: 'contain' }}
-                label="লোগো আপলোড / পরিবর্তন করুন"
+                label="Upload / change logo"
                 compact
               />
             </div>
@@ -322,12 +322,12 @@ export default function AdminSettings() {
                   published it through the public settings API and baked it into
                   the storefront bundle. It now lives only in the private .env. */}
               <p className="text-[12px] text-muted-foreground mt-1 leading-relaxed">
-                অ্যাডমিন লগইন পাথ এখন সার্ভারের প্রাইভেট <code className="font-mono">.env</code> ফাইলে
-                <code className="font-mono"> ADMIN_LOGIN_PATH</code> হিসেবে রাখা হয় — ডেটাবেসে নয়।
-                এতে পাথটি আর পাবলিক সেটিংস API বা স্টোরফ্রন্ট বান্ডলে যায় না।
+                The admin login path is now kept in the server's private <code className="font-mono">.env</code> file
+                <code className="font-mono"> ADMIN_LOGIN_PATH</code> — not in the database.
+                So the path no longer appears in the public settings API or the storefront bundle.
               </p>
               <p className="text-[12px] text-muted-foreground mt-2 leading-relaxed">
-                নতুন পাথ তৈরি করতে সার্ভারে চালান:
+                To make a new path, run on the server:
                 <code className="font-mono block mt-1">php bin/generate_admin_path.php</code>
               </p>
             </div>
@@ -359,7 +359,7 @@ export default function AdminSettings() {
               <h3 className="text-sm font-heading font-bold">Google Sheets Sync</h3>
             </div>
             <p className="text-xs text-muted-foreground">
-              অর্ডার ডাটা স্বয়ংক্রিয়ভাবে Google Sheets এ sync করুন। নিচের স্টেপ ফলো করুন।
+              Sync order data to Google Sheets automatically. Follow the steps below.
             </p>
 
             <div>
@@ -371,7 +371,7 @@ export default function AdminSettings() {
                 className="w-full px-3 py-2 text-sm border rounded-lg font-mono bg-background"
                 placeholder="https://script.google.com/macros/s/XXXXXX/exec"
               />
-              <p className="text-[11px] text-muted-foreground mt-1">নিচের গাইড ফলো করে URL তৈরি করুন।</p>
+              <p className="text-[11px] text-muted-foreground mt-1">Follow the guide below to create the URL.</p>
             </div>
 
             <div className="flex gap-2">
@@ -379,20 +379,20 @@ export default function AdminSettings() {
                 setSaving(true);
                 try {
                   await persistSiteSettings(branding);
-                  toast({ title: '✅ সেভ হয়েছে', description: 'Google Sheets webhook URL সেভ হয়েছে।' });
+                  toast({ title: '✅ Saved', description: 'Google Sheets webhook URL saved.' });
                 } catch (err) {
                   saveSiteSettings(branding);
                   toast({ title: 'Saved locally', description: getErrorMessage(err), variant: 'destructive' });
                 }
                 setSaving(false);
               }} disabled={saving}>
-                <Save className="w-3.5 h-3.5 mr-1" /> URL সেভ করুন
+                <Save className="w-3.5 h-3.5 mr-1" /> Save URL
               </Button>
 
               <Button size="sm" variant="outline" onClick={async () => {
                 const webhookUrl = branding.googleSheetWebhookUrl?.trim();
                 if (!webhookUrl) {
-                  toast({ title: '❌ ত্রুটি', description: 'আগে Webhook URL সেট করুন।', variant: 'destructive' });
+                  toast({ title: '❌ Error', description: 'Set the webhook URL first.', variant: 'destructive' });
                   return;
                 }
                 setSyncingSheets(true);
@@ -424,14 +424,14 @@ export default function AdminSettings() {
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({ orders: payload }),
                   });
-                  toast({ title: '✅ Sync হয়েছে!', description: `${orders.length}টি অর্ডার Google Sheets এ পাঠানো হয়েছে। Sheet চেক করুন।` });
+                  toast({ title: '✅ Synced!', description: `${orders.length} orders sent to Google Sheets. Check the sheet.` });
                 } catch (err) {
-                  toast({ title: '❌ Sync ব্যর্থ', description: getErrorMessage(err), variant: 'destructive' });
+                  toast({ title: '❌ Sync failed', description: getErrorMessage(err), variant: 'destructive' });
                 }
                 setSyncingSheets(false);
               }} disabled={syncingSheets || !branding.googleSheetWebhookUrl?.trim()}>
                 {syncingSheets ? <Loader2 className="w-3.5 h-3.5 mr-1 animate-spin" /> : <RefreshCw className="w-3.5 h-3.5 mr-1" />}
-                {syncingSheets ? 'Syncing...' : 'এখনই Sync করুন'}
+                {syncingSheets ? 'Syncing...' : 'Sync now'}
               </Button>
             </div>
           </div>
@@ -439,16 +439,16 @@ export default function AdminSettings() {
           {/* Step-by-step Guide */}
           <div className="bg-background border rounded-lg p-4 space-y-4">
             <h3 className="text-sm font-heading font-bold flex items-center gap-2">
-              📋 Step-by-Step গাইড — Google Sheets Webhook তৈরি করুন
+              📋 Step-by-step guide — create a Google Sheets webhook
             </h3>
 
             <div className="space-y-3">
               <div className="flex gap-3">
                 <span className="shrink-0 w-6 h-6 rounded-full bg-primary text-primary-foreground text-xs font-bold flex items-center justify-center">1</span>
                 <div>
-                  <p className="text-sm font-medium">Google Sheets তৈরি করুন</p>
+                  <p className="text-sm font-medium">Create a Google Sheet</p>
                   <p className="text-xs text-muted-foreground">
-                    <a href="https://sheets.google.com" target="_blank" rel="noopener noreferrer" className="text-primary underline">sheets.google.com</a> এ গিয়ে একটি নতুন Spreadsheet তৈরি করুন। নাম দিন "Orders Data"।
+                    <a href="https://sheets.google.com" target="_blank" rel="noopener noreferrer" className="text-primary underline">sheets.google.com</a> — create a new spreadsheet there. Name it "Orders Data"।
                   </p>
                 </div>
               </div>
@@ -456,9 +456,9 @@ export default function AdminSettings() {
               <div className="flex gap-3">
                 <span className="shrink-0 w-6 h-6 rounded-full bg-primary text-primary-foreground text-xs font-bold flex items-center justify-center">2</span>
                 <div>
-                  <p className="text-sm font-medium">Apps Script ওপেন করুন</p>
+                  <p className="text-sm font-medium">Open Apps Script</p>
                   <p className="text-xs text-muted-foreground">
-                    Sheet এ গিয়ে মেনু থেকে <strong>Extensions → Apps Script</strong> ক্লিক করুন।
+                    In the sheet, from the menu choose <strong>Extensions → Apps Script</strong> .
                   </p>
                 </div>
               </div>
@@ -466,9 +466,9 @@ export default function AdminSettings() {
               <div className="flex gap-3">
                 <span className="shrink-0 w-6 h-6 rounded-full bg-primary text-primary-foreground text-xs font-bold flex items-center justify-center">3</span>
                 <div>
-                  <p className="text-sm font-medium">নিচের কোড পেস্ট করুন</p>
+                  <p className="text-sm font-medium">Paste the code below</p>
                   <p className="text-xs text-muted-foreground mb-2">
-                    Apps Script এডিটরে সব কোড মুছে নিচের কোডটি পেস্ট করুন:
+                    In the Apps Script editor, delete all code and paste this:
                   </p>
                   <div className="relative">
                     <pre className="bg-secondary/50 border rounded-lg p-3 text-[11px] font-mono overflow-x-auto whitespace-pre leading-relaxed max-h-64 overflow-y-auto">
@@ -528,7 +528,7 @@ export default function AdminSettings() {
                         setTimeout(() => setCopiedScript(false), 2000);
                       }}
                       className="absolute top-2 right-2 p-1.5 rounded-md bg-background border hover:bg-secondary transition-colors"
-                      title="কোড কপি করুন"
+                      title="Copy code"
                     >
                       {copiedScript ? <Check className="w-3.5 h-3.5 text-primary" /> : <Copy className="w-3.5 h-3.5" />}
                     </button>
@@ -539,13 +539,13 @@ export default function AdminSettings() {
               <div className="flex gap-3">
                 <span className="shrink-0 w-6 h-6 rounded-full bg-primary text-primary-foreground text-xs font-bold flex items-center justify-center">4</span>
                 <div>
-                  <p className="text-sm font-medium">Deploy করুন</p>
+                  <p className="text-sm font-medium">Deploy</p>
                   <p className="text-xs text-muted-foreground">
-                    Apps Script এ <strong>Deploy → New deployment</strong> ক্লিক করুন।<br />
-                    Type: <strong>"Web app"</strong> সিলেক্ট করুন।<br />
-                    Execute as: <strong>"Me"</strong> রাখুন।<br />
-                    Who has access: <strong>"Anyone"</strong> সিলেক্ট করুন।<br />
-                    <strong>Deploy</strong> বাটনে ক্লিক করুন।
+                    In Apps Script choose <strong>Deploy → New deployment</strong> .<br />
+                    Type: <strong>"Web app"</strong> .<br />
+                    Execute as: <strong>"Me"</strong> .<br />
+                    Who has access: <strong>"Anyone"</strong> .<br />
+                    <strong>Deploy</strong> .
                   </p>
                 </div>
               </div>
@@ -553,10 +553,10 @@ export default function AdminSettings() {
               <div className="flex gap-3">
                 <span className="shrink-0 w-6 h-6 rounded-full bg-primary text-primary-foreground text-xs font-bold flex items-center justify-center">5</span>
                 <div>
-                  <p className="text-sm font-medium">URL কপি করুন</p>
+                  <p className="text-sm font-medium">Copy the URL</p>
                   <p className="text-xs text-muted-foreground">
-                    Deploy হলে একটি URL পাবেন (যেমন: <code className="bg-secondary px-1 rounded text-[10px]">https://script.google.com/macros/s/XXXXXX/exec</code>)।<br />
-                    সেটি কপি করে উপরের <strong>"Webhook URL"</strong> ফিল্ডে পেস্ট করুন এবং সেভ করুন।
+                    After deploying you get a URL (e.g. <code className="bg-secondary px-1 rounded text-[10px]">https://script.google.com/macros/s/XXXXXX/exec</code>)।<br />
+                    Copy it into the <strong>"Webhook URL"</strong> field above and save.
                   </p>
                 </div>
               </div>
@@ -564,9 +564,9 @@ export default function AdminSettings() {
               <div className="flex gap-3">
                 <span className="shrink-0 w-6 h-6 rounded-full bg-primary text-primary-foreground text-xs font-bold flex items-center justify-center">6</span>
                 <div>
-                  <p className="text-sm font-medium">Sync টেস্ট করুন</p>
+                  <p className="text-sm font-medium">Test the sync</p>
                   <p className="text-xs text-muted-foreground">
-                    <strong>"এখনই Sync করুন"</strong> বাটনে ক্লিক করুন। Google Sheet ওপেন করে দেখুন অর্ডার ডাটা এসেছে কিনা।
+                    <strong>"Sync now"</strong> . Open the Google Sheet to check the order data arrived.
                   </p>
                 </div>
               </div>
@@ -576,7 +576,7 @@ export default function AdminSettings() {
           <div className="bg-warning/10 border border-warning/30 rounded-lg p-3">
             <p className="text-xs text-foreground/80 flex items-start gap-1.5">
               <Shield className="w-3.5 h-3.5 shrink-0 mt-0.5 text-warning" />
-              <span><strong>নোট:</strong> Sync করলে Sheet এর পুরানো ডাটা replace হবে নতুন ডাটা দিয়ে। প্রতিবার সব অর্ডার fresh sync হয়।</span>
+              <span><strong>Note:</strong> A sync replaces the sheet's old data. Every sync sends all orders fresh.</span>
             </p>
           </div>
         </>

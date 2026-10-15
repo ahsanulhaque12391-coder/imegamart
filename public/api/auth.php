@@ -109,8 +109,8 @@ if ($action === 'login') {
                 'success' => false,
                 'mfaRequired' => true,
                 'error' => ($mfaCode === '' && $recoveryCode === '')
-                    ? 'আপনার অথেন্টিকেটর অ্যাপের ৬ সংখ্যার কোড দিন।'
-                    : 'কোডটি ভুল বা মেয়াদোত্তীর্ণ। আবার চেষ্টা করুন।',
+                    ? 'Enter the 6-digit code from your authenticator app.'
+                    : 'The code is wrong or has expired. Try again.',
             ], 401);
         }
     }

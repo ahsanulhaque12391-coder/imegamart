@@ -114,7 +114,7 @@ class RedXCourier {
      * Cancel is not directly supported - throw helpful message
      */
     public function cancelDelivery(string $trackingId): array {
-        throw new Exception('RedX: ক্যান্সেল করতে RedX Merchant Panel ব্যবহার করুন');
+        throw new Exception('RedX: use the RedX Merchant Panel to cancel');
     }
 
     /**

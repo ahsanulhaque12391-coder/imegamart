@@ -145,8 +145,8 @@ export default function AdminDashboard() {
           <div className="flex items-center justify-center py-10"><Loader2 className="w-5 h-5 animate-spin text-muted-foreground" /></div>
         ) : recentOrders.length === 0 ? (
           <div className="text-center py-10">
-            <p className="text-sm text-muted-foreground">কোনো অর্ডার পাওয়া যায়নি</p>
-            <p className="text-xs text-muted-foreground mt-1">কাস্টমার অর্ডার করলে এখানে দেখা যাবে</p>
+            <p className="text-sm text-muted-foreground">No orders found</p>
+            <p className="text-xs text-muted-foreground mt-1">Orders show here when customers order</p>
           </div>
         ) : (
           <div className="overflow-x-auto">

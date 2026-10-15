@@ -19,16 +19,16 @@ async function paymentApi(body: Record<string, unknown>) {
     const res = await authFetch(`${API_BASE}/courier/payment.php`, { method: 'POST', headers: JSON_HEADERS, body: JSON.stringify(body) });
     const text = await res.text();
     if (!text || text.trim() === '') {
-      return { success: false, error: 'সার্ভার থেকে খালি রেসপন্স। payment_settings টেবিল আছে কিনা চেক করুন (setup.php রান করুন)।' };
+      return { success: false, error: 'Empty response from the server. Check that the payment_settings table exists (run setup.php).' };
     }
     try {
       return JSON.parse(text);
     } catch {
       if (import.meta.env.DEV) console.error('Payment API non-JSON response:', text.substring(0, 300));
-      return { success: false, error: 'সার্ভার থেকে ভুল রেসপন্স এসেছে। সার্ভার লগ চেক করুন।' };
+      return { success: false, error: 'The server sent an invalid response. Check the server log.' };
     }
   } catch (err) {
-    return { success: false, error: getErrorMessage(err) || 'নেটওয়ার্ক ত্রুটি' };
+    return { success: false, error: getErrorMessage(err) || 'Network error' };
   }
 }
 
@@ -132,9 +132,9 @@ export default function AdminCourier() {
     setSaving(false);
     if (res.success) {
       invalidateCourierCache();
-      toast({ title: '✅ সেভ হয়েছে', description: `${name} সেটিংস আপডেট হয়েছে।` });
+      toast({ title: '✅ Saved', description: `${name} Settings updated.` });
     } else {
-      toast({ title: '❌ ত্রুটি', description: res.error, variant: 'destructive' });
+      toast({ title: '❌ Error', description: res.error, variant: 'destructive' });
     }
   };
 
@@ -144,9 +144,9 @@ export default function AdminCourier() {
     setSaving(false);
     if (res.success) {
       await loadSettings();
-      toast({ title: '✅ সেভ হয়েছে', description: `${name} পেমেন্ট সেটিংস আপডেট হয়েছে।` });
+      toast({ title: '✅ Saved', description: `${name} Payment settings updated.` });
     } else {
-      toast({ title: '❌ ত্রুটি', description: res.error, variant: 'destructive' });
+      toast({ title: '❌ Error', description: res.error, variant: 'destructive' });
     }
   };
 
@@ -155,9 +155,9 @@ export default function AdminCourier() {
     const res = await courierApi({ action: 'test_connection', courier_name: name });
     setTesting('');
     if (res.success) {
-      toast({ title: `✅ ${name} সংযুক্ত!`, description: res.message || 'Connection successful' });
+      toast({ title: `✅ ${name} Connected!`, description: res.message || 'Connection successful' });
     } else {
-      toast({ title: `❌ ${name} সংযোগ ব্যর্থ`, description: res.error, variant: 'destructive' });
+      toast({ title: `❌ ${name} Connection failed`, description: res.error, variant: 'destructive' });
     }
   };
 
@@ -228,29 +228,29 @@ export default function AdminCourier() {
                 <Truck className="w-5 h-5 text-primary" />
                 <h3 className="text-sm font-heading font-bold">Pathao Courier</h3>
               </div>
-              <Toggle checked={pathaoEnabled} onChange={setPathaoEnabled} label="" ariaLabel="Pathao চালু" />
+              <Toggle checked={pathaoEnabled} onChange={setPathaoEnabled} label="" ariaLabel="Pathao on" />
             </div>
-            <p className="text-xs text-muted-foreground">OAuth2 Password Grant — সার্ভার-সাইড টোকেন ম্যানেজমেন্ট ও অটো রিফ্রেশ।</p>
+            <p className="text-xs text-muted-foreground">OAuth2 Password Grant — tokens managed and refreshed on the server.</p>
 
             <div className="space-y-2.5">
-              <InputField label="Client ID" value={pathaoCreds.client_id} onChange={(v: string) => setPathaoCreds(p => ({ ...p, client_id: v }))} placeholder="Pathao Merchant Panel থেকে পাবেন" mono />
+              <InputField label="Client ID" value={pathaoCreds.client_id} onChange={(v: string) => setPathaoCreds(p => ({ ...p, client_id: v }))} placeholder="Get these from the Pathao Merchant Panel" mono />
               <InputField label="Client Secret" value={pathaoCreds.client_secret} onChange={(v: string) => setPathaoCreds(p => ({ ...p, client_secret: v }))} type="password" placeholder="••••••••" mono />
               <InputField label="Username (Email)" value={pathaoCreds.username} onChange={(v: string) => setPathaoCreds(p => ({ ...p, username: v }))} placeholder="merchant@example.com" />
               <InputField label="Password" value={pathaoCreds.password} onChange={(v: string) => setPathaoCreds(p => ({ ...p, password: v }))} type="password" />
-              <InputField label="Store ID" value={pathaoCreds.store_id} onChange={(v: string) => setPathaoCreds(p => ({ ...p, store_id: v }))} placeholder="Pathao Store ID (Test Connection করলে পাবেন)" mono
-                hint="Pathao Merchant Panel → Stores থেকে Store ID কপি করুন। Test Connection করলেও Store ID দেখাবে।" />
+              <InputField label="Store ID" value={pathaoCreds.store_id} onChange={(v: string) => setPathaoCreds(p => ({ ...p, store_id: v }))} placeholder="Pathao Store ID (shown by Test Connection)" mono
+                hint="Copy the Store ID from Pathao Merchant Panel → Stores. Test Connection also shows it." />
               <InputField label="API Base URL" value={pathaoCreds.base_url} onChange={(v: string) => setPathaoCreds(p => ({ ...p, base_url: v }))} mono
                 hint="Production: https://api-hermes.pathao.com/aladdin/api/v1" />
-              <Toggle checked={pathaoDefault} onChange={v => { setPathaoDefault(v); if (v) { setSteadfastDefault(false); setRedxDefault(false); } }} label="ডিফল্ট কুরিয়ার" />
+              <Toggle checked={pathaoDefault} onChange={v => { setPathaoDefault(v); if (v) { setSteadfastDefault(false); setRedxDefault(false); } }} label="Default courier" />
             </div>
 
             <div className="flex gap-2 pt-1">
               <Button size="sm" variant="outline" onClick={() => testConnection('pathao')} disabled={testing === 'pathao' || !pathaoCreds.client_id}>
                 {testing === 'pathao' ? <RefreshCw className="w-3.5 h-3.5 mr-1 animate-spin" /> : <Wifi className="w-3.5 h-3.5 mr-1" />}
-                {testing === 'pathao' ? 'টেস্ট হচ্ছে...' : 'কানেকশন টেস্ট'}
+                {testing === 'pathao' ? 'Testing...' : 'Test connection'}
               </Button>
               <Button size="sm" onClick={() => saveCourierSettings('pathao', pathaoCreds, pathaoEnabled, pathaoDefault)} disabled={saving}>
-                <Save className="w-3.5 h-3.5 mr-1" /> সেভ
+                <Save className="w-3.5 h-3.5 mr-1" /> Save
               </Button>
             </div>
           </div>
@@ -258,7 +258,7 @@ export default function AdminCourier() {
           <div className="bg-amber-50 border border-amber-200 rounded-lg p-3">
             <p className="text-xs text-amber-800 flex items-start gap-1.5">
               <AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-0.5" />
-              <span><strong>Credentials কোথায় পাবেন:</strong> <a href="https://merchant.pathao.com" target="_blank" rel="noopener noreferrer" className="underline font-medium">Pathao Merchant Panel</a> → Developer API → Merchant API Credentials</span>
+              <span><strong>Where to get the credentials:</strong> <a href="https://merchant.pathao.com" target="_blank" rel="noopener noreferrer" className="underline font-medium">Pathao Merchant Panel</a> → Developer API → Merchant API Credentials</span>
             </p>
           </div>
         </div>
@@ -273,25 +273,25 @@ export default function AdminCourier() {
                 <Package className="w-5 h-5 text-primary" />
                 <h3 className="text-sm font-heading font-bold">Steadfast Courier</h3>
               </div>
-              <Toggle checked={steadfastEnabled} onChange={setSteadfastEnabled} label="" ariaLabel="Steadfast চালু" />
+              <Toggle checked={steadfastEnabled} onChange={setSteadfastEnabled} label="" ariaLabel="Steadfast on" />
             </div>
-            <p className="text-xs text-muted-foreground">API Key + Secret Key হেডার authentication — সার্ভার-সাইড প্রক্সি।</p>
+            <p className="text-xs text-muted-foreground">API Key + Secret Key header authentication — proxied by the server.</p>
 
             <div className="space-y-2.5">
-              <InputField label="API Key" value={steadfastCreds.api_key} onChange={(v: string) => setSteadfastCreds(p => ({ ...p, api_key: v }))} placeholder="Steadfast Portal থেকে পাবেন" mono />
+              <InputField label="API Key" value={steadfastCreds.api_key} onChange={(v: string) => setSteadfastCreds(p => ({ ...p, api_key: v }))} placeholder="Get these from the Steadfast portal" mono />
               <InputField label="Secret Key" value={steadfastCreds.secret_key} onChange={(v: string) => setSteadfastCreds(p => ({ ...p, secret_key: v }))} type="password" mono />
               <InputField label="API Base URL" value={steadfastCreds.base_url} onChange={(v: string) => setSteadfastCreds(p => ({ ...p, base_url: v }))} mono
                 hint="Default: https://portal.packzy.com/api/v1" />
-              <Toggle checked={steadfastDefault} onChange={v => { setSteadfastDefault(v); if (v) { setPathaoDefault(false); setRedxDefault(false); } }} label="ডিফল্ট কুরিয়ার" />
+              <Toggle checked={steadfastDefault} onChange={v => { setSteadfastDefault(v); if (v) { setPathaoDefault(false); setRedxDefault(false); } }} label="Default courier" />
             </div>
 
             <div className="flex gap-2 pt-1">
               <Button size="sm" variant="outline" onClick={() => testConnection('steadfast')} disabled={testing === 'steadfast' || !steadfastCreds.api_key}>
                 {testing === 'steadfast' ? <RefreshCw className="w-3.5 h-3.5 mr-1 animate-spin" /> : <Wifi className="w-3.5 h-3.5 mr-1" />}
-                {testing === 'steadfast' ? 'টেস্ট হচ্ছে...' : 'কানেকশন টেস্ট'}
+                {testing === 'steadfast' ? 'Testing...' : 'Test connection'}
               </Button>
               <Button size="sm" onClick={() => saveCourierSettings('steadfast', steadfastCreds, steadfastEnabled, steadfastDefault)} disabled={saving}>
-                <Save className="w-3.5 h-3.5 mr-1" /> সেভ
+                <Save className="w-3.5 h-3.5 mr-1" /> Save
               </Button>
             </div>
           </div>
@@ -299,7 +299,7 @@ export default function AdminCourier() {
           <div className="bg-amber-50 border border-amber-200 rounded-lg p-3">
             <p className="text-xs text-amber-800 flex items-start gap-1.5">
               <AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-0.5" />
-              <span><strong>Credentials কোথায় পাবেন:</strong> <a href="https://portal.packzy.com" target="_blank" rel="noopener noreferrer" className="underline font-medium">Steadfast Portal</a> → Settings → API</span>
+              <span><strong>Where to get the credentials:</strong> <a href="https://portal.packzy.com" target="_blank" rel="noopener noreferrer" className="underline font-medium">Steadfast Portal</a> → Settings → API</span>
             </p>
           </div>
         </div>
@@ -314,25 +314,25 @@ export default function AdminCourier() {
                 <Zap className="w-5 h-5 text-primary" />
                 <h3 className="text-sm font-heading font-bold">RedX Courier</h3>
               </div>
-              <Toggle checked={redxEnabled} onChange={setRedxEnabled} label="" ariaLabel="Redx চালু" />
+              <Toggle checked={redxEnabled} onChange={setRedxEnabled} label="" ariaLabel="RedX on" />
             </div>
-            <p className="text-xs text-muted-foreground">API Access Token authentication — সার্ভার-সাইড প্রক্সি।</p>
+            <p className="text-xs text-muted-foreground">API access token authentication — proxied by the server.</p>
 
             <div className="space-y-2.5">
-              <InputField label="API Access Token" value={redxCreds.api_token} onChange={(v: string) => setRedxCreds(p => ({ ...p, api_token: v }))} type="password" placeholder="RedX Merchant Panel থেকে পাবেন" mono />
+              <InputField label="API Access Token" value={redxCreds.api_token} onChange={(v: string) => setRedxCreds(p => ({ ...p, api_token: v }))} type="password" placeholder="Get this from the RedX Merchant Panel" mono />
               <InputField label="Store ID (Optional)" value={redxCreds.store_id} onChange={(v: string) => setRedxCreds(p => ({ ...p, store_id: v }))} placeholder="Pickup Store ID" mono />
               <InputField label="API Base URL" value={redxCreds.base_url} onChange={(v: string) => setRedxCreds(p => ({ ...p, base_url: v }))} mono
                 hint="Default: https://openapi.redx.com.bd/v1.0.0-beta" />
-              <Toggle checked={redxDefault} onChange={v => { setRedxDefault(v); if (v) { setPathaoDefault(false); setSteadfastDefault(false); } }} label="ডিফল্ট কুরিয়ার" />
+              <Toggle checked={redxDefault} onChange={v => { setRedxDefault(v); if (v) { setPathaoDefault(false); setSteadfastDefault(false); } }} label="Default courier" />
             </div>
 
             <div className="flex gap-2 pt-1">
               <Button size="sm" variant="outline" onClick={() => testConnection('redx')} disabled={testing === 'redx' || !redxCreds.api_token}>
                 {testing === 'redx' ? <RefreshCw className="w-3.5 h-3.5 mr-1 animate-spin" /> : <Wifi className="w-3.5 h-3.5 mr-1" />}
-                {testing === 'redx' ? 'টেস্ট হচ্ছে...' : 'কানেকশন টেস্ট'}
+                {testing === 'redx' ? 'Testing...' : 'Test connection'}
               </Button>
               <Button size="sm" onClick={() => saveCourierSettings('redx', redxCreds, redxEnabled, redxDefault)} disabled={saving}>
-                <Save className="w-3.5 h-3.5 mr-1" /> সেভ
+                <Save className="w-3.5 h-3.5 mr-1" /> Save
               </Button>
             </div>
           </div>
@@ -340,7 +340,7 @@ export default function AdminCourier() {
           <div className="bg-amber-50 border border-amber-200 rounded-lg p-3">
             <p className="text-xs text-amber-800 flex items-start gap-1.5">
               <AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-0.5" />
-              <span><strong>Credentials কোথায় পাবেন:</strong> <a href="https://redx.com.bd" target="_blank" rel="noopener noreferrer" className="underline font-medium">RedX Merchant Panel</a> → API Settings → Access Token</span>
+              <span><strong>Where to get the credentials:</strong> <a href="https://redx.com.bd" target="_blank" rel="noopener noreferrer" className="underline font-medium">RedX Merchant Panel</a> → API Settings → Access Token</span>
             </p>
           </div>
         </div>
@@ -360,12 +360,12 @@ export default function AdminCourier() {
 
             {/* Payment Type Selection */}
             <div>
-              <label className="text-sm font-medium mb-2 block">পেমেন্ট টাইপ</label>
+              <label className="text-sm font-medium mb-2 block">Payment type</label>
               <div className="grid grid-cols-2 gap-2">
                 <button onClick={() => setBkashPaymentType('number')}
                   className={`p-3 border rounded-lg text-left transition-colors ${bkashPaymentType === 'number' ? 'border-primary bg-primary/5' : 'hover:border-foreground/20'}`}>
-                  <p className="text-sm font-medium">📱 নম্বর পেমেন্ট</p>
-                  <p className="text-[11px] text-muted-foreground mt-0.5">Send Money নম্বর (Nagad এর মতো)</p>
+                  <p className="text-sm font-medium">📱 Number payment</p>
+                  <p className="text-[11px] text-muted-foreground mt-0.5">Send Money number (like Nagad)</p>
                 </button>
                 <button onClick={() => setBkashPaymentType('merchant')}
                   className={`p-3 border rounded-lg text-left transition-colors ${bkashPaymentType === 'merchant' ? 'border-primary bg-primary/5' : 'hover:border-foreground/20'}`}>
@@ -377,7 +377,7 @@ export default function AdminCourier() {
 
             {bkashPaymentType === 'merchant' && (
               <div className="space-y-2.5">
-                <p className="text-xs text-muted-foreground">bKash Tokenized Checkout — সার্ভার-সাইড payment verification সহ।</p>
+                <p className="text-xs text-muted-foreground">bKash Tokenized Checkout — with payment verification on the server.</p>
                 <div>
                   <label htmlFor="bkash-mode" className="text-sm font-medium mb-1 block">Mode</label>
                   <select id="bkash-mode" value={bkashMode} onChange={e => setBkashMode(e.target.value as 'live' | 'sandbox')}
@@ -386,7 +386,7 @@ export default function AdminCourier() {
                     <option value="sandbox">🟡 Sandbox (Testing)</option>
                   </select>
                 </div>
-                <InputField label="App Key" value={bkashCreds.app_key} onChange={(v: string) => setBkashCreds(p => ({ ...p, app_key: v }))} mono placeholder="bKash Merchant থেকে পাবেন" />
+                <InputField label="App Key" value={bkashCreds.app_key} onChange={(v: string) => setBkashCreds(p => ({ ...p, app_key: v }))} mono placeholder="Get these from bKash Merchant" />
                 <InputField label="App Secret" value={bkashCreds.app_secret} onChange={(v: string) => setBkashCreds(p => ({ ...p, app_secret: v }))} type="password" mono />
                 <InputField label="Username" value={bkashCreds.username} onChange={(v: string) => setBkashCreds(p => ({ ...p, username: v }))} placeholder="bKash API Username" />
                 <InputField label="Password" value={bkashCreds.password} onChange={(v: string) => setBkashCreds(p => ({ ...p, password: v }))} type="password" />
@@ -395,15 +395,15 @@ export default function AdminCourier() {
 
             {bkashPaymentType === 'number' && (
               <div className="space-y-2.5">
-                <p className="text-xs text-muted-foreground">কাস্টমার আপনার bKash নম্বরে Send Money করবে, তারপর ট্রানজেকশন আইডি দিবে — Nagad এর মতোই।</p>
+                <p className="text-xs text-muted-foreground">The customer sends money to your bKash number, then enters the transaction ID — just like Nagad.</p>
                 <div className="bg-primary/5 border border-primary/20 rounded-lg p-3">
-                  <p className="text-xs text-muted-foreground">💡 bKash নম্বর Settings → Payment ট্যাব থেকে সেট করুন (পেমেন্ট নম্বর ফিল্ড)। bKash ও Nagad দুটোর জন্য একই নম্বর ব্যবহার হবে।</p>
+                  <p className="text-xs text-muted-foreground">💡 Set the bKash number under Settings → Payment (payment number field). bKash and Nagad use the same number.</p>
                 </div>
               </div>
             )}
 
             <Button size="sm" onClick={() => savePaymentSettings('bkash', bkashPaymentType === 'merchant' ? bkashCreds : {}, bkashEnabled, bkashMode, bkashPaymentType)} disabled={saving}>
-              <Save className="w-3.5 h-3.5 mr-1" /> সেভ
+              <Save className="w-3.5 h-3.5 mr-1" /> Save
             </Button>
           </div>
 
@@ -411,7 +411,7 @@ export default function AdminCourier() {
             <div className="bg-blue-50 border border-blue-200 rounded-lg p-3 space-y-1">
               <p className="text-xs text-blue-800 flex items-start gap-1.5">
                 <AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-0.5" />
-                <span><strong>bKash Merchant Account প্রয়োজন:</strong> <a href="https://developer.bka.sh" target="_blank" rel="noopener noreferrer" className="underline font-medium">bKash Developer Portal</a> থেকে API credentials পাবেন।</span>
+                <span><strong>A bKash merchant account is required:</strong> <a href="https://developer.bka.sh" target="_blank" rel="noopener noreferrer" className="underline font-medium">bKash Developer Portal</a> provides the API credentials.</span>
               </p>
             </div>
           )}
@@ -422,25 +422,25 @@ export default function AdminCourier() {
       {activeTab === 'delivery' && (
         <div className="space-y-4">
           <div className="bg-background border rounded-lg p-4 space-y-3">
-            <h3 className="text-sm font-heading font-bold">ডেলিভারি চার্জ সেটিংস</h3>
-            <p className="text-xs text-muted-foreground">অ্যাডমিন ম্যানুয়ালি ডেলিভারি চার্জ সেট করতে পারবেন। কুরিয়ার API চার্জের উপর এটি priority পাবে।</p>
+            <h3 className="text-sm font-heading font-bold">Delivery charge settings</h3>
+            <p className="text-xs text-muted-foreground">Set delivery charges by hand. These take priority over courier API charges.</p>
 
             <div className="grid grid-cols-2 gap-3">
-              <InputField label="ঢাকা সিটি (৳)" value={deliveryCharges.insideDhaka} onChange={(v: string) => setDeliveryCharges(p => ({ ...p, insideDhaka: Number(v) }))} type="number" />
-              <InputField label="ঢাকা সাবার্ব (৳)" value={deliveryCharges.suburbDhaka} onChange={(v: string) => setDeliveryCharges(p => ({ ...p, suburbDhaka: Number(v) }))} type="number" />
-              <InputField label="ঢাকার বাইরে (৳)" value={deliveryCharges.outsideDhaka} onChange={(v: string) => setDeliveryCharges(p => ({ ...p, outsideDhaka: Number(v) }))} type="number" />
-              <InputField label="ফ্রি ডেলিভারি মিনিমাম (৳)" value={deliveryCharges.freeDeliveryMinAmount} onChange={(v: string) => setDeliveryCharges(p => ({ ...p, freeDeliveryMinAmount: Number(v) }))} type="number" />
+              <InputField label="Dhaka city (৳)" value={deliveryCharges.insideDhaka} onChange={(v: string) => setDeliveryCharges(p => ({ ...p, insideDhaka: Number(v) }))} type="number" />
+              <InputField label="Dhaka suburbs (৳)" value={deliveryCharges.suburbDhaka} onChange={(v: string) => setDeliveryCharges(p => ({ ...p, suburbDhaka: Number(v) }))} type="number" />
+              <InputField label="Outside Dhaka (৳)" value={deliveryCharges.outsideDhaka} onChange={(v: string) => setDeliveryCharges(p => ({ ...p, outsideDhaka: Number(v) }))} type="number" />
+              <InputField label="Free delivery minimum (৳)" value={deliveryCharges.freeDeliveryMinAmount} onChange={(v: string) => setDeliveryCharges(p => ({ ...p, freeDeliveryMinAmount: Number(v) }))} type="number" />
             </div>
 
             <Button size="sm" onClick={async () => {
               setSaving(true);
               try {
                 await authFetch(`${API_BASE}/settings.php`, { method: 'POST', headers: JSON_HEADERS, body: JSON.stringify({ key: 'delivery_charges', value: deliveryCharges }) });
-                toast({ title: '✅ সেভ হয়েছে', description: 'ডেলিভারি চার্জ আপডেট হয়েছে।' });
-              } catch { toast({ title: '❌ ত্রুটি', variant: 'destructive' }); }
+                toast({ title: '✅ Saved', description: 'Delivery charges updated.' });
+              } catch { toast({ title: '❌ Error', variant: 'destructive' }); }
               setSaving(false);
             }} disabled={saving}>
-              <Save className="w-3.5 h-3.5 mr-1" /> সেভ
+              <Save className="w-3.5 h-3.5 mr-1" /> Save
             </Button>
           </div>
         </div>

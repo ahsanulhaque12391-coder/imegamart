@@ -21,7 +21,7 @@ export default function FaqEditor({ faqs, onChange }: { faqs: ProductFaq[]; onCh
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-2">
           <HelpCircle className="h-4 w-4 text-primary" />
-          <span className="text-sm font-medium">FAQ (প্রশ্ন ও উত্তর)</span>
+          <span className="text-sm font-medium">FAQ (questions and answers)</span>
         </div>
         <Button type="button" size="sm" variant="outline" onClick={add} className="h-7 gap-1 text-xs">
           <Plus className="h-3 w-3" /> Add FAQ
@@ -30,7 +30,7 @@ export default function FaqEditor({ faqs, onChange }: { faqs: ProductFaq[]; onCh
 
       {faqs.length === 0 && (
         <p className="text-xs text-muted-foreground">
-          কোনো প্রশ্ন যোগ না করলে প্রোডাক্ট পেজে FAQ সেকশনটি দেখানো হবে না।
+          Without questions the FAQ section is not shown on the product page.
         </p>
       )}
 
@@ -40,14 +40,14 @@ export default function FaqEditor({ faqs, onChange }: { faqs: ProductFaq[]; onCh
             <input
               value={f.question}
               onChange={(e) => update(i, 'question', e.target.value)}
-              placeholder="প্রশ্ন — যেমন: ডেলিভারিতে কত দিন লাগে?"
+              placeholder="Question — e.g. How long does delivery take?"
               maxLength={300}
               className="flex-1 rounded-lg border px-2.5 py-2 text-xs focus:outline-none focus:ring-1 focus:ring-primary"
             />
             <button
               type="button"
               onClick={() => remove(i)}
-              aria-label={`প্রশ্ন ${i + 1} মুছুন`}
+              aria-label={`Question ${i + 1} Delete`}
               className="shrink-0 rounded-lg p-1.5 text-destructive transition-colors hover:bg-destructive/10"
             >
               <X className="h-3.5 w-3.5" />
@@ -56,7 +56,7 @@ export default function FaqEditor({ faqs, onChange }: { faqs: ProductFaq[]; onCh
           <textarea
             value={f.answer}
             onChange={(e) => update(i, 'answer', e.target.value)}
-            placeholder="উত্তর"
+            placeholder="Answer"
             rows={3}
             maxLength={2000}
             className="w-full resize-y rounded-lg border px-2.5 py-2 text-xs focus:outline-none focus:ring-1 focus:ring-primary"

@@ -19,7 +19,7 @@ $data = getInput();
 $phone = sanitize($data['phone'] ?? '', 20);
 
 if (!$phone || !preg_match('/^01[3-9]\d{8}$/', $phone)) {
-    logAndError('সঠিক ফোন নম্বর দিন', 400);
+    logAndError('Enter a valid phone number', 400);
 }
 
 // Rate limit: 20 checks per 5 minutes per IP
@@ -67,7 +67,7 @@ if (!empty($settings['redx']['enabled']) && !empty($settings['redx']['credential
     $results[] = [
         'source' => 'redx',
         'available' => false,
-        'error' => 'RedX তে Fraud Check API নেই',
+        'error' => 'RedX has no fraud check API',
     ];
 }
 
@@ -76,7 +76,7 @@ if (!empty($settings['pathao']['enabled']) && !empty($settings['pathao']['creden
     $results[] = [
         'source' => 'pathao',
         'available' => false,
-        'error' => 'Pathao তে Fraud Check API নেই',
+        'error' => 'Pathao has no fraud check API',
     ];
 }
 

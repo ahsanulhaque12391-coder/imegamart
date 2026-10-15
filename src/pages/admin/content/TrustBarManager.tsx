@@ -44,14 +44,14 @@ export default function TrustBarManager() {
     queryClient.invalidateQueries({ queryKey: ['trustBar'] });
     queryClient.invalidateQueries({ queryKey: ['settings'] });
     setSaving(false);
-    toast.success('ট্রাস্ট বার সেভ হয়েছে');
+    toast.success('Trust bar saved');
   };
 
   return (
     <div className="space-y-3">
       <div className="flex items-center justify-between">
-        <p className="text-sm text-muted-foreground">Trust bar items — হিরোর নিচে দেখায়। আইকন, টেক্সট এডিট, যোগ বা মুছুন।</p>
-        <Button size="sm" onClick={addItem}><Plus className="w-3.5 h-3.5 mr-1" /> নতুন</Button>
+        <p className="text-sm text-muted-foreground">Trust bar items — shown under the hero. Edit icons and text, add or delete.</p>
+        <Button size="sm" onClick={addItem}><Plus className="w-3.5 h-3.5 mr-1" /> New</Button>
       </div>
       {items.map((item, i) => (
         <div key={i} className="flex items-center gap-2">
@@ -78,7 +78,7 @@ export default function TrustBarManager() {
           </button>
         </div>
       ))}
-      {items.length === 0 && <p className="text-sm text-muted-foreground text-center py-4">কোনো আইটেম নেই। নতুন যোগ করুন।</p>}
+      {items.length === 0 && <p className="text-sm text-muted-foreground text-center py-4">No items. Add one.</p>}
       <Button size="sm" onClick={handleSave} disabled={saving}>
         {saving && <Loader2 className="w-4 h-4 mr-1 animate-spin" />}
         <Save className="w-4 h-4 mr-1" /> Save

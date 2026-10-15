@@ -32,22 +32,22 @@ export default function PromoBannerManager() {
     setSaving(true);
     try {
       await saveSetting('promo_banners', JSON.stringify(banners));
-    } catch (e) { if (import.meta.env.DEV) console.error('[Content] Save promo_banners failed:', e); toast.error('ব্যানার সেভ ব্যর্থ হয়েছে'); }
+    } catch (e) { if (import.meta.env.DEV) console.error('[Content] Save promo_banners failed:', e); toast.error('Could not save banners'); }
     invalidateSettingsCache();
     queryClient.invalidateQueries({ queryKey: ['promoBanners'] });
     queryClient.invalidateQueries({ queryKey: ['settings'] });
     setSaving(false);
-    toast.success('প্রোমো ব্যানার সেভ হয়েছে');
+    toast.success('Promo banners saved');
   };
 
   const addBanner = () => {
     const newBanner: PromoBanner = {
       id: `promo-${Date.now()}`,
       image: '',
-      alt: 'নতুন ব্যানার',
+      alt: 'New banner',
       eyebrow: '',
-      title: 'নতুন ব্যানার',
-      subtitle: 'বিবরণ লিখুন',
+      title: 'New banner',
+      subtitle: 'Description',
       ctaText: 'Shop Now',
       ctaLink: '/shop',
       isActive: true,
@@ -67,8 +67,8 @@ export default function PromoBannerManager() {
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between">
-        <p className="text-sm text-muted-foreground">হোমপেজের promo banner ম্যানেজ করুন। নতুন যোগ করুন, মুছুন বা এডিট করুন।</p>
-        <Button size="sm" onClick={addBanner}><Plus className="w-3.5 h-3.5 mr-1" /> নতুন ব্যানার</Button>
+        <p className="text-sm text-muted-foreground">Manage the homepage promo banners: add, delete or edit.</p>
+        <Button size="sm" onClick={addBanner}><Plus className="w-3.5 h-3.5 mr-1" /> New banner</Button>
       </div>
       {banners.map((banner) => (
         <div key={banner.id} className="border rounded-lg p-3 space-y-3">
@@ -85,7 +85,7 @@ export default function PromoBannerManager() {
               <button onClick={() => setEditId(editId === banner.id ? null : banner.id)} className="p-1 text-muted-foreground hover:text-primary rounded">
                 <Save className="w-4 h-4" />
               </button>
-              <button type="button" onClick={() => removeBanner(banner.id)} aria-label="ব্যানার মুছুন" className="p-1.5 text-muted-foreground hover:text-destructive rounded">
+              <button type="button" onClick={() => removeBanner(banner.id)} aria-label="Delete banner" className="p-1.5 text-muted-foreground hover:text-destructive rounded">
                 <Trash2 className="w-4 h-4" />
               </button>
             </div>
@@ -102,7 +102,7 @@ export default function PromoBannerManager() {
               <input value={banner.subtitle} onChange={e => updateBanner(banner.id, 'subtitle', e.target.value)}
                 className="w-full px-3 py-2 text-sm border rounded-lg" placeholder="Subtitle" />
               <input value={banner.eyebrow || ''} onChange={e => updateBanner(banner.id, 'eyebrow', e.target.value)}
-                className="w-full px-3 py-2 text-sm border rounded-lg" placeholder="Eyebrow text (e.g. সীমিত সময়)" />
+                className="w-full px-3 py-2 text-sm border rounded-lg" placeholder="Eyebrow text (e.g. Limited time)" />
               <div className="grid grid-cols-2 gap-2">
                 <input value={banner.ctaText} onChange={e => updateBanner(banner.id, 'ctaText', e.target.value)}
                   className="w-full px-3 py-2 text-sm border rounded-lg" placeholder="CTA Text" />
@@ -116,13 +116,13 @@ export default function PromoBannerManager() {
                 value={banner.image}
                 onUpload={({ url }) => updateBanner(banner.id, 'image', url)}
                 optimizeOptions={{ maxWidth: 1920, maxSizeMB: 2, quality: 0.95 }}
-                label="ব্যানার ছবি আপলোড"
+                label="Upload banner image"
               />
             </div>
           )}
         </div>
       ))}
-      {banners.length === 0 && <p className="text-sm text-muted-foreground text-center py-6">কোনো ব্যানার নেই। নতুন যোগ করুন।</p>}
+      {banners.length === 0 && <p className="text-sm text-muted-foreground text-center py-6">No banners. Add one.</p>}
       <Button size="sm" onClick={handleSave} disabled={saving}>
         {saving && <Loader2 className="w-4 h-4 mr-1 animate-spin" />}
         <Save className="w-4 h-4 mr-1" /> Save Changes

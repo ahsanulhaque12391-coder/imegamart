@@ -46,7 +46,7 @@ export default function ReviewsManager() {
     invalidateSettingsCache();
     setReviewsList(updated);
     setSaving(false);
-    toast.success('রিভিউ সেভ হয়েছে');
+    toast.success('Reviews saved');
   };
 
   const openAdd = () => { setEditIdx(null); setForm({ customerName: '', rating: 5, comment: '', isVerified: true }); setShowForm(true); };
@@ -58,7 +58,7 @@ export default function ReviewsManager() {
   };
 
   const handleSave = () => {
-    if (!form.customerName.trim() || !form.comment.trim()) { toast.error('নাম এবং কমেন্ট আবশ্যক'); return; }
+    if (!form.customerName.trim() || !form.comment.trim()) { toast.error('Name and comment are required'); return; }
     const review: Review = {
       id: editIdx !== null ? reviewsList[editIdx].id : `rev_${Date.now()}`,
       productId: editIdx !== null ? reviewsList[editIdx].productId : '',
@@ -74,7 +74,7 @@ export default function ReviewsManager() {
   };
 
   const handleDelete = (idx: number) => {
-    if (!confirm('এই রিভিউ মুছে ফেলতে চান?')) return;
+    if (!confirm('Delete this review?')) return;
     saveReviews(reviewsList.filter((_, i) => i !== idx));
   };
 
@@ -84,10 +84,10 @@ export default function ReviewsManager() {
     <div className="space-y-4">
       <div className="flex items-center justify-between">
         <div>
-          <p className="text-sm font-medium">কাস্টমার রিভিউ ম্যানেজ করুন</p>
-          <p className="text-xs text-muted-foreground mt-0.5">হোমপেজে দেখানো রিভিউগুলো এখান থেকে এডিট করুন</p>
+          <p className="text-sm font-medium">Manage customer reviews</p>
+          <p className="text-xs text-muted-foreground mt-0.5">Edit the reviews shown on the homepage</p>
         </div>
-        <Button size="sm" onClick={openAdd}><Plus className="w-3.5 h-3.5 mr-1" /> নতুন রিভিউ</Button>
+        <Button size="sm" onClick={openAdd}><Plus className="w-3.5 h-3.5 mr-1" /> New review</Button>
       </div>
 
       <div className="space-y-2">
@@ -109,18 +109,18 @@ export default function ReviewsManager() {
               <p className="text-xs text-muted-foreground mt-1 line-clamp-2">"{r.comment}"</p>
             </div>
             <div className="flex gap-1 shrink-0">
-              <button type="button" onClick={() => openEdit(i)} aria-label="রিভিউ সম্পাদনা" className="p-1.5 rounded hover:bg-secondary"><Save className="w-3.5 h-3.5" aria-hidden="true" /></button>
-              <button type="button" onClick={() => handleDelete(i)} aria-label="রিভিউ মুছুন" className="p-1.5 rounded hover:bg-destructive/10 text-destructive"><Trash2 className="w-3.5 h-3.5" aria-hidden="true" /></button>
+              <button type="button" onClick={() => openEdit(i)} aria-label="Edit review" className="p-1.5 rounded hover:bg-secondary"><Save className="w-3.5 h-3.5" aria-hidden="true" /></button>
+              <button type="button" onClick={() => handleDelete(i)} aria-label="Delete review" className="p-1.5 rounded hover:bg-destructive/10 text-destructive"><Trash2 className="w-3.5 h-3.5" aria-hidden="true" /></button>
             </div>
           </div>
         ))}
-        {reviewsList.length === 0 && <p className="text-sm text-muted-foreground text-center py-6">কোনো রিভিউ নেই। নতুন যোগ করুন।</p>}
+        {reviewsList.length === 0 && <p className="text-sm text-muted-foreground text-center py-6">No reviews. Add one.</p>}
       </div>
 
       {showForm && (
         <div className="border rounded-lg p-4 space-y-3 bg-secondary/30">
           <div className="flex items-center justify-between">
-            <p className="text-sm font-medium">{editIdx !== null ? 'রিভিউ এডিট' : 'নতুন রিভিউ'}</p>
+            <p className="text-sm font-medium">{editIdx !== null ? 'Edit review' : 'New review'}</p>
             <button onClick={() => setShowForm(false)}><X className="w-4 h-4" /></button>
           </div>
           <input value={form.customerName} onChange={e => setForm(p => ({ ...p, customerName: e.target.value }))} className="w-full px-3 py-2 text-sm border rounded-lg" placeholder="Customer Name" />

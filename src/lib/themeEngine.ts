@@ -42,9 +42,9 @@ export const THEME_PRESETS: Record<string, ThemeConfig> = {
   modern_minimal: {
     id: 'modern_minimal',
     name: 'Modern Minimal',
-    nameBn: 'মডার্ন মিনিমাল',
+    nameBn: 'Modern Minimal',
     description: 'Clean whites, soft colors, spacious layout focused on product imagery',
-    descriptionBn: 'পরিষ্কার সাদা, নরম রঙ, পণ্যের ছবিতে ফোকাস',
+    descriptionBn: 'Clean white, soft colours, focus on product photos',
     // Storefront default — mirrors the tokens in src/index.css.
     colors: {
       background: '0 0% 100%',
@@ -74,9 +74,9 @@ export const THEME_PRESETS: Record<string, ThemeConfig> = {
   classy_premium: {
     id: 'classy_premium',
     name: 'Classy Premium',
-    nameBn: 'ক্লাসি প্রিমিয়াম',
+    nameBn: 'Classy Premium',
     description: 'Dark luxury feel with elegant fonts, smooth animations, premium product showcase',
-    descriptionBn: 'ডার্ক লাক্সারি ফিল, এলিগ্যান্ট ফন্ট, প্রিমিয়াম প্রোডাক্ট শোকেস',
+    descriptionBn: 'Dark luxury feel, elegant fonts, premium product showcase',
     colors: {
       background: '220 20% 4%',
       foreground: '40 10% 92%',
@@ -105,9 +105,9 @@ export const THEME_PRESETS: Record<string, ThemeConfig> = {
   mobile_compact: {
     id: 'mobile_compact',
     name: 'Mobile-First Compact',
-    nameBn: 'মোবাইল-ফার্স্ট কম্প্যাক্ট',
+    nameBn: 'Mobile-First Compact',
     description: 'Fully mobile-optimized, fast navigation, thumb-friendly UI, sticky cart',
-    descriptionBn: 'সম্পূর্ণ মোবাইল অপ্টিমাইজড, দ্রুত নেভিগেশন, থাম্ব-ফ্রেন্ডলি',
+    descriptionBn: 'Fully mobile optimised, fast navigation, thumb-friendly',
     colors: {
       background: '0 0% 99%',
       foreground: '222 20% 12%',

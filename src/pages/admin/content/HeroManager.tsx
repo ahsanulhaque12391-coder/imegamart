@@ -44,7 +44,7 @@ export default function HeroManager() {
       queryClient.invalidateQueries({ queryKey: ['heroSlides'] });
       queryClient.invalidateQueries({ queryKey: ['settings'] });
       setSlides(next);
-      toast.success(`${migratedCount}টি হিরো ছবি file storage এ migrate হয়েছে`);
+      toast.success(`${migratedCount} hero images moved to file storage`);
     }
     return next;
   };
@@ -116,7 +116,7 @@ export default function HeroManager() {
     queryClient.invalidateQueries({ queryKey: ['heroSlides'] });
     queryClient.invalidateQueries({ queryKey: ['settings'] });
     setSaving(false);
-    toast.success('হিরো স্লাইড সেভ হয়েছে');
+    toast.success('Hero slides saved');
   };
 
   const updateSlide = (i: number, field: string, value: unknown) => {
@@ -132,11 +132,11 @@ export default function HeroManager() {
       {base64Count > 0 && (
         <div className="flex items-start gap-3 rounded-lg border border-warning/30 bg-warning/10 p-3">
           <div className="flex-1 text-xs text-foreground/80">
-            <strong>{base64Count}টি হিরো ছবি</strong> এখনো base64 হিসেবে database এ আছে। এগুলো file storage এ migrate করলে settings payload অনেক ছোট হবে এবং Lighthouse score বাড়বে।
+            <strong>{base64Count} hero images</strong> are still stored as base64 in the database. Moving them to file storage makes the settings payload much smaller and raises the Lighthouse score.
           </div>
           <Button size="sm" variant="outline" onClick={handleManualMigrate} disabled={migrating}>
             {migrating ? <Loader2 className="w-3.5 h-3.5 mr-1 animate-spin" /> : null}
-            এখনই Migrate করুন
+            Migrate now
           </Button>
         </div>
       )}
@@ -149,13 +149,13 @@ export default function HeroManager() {
                 <input type="checkbox" checked={slide.isActive} onChange={e => updateSlide(i, 'isActive', e.target.checked)} className="rounded" />
                 Active
               </label>
-              <button type="button" onClick={() => removeSlide(slide.id)} aria-label="স্লাইড মুছুন" className="p-1.5 text-muted-foreground hover:text-destructive rounded">
+              <button type="button" onClick={() => removeSlide(slide.id)} aria-label="Delete slide" className="p-1.5 text-muted-foreground hover:text-destructive rounded">
                 <Trash2 className="w-3.5 h-3.5" />
               </button>
             </div>
           </div>
-          <input aria-label="স্লাইডের শিরোনাম" value={slide.title || ''} onChange={e => updateSlide(i, 'title', e.target.value)} className="w-full px-3 py-2 text-sm border rounded-lg" placeholder="Image description (alt)" />
-          <input aria-label="বাটনের লিংক" value={slide.ctaLink || ''} onChange={e => updateSlide(i, 'ctaLink', e.target.value)} className="w-full px-3 py-2 text-sm border rounded-lg" placeholder="Link when the slide is clicked, e.g. /shop" />
+          <input aria-label="Slide title" value={slide.title || ''} onChange={e => updateSlide(i, 'title', e.target.value)} className="w-full px-3 py-2 text-sm border rounded-lg" placeholder="Image description (alt)" />
+          <input aria-label="Slide link" value={slide.ctaLink || ''} onChange={e => updateSlide(i, 'ctaLink', e.target.value)} className="w-full px-3 py-2 text-sm border rounded-lg" placeholder="Link when the slide is clicked, e.g. /shop" />
           <ImageUpload
             compact
             value={slide.image}
@@ -174,7 +174,7 @@ export default function HeroManager() {
               }
             }}
             optimizeOptions={{ maxWidth: 1920, maxSizeMB: 2, quality: 0.95 }}
-            label="হিরো ছবি আপলোড (1000 × 400, লেখা ছবির মধ্যেই দিন)"
+            label="Upload hero image (1000 × 400, put the text inside the image)"
           />
         </div>
       ))}

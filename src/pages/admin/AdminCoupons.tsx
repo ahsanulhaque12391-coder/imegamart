@@ -56,32 +56,32 @@ export default function AdminCoupons() {
   };
 
   const handleSave = async () => {
-    if (!form.code.trim()) { toast.error('কুপন কোড আবশ্যক'); return; }
+    if (!form.code.trim()) { toast.error('Coupon code is required'); return; }
     setSaving(true);
     try {
       if (editCoupon) {
         await updateCoupon(editCoupon.id, { ...form, code: form.code.toUpperCase().trim() });
-        toast.success('কুপন আপডেট হয়েছে');
+        toast.success('Coupon updated');
       } else {
         await createCoupon({ ...form, code: form.code.toUpperCase().trim() });
-        toast.success('কুপন যোগ হয়েছে');
+        toast.success('Coupon added');
       }
       setShowForm(false);
       loadCoupons();
     } catch (err) {
-      toast.error(getErrorMessage(err) || 'সেভ করতে সমস্যা হয়েছে');
+      toast.error(getErrorMessage(err) || 'Could not save');
     }
     setSaving(false);
   };
 
   const handleDelete = async (id: string) => {
-    if (!confirm('এই কুপন মুছে ফেলতে চান?')) return;
+    if (!confirm('Delete this coupon?')) return;
     try {
       await deleteCouponApi(id);
-      toast.success('কুপন মুছে ফেলা হয়েছে');
+      toast.success('Coupon deleted');
       loadCoupons();
     } catch (err) {
-      toast.error(getErrorMessage(err) || 'মুছতে সমস্যা হয়েছে');
+      toast.error(getErrorMessage(err) || 'Could not delete');
     }
   };
 
@@ -91,7 +91,7 @@ export default function AdminCoupons() {
     try {
       await updateCoupon(id, { isActive: coupon.isActive ? 0 : 1 });
       loadCoupons();
-    } catch (e) { if (import.meta.env.DEV) console.error('[Coupons] Toggle failed:', e); toast.error('কুপন আপডেট ব্যর্থ'); }
+    } catch (e) { if (import.meta.env.DEV) console.error('[Coupons] Toggle failed:', e); toast.error('Coupon update failed'); }
   };
 
   const copyCode = (code: string, id: string) => {
@@ -112,8 +112,8 @@ export default function AdminCoupons() {
           <select value={sortOrder} onChange={e => setSortOrder(e.target.value as 'newest' | 'oldest')}
             aria-label="Sort coupons"
             className="px-3 py-2 text-sm border rounded-lg bg-background">
-            <option value="newest">মেয়াদ: নতুন আগে</option>
-            <option value="oldest">মেয়াদ: পুরাতন আগে</option>
+            <option value="newest">Expiry: newest first</option>
+            <option value="oldest">Expiry: oldest first</option>
           </select>
           <Button size="sm" onClick={openAdd}><Plus className="w-4 h-4 mr-1" /> Add Coupon</Button>
         </div>
@@ -138,7 +138,7 @@ export default function AdminCoupons() {
                 <td className="px-4 py-2.5">
                   <div className="flex items-center gap-1.5">
                     <span className="font-mono font-bold">{c.code}</span>
-                    <button type="button" onClick={() => copyCode(c.code, c.id)} aria-label={`কুপন ${c.code} কপি করুন`} className="p-1.5 rounded hover:bg-secondary">
+                    <button type="button" onClick={() => copyCode(c.code, c.id)} aria-label={`Coupon ${c.code} Copy`} className="p-1.5 rounded hover:bg-secondary">
                       {copiedId === c.id ? <Check className="w-3 h-3 text-emerald-600" /> : <Copy className="w-3 h-3 text-muted-foreground" />}
                     </button>
                   </div>
@@ -155,15 +155,15 @@ export default function AdminCoupons() {
                 </td>
                 <td className="px-4 py-2.5">
                   <div className="flex gap-1">
-                    <button type="button" onClick={() => openEdit(c)} aria-label={`কুপন ${c.code} সম্পাদনা`} className="p-1.5 rounded hover:bg-secondary"><Edit2 className="w-3.5 h-3.5" aria-hidden="true" /></button>
-                    <button type="button" onClick={() => handleDelete(c.id)} aria-label={`কুপন ${c.code} মুছুন`} className="p-1.5 rounded hover:bg-destructive/10 text-destructive"><Trash2 className="w-3.5 h-3.5" aria-hidden="true" /></button>
+                    <button type="button" onClick={() => openEdit(c)} aria-label={`Coupon ${c.code} Edit`} className="p-1.5 rounded hover:bg-secondary"><Edit2 className="w-3.5 h-3.5" aria-hidden="true" /></button>
+                    <button type="button" onClick={() => handleDelete(c.id)} aria-label={`Coupon ${c.code} Delete`} className="p-1.5 rounded hover:bg-destructive/10 text-destructive"><Trash2 className="w-3.5 h-3.5" aria-hidden="true" /></button>
                   </div>
                 </td>
               </tr>
             ))}
           </tbody>
         </table>
-        {coupons.length === 0 && <p className="p-8 text-center text-sm text-muted-foreground">কোনো কুপন নেই</p>}
+        {coupons.length === 0 && <p className="p-8 text-center text-sm text-muted-foreground">No coupons</p>}
       </div>
 
       {showForm && (

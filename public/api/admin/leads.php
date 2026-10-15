@@ -169,16 +169,16 @@ $stmt = $pdo->prepare('SELECT * FROM checkout_attempts WHERE lead_ref = ? LIMIT 
 $stmt->execute([$leadRef]);
 $attempt = $stmt->fetch(PDO::FETCH_ASSOC);
 if (!$attempt) {
-    jsonResponse(['success' => false, 'error' => 'লিডটি পাওয়া যায়নি।'], 404);
+    jsonResponse(['success' => false, 'error' => 'Lead not found.'], 404);
 }
 
 if ($action === 'follow_up') {
     if (!$canEdit) {
-        jsonResponse(['success' => false, 'error' => 'অনুমতি নেই।'], 403);
+        jsonResponse(['success' => false, 'error' => 'Not allowed.'], 403);
     }
     $value = (string) ($data['followUp'] ?? '');
     if (!in_array($value, LEAD_FOLLOW_UPS, true)) {
-        jsonResponse(['success' => false, 'error' => 'অবৈধ ফলো-আপ স্ট্যাটাস।'], 400);
+        jsonResponse(['success' => false, 'error' => 'Invalid follow-up status.'], 400);
     }
     // Follow-up is staff bookkeeping only: it never changes an order or payment.
     $pdo->prepare('UPDATE checkout_attempts SET follow_up = ? WHERE id = ?')->execute([$value, (int) $attempt['id']]);
@@ -188,7 +188,7 @@ if ($action === 'follow_up') {
 
 if ($action === 'note') {
     if (!$canEdit) {
-        jsonResponse(['success' => false, 'error' => 'অনুমতি নেই।'], 403);
+        jsonResponse(['success' => false, 'error' => 'Not allowed.'], 403);
     }
     $note = mb_substr(trim(strip_tags((string) ($data['note'] ?? ''))), 0, 1000);
     $pdo->prepare('UPDATE checkout_attempts SET staff_note = ? WHERE id = ?')->execute([$note !== '' ? $note : null, (int) $attempt['id']]);
@@ -198,10 +198,10 @@ if ($action === 'note') {
 
 if ($action === 'discard') {
     if (!$canEdit) {
-        jsonResponse(['success' => false, 'error' => 'অনুমতি নেই।'], 403);
+        jsonResponse(['success' => false, 'error' => 'Not allowed.'], 403);
     }
     if (!in_array($attempt['state'], LEAD_OPEN_STATES, true)) {
-        jsonResponse(['success' => false, 'error' => 'শুধু সক্রিয় বা লিড-যোগ্য ড্রাফট বাতিল করা যায়।'], 409);
+        jsonResponse(['success' => false, 'error' => 'Only active or lead-eligible drafts can be dismissed.'], 409);
     }
     leadCloseAttempt($pdo, $attempt, LEAD_DISCARDED, 'staff_discarded', false, dbNow($pdo));
     guardAudit($pdo, $adminId, 'lead_discard', $leadRef, '');
@@ -210,7 +210,7 @@ if ($action === 'discard') {
 
 if ($action === 'delete') {
     if (!$canDelete) {
-        jsonResponse(['success' => false, 'error' => 'শুধু অ্যাডমিন লিড মুছতে পারেন।'], 403);
+        jsonResponse(['success' => false, 'error' => 'Only an admin can delete leads.'], 403);
     }
     leadCancelUnsent($pdo, (int) $attempt['id'], 'deleted');
     $telegram = ['deleted' => 0, 'notDeleted' => 0];

@@ -7,7 +7,7 @@ import { THEME_PRESETS, applyTheme, storeThemeId, getStoredThemeId, createCustom
 import { saveSetting } from '@/services/api';
 
 const COLOR_LABELS: { key: keyof ThemeColors; label: string }[] = [
-  { key: 'primary', label: 'Primary (মূল রঙ)' },
+  { key: 'primary', label: 'Primary (main colour)' },
   { key: 'primaryForeground', label: 'Primary Text' },
   { key: 'background', label: 'Background' },
   { key: 'foreground', label: 'Text Color' },
@@ -132,9 +132,9 @@ export default function AdminThemes() {
         await saveSetting('active_theme', { themeId, custom: customData });
       } catch (e) { if (import.meta.env.DEV) console.error('[Theme] Error:', e); }
 
-      toast({ title: '✅ থিম প্রয়োগ হয়েছে', description: `${theme.nameBn} থিম সফলভাবে প্রয়োগ হয়েছে।` });
+      toast({ title: '✅ Theme applied', description: `${theme.nameBn} theme applied.` });
     } catch (err) {
-      toast({ title: 'থিম প্রয়োগ ব্যর্থ', description: getErrorMessage(err), variant: 'destructive' });
+      toast({ title: 'Could not apply theme', description: getErrorMessage(err), variant: 'destructive' });
     }
     setSaving(false);
   }, [customColors, customFontHeading, customFontBody, toast]);
@@ -151,7 +151,7 @@ export default function AdminThemes() {
     localStorage.removeItem('immbd_theme_custom');
     const theme = THEME_PRESETS[activeId];
     if (theme) applyTheme(theme);
-    toast({ title: 'কাস্টম পরিবর্তন রিসেট হয়েছে' });
+    toast({ title: 'Custom changes reset' });
   };
 
   const getEffectiveColor = (key: keyof ThemeColors, themeId: string): string => {
@@ -163,10 +163,10 @@ export default function AdminThemes() {
     <div className="space-y-6 max-w-3xl">
       <div className="flex items-center gap-2">
         <Palette className="w-5 h-5 text-primary" />
-        <h2 className="text-xl font-heading font-bold">ওয়েবসাইট থিম / ডিজাইন</h2>
+        <h2 className="text-xl font-heading font-bold">Website theme / design</h2>
       </div>
       <p className="text-sm text-muted-foreground">
-        একটি থিম সিলেক্ট করুন এবং Apply করুন। রঙ, ফন্ট কাস্টমাইজ করতে নিচে দেখুন।
+        Pick a theme and apply it. Customise colours and fonts below.
       </p>
 
       {/* ─── Theme Presets ─── */}
@@ -220,12 +220,12 @@ export default function AdminThemes() {
                   {!isActive && (
                     <Button size="sm" variant="outline" className="flex-1 text-xs h-8" onClick={() => isPreviewing ? handleStopPreview() : handlePreview(theme.id)}>
                       <Eye className="w-3 h-3 mr-1" />
-                      {isPreviewing ? 'প্রিভিউ বন্ধ' : 'প্রিভিউ'}
+                      {isPreviewing ? 'Close preview' : 'Preview'}
                     </Button>
                   )}
                   <Button size="sm" className="flex-1 text-xs h-8" disabled={saving || isActive} onClick={() => handleApply(theme.id)}>
                     {saving ? <Loader2 className="w-3 h-3 mr-1 animate-spin" /> : <Check className="w-3 h-3 mr-1" />}
-                    {isActive ? 'সক্রিয়' : 'প্রয়োগ করুন'}
+                    {isActive ? 'Active' : 'Apply'}
                   </Button>
                 </div>
               </div>
@@ -239,13 +239,13 @@ export default function AdminThemes() {
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
             <Palette className="w-4 h-4 text-primary" />
-            <h3 className="font-heading font-bold text-sm">কাস্টম রঙ পরিবর্তন</h3>
+            <h3 className="font-heading font-bold text-sm">Custom colours</h3>
           </div>
           <Button variant="ghost" size="sm" onClick={handleResetCustom} className="text-xs h-7">
-            <RotateCcw className="w-3 h-3 mr-1" /> রিসেট
+            <RotateCcw className="w-3 h-3 mr-1" /> Reset
           </Button>
         </div>
-        <p className="text-[11px] text-muted-foreground">যেকোনো থিমের উপর নিজের পছন্দের রঙ দিন। পরিবর্তন করার পর "প্রয়োগ করুন" চাপুন।</p>
+        <p className="text-[11px] text-muted-foreground">Set your own colours on top of any theme. After changing, press "Apply" .</p>
 
         <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-3">
           {COLOR_LABELS.map(({ key, label }) => (
@@ -269,7 +269,7 @@ export default function AdminThemes() {
       <div className="border rounded-xl p-4 space-y-4">
         <div className="flex items-center gap-2">
           <Type className="w-4 h-4 text-primary" />
-          <h3 className="font-heading font-bold text-sm">ফন্ট কাস্টমাইজ</h3>
+          <h3 className="font-heading font-bold text-sm">Fonts</h3>
         </div>
         <div className="grid md:grid-cols-2 gap-4">
           <div>
@@ -303,7 +303,7 @@ export default function AdminThemes() {
       {Object.keys(customColors).length > 0 || customFontHeading || customFontBody ? (
         <Button disabled={saving} onClick={() => handleApply(activeId)} className="w-full">
           {saving ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <Save className="w-4 h-4 mr-2" />}
-          কাস্টম পরিবর্তন সেভ ও প্রয়োগ করুন
+          Save and apply custom changes
         </Button>
       ) : null}
     </div>

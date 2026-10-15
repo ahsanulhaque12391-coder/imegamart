@@ -108,7 +108,7 @@ class SteadfastCourier {
             try {
                 return $this->httpGet('/status_by_phone/' . urlencode($phone));
             } catch (Exception $e2) {
-                throw new Exception('Steadfast Fraud Check API উপলব্ধ নয়। Steadfast মার্চেন্ট প্যানেল থেকে ম্যানুয়ালি চেক করুন: https://portal.packzy.com');
+                throw new Exception('Steadfast fraud check API is not available. Check by hand in the Steadfast merchant panel: https://portal.packzy.com');
             }
         }
     }

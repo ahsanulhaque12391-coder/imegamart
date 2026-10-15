@@ -172,7 +172,7 @@ function storeBkashToken($pdo, $response) {
  */
 function bkashCurlPost($url, $body, $headers) {
     if (!function_exists('curl_init')) {
-        throw new Exception('সার্ভারে cURL এক্সটেনশন নেই। হোস্টিং প্রোভাইডারকে cURL enable করতে বলুন।');
+        throw new Exception('The server has no cURL extension. Ask the hosting provider to enable cURL.');
     }
 
     $ch = curl_init($url);
@@ -202,7 +202,7 @@ function bkashCurlPost($url, $body, $headers) {
 
     if ($error) {
         if ($errno === 60 || $errno === 77) {
-            throw new Exception("bKash SSL Error: সার্ভারে SSL certificate সমস্যা। ($error)");
+            throw new Exception("bKash SSL error: SSL certificate problem on the server. ($error)");
         }
         throw new Exception("bKash HTTP Error: $error");
     }

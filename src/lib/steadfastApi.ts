@@ -14,10 +14,10 @@ import { getCourierConfig } from './courierConfig';
 async function steadfastFetch(endpoint: string, options: RequestInit = {}) {
   const config = getCourierConfig().steadfast;
   if (!config.apiKey?.trim()) {
-    throw new Error('Steadfast API Key সেট করা হয়নি');
+    throw new Error('Steadfast API key is not set');
   }
   if (!config.secretKey?.trim()) {
-    throw new Error('Steadfast Secret Key সেট করা হয়নি');
+    throw new Error('Steadfast secret key is not set');
   }
 
   const baseUrl = config.baseUrl?.trim() || 'https://portal.packzy.com/api/v1';
@@ -70,16 +70,16 @@ export async function steadfastCreateOrder(params: {
   note?: string;
 }) {
   // Validate required fields
-  if (!params.invoice?.trim()) throw new Error('Invoice number আবশ্যক');
-  if (!params.recipient_name?.trim()) throw new Error('প্রাপকের নাম আবশ্যক');
-  if (!params.recipient_phone?.trim()) throw new Error('প্রাপকের ফোন নম্বর আবশ্যক');
-  if (!params.recipient_address?.trim()) throw new Error('প্রাপকের ঠিকানা আবশ্যক');
-  if (params.cod_amount < 0) throw new Error('COD পরিমাণ ০ বা তার বেশি হতে হবে');
+  if (!params.invoice?.trim()) throw new Error('Invoice number is required');
+  if (!params.recipient_name?.trim()) throw new Error('Recipient name is required');
+  if (!params.recipient_phone?.trim()) throw new Error('Recipient phone is required');
+  if (!params.recipient_address?.trim()) throw new Error('Recipient address is required');
+  if (params.cod_amount < 0) throw new Error('COD amount must be 0 or more');
 
   // Validate BD phone number (11 digits, starts with 01)
   const phone = params.recipient_phone.replace(/\s+/g, '');
   if (!/^01[3-9]\d{8}$/.test(phone)) {
-    throw new Error('সঠিক বাংলাদেশী ফোন নম্বর দিন (01XXXXXXXXX)');
+    throw new Error('Enter a valid Bangladeshi phone number (01XXXXXXXXX)');
   }
 
   return steadfastFetch('/create_order', {
@@ -104,8 +104,8 @@ export async function steadfastBulkCreate(orders: Array<{
   cod_amount: number;
   note?: string;
 }>) {
-  if (!orders.length) throw new Error('কোনো অর্ডার দেওয়া হয়নি');
-  if (orders.length > 500) throw new Error('একবারে সর্বোচ্চ ৫০০টি অর্ডার দেওয়া যায়');
+  if (!orders.length) throw new Error('No orders given');
+  if (orders.length > 500) throw new Error('At most 500 orders at a time');
 
   return steadfastFetch('/create_order/bulk-order', {
     method: 'POST',
@@ -118,7 +118,7 @@ export async function steadfastBulkCreate(orders: Array<{
  * GET /status_by_cid/{consignment_id}
  */
 export async function steadfastTrackByConsignment(consignmentId: string) {
-  if (!consignmentId?.trim()) throw new Error('Consignment ID আবশ্যক');
+  if (!consignmentId?.trim()) throw new Error('Consignment ID is required');
   return steadfastFetch(`/status_by_cid/${consignmentId.trim()}`);
 }
 
@@ -127,7 +127,7 @@ export async function steadfastTrackByConsignment(consignmentId: string) {
  * GET /status_by_invoice/{invoice}
  */
 export async function steadfastTrackByInvoice(invoice: string) {
-  if (!invoice?.trim()) throw new Error('Invoice নম্বর আবশ্যক');
+  if (!invoice?.trim()) throw new Error('Invoice number is required');
   return steadfastFetch(`/status_by_invoice/${invoice.trim()}`);
 }
 
@@ -136,7 +136,7 @@ export async function steadfastTrackByInvoice(invoice: string) {
  * GET /status_by_trackingcode/{tracking_code}
  */
 export async function steadfastTrackByTrackingCode(trackingCode: string) {
-  if (!trackingCode?.trim()) throw new Error('Tracking code আবশ্যক');
+  if (!trackingCode?.trim()) throw new Error('Tracking code is required');
   return steadfastFetch(`/status_by_trackingcode/${trackingCode.trim()}`);
 }
 
@@ -154,7 +154,7 @@ export async function steadfastGetBalance() {
  * Body: { consignment_id: string }
  */
 export async function steadfastCancelOrder(consignmentId: string) {
-  if (!consignmentId?.trim()) throw new Error('Consignment ID আবশ্যক');
+  if (!consignmentId?.trim()) throw new Error('Consignment ID is required');
   return steadfastFetch('/cancel_order', {
     method: 'POST',
     body: JSON.stringify({ consignment_id: consignmentId.trim() }),
@@ -167,7 +167,7 @@ export async function steadfastCancelOrder(consignmentId: string) {
  * Body: { phone: string }
  */
 export async function steadfastFraudCheck(phone: string) {
-  if (!phone?.trim()) throw new Error('ফোন নম্বর আবশ্যক');
+  if (!phone?.trim()) throw new Error('Phone number is required');
   return steadfastFetch('/fraud_check', {
     method: 'POST',
     body: JSON.stringify({ phone: phone.trim() }),

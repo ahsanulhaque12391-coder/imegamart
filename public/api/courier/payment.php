@@ -15,14 +15,14 @@ try {
     $pdo = getDB();
 } catch (Exception $e) {
     serverLog('Payment API DB connection failed: ' . $e->getMessage(), 'ERROR');
-    jsonResponse(['success' => false, 'error' => 'ডাটাবেস সংযোগ ব্যর্থ'], 500);
+    jsonResponse(['success' => false, 'error' => 'Database connection failed'], 500);
 }
 
 try {
     ensurePaymentSettingsSchema($pdo);
 } catch (PDOException $e) {
     serverLog('payment_settings schema sync failed: ' . $e->getMessage(), 'ERROR');
-    jsonResponse(['success' => false, 'error' => 'payment_settings টেবিল তৈরি/আপডেট ব্যর্থ: ' . $e->getMessage()], 500);
+    jsonResponse(['success' => false, 'error' => 'Could not create/update the payment_settings table: ' . $e->getMessage()], 500);
 }
 
 try {
@@ -216,13 +216,13 @@ if ($method === 'POST') {
 
             if (!function_exists('curl_init')) {
                 serverLog('bKash payment failed: cURL extension not loaded', 'ERROR');
-                logAndError('সার্ভারে cURL এক্সটেনশন নেই। হোস্টিং প্রোভাইডারকে cURL enable করতে বলুন।', 500);
+                logAndError('The server has no cURL extension. Ask the hosting provider to enable cURL.', 500);
             }
 
             $bkash = getBkashInstance($pdo);
             if (!$bkash) {
                 serverLog('bKash create_payment failed: no valid bKash configuration found in payment_settings table', 'ERROR');
-                logAndError('bKash কনফিগার করা হয়নি। অ্যাডমিন প্যানেল → কুরিয়ার → bKash ট্যাবে credentials সেট করুন এবং সেভ করুন।', 400);
+                logAndError('bKash is not configured. Set the credentials under Admin → Courier → bKash and save.', 400);
             }
 
             try {
@@ -230,7 +230,7 @@ if ($method === 'POST') {
                 jsonResponse(['success' => true, 'data' => $result]);
             } catch (Exception $e) {
                 serverLog('bKash createPayment exception: ' . $e->getMessage(), 'ERROR');
-                jsonResponse(['success' => false, 'error' => 'bKash পেমেন্ট তৈরি ব্যর্থ: ' . $e->getMessage()], 400);
+                jsonResponse(['success' => false, 'error' => 'Could not create the bKash payment: ' . $e->getMessage()], 400);
             }
             break;
 

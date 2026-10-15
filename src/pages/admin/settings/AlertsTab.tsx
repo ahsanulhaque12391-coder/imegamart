@@ -95,7 +95,7 @@ export default function AlertsTab() {
         const { captureEnabled: _alsoIgnored, ...restLead } = lead ?? {};
         setLeadRest(restLead);
       } catch (err) {
-        if (!cancelled) setLoadError(getErrorMessage(err) || 'সেটিংস লোড করা যায়নি।');
+        if (!cancelled) setLoadError(getErrorMessage(err) || 'Could not load settings.');
       } finally {
         if (!cancelled) setLoading(false);
       }
@@ -111,9 +111,9 @@ export default function AlertsTab() {
         saveSetting('checkout_lead_settings', { ...leadRest, captureEnabled: leadCapture }),
         saveSetting('sms_settings', { ...smsRest, enabled: smsEnabled }),
       ]);
-      toast({ title: 'সেটিংস সেভ হয়েছে' });
+      toast({ title: 'Settings saved' });
     } catch (err) {
-      toast({ title: 'সেভ করা যায়নি', description: getErrorMessage(err), variant: 'destructive' });
+      toast({ title: 'Could not save', description: getErrorMessage(err), variant: 'destructive' });
     } finally {
       setSaving(false);
     }
@@ -122,7 +122,7 @@ export default function AlertsTab() {
   if (loading) {
     return (
       <div className="flex items-center gap-2 p-6 text-sm text-muted-foreground">
-        <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> লোড হচ্ছে…
+        <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> Loading…
       </div>
     );
   }
@@ -140,16 +140,16 @@ export default function AlertsTab() {
     <div className="space-y-5">
       <section className="space-y-3">
         <div>
-          <h3 className="text-sm font-semibold">টেলিগ্রাম অ্যালার্ট</h3>
+          <h3 className="text-sm font-semibold">Telegram alerts</h3>
           <p className="text-xs text-muted-foreground">
-            মাস্টার সুইচ। বন্ধ করলে Order Guard-এ কোন চ্যানেল সাবস্ক্রাইব করা আছে তা নির্বিশেষে ওই ধরনের অ্যালার্ট পাঠানো হবে না।
+            Master switch. When off, that kind of alert is not sent, whatever channels are subscribed in Order Guard.
           </p>
         </div>
 
         <ToggleRow
           id="alert-lead"
-          label="অসম্পূর্ণ চেকআউট অ্যালার্ট"
-          help="কেউ নাম ও নম্বর দিয়ে অর্ডার শেষ না করলে টেলিগ্রামে জানানো হবে।"
+          label="Incomplete checkout alerts"
+          help="Sent to Telegram when someone enters a name and number but does not finish the order."
           checked={leadAlerts}
           onChange={setLeadAlerts}
         />
@@ -160,8 +160,8 @@ export default function AlertsTab() {
             wake up to, which it is not. */}
         <ToggleRow
           id="alert-order"
-          label="অর্ডার কনফার্ম অ্যালার্ট"
-          help="আপনি অর্ডার কনফার্ম করলে টেলিগ্রামে পাঠানো হবে — পণ্য, মোট টাকা এবং MFS হলে প্রেরকের নম্বর ও ট্রানজেকশন আইডিসহ। অর্ডার জমা হওয়ার সাথে সাথে নয়।"
+          label="Order confirmed alerts"
+          help="Sent to Telegram when you confirm an order — with products, total and, for MFS, the sender number and transaction ID. Not when the order is placed."
           checked={orderAlerts}
           onChange={setOrderAlerts}
         />
@@ -169,15 +169,15 @@ export default function AlertsTab() {
 
       <section className="space-y-3">
         <div>
-          <h3 className="text-sm font-semibold">লিড সংগ্রহ</h3>
+          <h3 className="text-sm font-semibold">Lead capture</h3>
           <p className="text-xs text-muted-foreground">
-            অ্যালার্ট পাঠানো আর তথ্য জমা রাখা আলাদা: এটি বন্ধ করলে অসম্পূর্ণ চেকআউটের তথ্য সংরক্ষণই করা হবে না।
+            Sending alerts and storing data are separate: with this off, incomplete checkouts are not stored at all.
           </p>
         </div>
         <ToggleRow
           id="alert-capture"
-          label="অসম্পূর্ণ চেকআউট সংরক্ষণ"
-          help="বন্ধ থাকলে নাম ও নম্বর সংরক্ষণ করা হবে না এবং লিড তালিকাও খালি থাকবে।"
+          label="Store incomplete checkouts"
+          help="When off, names and numbers are not stored and the lead list stays empty."
           checked={leadCapture}
           onChange={setLeadCapture}
         />
@@ -185,15 +185,15 @@ export default function AlertsTab() {
 
       <section className="space-y-3">
         <div>
-          <h3 className="text-sm font-semibold">এসএমএস</h3>
+          <h3 className="text-sm font-semibold">SMS</h3>
           <p className="text-xs text-muted-foreground">
-            অর্ডার নিশ্চিত হলে গ্রাহককে এসএমএস পাঠানো হবে (MiMSMS)।
+            Customers get an SMS when their order is confirmed (MiMSMS).
           </p>
         </div>
         <ToggleRow
           id="alert-sms"
-          label="অর্ডার কনফার্মেশন এসএমএস"
-          help="লাইভ পাঠানো চালু করার আগে .env-এ MiMSMS তথ্য ঠিক আছে কি না Order Guard পেজে দেখে নিন।"
+          label="Order confirmation SMS"
+          help="Before turning on live sending, check on the Order Guard page that the MiMSMS details in .env are right."
           checked={smsEnabled}
           onChange={setSmsEnabled}
         />
@@ -202,18 +202,18 @@ export default function AlertsTab() {
       <p className="flex items-start gap-2 rounded-xl border bg-secondary/20 p-3 text-xs text-muted-foreground">
         <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
         <span>
-          বট টোকেন, চ্যাট আইডি ও এসএমএস API কী শুধু সার্ভারের প্রাইভেট <code>.env</code> ফাইলে থাকে — এখানে দেখানো বা পরিবর্তন করা যায় না।
-          চ্যানেল যোগ করা, টেস্ট মেসেজ ও ডেলিভারি স্ট্যাটাসের জন্য{' '}
+          Bot tokens, chat IDs and the SMS API key live only in the server's private <code>.env</code> file — they cannot be shown or changed here.
+          For adding channels, test messages and delivery status, see the{' '}
           <Link to={routes.orderGuard} className="inline-flex items-center gap-1 font-medium text-foreground underline">
             Order Guard &amp; SMS <ExternalLink className="h-3 w-3" aria-hidden="true" />
           </Link>{' '}
-          পেজ দেখুন।
+          page.
         </span>
       </p>
 
       <Button onClick={save} disabled={saving}>
         {saving ? <Loader2 className="animate-spin" aria-hidden="true" /> : <Save aria-hidden="true" />}
-        সেভ করুন
+        Save
       </Button>
     </div>
   );

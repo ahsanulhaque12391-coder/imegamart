@@ -92,7 +92,7 @@ $hostile = $save([
 ]);
 T::same(422, $hostile['code'], 'a deceptive link or raw HTML is refused with 422');
 T::same('media', $hostile['body']['field'] ?? '', 'naming the media field');
-T::same(1, preg_match('/[\x{0980}-\x{09FF}]/u', (string) ($hostile['body']['error'] ?? '')), 'with a Bangla message');
+T::same(1, preg_match('/\.$/', (string) ($hostile['body']['error'] ?? '')), 'with a full-sentence message');
 T::same('M7lc1UVf-VE', $read()['body']['data'][0]['media'][0]['videoId'] ?? null, 'the stored video is untouched');
 $anon = $save([], false);
 T::same(true, in_array($anon['code'], [401, 403], true), "an anonymous save is refused (got {$anon['code']})");

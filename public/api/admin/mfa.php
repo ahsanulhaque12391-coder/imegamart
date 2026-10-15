@@ -42,7 +42,7 @@ if ($action === 'begin_enroll') {
     $status = mfaStatus($pdo, $adminId);
     if ($status['enrolled']) {
         jsonResponse(['success' => false,
-            'error' => 'MFA ইতিমধ্যে চালু আছে। নতুন করে সেট করতে আগে বন্ধ করুন।'], 409);
+            'error' => 'MFA is already on. Turn it off first to set it up again.'], 409);
     }
     $enroll = mfaBeginEnrollment($pdo, $adminId, (string) ($authUser['email'] ?? 'admin'));
     guardAudit($pdo, $adminId, 'mfa_begin_enroll', (string) $adminId, '');
@@ -59,8 +59,8 @@ if ($action === 'confirm_enroll') {
     $verdict = mfaVerify($pdo, $adminId, $code, true);
     if (!$verdict['ok']) {
         $message = $verdict['reason'] === 'locked'
-            ? 'অনেকবার ভুল কোড দেওয়া হয়েছে। ১৫ মিনিট পর আবার চেষ্টা করুন।'
-            : 'কোডটি ভুল। অ্যাপের বর্তমান কোডটি দিন।';
+            ? 'Too many wrong codes. Try again in 15 minutes.'
+            : 'Wrong code. Enter the current code from the app.';
         jsonResponse(['success' => false, 'error' => $message], 400);
     }
 
@@ -70,7 +70,7 @@ if ($action === 'confirm_enroll') {
     jsonResponse(['success' => true, 'data' => [
         'enrolled' => true,
         'recoveryCodes' => $codes,
-        'notice' => 'এই কোডগুলো একবারই দেখানো হবে। নিরাপদ জায়গায় সংরক্ষণ করুন।',
+        'notice' => 'These codes are shown only once. Keep them somewhere safe.',
     ]]);
 }
 
@@ -78,10 +78,10 @@ if ($action === 'confirm_enroll') {
 if ($action === 'regenerate_recovery') {
     rateLimit('mfa_recovery', 5, 3600);
     if (!mfaRequired($pdo, $adminId)) {
-        jsonResponse(['success' => false, 'error' => 'MFA চালু নেই।'], 409);
+        jsonResponse(['success' => false, 'error' => 'MFA is not on.'], 409);
     }
     if (!mfaVerify($pdo, $adminId, (string) ($data['code'] ?? ''))['ok']) {
-        jsonResponse(['success' => false, 'error' => 'কোডটি ভুল বা মেয়াদোত্তীর্ণ।'], 400);
+        jsonResponse(['success' => false, 'error' => 'The code is wrong or has expired.'], 400);
     }
     $codes = mfaIssueRecoveryCodes($pdo, $adminId, 8);
     guardAudit($pdo, $adminId, 'mfa_recovery_reissued', (string) $adminId, '');
@@ -103,7 +103,7 @@ if ($action === 'disable') {
         ? mfaUseRecoveryCode($pdo, $adminId, $recovery)
         : mfaVerify($pdo, $adminId, $code)['ok'];
     if (!$proved) {
-        jsonResponse(['success' => false, 'error' => 'কোডটি ভুল বা মেয়াদোত্তীর্ণ।'], 400);
+        jsonResponse(['success' => false, 'error' => 'The code is wrong or has expired.'], 400);
     }
     mfaDisable($pdo, $adminId);
     guardAudit($pdo, $adminId, 'mfa_disabled', (string) $adminId, '');

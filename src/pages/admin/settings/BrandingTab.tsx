@@ -16,17 +16,17 @@ export default function BrandingTab({ branding, setBranding, saving, onSave }: P
   return (
     <>
           <div className="bg-background border rounded-lg p-4 space-y-3">
-            <h3 className="text-sm font-heading font-bold">সাইটের নাম ও ট্যাগলাইন</h3>
-            <p className="text-xs text-muted-foreground">এই নাম হেডার, অ্যাডমিন প্যানেল ও লগইন পেজে দেখাবে।</p>
+            <h3 className="text-sm font-heading font-bold">Site name and tagline</h3>
+            <p className="text-xs text-muted-foreground">This name shows in the header, the admin panel and the login page.</p>
             <div>
-              <label htmlFor="brand-name" className="text-sm font-medium mb-1 block">সাইটের নাম</label>
+              <label htmlFor="brand-name" className="text-sm font-medium mb-1 block">Site name</label>
               <input id="brand-name" value={branding.siteName} onChange={e => setBranding({ ...branding, siteName: e.target.value })}
-                className="w-full px-3 py-2 text-sm border rounded-lg bg-background" placeholder="যেমন: Desi Haat" />
+                className="w-full px-3 py-2 text-sm border rounded-lg bg-background" placeholder="e.g. Desi Haat" />
             </div>
             <div>
-              <label htmlFor="brand-tagline" className="text-sm font-medium mb-1 block">ট্যাগলাইন / সাবটাইটেল</label>
+              <label htmlFor="brand-tagline" className="text-sm font-medium mb-1 block">Tagline / subtitle</label>
               <input id="brand-tagline" value={branding.siteTagline} onChange={e => setBranding({ ...branding, siteTagline: e.target.value })}
-                className="w-full px-3 py-2 text-sm border rounded-lg bg-background" placeholder="যেমন: Desi Haat Administration" />
+                className="w-full px-3 py-2 text-sm border rounded-lg bg-background" placeholder="e.g. Desi Haat Administration" />
             </div>
           </div>
 
@@ -35,13 +35,13 @@ export default function BrandingTab({ branding, setBranding, saving, onSave }: P
               <Image className="w-4 h-4 text-primary" />
               <h3 className="text-sm font-heading font-bold">Site Logo</h3>
             </div>
-            <p className="text-xs text-muted-foreground">লোগো আপলোড করুন। হেডার ও ফুটারে দেখাবে।</p>
+            <p className="text-xs text-muted-foreground">Upload a logo. It shows in the header and footer.</p>
             <ImageUpload
               value={branding.logoUrl}
               onUpload={({ url }) => setBranding({ ...branding, logoUrl: url })}
               onClear={() => setBranding({ ...branding, logoUrl: '' })}
               optimizeOptions={{ maxWidth: 640, maxHeight: 160, maxSizeMB: 0.12, quality: 0.95, fitMode: 'contain' }}
-              label="লোগো আপলোড করুন"
+              label="Upload logo"
             />
           </div>
 
@@ -50,13 +50,13 @@ export default function BrandingTab({ branding, setBranding, saving, onSave }: P
               <Globe className="w-4 h-4 text-primary" />
               <h3 className="text-sm font-heading font-bold">Favicon</h3>
             </div>
-            <p className="text-xs text-muted-foreground">ব্রাউজার ট্যাবে ছোট আইকন।</p>
+            <p className="text-xs text-muted-foreground">The small icon in the browser tab.</p>
             <ImageUpload
               value={branding.faviconUrl}
               onUpload={({ url }) => setBranding({ ...branding, faviconUrl: url })}
               onClear={() => setBranding({ ...branding, faviconUrl: '' })}
               optimizeOptions={{ maxWidth: 64, maxHeight: 64, maxSizeMB: 0.05, quality: 1, fitMode: 'contain', useWebP: false }}
-              label="ফেভিকন আপলোড করুন"
+              label="Upload favicon"
               compact
             />
           </div>
@@ -67,7 +67,7 @@ export default function BrandingTab({ branding, setBranding, saving, onSave }: P
               <Image className="w-4 h-4 text-primary" />
               <h3 className="text-sm font-heading font-bold">Header Logo Size & Padding</h3>
             </div>
-            <p className="text-xs text-muted-foreground">হেডারে লোগোর height, padding ও max-width নিয়ন্ত্রণ করুন। পরিবর্তন সাথে সাথে দেখা যাবে।</p>
+            <p className="text-xs text-muted-foreground">Control the header logo's height, padding and max width. Changes show right away.</p>
             <div className="grid grid-cols-2 gap-3">
               <div>
                 <label className="text-xs font-medium mb-1 block">Mobile Height: {branding.headerLogo.heightMobile}px</label>
@@ -110,7 +110,7 @@ export default function BrandingTab({ branding, setBranding, saving, onSave }: P
               <h3 className="text-sm font-heading font-bold">WhatsApp Live Button</h3>
             </div>
             <label className="flex items-center justify-between gap-2 cursor-pointer">
-              <span className="text-sm font-medium">Floating WhatsApp button দেখান</span>
+              <span className="text-sm font-medium">Show the floating WhatsApp button</span>
               <div className="relative inline-flex items-center">
                 <input
                   type="checkbox"
@@ -140,7 +140,7 @@ export default function BrandingTab({ branding, setBranding, saving, onSave }: P
               <Share2 className="w-5 h-5 text-primary" />
               <h3 className="text-sm font-heading font-bold">Social Media Links (Footer)</h3>
             </div>
-            <p className="text-xs text-muted-foreground">প্রতিটি প্ল্যাটফর্মের জন্য URL দিন। On থাকলে footer-এ আইকন দেখাবে। Delete দিয়ে সম্পূর্ণ মুছে ফেলুন।</p>
+            <p className="text-xs text-muted-foreground">Enter a URL for each platform. When on, its icon shows in the footer. Delete removes it completely.</p>
             <div className="space-y-2">
               {(branding.socialLinks || []).map((s, idx) => {
                 const Icon = s.platform === 'facebook' ? Facebook : s.platform === 'instagram' ? Instagram : Youtube;
@@ -226,7 +226,7 @@ export default function BrandingTab({ branding, setBranding, saving, onSave }: P
               <Palette className="w-4 h-4 text-primary" />
               <h3 className="text-sm font-heading font-bold">Hero Banner Overlay</h3>
             </div>
-            <p className="text-xs text-muted-foreground">ব্যানারে টেক্সট ওভারলে এর ব্লার ও অপাসিটি কন্ট্রোল করুন।</p>
+            <p className="text-xs text-muted-foreground">Control the blur and opacity of the banner text overlay.</p>
 
             <label className="flex items-center gap-2 cursor-pointer">
               <div className="relative inline-flex items-center">
@@ -235,7 +235,7 @@ export default function BrandingTab({ branding, setBranding, saving, onSave }: P
                   className="sr-only peer" />
                 <div className="w-9 h-5 bg-secondary rounded-full peer peer-checked:bg-primary transition-colors after:content-[''] after:absolute after:top-0.5 after:left-[2px] after:bg-background after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:after:translate-x-full" />
               </div>
-              <span className="text-sm font-medium">টেক্সট ওভারলে চালু</span>
+              <span className="text-sm font-medium">Text overlay on</span>
             </label>
 
             {(branding.heroOverlay?.enabled ?? true) && (
@@ -245,11 +245,11 @@ export default function BrandingTab({ branding, setBranding, saving, onSave }: P
                   <select id="blur-level" value={branding.heroOverlay?.blurLevel || 'sm'}
                     onChange={e => setBranding({ ...branding, heroOverlay: { ...branding.heroOverlay, enabled: branding.heroOverlay?.enabled ?? true, bgOpacity: branding.heroOverlay?.bgOpacity ?? 20, blurLevel: e.target.value as SiteSettings['heroOverlay']['blurLevel'] } })}
                     className="w-full px-3 py-2 text-sm border rounded-lg bg-background">
-                    <option value="none">None — কোন ব্লার নেই</option>
-                    <option value="sm">Small — হালকা ব্লার</option>
-                    <option value="md">Medium — মাঝারি ব্লার</option>
-                    <option value="lg">Large — বেশি ব্লার</option>
-                    <option value="xl">Extra Large — সর্বোচ্চ ব্লার</option>
+                    <option value="none">None — no blur</option>
+                    <option value="sm">Small — light blur</option>
+                    <option value="md">Medium — medium blur</option>
+                    <option value="lg">Large — strong blur</option>
+                    <option value="xl">Extra Large — maximum blur</option>
                   </select>
                 </div>
                 <div>
@@ -261,8 +261,8 @@ export default function BrandingTab({ branding, setBranding, saving, onSave }: P
                     onChange={e => setBranding({ ...branding, heroOverlay: { ...branding.heroOverlay, enabled: branding.heroOverlay?.enabled ?? true, blurLevel: branding.heroOverlay?.blurLevel || 'sm', bgOpacity: Number(e.target.value) } })}
                     className="w-full accent-primary" />
                   <div className="flex justify-between text-[10px] text-muted-foreground mt-0.5">
-                    <span>স্বচ্ছ</span>
-                    <span>গাঢ়</span>
+                    <span>Clear</span>
+                    <span>Dark</span>
                   </div>
                 </div>
               </div>
@@ -275,7 +275,7 @@ export default function BrandingTab({ branding, setBranding, saving, onSave }: P
               <Sheet className="w-4 h-4 text-primary" />
               <h3 className="text-sm font-heading font-bold">Pagination Style</h3>
             </div>
-            <p className="text-xs text-muted-foreground">প্রোডাক্ট গ্রিডের নিচে কোন ধরনের pagination দেখাবে সেটি বেছে নিন।</p>
+            <p className="text-xs text-muted-foreground">Choose the pagination shown under product grids.</p>
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
               {([
                 { value: 'numbered', label: 'Numbered', desc: '< 1 [2] 3 4 >' },
@@ -283,7 +283,7 @@ export default function BrandingTab({ branding, setBranding, saving, onSave }: P
                 { value: 'minimal', label: 'Minimal', desc: '← 2/5 →' },
                 { value: 'dots', label: 'Dots', desc: '← ● ● ● →' },
                 { value: 'arrow', label: 'Arrow', desc: '▶ Floating' },
-                { value: 'loadmore', label: 'Load More', desc: 'আরো দেখুন' },
+                { value: 'loadmore', label: 'Load More', desc: 'Show more' },
               ] as const).map(opt => (
                 <button
                   key={opt.value}
@@ -308,7 +308,7 @@ export default function BrandingTab({ branding, setBranding, saving, onSave }: P
               <ShoppingBag className="w-4 h-4 text-primary" />
               <h3 className="text-sm font-heading font-bold">Live Purchase Notification</h3>
             </div>
-            <p className="text-xs text-muted-foreground">সাইটে "কেউ একটি পণ্য কিনেছেন" নোটিফিকেশন দেখাবে। বন্ধ করলে নোটিফিকেশন আর আসবে না।</p>
+            <p className="text-xs text-muted-foreground">Shows "Someone bought a product" notifications on the site. Turn off to stop them.</p>
             <label className="flex items-center gap-2 cursor-pointer">
               <div className="relative inline-flex items-center">
                 <input type="checkbox" checked={branding.livePurchaseNotification !== false}
@@ -316,7 +316,7 @@ export default function BrandingTab({ branding, setBranding, saving, onSave }: P
                   className="sr-only peer" />
                 <div className="w-9 h-5 bg-secondary rounded-full peer peer-checked:bg-primary transition-colors after:content-[''] after:absolute after:top-0.5 after:left-[2px] after:bg-background after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:after:translate-x-full" />
               </div>
-              <span className="text-sm font-medium">{branding.livePurchaseNotification !== false ? 'চালু আছে' : 'বন্ধ আছে'}</span>
+              <span className="text-sm font-medium">{branding.livePurchaseNotification !== false ? 'On' : 'Off'}</span>
             </label>
           </div>
 

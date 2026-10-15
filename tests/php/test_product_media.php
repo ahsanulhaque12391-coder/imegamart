@@ -80,7 +80,7 @@ foreach ([null, [], ''] as $empty) {
     T::same(true, $r['ok'] && $r['items'] === [], 'an empty list removes every video: ' . json_encode($empty));
 }
 
-T::group('media: one unacceptable item rejects the whole save, in Bangla');
+T::group('media: one unacceptable item rejects the whole save, with a readable message');
 foreach ([
     'deceptive host' => [['type' => 'youtube', 'url' => 'https://evil.example/?youtube.com/watch?v=AAAAAAAAAAA']],
     'script URL' => [['type' => 'mp4', 'url' => 'javascript:alert(1)']],
@@ -92,7 +92,7 @@ foreach ([
 ] as $label => $payload) {
     $r = productMediaNormalizeInput($payload);
     T::same(false, $r['ok'], "refused: $label");
-    T::same(1, preg_match('/[\x{0980}-\x{09FF}]/u', $r['error']), "with a Bangla message: $label");
+    T::same(1, preg_match('/\.$/', $r['error']), "with a full-sentence message: $label");
 }
 
 T::group('media: existing Vimeo and uploaded MP4 videos keep working');

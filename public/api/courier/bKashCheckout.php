@@ -234,7 +234,7 @@ class BkashCheckout {
         if ($error) {
             // Common SSL issues on shared hosting
             if ($errno === 60 || $errno === 77) {
-                throw new Exception("bKash SSL Error: সার্ভারে SSL certificate সমস্যা। হোস্টিং প্রোভাইডারকে CA bundle আপডেট করতে বলুন। ($error)");
+                throw new Exception("bKash SSL error: SSL certificate problem on the server. Ask the hosting provider to update the CA bundle. ($error)");
             }
             throw new Exception("bKash HTTP Error: $error");
         }

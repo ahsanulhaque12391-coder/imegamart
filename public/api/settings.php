@@ -149,7 +149,7 @@ if ($method === 'POST') {
         // mistake would leak. Only a real Measurement ID is accepted.
         $ga4Id = trim((string) ($value['ga4Id'] ?? ''));
         if ($ga4Id !== '' && !preg_match('/^G-[A-Z0-9]{4,20}$/', $ga4Id)) {
-            logAndError('GA4 Measurement ID "G-" দিয়ে শুরু হয় (যেমন G-8FT8N01G1W)। API secret এই ঘরে নয়, নিচের "Measurement Protocol API Secret" ঘরে দিন।', 422);
+            logAndError('A GA4 Measurement ID starts with "G-" (e.g. G-8FT8N01G1W). The API secret does not go here; put it in the "Measurement Protocol API Secret" field below.', 422);
         }
         $stmt = $pdo->prepare("SELECT setting_value FROM site_settings WHERE setting_key = 'tracking_config'");
         $stmt->execute();

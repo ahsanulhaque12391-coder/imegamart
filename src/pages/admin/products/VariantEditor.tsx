@@ -109,7 +109,7 @@ export default function VariantEditor({
             <ImageUpload
               compact
               value=""
-              label={`${(v.images || []).length === 0 ? 'ছবি যোগ করুন' : 'আরও ছবি'}`}
+              label={`${(v.images || []).length === 0 ? 'Add image' : 'More images'}`}
               onUpload={async (result) => {
                 setUploadingIdx(i);
                 try {
@@ -119,7 +119,7 @@ export default function VariantEditor({
                   updateVariant(i, 'images', newImages);
                   updateVariant(i, 'image', newImages[0]);
                 } catch {
-                  toast.error('Variant ছবি আপলোড ব্যর্থ');
+                  toast.error('Variant image upload failed');
                 }
                 setUploadingIdx(null);
               }}

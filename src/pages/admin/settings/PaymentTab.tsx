@@ -17,10 +17,10 @@ type ChargeKey = 'bkashChargePercent' | 'nagadChargeFlat' | 'rocketChargePercent
 
 /** One Send Money number and one transfer charge per wallet. */
 const WALLET_FIELDS: { method: WalletMethodId; numberKey: NumberKey; chargeKey: ChargeKey; chargeLabel: string; placeholder: string }[] = [
-  { method: 'bkash', numberKey: 'bkashNumber', chargeKey: 'bkashChargePercent', chargeLabel: 'চার্জ (%)', placeholder: '1.49' },
-  { method: 'nagad', numberKey: 'nagadNumber', chargeKey: 'nagadChargeFlat', chargeLabel: 'চার্জ (৳)', placeholder: '11.49' },
-  { method: 'rocket', numberKey: 'rocketNumber', chargeKey: 'rocketChargePercent', chargeLabel: 'চার্জ (%)', placeholder: '1.8' },
-  { method: 'upay', numberKey: 'upayNumber', chargeKey: 'upayChargePercent', chargeLabel: 'চার্জ (%)', placeholder: '0' },
+  { method: 'bkash', numberKey: 'bkashNumber', chargeKey: 'bkashChargePercent', chargeLabel: 'Charge (%)', placeholder: '1.49' },
+  { method: 'nagad', numberKey: 'nagadNumber', chargeKey: 'nagadChargeFlat', chargeLabel: 'Charge (৳)', placeholder: '11.49' },
+  { method: 'rocket', numberKey: 'rocketNumber', chargeKey: 'rocketChargePercent', chargeLabel: 'Charge (%)', placeholder: '1.8' },
+  { method: 'upay', numberKey: 'upayNumber', chargeKey: 'upayChargePercent', chargeLabel: 'Charge (%)', placeholder: '0' },
 ];
 
 /** Methods whose on/off switch lives here. bKash's lives in Courier & Payment with its gateway credentials. */
@@ -47,13 +47,13 @@ export default function PaymentTab({ branding, setBranding, saving, onSave }: Pr
 
   const options = paymentOptions(config, branding.payment);
   const status = (id: PaymentMethodId): { text: string; tone: keyof typeof TONE } => {
-    if (config === null) return { text: 'অবস্থা লোড হচ্ছে…', tone: 'off' };
+    if (config === null) return { text: 'Loading status…', tone: 'off' };
     const o = options.find((x) => x.id === id);
-    if (!o) return { text: 'বন্ধ — চেকআউটে দেখাবে না', tone: 'off' };
-    if (o.mode === 'gateway') return { text: 'চালু — bKash পেমেন্ট গেটওয়ে', tone: 'ok' };
-    if (o.available) return { text: id === 'cod' ? 'চালু' : 'চালু — Send Money (আপনি যাচাই করবেন)', tone: 'ok' };
-    if (o.reason === 'no_number') return { text: 'নম্বর দেওয়া নেই — চেকআউটে “চালু নেই” দেখাবে', tone: 'warn' };
-    return { text: 'বন্ধ করা আছে — চেকআউটে “চালু নেই” দেখাবে', tone: 'off' };
+    if (!o) return { text: 'Off — not shown at checkout', tone: 'off' };
+    if (o.mode === 'gateway') return { text: 'On — bKash payment gateway', tone: 'ok' };
+    if (o.available) return { text: id === 'cod' ? 'On' : 'On — Send Money (you verify it)', tone: 'ok' };
+    if (o.reason === 'no_number') return { text: 'No number set — checkout shows “not available”', tone: 'warn' };
+    return { text: 'Switched off — checkout shows “not available”', tone: 'off' };
   };
 
   const toggle = async (id: PaymentMethodId, enabled: boolean) => {
@@ -66,8 +66,8 @@ export default function PaymentTab({ branding, setBranding, saving, onSave }: Pr
         body: JSON.stringify({ action: 'save_settings', gateway_name: id, enabled, mode: 'live', payment_type: 'number', credentials: {} }),
       });
       const json = await res.json().catch(() => ({}));
-      if (json?.success) toast.success(enabled ? 'চালু করা হয়েছে' : 'বন্ধ করা হয়েছে');
-      else toast.error(json?.error || 'সংরক্ষণ করা যায়নি');
+      if (json?.success) toast.success(enabled ? 'Switched on' : 'Switched off');
+      else toast.error(json?.error || 'Could not save');
       await load();
     } finally {
       setBusy('');
@@ -83,12 +83,12 @@ export default function PaymentTab({ branding, setBranding, saving, onSave }: Pr
       <div className="space-y-3 rounded-lg border bg-background p-4">
         <div className="flex items-center gap-2">
           <CreditCard className="h-4 w-4 text-primary" aria-hidden="true" />
-          <h3 className="text-sm font-heading font-bold">পেমেন্ট পদ্ধতি ও অবস্থা</h3>
+          <h3 className="text-sm font-heading font-bold">Payment methods and status</h3>
         </div>
         <p className="text-xs text-muted-foreground">
-          লোগো দেখানো মানেই পদ্ধতিটি চালু নয়। একটি ওয়ালেট তখনই গ্রাহক বেছে নিতে পারেন যখন সেটি চালু এবং তার Send Money নম্বর
-          দেওয়া আছে; না হলে চেকআউটে “এই মুহূর্তে চালু নেই” দেখায় এবং সার্ভারও অর্ডার নেয় না। ট্রানজেকশন আইডি দিলেও অর্ডার
-          “পরিশোধিত” হয় না — আপনি যাচাই করে নিশ্চিত করবেন।
+          Showing a logo does not switch a method on. Customers can pick a wallet only when it is on and its Send Money number
+          is set; otherwise checkout shows “not available right now” and the server refuses the order. A transaction ID does not make the order
+          “paid” — you verify and confirm it.
         </p>
         <ul className="divide-y rounded-md border">
           {(['cod', 'bkash', 'nagad', 'rocket', 'upay'] as PaymentMethodId[]).map((id) => {
@@ -100,18 +100,18 @@ export default function PaymentTab({ branding, setBranding, saving, onSave }: Pr
                 <span className="inline-flex h-8 w-[4.25rem] items-center justify-center">
                   {id === 'cod' ? <Banknote className="h-6 w-6 text-foreground/70" aria-hidden="true" /> : <PaymentLogo method={id as WalletMethodId} size="sm" />}
                 </span>
-                <span className="min-w-[6rem] text-sm font-medium">{id === 'cod' ? 'ক্যাশ অন ডেলিভারি' : walletLabel(id as WalletMethodId)}</span>
+                <span className="min-w-[6rem] text-sm font-medium">{id === 'cod' ? 'Cash on delivery' : walletLabel(id as WalletMethodId)}</span>
                 <span className={`rounded border px-2 py-0.5 text-xs ${TONE[s.tone]}`}>{s.text}</span>
                 <span className="ml-auto">
                   {switchable ? (
                     <label className="inline-flex min-h-6 cursor-pointer items-center gap-2 text-sm">
                       <input type="checkbox" checked={on} disabled={config === null || busy !== ''}
                         onChange={(e) => void toggle(id, e.target.checked)} className="h-4 w-4 accent-primary" />
-                      {busy === id ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : 'চালু'}
+                      {busy === id ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : 'On'}
                     </label>
                   ) : (
                     <Link to={adminRoutes.courier} className="inline-flex min-h-6 items-center text-xs text-primary underline underline-offset-2">
-                      Courier &amp; Payment → bKash-এ চালু/বন্ধ ও গেটওয়ে
+                      On/off and gateway under Courier &amp; Payment → bKash
                     </Link>
                   )}
                 </span>
@@ -122,10 +122,10 @@ export default function PaymentTab({ branding, setBranding, saving, onSave }: Pr
       </div>
 
       <div className="space-y-3 rounded-lg border bg-background p-4">
-        <h3 className="text-sm font-heading font-bold">Send Money নম্বর ও চার্জ</h3>
+        <h3 className="text-sm font-heading font-bold">Send Money numbers and charges</h3>
         <p className="text-xs text-muted-foreground">
-          প্রতিটি ওয়ালেটের নিজস্ব নম্বর দিন। চার্জ গ্রাহকের পাঠানো অঙ্কে যোগ হয়। upay-এর চার্জ আপনার upay চুক্তি অনুযায়ী বসান
-          (খালি/০ মানে কোনো চার্জ যোগ হবে না)। পরিবর্তনের পর Save চাপুন।
+          Give each wallet its own number. The charge is added to what the customer sends. Set the upay charge from your upay agreement
+          (empty/0 adds no charge). Press Save after changes.
         </p>
         <div className="grid gap-4 sm:grid-cols-2">
           {WALLET_FIELDS.map(({ method, numberKey, chargeKey, chargeLabel, placeholder }) => (
@@ -135,7 +135,7 @@ export default function PaymentTab({ branding, setBranding, saving, onSave }: Pr
                 <span className="text-sm font-semibold">{walletLabel(method)}</span>
               </div>
               <div>
-                <label htmlFor={`${method}-number`} className="mb-1 block text-xs font-medium">{walletLabel(method)} নম্বর</label>
+                <label htmlFor={`${method}-number`} className="mb-1 block text-xs font-medium">{walletLabel(method)} Number</label>
                 <input id={`${method}-number`} value={branding.payment[numberKey]} inputMode="tel" placeholder="01XXXXXXXXX"
                   onChange={(e) => setPayment({ [numberKey]: e.target.value } as Partial<PaymentSettings>)}
                   className="w-full rounded-lg border bg-background px-3 py-2 font-mono text-sm" />

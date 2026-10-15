@@ -60,7 +60,7 @@ export function getRemainingLockout(): number {
 export async function adminLogin(email: string, password: string): Promise<{ success: boolean; error?: string }> {
   if (isLockedOut()) {
     const remaining = getRemainingLockout();
-    return { success: false, error: `অনেক বার ভুল চেষ্টা হয়েছে। ${Math.ceil(remaining / 60)} মিনিট পর আবার চেষ্টা করুন।` };
+    return { success: false, error: `Too many failed attempts. Try again in ${Math.ceil(remaining / 60)} minutes.` };
   }
 
   try {
@@ -80,7 +80,7 @@ export async function adminLogin(email: string, password: string): Promise<{ suc
     }
     throw new Error('Invalid response');
   } catch (err) {
-    const errorMessage = getErrorMessage(err) || 'ইমেইল বা পাসওয়ার্ড সঠিক নয়।';
+    const errorMessage = getErrorMessage(err) || 'Incorrect email or password.';
 
     if (/too many requests|rate limit|account locked/i.test(errorMessage)) {
       return { success: false, error: errorMessage };
@@ -90,10 +90,10 @@ export async function adminLogin(email: string, password: string): Promise<{ suc
     const newCount = attempts.count + 1;
     if (newCount >= MAX_ATTEMPTS) {
       setAttempts({ count: newCount, lockedUntil: Date.now() + LOCKOUT_DURATION });
-      return { success: false, error: `${MAX_ATTEMPTS} বার ভুল চেষ্টা হয়েছে। ১৫ মিনিট পর আবার চেষ্টা করুন।` };
+      return { success: false, error: `${MAX_ATTEMPTS} failed attempts. Try again in 15 minutes.` };
     }
     setAttempts({ count: newCount });
-    return { success: false, error: getErrorMessage(err) || `ইমেইল বা পাসওয়ার্ড সঠিক নয়। (${MAX_ATTEMPTS - newCount} বার চেষ্টা বাকি)` };
+    return { success: false, error: getErrorMessage(err) || `Incorrect email or password. (${MAX_ATTEMPTS - newCount} attempts left)` };
   }
 }
 

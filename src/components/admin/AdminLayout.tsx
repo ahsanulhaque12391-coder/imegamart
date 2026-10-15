@@ -118,7 +118,7 @@ export default function AdminLayout() {
             {collapsed && (
               <img src={adminLogo} alt="Admin" className="w-8 h-8 rounded-xl object-contain" />
             )}
-            <button type="button" onClick={() => setSidebarOpen(false)} aria-label="মেনু বন্ধ করুন" className="md:hidden p-1.5 rounded-xl hover:bg-secondary/50 transition-all duration-500">
+            <button type="button" onClick={() => setSidebarOpen(false)} aria-label="Close menu" className="md:hidden p-1.5 rounded-xl hover:bg-secondary/50 transition-all duration-500">
               <X className="w-4 h-4" />
             </button>
           </div>
@@ -175,7 +175,7 @@ export default function AdminLayout() {
         {/* Main */}
         <div className="flex-1 flex flex-col min-w-0">
           <header className="h-14 md:h-16 border-b border-border/10 bg-background/80 backdrop-blur-2xl flex items-center px-4 md:px-6 gap-3 shrink-0">
-            <button type="button" onClick={() => setSidebarOpen(true)} aria-label="মেনু খুলুন" className="md:hidden p-2 rounded-xl hover:bg-secondary/50 transition-all duration-500">
+            <button type="button" onClick={() => setSidebarOpen(true)} aria-label="Open menu" className="md:hidden p-2 rounded-xl hover:bg-secondary/50 transition-all duration-500">
               <Menu className="w-5 h-5" />
             </button>
             <h1 className="!text-sm !mb-0 font-heading font-bold truncate tracking-tight">{settings.siteName} Admin</h1>

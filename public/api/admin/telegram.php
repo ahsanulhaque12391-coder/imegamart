@@ -160,7 +160,7 @@ if ($method !== 'POST') {
     jsonResponse(['success' => false, 'error' => 'Method not allowed'], 405);
 }
 if (!$isAdmin) {
-    jsonResponse(['success' => false, 'error' => 'শুধু অ্যাডমিন এই পরিবর্তন করতে পারেন।'], 403);
+    jsonResponse(['success' => false, 'error' => 'Only an admin can make this change.'], 403);
 }
 
 if ($action === 'verify_bots' || $action === 'verify_destinations') {
@@ -177,13 +177,13 @@ if ($action === 'accept_identity') {
     if ($ok) {
         guardAudit($pdo, $adminId, 'telegram_accept_identity', $alias, 'destinations disabled for re-activation');
     }
-    jsonResponse(['success' => (bool) $ok, 'error' => $ok ? '' : 'এই বটের কোনো পরিচয় পরিবর্তন অপেক্ষমাণ নেই।'], $ok ? 200 : 409);
+    jsonResponse(['success' => (bool) $ok, 'error' => $ok ? '' : 'This bot has no pending identity change.'], $ok ? 200 : 409);
 }
 
 if ($action === 'save_destination') {
     $alias = (string) ($data['alias'] ?? '');
     if (!preg_match(TELEGRAM_ALIAS_PATTERN, $alias)) {
-        jsonResponse(['success' => false, 'error' => 'অবৈধ গন্তব্য।'], 400);
+        jsonResponse(['success' => false, 'error' => 'Invalid destination.'], 400);
     }
     $result = telegramSaveDestination($pdo, $alias, $data);
     if ($result['ok']) {
@@ -209,7 +209,7 @@ if ($action === 'test') {
     $alias = (string) ($data['alias'] ?? '');
     $nonce = strtolower((string) ($data['nonce'] ?? ''));
     if (!preg_match(TELEGRAM_ALIAS_PATTERN, $alias) || !preg_match('/^[a-f0-9]{16,40}$/', $nonce)) {
-        jsonResponse(['success' => false, 'error' => 'অবৈধ অনুরোধ।'], 400);
+        jsonResponse(['success' => false, 'error' => 'Invalid request.'], 400);
     }
     rateLimit('telegram_test', 10, 300);
     // The nonce makes a double-click the SAME event: the second click finds it
@@ -221,7 +221,7 @@ if ($action === 'test') {
     $stmt->execute([$event['eventId']]);
     $delivery = $stmt->fetch(PDO::FETCH_ASSOC);
     if (!$delivery) {
-        jsonResponse(['success' => false, 'error' => 'আগে বট ও এই গন্তব্যের চ্যাট যাচাই করুন।'], 409);
+        jsonResponse(['success' => false, 'error' => 'Check the bot and this destination’s chat first.'], 409);
     }
     $status = $delivery['status'];
     if ($event['created']) {
@@ -244,10 +244,10 @@ if ($action === 'retry_delivery' || $action === 'dismiss_delivery') {
     $stmt->execute([$id]);
     $current = (string) $stmt->fetchColumn();
     if (!in_array($current, ['failed', 'unknown', 'held'], true)) {
-        jsonResponse(['success' => false, 'error' => 'শুধু ব্যর্থ, অনিশ্চিত বা আটকে থাকা বার্তায় এটি করা যায়।'], 409);
+        jsonResponse(['success' => false, 'error' => 'Only failed, uncertain or stuck messages allow this.'], 409);
     }
     if ($action === 'retry_delivery' && $current === 'unknown' && empty($data['confirmDuplicateRisk'])) {
-        jsonResponse(['success' => false, 'error' => 'এই বার্তাটি হয়তো পৌঁছে গেছে। আবার পাঠালে একই বার্তা দুবার যেতে পারে — নিশ্চিত হলে আবার চেষ্টা করুন।', 'needsConfirm' => true], 409);
+        jsonResponse(['success' => false, 'error' => 'This message may have arrived. Sending again could deliver it twice — retry only if you are sure.', 'needsConfirm' => true], 409);
     }
     if ($action === 'retry_delivery') {
         $pdo->prepare("UPDATE telegram_deliveries SET status = 'queued', next_attempt_at = NULL, result = 'manual_retry', attempts = 0 WHERE id = ?")->execute([$id]);
@@ -261,7 +261,7 @@ if ($action === 'retry_delivery' || $action === 'dismiss_delivery') {
 if ($action === 'env_template') {
     $text = telegramEnvTemplate((string) ($data['kind'] ?? ''), (string) ($data['alias'] ?? ''), (string) ($data['botAlias'] ?? ''));
     if ($text === null) {
-        jsonResponse(['success' => false, 'error' => 'নাম শুধু বড় হাতের ইংরেজি অক্ষর ও সংখ্যা (A-Z, 0-9), অক্ষর দিয়ে শুরু।'], 400);
+        jsonResponse(['success' => false, 'error' => 'Names use only capital letters and digits (A-Z, 0-9) and start with a letter.'], 400);
     }
     jsonResponse(['success' => true, 'data' => ['text' => $text]]);
 }

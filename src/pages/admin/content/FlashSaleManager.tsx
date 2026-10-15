@@ -36,7 +36,7 @@ export default function FlashSaleManager() {
     queryClient.invalidateQueries({ queryKey: ['flashSale'] });
     queryClient.invalidateQueries({ queryKey: ['settings'] });
     setSaving(false);
-    toast.success('ফ্ল্যাশ সেল সেভ হয়েছে');
+    toast.success('Flash sale saved');
   };
 
   return (

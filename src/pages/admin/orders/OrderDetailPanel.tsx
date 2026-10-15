@@ -14,7 +14,7 @@ import {
 const taka = (n: number) => `৳${Number(n || 0).toLocaleString('en-IN')}`;
 
 const DIMENSION_LABELS: Record<string, string> = {
-  fulfilment: 'অবস্থা', payment: 'পেমেন্ট', settlement: 'সেটেলমেন্ট', note: 'নোট',
+  fulfilment: 'Status', payment: 'Payment', settlement: 'Settlement', note: 'Note',
 };
 
 function labelFor(dimension: string, value: string | null): string {
@@ -59,7 +59,7 @@ export default function OrderDetailPanel({ orderId, canDelete, couriers, onSendT
       setDetail(d);
       setTimeline(t);
     } catch (err) {
-      setLoadError(getErrorMessage(err) || 'অর্ডারটি লোড করা যায়নি।');
+      setLoadError(getErrorMessage(err) || 'Could not load the order.');
     } finally {
       setLoading(false);
     }
@@ -85,10 +85,10 @@ export default function OrderDetailPanel({ orderId, canDelete, couriers, onSendT
       onChanged();
     } catch (err) {
       if (err instanceof OrderActionError && err.status === 409) {
-        toast.error(err.message || 'অর্ডারটি এর মধ্যে বদলেছে।');
+        toast.error(err.message || 'The order changed in the meantime.');
         await load();
       } else {
-        toast.error(getErrorMessage(err) || 'পরিবর্তন সংরক্ষণ করা যায়নি।');
+        toast.error(getErrorMessage(err) || 'Could not save the change.');
       }
     } finally {
       setBusy('');
@@ -105,24 +105,24 @@ export default function OrderDetailPanel({ orderId, canDelete, couriers, onSendT
       <div className="absolute inset-0 bg-foreground/50" onClick={onClose} aria-hidden="true" />
       <div className="absolute inset-y-0 right-0 flex w-full max-w-lg flex-col overflow-y-auto bg-background shadow-xl">
         <div className="sticky top-0 z-10 flex items-center justify-between border-b bg-background p-4">
-          <h3 id="order-detail-title" className="font-heading font-bold">অর্ডার {orderId}</h3>
-          <button ref={closeRef} type="button" onClick={onClose} aria-label="বন্ধ করুন" className="inline-flex h-10 w-10 items-center justify-center rounded-lg hover:bg-secondary">
+          <h3 id="order-detail-title" className="font-heading font-bold">Order {orderId}</h3>
+          <button ref={closeRef} type="button" onClick={onClose} aria-label="Close" className="inline-flex h-10 w-10 items-center justify-center rounded-lg hover:bg-secondary">
             <X className="h-5 w-5" aria-hidden="true" />
           </button>
         </div>
 
         {loading && !detail ? (
-          <div className="flex flex-1 items-center justify-center p-10"><Loader2 className="h-6 w-6 animate-spin text-muted-foreground" aria-label="লোড হচ্ছে" /></div>
+          <div className="flex flex-1 items-center justify-center p-10"><Loader2 className="h-6 w-6 animate-spin text-muted-foreground" aria-label="Loading" /></div>
         ) : loadError || !detail ? (
           <div role="alert" className="m-4 rounded-lg border border-destructive/40 bg-destructive/5 p-4 text-sm text-destructive">
-            {loadError || 'অর্ডারটি লোড করা যায়নি।'}
-            <div className="mt-3"><Button size="sm" variant="outline" onClick={() => void load()}>আবার চেষ্টা করুন</Button></div>
+            {loadError || 'Could not load the order.'}
+            <div className="mt-3"><Button size="sm" variant="outline" onClick={() => void load()}>Try again</Button></div>
           </div>
         ) : (
           <div className="space-y-4 p-4">
             {/* Fulfilment */}
             <section className="space-y-2 rounded-lg border p-3" aria-labelledby="od-fulfilment">
-              <h4 id="od-fulfilment" className="text-xs font-medium uppercase text-muted-foreground">অবস্থা</h4>
+              <h4 id="od-fulfilment" className="text-xs font-medium uppercase text-muted-foreground">Status</h4>
               <p className="text-sm font-semibold">{FULFILMENT_LABELS[detail.fulfilment]}</p>
               {detail.nextFulfilment.length > 0 && perms?.confirm ? (
                 <div className="flex flex-wrap gap-2">
@@ -132,8 +132,8 @@ export default function OrderDetailPanel({ orderId, canDelete, couriers, onSendT
                       <Button key={to} size="sm" variant={to === 'cancelled' || to === 'returned' ? 'outline' : 'default'}
                         disabled={Boolean(busy) || needsDispatch}
                         onClick={() => {
-                          if ((to === 'cancelled' || to === 'returned') && !window.confirm(`অর্ডারটি "${FULFILMENT_LABELS[to]}" করবেন?`)) return;
-                          void change(`f-${to}`, { orderId: detail.orderId, dimension: 'fulfilment', to, rowVersion: detail.rowVersion }, `অবস্থা: ${FULFILMENT_LABELS[to]}`);
+                          if ((to === 'cancelled' || to === 'returned') && !window.confirm(`Mark the order as "${FULFILMENT_LABELS[to]}"?`)) return;
+                          void change(`f-${to}`, { orderId: detail.orderId, dimension: 'fulfilment', to, rowVersion: detail.rowVersion }, `Status: ${FULFILMENT_LABELS[to]}`);
                         }}>
                         {busy === `f-${to}` && <Loader2 className="mr-1 h-3.5 w-3.5 animate-spin" aria-hidden="true" />}
                         {FULFILMENT_LABELS[to]}
@@ -142,13 +142,13 @@ export default function OrderDetailPanel({ orderId, canDelete, couriers, onSendT
                   })}
                 </div>
               ) : (
-                <p className="text-xs text-muted-foreground">{detail.nextFulfilment.length === 0 ? 'এটি শেষ অবস্থা।' : 'অবস্থা বদলানোর অনুমতি নেই।'}</p>
+                <p className="text-xs text-muted-foreground">{detail.nextFulfilment.length === 0 ? 'This is a final status.' : 'You may not change the status.'}</p>
               )}
             </section>
 
             {/* Customer */}
             <section className="space-y-1 rounded-lg border p-3" aria-labelledby="od-customer">
-              <h4 id="od-customer" className="text-xs font-medium uppercase text-muted-foreground">গ্রাহক</h4>
+              <h4 id="od-customer" className="text-xs font-medium uppercase text-muted-foreground">Customer</h4>
               <p className="text-sm font-medium">{detail.customerName}</p>
               <p className="text-sm text-muted-foreground tabular-nums">{detail.customerPhone}</p>
               {detail.customerEmail && <p className="break-all text-sm text-muted-foreground">{detail.customerEmail}</p>}
@@ -160,20 +160,20 @@ export default function OrderDetailPanel({ orderId, canDelete, couriers, onSendT
               </p>
               {detail.deliveryZone && (
                 <p className="text-xs text-muted-foreground">
-                  ডেলিভারি জোন: {detail.deliveryZone === 'inside_dhaka' ? 'ঢাকার ভিতরে' : 'ঢাকার বাইরে'}
+                  Delivery zone: {detail.deliveryZone === 'inside_dhaka' ? 'Inside Dhaka' : 'Outside Dhaka'}
                 </p>
               )}
             </section>
 
             {/* Items and money */}
             <section className="space-y-2 rounded-lg border p-3" aria-labelledby="od-items">
-              <h4 id="od-items" className="text-xs font-medium uppercase text-muted-foreground">পণ্য</h4>
+              <h4 id="od-items" className="text-xs font-medium uppercase text-muted-foreground">Products</h4>
               <ul className="space-y-1.5">
                 {detail.items.map((item, i) => (
                   <li key={i} className="flex justify-between gap-3 text-sm">
                     <span className="min-w-0">
                       <span className="font-medium">{item.name}</span>
-                      {item.variant && <span className="block text-xs text-muted-foreground">অপশন: {item.variant}</span>}
+                      {item.variant && <span className="block text-xs text-muted-foreground">Option: {item.variant}</span>}
                       <span className="block text-xs text-muted-foreground">{item.quantity} × {taka(item.price)}</span>
                     </span>
                     <span className="shrink-0 tabular-nums">{taka(item.total)}</span>
@@ -181,34 +181,34 @@ export default function OrderDetailPanel({ orderId, canDelete, couriers, onSendT
                 ))}
               </ul>
               <dl className="space-y-1 border-t pt-2 text-sm">
-                <div className="flex justify-between"><dt>সাবটোটাল</dt><dd className="tabular-nums">{taka(detail.subtotal)}</dd></div>
-                {detail.discount > 0 && <div className="flex justify-between"><dt>ছাড়{detail.couponCode ? ` (${detail.couponCode})` : ''}</dt><dd className="tabular-nums">−{taka(detail.discount)}</dd></div>}
-                <div className="flex justify-between"><dt>ডেলিভারি</dt><dd className="tabular-nums">{taka(detail.delivery)}</dd></div>
-                <div className="flex justify-between font-bold"><dt>মোট</dt><dd className="tabular-nums">{taka(detail.total)}</dd></div>
+                <div className="flex justify-between"><dt>Subtotal</dt><dd className="tabular-nums">{taka(detail.subtotal)}</dd></div>
+                {detail.discount > 0 && <div className="flex justify-between"><dt>Discount{detail.couponCode ? ` (${detail.couponCode})` : ''}</dt><dd className="tabular-nums">−{taka(detail.discount)}</dd></div>}
+                <div className="flex justify-between"><dt>Delivery</dt><dd className="tabular-nums">{taka(detail.delivery)}</dd></div>
+                <div className="flex justify-between font-bold"><dt>Total</dt><dd className="tabular-nums">{taka(detail.total)}</dd></div>
               </dl>
             </section>
 
             {/* Payment — separate from fulfilment */}
             <section className="space-y-2 rounded-lg border p-3" aria-labelledby="od-payment">
-              <h4 id="od-payment" className="text-xs font-medium uppercase text-muted-foreground">পেমেন্ট</h4>
-              <PaymentMethodName method={detail.payment} codLabel="ক্যাশ অন ডেলিভারি" className="text-sm font-medium" />
+              <h4 id="od-payment" className="text-xs font-medium uppercase text-muted-foreground">Payment</h4>
+              <PaymentMethodName method={detail.payment} codLabel="Cash on delivery" className="text-sm font-medium" />
               {/* Automatic orders are settled by PayPulse, so the manual
                   paid/failed actions are refused on them. Saying which mode
                   this order is in explains why. */}
               {detail.verificationMethod === 'paypulse' && (
                 <p className="inline-flex items-center rounded bg-secondary px-1.5 py-0.5 text-xs font-medium">
-                  স্বয়ংক্রিয় যাচাই (PayPulse)
+                  Automatic verification (PayPulse)
                 </p>
               )}
-              {detail.paymentPhone && <p className="text-sm">প্রেরক: <span className="tabular-nums">{detail.paymentPhone}</span></p>}
+              {detail.paymentPhone && <p className="text-sm">Sender: <span className="tabular-nums">{detail.paymentPhone}</span></p>}
               {detail.paymentTxnId && <p className="text-sm">TxnID: <span className="font-mono">{detail.paymentTxnId}</span></p>}
               {detail.notes && <p className="rounded-md bg-secondary/60 p-2 text-xs">{detail.notes}</p>}
-              <label className="block text-xs font-medium text-muted-foreground" htmlFor="od-payment-status">পেমেন্টের অবস্থা</label>
+              <label className="block text-xs font-medium text-muted-foreground" htmlFor="od-payment-status">Payment status</label>
               <select id="od-payment-status" value={detail.paymentStatus} disabled={Boolean(busy) || !perms?.edit}
                 onChange={(e) => {
                   const to = e.target.value;
-                  if ((to === 'refunded' || to === 'partially_refunded') && !window.confirm('রিফান্ড হিসেবে চিহ্নিত করবেন?')) return;
-                  void change('payment', { orderId: detail.orderId, dimension: 'payment', to, rowVersion: detail.rowVersion }, `পেমেন্ট: ${PAYMENT_STATUS_LABELS[to] ?? to}`);
+                  if ((to === 'refunded' || to === 'partially_refunded') && !window.confirm('Mark as refunded?')) return;
+                  void change('payment', { orderId: detail.orderId, dimension: 'payment', to, rowVersion: detail.rowVersion }, `Payment: ${PAYMENT_STATUS_LABELS[to] ?? to}`);
                 }}
                 className="w-full rounded-lg border bg-background px-3 py-2 text-sm disabled:opacity-60">
                 {Object.entries(PAYMENT_STATUS_LABELS).map(([value, label]) => (
@@ -217,9 +217,9 @@ export default function OrderDetailPanel({ orderId, canDelete, couriers, onSendT
               </select>
               {isCod && (
                 <>
-                  <label className="block text-xs font-medium text-muted-foreground" htmlFor="od-settlement">COD সেটেলমেন্ট (টাকা দোকানে পৌঁছেছে কিনা)</label>
+                  <label className="block text-xs font-medium text-muted-foreground" htmlFor="od-settlement">COD settlement (has the money reached the shop?)</label>
                   <select id="od-settlement" value={detail.settlement} disabled={Boolean(busy) || !perms?.settle}
-                    onChange={(e) => void change('settlement', { orderId: detail.orderId, dimension: 'settlement', to: e.target.value, rowVersion: detail.rowVersion }, `সেটেলমেন্ট: ${SETTLEMENT_LABELS[e.target.value]}`)}
+                    onChange={(e) => void change('settlement', { orderId: detail.orderId, dimension: 'settlement', to: e.target.value, rowVersion: detail.rowVersion }, `Settlement: ${SETTLEMENT_LABELS[e.target.value]}`)}
                     className="w-full rounded-lg border bg-background px-3 py-2 text-sm disabled:opacity-60">
                     {Object.entries(SETTLEMENT_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
                   </select>
@@ -230,13 +230,13 @@ export default function OrderDetailPanel({ orderId, canDelete, couriers, onSendT
             {/* Courier */}
             {detail.tracking ? (
               <section className="space-y-1 rounded-lg border p-3">
-                <h4 className="flex items-center gap-1.5 text-xs font-medium uppercase text-muted-foreground"><CheckCircle className="h-3.5 w-3.5 text-emerald-600" aria-hidden="true" /> কুরিয়ার</h4>
+                <h4 className="flex items-center gap-1.5 text-xs font-medium uppercase text-muted-foreground"><CheckCircle className="h-3.5 w-3.5 text-emerald-600" aria-hidden="true" /> Courier</h4>
                 <p className="text-sm">{detail.courier}</p>
                 <p className="rounded bg-secondary/50 px-2 py-1 font-mono text-sm">{detail.tracking}</p>
               </section>
             ) : courierAllowed && anyCourier && perms?.dispatch && (
               <section className="space-y-2 rounded-lg border-2 border-dashed border-primary/30 p-3" aria-labelledby="od-courier">
-                <h4 id="od-courier" className="flex items-center gap-1.5 text-xs font-medium uppercase text-muted-foreground"><Truck className="h-3.5 w-3.5 text-primary" aria-hidden="true" /> কুরিয়ারে পাঠান</h4>
+                <h4 id="od-courier" className="flex items-center gap-1.5 text-xs font-medium uppercase text-muted-foreground"><Truck className="h-3.5 w-3.5 text-primary" aria-hidden="true" /> Send to courier</h4>
                 <div className="flex flex-wrap gap-2">
                   {(['pathao', 'steadfast', 'redx'] as const).filter((c) => couriers[c]).map((c) => (
                     <Button key={c} size="sm" variant="outline" disabled={courierBusy}
@@ -260,26 +260,26 @@ export default function OrderDetailPanel({ orderId, canDelete, couriers, onSendT
             {/* Notes */}
             {perms?.edit && (
               <section className="space-y-2 rounded-lg border p-3" aria-labelledby="od-note">
-                <h4 id="od-note" className="text-xs font-medium uppercase text-muted-foreground">নোট যোগ করুন</h4>
-                <label htmlFor="od-note-text" className="sr-only">নোট</label>
+                <h4 id="od-note" className="text-xs font-medium uppercase text-muted-foreground">Add a note</h4>
+                <label htmlFor="od-note-text" className="sr-only">Note</label>
                 <textarea id="od-note-text" value={note} onChange={(e) => setNote(e.target.value)} rows={2} maxLength={1000}
-                  className="w-full rounded-lg border bg-background px-3 py-2 text-sm" placeholder="অভ্যন্তরীণ নোট" />
+                  className="w-full rounded-lg border bg-background px-3 py-2 text-sm" placeholder="Internal note" />
                 <label className="flex items-center gap-2 text-xs">
                   <input type="checkbox" checked={noteVisible} onChange={(e) => setNoteVisible(e.target.checked)} />
-                  গ্রাহককে দেখানো যাবে
+                  Visible to the customer
                 </label>
                 <Button size="sm" disabled={!note.trim() || Boolean(busy)}
-                  onClick={() => void change('note', { orderId: detail.orderId, dimension: 'note', reason: noteVisible ? note.trim() : 'অভ্যন্তরীণ নোট', internalNote: note.trim(), customerVisible: noteVisible }, 'নোট যোগ হয়েছে')}>
-                  {busy === 'note' && <Loader2 className="mr-1 h-3.5 w-3.5 animate-spin" aria-hidden="true" />} নোট সংরক্ষণ
+                  onClick={() => void change('note', { orderId: detail.orderId, dimension: 'note', reason: noteVisible ? note.trim() : 'Internal note', internalNote: note.trim(), customerVisible: noteVisible }, 'Note added')}>
+                  {busy === 'note' && <Loader2 className="mr-1 h-3.5 w-3.5 animate-spin" aria-hidden="true" />} Save note
                 </Button>
               </section>
             )}
 
             {/* Timeline */}
             <section className="space-y-2 rounded-lg border p-3" aria-labelledby="od-timeline">
-              <h4 id="od-timeline" className="flex items-center gap-1.5 text-xs font-medium uppercase text-muted-foreground"><History className="h-3.5 w-3.5" aria-hidden="true" /> ইতিহাস</h4>
+              <h4 id="od-timeline" className="flex items-center gap-1.5 text-xs font-medium uppercase text-muted-foreground"><History className="h-3.5 w-3.5" aria-hidden="true" /> History</h4>
               {timeline.length === 0 ? (
-                <p className="text-xs text-muted-foreground">এখনো কোনো পরিবর্তন নেই।</p>
+                <p className="text-xs text-muted-foreground">No changes yet.</p>
               ) : (
                 <ol className="space-y-2">
                   {timeline.map((entry, i) => (
@@ -289,8 +289,8 @@ export default function OrderDetailPanel({ orderId, canDelete, couriers, onSendT
                         {entry.dimension !== 'note' && <>: {labelFor(entry.dimension, entry.from)} → {labelFor(entry.dimension, entry.to)}</>}
                       </p>
                       {entry.reason && <p className="text-muted-foreground">{entry.reason}</p>}
-                      {entry.internalNote && <p className="text-muted-foreground">নোট: {entry.internalNote}</p>}
-                      <p className="text-muted-foreground">{entry.actor || 'সিস্টেম'} · {entry.at}{entry.customerVisible ? ' · গ্রাহক দেখবেন' : ''}</p>
+                      {entry.internalNote && <p className="text-muted-foreground">Note: {entry.internalNote}</p>}
+                      <p className="text-muted-foreground">{entry.actor || 'System'} · {entry.at}{entry.customerVisible ? ' · customer sees this' : ''}</p>
                     </li>
                   ))}
                 </ol>
@@ -300,7 +300,7 @@ export default function OrderDetailPanel({ orderId, canDelete, couriers, onSendT
             {canDelete && (
               <Button variant="destructive" size="sm" className="w-full"
                 onClick={async () => { if (await onDelete(detail.orderId)) onClose(); }}>
-                <Trash2 className="mr-1.5 h-4 w-4" aria-hidden="true" /> অর্ডার মুছে ফেলুন
+                <Trash2 className="mr-1.5 h-4 w-4" aria-hidden="true" /> Delete order
               </Button>
             )}
           </div>

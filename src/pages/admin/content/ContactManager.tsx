@@ -33,7 +33,7 @@ export default function ContactManager() {
     localStorage.setItem('imegamart_contact_info', JSON.stringify(info));
     invalidateSettingsCache();
     setSaving(false);
-    toast.success('যোগাযোগ তথ্য সেভ হয়েছে');
+    toast.success('Contact details saved');
   };
 
   return (

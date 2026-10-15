@@ -184,10 +184,10 @@ function productMediaNormalizeInput($media): array
         return ['ok' => true, 'items' => [], 'error' => ''];
     }
     if (!is_array($media) || array_values($media) !== $media) {
-        return ['ok' => false, 'items' => [], 'error' => 'ভিডিওর তথ্য সঠিক ফরম্যাটে আসেনি। পেজটি রিফ্রেশ করে আবার চেষ্টা করুন।'];
+        return ['ok' => false, 'items' => [], 'error' => 'The video data is in the wrong format. Refresh the page and try again.'];
     }
     if (count($media) > PRODUCT_MEDIA_MAX_ITEMS) {
-        return ['ok' => false, 'items' => [], 'error' => 'একটি পণ্যে সর্বোচ্চ ১০টি ভিডিও যোগ করা যায়।'];
+        return ['ok' => false, 'items' => [], 'error' => 'A product can have at most 10 videos.'];
     }
 
     $items = [];
@@ -199,7 +199,7 @@ function productMediaNormalizeInput($media): array
                 'ok' => false,
                 'items' => [],
                 'error' => sprintf(
-                    'ভিডিও %d-এর লিংকটি গ্রহণযোগ্য নয়। YouTube (watch, youtu.be, Shorts, embed বা live), Vimeo অথবা আপলোড করা MP4 লিংক দিন।',
+                    'Video %d’s link is not accepted. Use a YouTube (watch, youtu.be, Shorts, embed or live), Vimeo or uploaded MP4 link.',
                     $i + 1
                 ),
             ];

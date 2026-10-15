@@ -42,7 +42,7 @@ function orderCan(string $role, string $capability): bool
 function orderRequire(string $role, string $capability): void
 {
     if (!orderCan($role, $capability)) {
-        logAndError('আপনার এই কাজটি করার অনুমতি নেই।', 403);
+        logAndError('You do not have permission to do this.', 403);
     }
 }
 
@@ -273,7 +273,7 @@ if ($method === 'GET' && $action === 'detail') {
     $stmt->execute([$orderId]);
     $o = $stmt->fetch();
     if (!$o) {
-        logAndError('অর্ডারটি পাওয়া যায়নি।', 404);
+        logAndError('Order not found.', 404);
     }
     $itemStmt = $pdo->prepare('SELECT product_id, product_name, variant, quantity, price, total FROM order_items WHERE order_id = ? ORDER BY id');
     $itemStmt->execute([(int) $o['id']]);
@@ -345,7 +345,7 @@ if ($method === 'GET' && $action === 'export') {
     $count = (int) $countStmt->fetchColumn();
     if ($count > ORDER_EXPORT_MAX_ROWS) {
         logAndError(sprintf(
-            'এই ফিল্টারে %d টি অর্ডার আছে; একবারে সর্বোচ্চ %d টি এক্সপোর্ট করা যায়। তারিখ বা স্ট্যাটাস দিয়ে ফিল্টার ছোট করুন।',
+            'This filter has %d orders; at most %d can be exported at once. Narrow it by date or status.',
             $count,
             ORDER_EXPORT_MAX_ROWS
         ), 413);
@@ -425,13 +425,13 @@ function orderApplyChange(PDO $pdo, int $adminId, string $actorLabel, string $ro
     $stmt->execute([$orderId]);
     $order = $stmt->fetch();
     if (!$order) {
-        return ['ok' => false, 'error' => 'অর্ডারটি পাওয়া যায়নি।'];
+        return ['ok' => false, 'error' => 'Order not found.'];
     }
 
     // Stale-edit detection: the client must send the row_version it read.
     $expected = isset($req['rowVersion']) ? (int) $req['rowVersion'] : null;
     if ($expected !== null && $expected !== (int) $order['row_version']) {
-        return ['ok' => false, 'error' => 'এই অর্ডারটি ইতিমধ্যে অন্য কেউ পরিবর্তন করেছেন। রিফ্রেশ করে আবার দেখুন।'];
+        return ['ok' => false, 'error' => 'Someone else changed this order already. Refresh and look again.'];
     }
 
     $dimension = (string) ($req['dimension'] ?? '');
@@ -442,13 +442,13 @@ function orderApplyChange(PDO $pdo, int $adminId, string $actorLabel, string $ro
     if ($dimension === 'fulfilment') {
         $from = fulfilmentState((string) $order['status']);
         if (!fulfilmentCanTransition($from, $to)) {
-            return ['ok' => false, 'error' => "'$from' থেকে '$to' এ যাওয়া যায় না।"];
+            return ['ok' => false, 'error' => "Cannot move from '$from' to '$to'."];
         }
         if (in_array($to, ['dispatched'], true) && !orderCan($role, 'dispatch')) {
-            return ['ok' => false, 'error' => 'ডিসপ্যাচ করার অনুমতি নেই।'];
+            return ['ok' => false, 'error' => 'You may not dispatch orders.'];
         }
         if (!orderCan($role, 'confirm')) {
-            return ['ok' => false, 'error' => 'স্ট্যাটাস পরিবর্তনের অনুমতি নেই।'];
+            return ['ok' => false, 'error' => 'You may not change the status.'];
         }
 
         $sets = ['status = ?', 'row_version = row_version + 1'];
@@ -467,13 +467,13 @@ function orderApplyChange(PDO $pdo, int $adminId, string $actorLabel, string $ro
 
     if ($dimension === 'payment') {
         if (!in_array($to, PAYMENT_STATES, true)) {
-            return ['ok' => false, 'error' => 'অবৈধ পেমেন্ট স্ট্যাটাস।'];
+            return ['ok' => false, 'error' => 'Invalid payment status.'];
         }
         if (in_array($to, ['refunded', 'partially_refunded'], true) && !orderCan($role, 'refund')) {
-            return ['ok' => false, 'error' => 'রিফান্ড করার অনুমতি নেই।'];
+            return ['ok' => false, 'error' => 'You may not refund.'];
         }
         if (!orderCan($role, 'edit')) {
-            return ['ok' => false, 'error' => 'পেমেন্ট পরিবর্তনের অনুমতি নেই।'];
+            return ['ok' => false, 'error' => 'You may not change the payment.'];
         }
         // An order whose payment is verified automatically must not also be
         // marked paid by hand: the webhook may be in flight, and two paths
@@ -482,7 +482,7 @@ function orderApplyChange(PDO $pdo, int $adminId, string $actorLabel, string $ro
         // have NULL here and stay manually approvable, as they always were.
         if (paypulseOrderMethod($order['payment_verification_method'] ?? null) === PAYMENT_VERIFY_PAYPULSE
             && in_array($to, ['paid', 'failed'], true)) {
-            return ['ok' => false, 'error' => 'এই অর্ডারের পেমেন্ট PayPulse স্বয়ংক্রিয়ভাবে যাচাই করে। ম্যানুয়ালি পরিবর্তন করা যাবে না।'];
+            return ['ok' => false, 'error' => 'PayPulse verifies this order’s payment automatically. It cannot be changed by hand.'];
         }
         $from = (string) $order['payment_status'];
         $pdo->prepare(
@@ -496,10 +496,10 @@ function orderApplyChange(PDO $pdo, int $adminId, string $actorLabel, string $ro
 
     if ($dimension === 'settlement') {
         if (!in_array($to, SETTLEMENT_STATES, true)) {
-            return ['ok' => false, 'error' => 'অবৈধ সেটেলমেন্ট স্ট্যাটাস।'];
+            return ['ok' => false, 'error' => 'Invalid settlement status.'];
         }
         if (!orderCan($role, 'settle')) {
-            return ['ok' => false, 'error' => 'সেটেলমেন্ট চিহ্নিত করার অনুমতি নেই।'];
+            return ['ok' => false, 'error' => 'You may not mark settlements.'];
         }
         // Settlement is about money reaching the merchant. Dispatch or delivery
         // alone must never set it — only an explicit action here.
@@ -516,14 +516,14 @@ function orderApplyChange(PDO $pdo, int $adminId, string $actorLabel, string $ro
 
     if ($dimension === 'note') {
         if (!orderCan($role, 'edit')) {
-            return ['ok' => false, 'error' => 'নোট যোগ করার অনুমতি নেই।'];
+            return ['ok' => false, 'error' => 'You may not add notes.'];
         }
         orderTimelineAdd($pdo, $orderId, $adminId, $actorLabel, 'note', null, null, $reason, $note,
             !empty($req['customerVisible']));
         return ['ok' => true, 'error' => ''];
     }
 
-    return ['ok' => false, 'error' => 'অজানা পরিবর্তন।'];
+    return ['ok' => false, 'error' => 'Unknown change.'];
 }
 
 if ($action === 'update') {
@@ -551,7 +551,7 @@ if ($action === 'update') {
             $pdo->rollBack();
         }
         serverLog('Order update failed: ' . $e->getMessage(), 'ERROR');
-        jsonResponse(['success' => false, 'error' => 'পরিবর্তন সংরক্ষণ করা যায়নি।'], 500);
+        jsonResponse(['success' => false, 'error' => 'Could not save the change.'], 500);
     }
     guardAudit($pdo, $adminId, 'order_update', (string) ($data['orderId'] ?? ''),
         (string) ($data['dimension'] ?? '') . '->' . (string) ($data['to'] ?? ''));
@@ -567,7 +567,7 @@ if ($action === 'bulk') {
     orderRequire($role, 'bulk');
     $orderIds = is_array($data['orderIds'] ?? null) ? $data['orderIds'] : [];
     if ($orderIds === [] || count($orderIds) > 200) {
-        logAndError('১ থেকে ২০০টি অর্ডার নির্বাচন করুন।', 400);
+        logAndError('Select 1 to 200 orders.', 400);
     }
     $actorLabel = (string) ($authUser['email'] ?? 'admin');
 
@@ -605,7 +605,7 @@ if ($action === 'bulk') {
             if ($pdo->inTransaction()) {
                 $pdo->rollBack();
             }
-            $results[] = ['orderId' => $orderId, 'ok' => false, 'error' => 'ত্রুটি ঘটেছে'];
+            $results[] = ['orderId' => $orderId, 'ok' => false, 'error' => 'An error occurred'];
         }
     }
 
@@ -648,7 +648,7 @@ if ($method === 'POST' && $action === 'delete_cancelled') {
             $pdo->rollBack();
         }
         serverLog('Cancelled-order delete failed: ' . $e->getMessage(), 'ERROR');
-        jsonResponse(['success' => false, 'error' => 'বাতিল অর্ডার মুছে ফেলা যায়নি।'], 500);
+        jsonResponse(['success' => false, 'error' => 'Could not delete the cancelled orders.'], 500);
     }
     guardAudit($pdo, $adminId, 'order_delete_cancelled', '', count($ids) . ' deleted');
     serverLog('Cancelled orders deleted: ' . count($ids));

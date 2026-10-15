@@ -126,7 +126,7 @@ if ($action === 'approve_review') {
     $claim = $pdo->prepare("UPDATE order_review_queue SET status = 'approving' WHERE review_ref = ? AND status = 'pending'");
     $claim->execute([$reviewRef]);
     if ($claim->rowCount() !== 1) {
-        jsonResponse(['success' => false, 'error' => 'এই অনুরোধটি ইতিমধ্যে প্রক্রিয়াধীন বা সিদ্ধান্ত হয়ে গেছে।'], 409);
+        jsonResponse(['success' => false, 'error' => 'This request is already being processed or decided.'], 409);
     }
 
     $stmt = $pdo->prepare("SELECT * FROM order_review_queue WHERE review_ref = ? LIMIT 1");
@@ -145,7 +145,7 @@ if ($action === 'approve_review') {
     if (!in_array($recheck['decision'], [GUARD_DECISION_ACCEPT, GUARD_DECISION_REVIEW], true)) {
         $pdo->prepare("UPDATE order_review_queue SET status = 'pending' WHERE review_ref = ?")->execute([$reviewRef]);
         guardAudit($pdo, $adminId, 'approve_blocked', $phone, 'gate now says ' . $recheck['decision']);
-        jsonResponse(['success' => false, 'error' => 'এই নম্বরটি এখন ব্লক করা আছে। আগে ব্লক সরান।'], 409);
+        jsonResponse(['success' => false, 'error' => 'This number is blocked. Remove the block first.'], 409);
     }
 
     $pdo->beginTransaction();
@@ -236,7 +236,7 @@ if ($action === 'approve_review') {
         $pdo->rollBack();
         $pdo->prepare("UPDATE order_review_queue SET status = 'pending' WHERE review_ref = ?")->execute([$reviewRef]);
         serverLog('Review approval failed: ' . $e->getMessage(), 'ERROR');
-        jsonResponse(['success' => false, 'error' => 'অনুমোদন করা যায়নি: ' . $e->getMessage()], 409);
+        jsonResponse(['success' => false, 'error' => 'Could not approve: ' . $e->getMessage()], 409);
     }
 }
 
@@ -249,7 +249,7 @@ if ($action === 'reject_review') {
     );
     $stmt->execute([$adminId, substr((string) ($data['note'] ?? ''), 0, 255), $reviewRef]);
     if ($stmt->rowCount() !== 1) {
-        jsonResponse(['success' => false, 'error' => 'অনুরোধটি পাওয়া যায়নি বা আগেই সিদ্ধান্ত হয়েছে।'], 409);
+        jsonResponse(['success' => false, 'error' => 'Request not found or already decided.'], 409);
     }
     // Rejection sends no SMS, books no courier and touches no stock.
     guardAudit($pdo, $adminId, 'reject_review', $reviewRef, substr((string) ($data['note'] ?? ''), 0, 200));

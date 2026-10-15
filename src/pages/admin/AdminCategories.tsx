@@ -44,17 +44,17 @@ export default function AdminCategories() {
 
   const handleSave = async () => {
     if (!formData.name.trim() || !formData.slug.trim()) {
-      toast({ title: 'নাম ও স্লাগ দিন', variant: 'destructive' });
+      toast({ title: 'Enter a name and slug', variant: 'destructive' });
       return;
     }
 
     try {
       if (editCat) {
         await updateCategoryApi(editCat.id, { name: formData.name, slug: formData.slug, sortOrder: formData.sortOrder, imageUrl: formData.image || null, googleCategory: formData.googleCategory || null });
-        toast({ title: 'ক্যাটাগরি আপডেট হয়েছে' });
+        toast({ title: 'Category updated' });
       } else {
         await createCategory({ name: formData.name, slug: formData.slug, sortOrder: formData.sortOrder, imageUrl: formData.image || null, googleCategory: formData.googleCategory || null });
-        toast({ title: 'নতুন ক্যাটাগরি যোগ হয়েছে' });
+        toast({ title: 'Category added' });
       }
       loadCategories();
       setShowForm(false);
@@ -64,11 +64,11 @@ export default function AdminCategories() {
   };
 
   const handleDelete = async (id: string | number) => {
-    if (!confirm('এই ক্যাটাগরি মুছে ফেলবেন?')) return;
+    if (!confirm('Delete this category?')) return;
     try {
       await deleteCategoryApi(id);
       setCats(prev => prev.filter(c => String(c.id) !== String(id)));
-      toast({ title: 'ক্যাটাগরি মুছে ফেলা হয়েছে' });
+      toast({ title: 'Category deleted' });
     } catch (err) {
       toast({ title: 'Error', description: getErrorMessage(err), variant: 'destructive' });
     }
@@ -105,8 +105,8 @@ export default function AdminCategories() {
                 )}
               </div>
               <div className="flex gap-1 shrink-0">
-                <button type="button" onClick={() => openEditForm(c)} aria-label={`${c.name} সম্পাদনা`} className="p-1.5 rounded hover:bg-secondary"><Edit2 className="w-3.5 h-3.5" aria-hidden="true" /></button>
-                <button type="button" onClick={() => handleDelete(c.id)} aria-label={`${c.name} মুছুন`} className="p-1.5 rounded hover:bg-destructive/10 text-destructive"><Trash2 className="w-3.5 h-3.5" aria-hidden="true" /></button>
+                <button type="button" onClick={() => openEditForm(c)} aria-label={`${c.name} Edit`} className="p-1.5 rounded hover:bg-secondary"><Edit2 className="w-3.5 h-3.5" aria-hidden="true" /></button>
+                <button type="button" onClick={() => handleDelete(c.id)} aria-label={`${c.name} Delete`} className="p-1.5 rounded hover:bg-destructive/10 text-destructive"><Trash2 className="w-3.5 h-3.5" aria-hidden="true" /></button>
               </div>
             </div>
           </div>
@@ -146,7 +146,7 @@ export default function AdminCategories() {
                 <ImageUpload
                   compact
                   value={formData.image}
-                  label="ছবি আপলোড"
+                  label="Upload image"
                   onUpload={async (result) => {
                     try {
                       const uploaded = await uploadImage(new File([result.blob], result.fileName, { type: result.blob.type }));
@@ -163,7 +163,7 @@ export default function AdminCategories() {
                 <input id="cat-google" value={formData.googleCategory} onChange={e => setFormData(f => ({ ...f, googleCategory: e.target.value }))}
                   className="w-full px-3 py-2 text-sm border rounded-lg" placeholder="e.g. Apparel & Accessories > Clothing" />
                 <p className="text-[10px] text-muted-foreground mt-1">
-                  <a href="https://support.google.com/merchants/answer/6324436" target="_blank" rel="noopener" className="text-primary hover:underline">Google Taxonomy তালিকা দেখুন ↗</a>
+                  <a href="https://support.google.com/merchants/answer/6324436" target="_blank" rel="noopener" className="text-primary hover:underline">See the Google taxonomy list ↗</a>
                 </p>
               </div>
               <div className="flex gap-2 pt-2">
