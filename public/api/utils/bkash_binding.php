@@ -262,33 +262,8 @@ function paymentAfterPaid(PDO $pdo, array $order, string $paymentMethod): string
 {
     $eventId = '';
     try {
-        $purchase = purchaseEventFor($pdo, [
-            'order_id' => $order['order_id'],
-            'status' => 'confirmed',
-            'payment' => $paymentMethod,
-            'payment_verified' => true,
-        ], [
-            'items_value' => (float) $order['subtotal'],
-            'shipping' => (float) $order['delivery'],
-            'discount' => (float) $order['discount'],
-            'order_total' => (float) $order['total'],
-        ]);
-        if ($purchase !== null) {
-            $eventId = (string) $purchase['event_id'];
-            if (purchaseClaimDispatch($pdo, $order['order_id'], 'meta', 'server')) {
-                $items = $pdo->prepare("SELECT product_id, product_name, quantity, price FROM order_items WHERE order_id = ?");
-                $items->execute([$order['id']]);
-                fireServerPurchaseEvent([
-                    'order_id' => $order['order_id'],
-                    'total' => (float) $order['total'],
-                    'items' => $items->fetchAll(PDO::FETCH_ASSOC),
-                    'customer_name' => $order['customer_name'],
-                    'customer_phone' => $order['customer_phone'],
-                    'district' => $order['district'],
-                ], $eventId);
-                purchaseRecordDispatch($pdo, $order['order_id'], 'meta', 'sent', 'accepted', '', 'server');
-            }
-        }
+        require_once __DIR__ . '/server_tracking.php';
+        $eventId = purchaseOnOrderConfirmed($pdo, (string) $order['order_id']);
     } catch (Throwable $e) {
         serverLog('Purchase event failed after payment (non-critical): ' . $e->getMessage(), 'WARN');
     }

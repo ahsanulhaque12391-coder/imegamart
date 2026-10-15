@@ -76,6 +76,53 @@ function purchaseEventsSchema(PDO $pdo): void
         UNIQUE KEY uniq_dispatch (order_id, platform, source),
         INDEX idx_dispatch_status (status)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+
+    // What the customer's browser looked like at checkout. Purchase is sent
+    // later, from the admin's confirmation, where none of this is available.
+    $pdo->exec("CREATE TABLE IF NOT EXISTS purchase_context (
+        order_id VARCHAR(50) NOT NULL PRIMARY KEY,
+        fbc VARCHAR(255) DEFAULT NULL,
+        fbp VARCHAR(255) DEFAULT NULL,
+        fbclid VARCHAR(255) DEFAULT NULL,
+        ttclid VARCHAR(255) DEFAULT NULL,
+        client_ip VARCHAR(64) DEFAULT NULL,
+        user_agent VARCHAR(500) DEFAULT NULL,
+        visitor_id VARCHAR(100) DEFAULT NULL,
+        ga_client_id VARCHAR(100) DEFAULT NULL,
+        created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+}
+
+const PURCHASE_CONTEXT_FIELDS = ['fbc', 'fbp', 'fbclid', 'ttclid', 'client_ip', 'user_agent', 'visitor_id', 'ga_client_id'];
+
+/** Store the checkout browser's identifiers for the Purchase sent at confirmation. */
+function purchaseSaveContext(PDO $pdo, string $orderId, array $context): void
+{
+    purchaseEventsSchema($pdo);
+    $values = [];
+    foreach (PURCHASE_CONTEXT_FIELDS as $field) {
+        $value = trim((string) ($context[$field] ?? ''));
+        $values[] = $value === '' ? null : substr($value, 0, $field === 'user_agent' ? 500 : 255);
+    }
+    $pdo->prepare(
+        'INSERT IGNORE INTO purchase_context (order_id, ' . implode(', ', PURCHASE_CONTEXT_FIELDS) . ')
+         VALUES (?' . str_repeat(', ?', count(PURCHASE_CONTEXT_FIELDS)) . ')'
+    )->execute(array_merge([$orderId], $values));
+}
+
+function purchaseContext(PDO $pdo, string $orderId): array
+{
+    purchaseEventsSchema($pdo);
+    $stmt = $pdo->prepare('SELECT * FROM purchase_context WHERE order_id = ? LIMIT 1');
+    $stmt->execute([$orderId]);
+    return $stmt->fetch(PDO::FETCH_ASSOC) ?: [];
+}
+
+/** GA4's client id is the last two dot-parts of the _ga cookie (GA1.1.<id>.<ts>). */
+function purchaseGaClientId(string $gaCookie): string
+{
+    $parts = explode('.', $gaCookie);
+    return count($parts) >= 4 ? $parts[count($parts) - 2] . '.' . $parts[count($parts) - 1] : '';
 }
 
 /**

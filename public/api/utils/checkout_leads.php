@@ -480,13 +480,22 @@ function telegramOrderPlaced(PDO $pdo, string $orderId): void
     }
 }
 
-/** Call AFTER the transaction that set status = 'confirmed' has committed. */
+/**
+ * Call AFTER the transaction that set status = 'confirmed' has committed. Every
+ * confirmation path calls this, so it also sends the order's Purchase.
+ */
 function telegramOrderConfirmed(PDO $pdo, string $orderId): void
 {
     try {
         leadOnOrderConfirmed($pdo, $orderId);
     } catch (Throwable $e) {
         serverLog('Telegram order confirmation skipped: ' . telegramRedact($e->getMessage()), 'WARN');
+    }
+    try {
+        require_once __DIR__ . '/server_tracking.php';
+        purchaseOnOrderConfirmed($pdo, $orderId);
+    } catch (Throwable $e) {
+        serverLog('Purchase on confirmation skipped: ' . $e->getMessage(), 'WARN');
     }
 }
 

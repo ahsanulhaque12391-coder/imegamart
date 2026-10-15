@@ -11,7 +11,7 @@ import StatusNotice from '@/components/common/StatusNotice';
 import { useI18n } from '@/lib/i18n';
 import { useFormat } from '@/lib/format';
 import confetti from '@/lib/confetti';
-import { trackPurchase } from '@/lib/pixelEvents';
+import { trackOrderPlaced } from '@/lib/pixelEvents';
 import { recordOrder } from '@/lib/fraudChecker';
 import { useCart } from '@/contexts/CartContext';
 import { clearBuyNowItem } from '@/lib/buyNowItem';
@@ -140,15 +140,9 @@ export default function OrderConfirmation() {
 
     if (!claimPurchaseTracking(order.orderId)) return;
     recordOrder(order.customerPhone, order.total);
-    trackPurchase(
+    trackOrderPlaced(
       order.orderId, order.total,
-      order.items.map((i) => ({
-        id: i.productId || '', quantity: i.quantity, name: i.productName,
-        price: i.price, category: '', variant: i.variant || undefined,
-      })),
-      order.delivery, order.couponCode,
-      { name: order.customerName, phone: order.customerPhone, district: order.district },
-      order.eventId, order.itemsValue,
+      order.items.map((i) => ({ id: i.productId || '', quantity: i.quantity, name: i.productName, price: i.price })),
     );
   }, [order, confirmed, isReturn, clearCart]);
 

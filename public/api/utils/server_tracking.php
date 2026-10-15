@@ -7,6 +7,7 @@
 
 require_once __DIR__ . '/client_ip.php';
 require_once __DIR__ . '/areas.php';
+require_once __DIR__ . '/purchase_events.php';
 
 // Bump when Meta deprecates it; track/facebook.php uses the same constant.
 const META_GRAPH_VERSION = 'v23.0';
@@ -41,19 +42,6 @@ function trackingCityKey(string $district): string
 }
 
 /**
- * Generate a UUID v4 event ID for deduplication
- */
-function generateServerEventId() {
-    if (function_exists('random_bytes')) {
-        $data = random_bytes(16);
-        $data[6] = chr(ord($data[6]) & 0x0f | 0x40);
-        $data[8] = chr(ord($data[8]) & 0x3f | 0x80);
-        return vsprintf('%s%s-%s-%s-%s-%s%s%s', str_split(bin2hex($data), 4));
-    }
-    return uniqid('evt_') . '_' . bin2hex(random_bytes(4));
-}
-
-/**
  * Normalize BD phone number: strip leading 88/+88, re-add 88
  */
 function normalizePhoneForTracking($raw) {
@@ -66,41 +54,6 @@ function normalizePhoneForTracking($raw) {
 }
 
 /**
- * Fire server-side Purchase event to FB CAPI and TikTok Events API.
- * This runs inside PHP — no browser dependency.
- *
- * @param array $orderData  Keys: order_id, total, items[], customer_name, customer_phone, customer_email, district
- * @param string|null $eventId  Optional event_id for dedup with frontend pixel
- */
-function fireServerPurchaseEvent($orderData, $eventId = null) {
-    if (!$eventId) {
-        $eventId = generateServerEventId();
-    }
-
-    $payload = buildTrackingPayload('Purchase', $eventId, $orderData);
-
-    // Fire both in sequence (non-blocking would need async — not available in basic PHP)
-    fireToFacebookCAPI($payload);
-    fireToTikTokCAPI($payload);
-
-    if (function_exists('serverLog')) {
-        serverLog("Server-side Purchase event fired: order={$orderData['order_id']}, event_id=$eventId, value={$orderData['total']}");
-    }
-
-    return $eventId;
-}
-
-/**
- * Fire any server-side event (ViewContent, AddToCart, etc.)
- */
-function fireServerTrackingEvent($eventName, $eventId, $customData = [], $userData = []) {
-    $orderData = array_merge($customData, $userData);
-    $payload = buildTrackingPayload($eventName, $eventId, $orderData);
-    fireToFacebookCAPI($payload);
-    fireToTikTokCAPI($payload);
-}
-
-/**
  * Build a standardized tracking payload
  */
 function buildTrackingPayload($eventName, $eventId, $orderData) {
@@ -109,13 +62,16 @@ function buildTrackingPayload($eventName, $eventId, $orderData) {
     $name = trim($orderData['customer_name'] ?? '');
     $district = trackingCityKey((string) ($orderData['district'] ?? ''));
 
+    // A Purchase sent from the admin's confirmation carries the CUSTOMER's
+    // stored browser details; the request's own would be the admin's.
     $userData = [
-        'client_user_agent' => $_SERVER['HTTP_USER_AGENT'] ?? '',
+        'client_user_agent' => (string) (($orderData['user_agent'] ?? '') ?: ($_SERVER['HTTP_USER_AGENT'] ?? '')),
+        'client_ip_address' => (string) (($orderData['client_ip'] ?? '') ?: trustedClientIp()),
         'country' => hash('sha256', 'bd'), // Meta wants it hashed, lowercase ISO code
     ];
     // Same visitor id the browser events carry (track/facebook.php), so Meta
     // ties the server Purchase to that visitor's ViewContent/AddToCart.
-    $visitor = (string) ($_COOKIE['_imm_uid'] ?? '');
+    $visitor = (string) (($orderData['visitor_id'] ?? '') ?: ($_COOKIE['_imm_uid'] ?? ''));
     if ($visitor !== '') $userData['external_id'] = hash('sha256', $visitor);
 
     // Ad click identifiers. These are NOT hashed: fbc/fbp/ttclid are opaque
@@ -187,9 +143,9 @@ function buildTrackingPayload($eventName, $eventId, $orderData) {
 /**
  * Send event to Facebook CAPI directly (no HTTP call to our own endpoint)
  */
-function fireToFacebookCAPI($payload) {
+function fireToFacebookCAPI($payload, array $orderData = [], ?PDO $pdo = null) {
     try {
-        $pdo = getDB();
+        $pdo = $pdo ?? getDB();
         $stmt = $pdo->prepare("SELECT setting_value FROM site_settings WHERE setting_key = 'tracking_config'");
         $stmt->execute();
         $row = $stmt->fetch();
@@ -198,7 +154,7 @@ function fireToFacebookCAPI($payload) {
         $cfg = json_decode($row['setting_value'], true);
         $pixelId = $cfg['fbPixelId'] ?? '';
         $accessToken = $cfg['fbAccessToken'] ?? '';
-        if (!$pixelId || !$accessToken) return;
+        if (!$pixelId || !$accessToken) return null;
 
         $userData = $payload['user_data'];
         // Wrap array fields for FB format
@@ -206,7 +162,6 @@ function fireToFacebookCAPI($payload) {
             if (!empty($userData[$k])) $userData[$k] = [$userData[$k]];
         }
         unset($userData['ttclid']); // TikTok's token; Meta rejects unknown keys.
-        $userData['client_ip_address'] = trustedClientIp();
 
         $event = [
             'event_name' => $payload['event_name'],
@@ -243,19 +198,21 @@ function fireToFacebookCAPI($payload) {
         if (function_exists('serverLog') && ($httpCode < 200 || $httpCode >= 300)) {
             serverLog("FB CAPI failed: HTTP $httpCode, response: $response", 'ERROR');
         }
+        return $httpCode >= 200 && $httpCode < 300;
     } catch (Exception $e) {
         if (function_exists('serverLog')) {
             serverLog("FB CAPI exception: " . $e->getMessage(), 'ERROR');
         }
+        return false;
     }
 }
 
 /**
  * Send event to TikTok Events API directly
  */
-function fireToTikTokCAPI($payload) {
+function fireToTikTokCAPI($payload, array $orderData = [], ?PDO $pdo = null) {
     try {
-        $pdo = getDB();
+        $pdo = $pdo ?? getDB();
         $stmt = $pdo->prepare("SELECT setting_value FROM site_settings WHERE setting_key = 'tracking_config'");
         $stmt->execute();
         $row = $stmt->fetch();
@@ -264,7 +221,7 @@ function fireToTikTokCAPI($payload) {
         $cfg = json_decode($row['setting_value'], true);
         $pixelId = $cfg['tiktokPixelId'] ?? '';
         $accessToken = $cfg['tiktokAccessToken'] ?? '';
-        if (!$pixelId || !$accessToken) return;
+        if (!$pixelId || !$accessToken) return null;
 
         $eventMap = [
             'Purchase' => 'CompletePayment',
@@ -276,7 +233,7 @@ function fireToTikTokCAPI($payload) {
 
         $userData = $payload['user_data'];
         $ttUser = [
-            'ip' => trustedClientIp(),
+            'ip' => (string) ($userData['client_ip_address'] ?? trustedClientIp()),
             'user_agent' => $userData['client_user_agent'] ?? '',
         ];
         // Opaque click token, sent as-is: hashing it would break attribution.
@@ -337,9 +294,142 @@ function fireToTikTokCAPI($payload) {
         if (function_exists('serverLog') && ($httpCode < 200 || $httpCode >= 300)) {
             serverLog("TikTok CAPI failed: HTTP $httpCode, response: $response", 'ERROR');
         }
+        return $httpCode >= 200 && $httpCode < 300;
     } catch (Exception $e) {
         if (function_exists('serverLog')) {
             serverLog("TikTok CAPI exception: " . $e->getMessage(), 'ERROR');
         }
+        return false;
     }
+}
+
+/**
+ * GA4 purchase through the Measurement Protocol. Needs the Measurement ID and
+ * an API secret (GA4 Admin -> Data streams -> Measurement Protocol API secrets).
+ * GA4 deduplicates on transaction_id, the order reference.
+ */
+function fireToGA4MP($payload, array $orderData = [], ?PDO $pdo = null) {
+    try {
+        $stmt = ($pdo ?? getDB())->prepare("SELECT setting_value FROM site_settings WHERE setting_key = 'tracking_config'");
+        $stmt->execute();
+        $cfg = json_decode((string) $stmt->fetchColumn(), true) ?: [];
+        $measurementId = trim((string) ($cfg['ga4Id'] ?? ''));
+        $secret = trim((string) ($cfg['ga4ApiSecret'] ?? ''));
+        if ($measurementId === '' || $secret === '') return null;
+
+        // The checkout browser's GA4 id joins this purchase to its session; an
+        // order without one still counts, as a new user.
+        $clientId = (string) ($orderData['ga_client_id'] ?? '');
+        if ($clientId === '') {
+            $clientId = sprintf('%u.%d', crc32((string) ($orderData['visitor_id'] ?? $payload['event_id'])), time());
+        }
+        $items = [];
+        foreach ($orderData['items'] ?? [] as $item) {
+            $items[] = [
+                'item_id' => (string) ($item['product_id'] ?? $item['productId'] ?? ''),
+                'item_name' => (string) ($item['product_name'] ?? $item['productName'] ?? ''),
+                'price' => (float) ($item['price'] ?? 0),
+                'quantity' => (int) ($item['quantity'] ?? 1),
+            ];
+        }
+        $body = json_encode(['client_id' => $clientId, 'events' => [[
+            'name' => 'purchase',
+            'params' => [
+                'transaction_id' => (string) ($orderData['order_id'] ?? ''),
+                // GA4 purchase value is the item subtotal; shipping is its own field.
+                'value' => (float) ($orderData['items_value'] ?? $orderData['total'] ?? 0),
+                'shipping' => (float) ($orderData['shipping'] ?? 0),
+                'currency' => 'BDT',
+                'items' => $items,
+                'engagement_time_msec' => 1,
+            ],
+        ]]]);
+        $ch = curl_init('https://www.google-analytics.com/mp/collect?measurement_id=' . rawurlencode($measurementId)
+            . '&api_secret=' . rawurlencode($secret));
+        curl_setopt_array($ch, [
+            CURLOPT_POST => true,
+            CURLOPT_POSTFIELDS => $body,
+            CURLOPT_HTTPHEADER => ['Content-Type: application/json'],
+            CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_TIMEOUT => 5,
+        ]);
+        curl_exec($ch);
+        $httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        curl_close($ch);
+        if ($httpCode < 200 || $httpCode >= 300) {
+            serverLog("GA4 MP failed: HTTP $httpCode", 'ERROR');
+        }
+        return $httpCode >= 200 && $httpCode < 300;
+    } catch (Exception $e) {
+        serverLog('GA4 MP exception: ' . $e->getMessage(), 'ERROR');
+        return false;
+    }
+}
+
+/**
+ * Send an order's Purchase once it is confirmed: by the admin after phoning the
+ * customer, or by a verified online payment. Nothing is sent at checkout, so a
+ * fake or never-confirmed order never reaches Meta, TikTok or GA4.
+ *
+ * Idempotent per platform (purchase_event_dispatch): confirming again, or a
+ * payment verified after the confirmation, never sends a second Purchase. A
+ * platform that is not configured yet is released, so it can be sent later.
+ * Returns the event id, or '' when the order is not (yet) a purchase.
+ */
+function purchaseOnOrderConfirmed(PDO $pdo, string $orderId): string
+{
+    $stmt = $pdo->prepare('SELECT * FROM orders WHERE order_id = ? LIMIT 1');
+    $stmt->execute([$orderId]);
+    $order = $stmt->fetch(PDO::FETCH_ASSOC);
+    // A paid-but-unconfirmed order is still waiting for the admin's call.
+    if (!$order || strtolower((string) $order['status']) === 'pending') {
+        return '';
+    }
+    $purchase = purchaseEventFor($pdo, $order, [
+        'items_value' => (float) $order['subtotal'],
+        'shipping' => (float) $order['delivery'],
+        'discount' => (float) ($order['discount'] ?? 0),
+        'order_total' => (float) $order['total'],
+    ]);
+    if ($purchase === null) {
+        return '';
+    }
+    $eventId = (string) $purchase['event_id'];
+
+    $items = $pdo->prepare('SELECT product_id, product_name, quantity, price FROM order_items WHERE order_id = ?');
+    $items->execute([(int) $order['id']]);
+    $context = purchaseContext($pdo, $orderId);
+    $data = [
+        'order_id' => $orderId,
+        'total' => (float) $order['total'],
+        'items_value' => (float) $order['subtotal'],
+        'shipping' => (float) $order['delivery'],
+        'items' => $items->fetchAll(PDO::FETCH_ASSOC),
+        'customer_name' => (string) $order['customer_name'],
+        'customer_phone' => (string) $order['customer_phone'],
+        'customer_email' => (string) ($order['customer_email'] ?? ''),
+        'district' => (string) $order['district'],
+        'fbclid' => (string) (($context['fbclid'] ?? '') ?: ($order['fbclid'] ?? '')),
+        'ttclid' => (string) (($context['ttclid'] ?? '') ?: ($order['ttclid'] ?? '')),
+    ];
+    foreach (['fbc', 'fbp', 'client_ip', 'user_agent', 'visitor_id', 'ga_client_id'] as $field) {
+        $data[$field] = (string) ($context[$field] ?? '');
+    }
+    $payload = buildTrackingPayload('Purchase', $eventId, $data);
+
+    foreach (['meta' => 'fireToFacebookCAPI', 'tiktok' => 'fireToTikTokCAPI', 'ga4' => 'fireToGA4MP'] as $platform => $send) {
+        if (!purchaseClaimDispatch($pdo, $orderId, $platform, 'server')) {
+            continue;
+        }
+        $sent = $send($payload, $data, $pdo);
+        if ($sent === null) {
+            // Not configured: drop the claim so a later confirmation can still send it.
+            $pdo->prepare("DELETE FROM purchase_event_dispatch WHERE order_id = ? AND platform = ? AND source = 'server'")
+                ->execute([$orderId, $platform]);
+        } else {
+            purchaseRecordDispatch($pdo, $orderId, $platform, $sent ? 'sent' : 'failed', $sent ? 'accepted' : 'http_error', '', 'server');
+        }
+    }
+    serverLog("Purchase sent on confirmation: order=$orderId, event_id=$eventId");
+    return $eventId;
 }

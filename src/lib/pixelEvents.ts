@@ -2,7 +2,7 @@ import { getTrackingConfig } from '@/lib/trackingConfig';
 import { generateEventId } from '@/lib/eventId';
 import { sendServerSideEvent } from '@/lib/serverTracking';
 import {
-  dlViewItem, dlAddToCart, dlBeginCheckout, dlPurchase,
+  dlViewItem, dlAddToCart, dlBeginCheckout, pushDataLayerEvent,
   dlAddPaymentInfo, dlRemoveFromCart, dlViewCart,
   dlViewItemList, dlSelectItem, dlAddShippingInfo,
   dlSearch,
@@ -434,96 +434,18 @@ export function trackAddPaymentInfo(totalValue: number, paymentType: string, ite
 
 /** 10. purchase — Enhanced Conversions */
 /**
- * Emit the Purchase event for an accepted order.
+ * The customer placed an order. This is NOT a purchase: the shop phones every
+ * customer first, so Purchase is sent by the server only when an admin marks
+ * the order confirmed (purchaseOnOrderConfirmed in server_tracking.php). Fake
+ * and never-confirmed orders therefore never reach Meta, TikTok or GA4.
  *
- * `serverEventId` is the identity the backend minted for this order. It MUST be
- * passed: Meta and TikTok deduplicate a browser event against its server copy
- * by matching event_id, and this used to generate its own UUID while the
- * backend generated another — so one purchase was reported twice. The fallback
- * below exists only so a missing id degrades to the old behaviour instead of
- * dropping the event; it is logged because it means dedup will not work.
- *
- * `itemsValue` is the GA4 purchase value: sum(item price x quantity). Shipping
- * is reported separately and the discount is allocated once, never twice.
+ * Only a dataLayer note is left here; no GTM tag listens for `order_placed`.
  */
-export function trackPurchase(
+export function trackOrderPlaced(
   orderId: string,
   totalValue: number,
   items: { id: string; quantity: number; name?: string; price?: number; category?: string; variant?: string }[],
-  shipping = 0,
-  coupon?: string,
-  userData?: { name?: string; phone?: string; email?: string; district?: string },
-  serverEventId?: string,
-  itemsValue?: number,
 ) {
-  const config = getTrackingConfig();
-  if (!serverEventId) {
-    logEvent('Purchase:no-server-event-id', { orderId });
-  }
-  const eventId = serverEventId || generateEventId();
-  // GA4 wants the item subtotal; shipping and tax are their own fields.
-  const ga4Value = typeof itemsValue === 'number' ? itemsValue : Math.max(0, totalValue - shipping);
-  logEvent('Purchase', { orderId, totalValue, items: items.length });
-
-  const ga4Items: GA4Item[] = items.map(i => ({
-    item_id: i.id,
-    item_name: i.name || i.id,
-    item_category: i.category || '',
-    // add_to_cart already reports the variant; without it here the funnel can
-    // show which option was added but not which one was actually bought.
-    ...(i.variant ? { item_variant: i.variant } : {}),
-    price: i.price || 0,
-    quantity: i.quantity,
-  }));
-
-  // ga4Value, not totalValue: the gtag path below sends the item subtotal with
-  // shipping as its own field, so sending the shipping-inclusive total here
-  // would make GA4 report two different revenues for one order depending on
-  // whether the event arrived via GTM or gtag.
-  withEventId(eventId, () => dlPurchase(orderId, ga4Items, ga4Value, shipping, 0, coupon, userData));
-
-  if (config.fbPixelEnabled && config.fbPixelId) {
-    fbq('track', 'Purchase', {
-      content_ids: items.map(i => i.id),
-      content_type: 'product',
-      value: totalValue,
-      currency: 'BDT',
-      contents: items.map(i => ({ id: i.id, quantity: i.quantity })),
-      order_id: orderId,
-      num_items: items.reduce((s, i) => s + i.quantity, 0),
-    }, getFbTrackOpts(eventId));
-  }
-
-  if (config.ga4Enabled && config.ga4Id) {
-    gtag('event', 'purchase', {
-      // A stable transaction_id is GA4's own duplicate guard — it is the order
-      // reference, never a fresh id. GA4 does not use Meta/TikTok event_id
-      // semantics, so the two mechanisms are kept deliberately separate.
-      transaction_id: orderId,
-      value: ga4Value,
-      currency: 'BDT',
-      shipping,
-      coupon: coupon || undefined,
-      items: ga4Items,
-    });
-  }
-
-  if (config.tiktokPixelEnabled && config.tiktokPixelId) {
-    ttq('CompletePayment', {
-      value: totalValue,
-      currency: 'BDT',
-      quantity: items.reduce((s, i) => s + i.quantity, 0),
-      content_id: orderId,
-      content_type: 'product',
-    }, { event_id: eventId });
-  }
-
-  sendServerSideEvent('Purchase', eventId, userData, {
-    value: totalValue,
-    currency: 'BDT',
-    content_ids: items.map(i => i.id),
-    contents: items.map(i => ({ id: i.id, quantity: i.quantity, item_price: i.price })),
-    order_id: orderId,
-    num_items: items.reduce((s, i) => s + i.quantity, 0),
-  });
+  logEvent('OrderPlaced', { orderId, totalValue, items: items.length });
+  pushDataLayerEvent('order_placed', { order_id: orderId, value: totalValue, currency: 'BDT', num_items: items.reduce((s, i) => s + i.quantity, 0) });
 }

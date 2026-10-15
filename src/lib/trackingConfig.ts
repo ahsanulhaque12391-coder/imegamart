@@ -24,6 +24,7 @@ export interface TrackingConfig {
 export interface TrackingConfigAdmin extends TrackingConfig {
   fbAccessToken: string;
   tiktokAccessToken: string;
+  ga4ApiSecret: string;
 }
 
 const defaults: TrackingConfig = {
@@ -44,6 +45,7 @@ export const adminDefaults: TrackingConfigAdmin = {
   ...defaults,
   fbAccessToken: '',
   tiktokAccessToken: '',
+  ga4ApiSecret: '',
 };
 
 /** Read public tracking config from localStorage cache */

@@ -34,6 +34,7 @@ export default function TrackingTab({ tracking, setTracking, saving, onSave }: P
             <div>
               <label htmlFor="fb-access-token" className="text-sm font-medium mb-1 block">Conversion API Access Token <span className="text-xs text-muted-foreground">(for server-side events)</span></label>
               <input id="fb-access-token" type="password" value={tracking.fbAccessToken} onChange={e => setTracking({ ...tracking, fbAccessToken: e.target.value })} className="w-full px-3 py-2 text-sm border rounded-lg font-mono bg-background" placeholder="EAAxxxxxxxx..." />
+              <p className="text-xs text-muted-foreground mt-1">সেভ করা token নিরাপত্তার জন্য দেখানো হয় না। বদলাতে না চাইলে খালি রাখুন।</p>
             </div>
             <div>
               <label htmlFor="fb-domain-verify" className="text-sm font-medium mb-1 block">Domain Verification Code <span className="text-xs text-muted-foreground">(Facebook Business Manager থেকে)</span></label>
@@ -106,6 +107,11 @@ export default function TrackingTab({ tracking, setTracking, saving, onSave }: P
             <div>
               <label htmlFor="ga4-id" className="text-sm font-medium mb-1 block">Measurement ID</label>
               <input id="ga4-id" value={tracking.ga4Id} onChange={e => setTracking({ ...tracking, ga4Id: e.target.value })} className="w-full px-3 py-2 text-sm border rounded-lg font-mono bg-background" placeholder="e.g. G-XXXXXXXXXX" />
+            </div>
+            <div>
+              <label htmlFor="ga4-api-secret" className="text-sm font-medium mb-1 block">Measurement Protocol API Secret <span className="text-xs text-muted-foreground">(confirm করা অর্ডারের purchase সার্ভার থেকে পাঠাতে)</span></label>
+              <input id="ga4-api-secret" type="password" value={tracking.ga4ApiSecret || ''} onChange={e => setTracking({ ...tracking, ga4ApiSecret: e.target.value })} className="w-full px-3 py-2 text-sm border rounded-lg font-mono bg-background" />
+              <p className="text-xs text-muted-foreground mt-1">GA4 Admin → Data streams → Measurement Protocol API secrets। সেভ করা secret দেখানো হয় না; বদলাতে না চাইলে খালি রাখুন।</p>
             </div>
           </div>
 

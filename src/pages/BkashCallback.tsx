@@ -3,7 +3,7 @@ import { useSearchParams, useNavigate } from 'react-router-dom';
 import { getPendingOrder, clearPendingOrder } from '@/services/bkashService';
 import { CheckCircle, XCircle, Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { trackPurchase } from '@/lib/pixelEvents';
+import { trackOrderPlaced } from '@/lib/pixelEvents';
 import { recordOrder } from '@/lib/fraudChecker';
 import { clearCheckoutDraft } from '@/lib/checkoutDraft';
 import { useCart } from '@/contexts/CartContext';
@@ -37,7 +37,6 @@ export default function BkashCallback() {
     const serverOrderId = (searchParams.get('orderId') || '').replace(/[^A-Za-z0-9_-]/g, '');
     const trxIDParam = (searchParams.get('trxID') || '').replace(/[^A-Za-z0-9]/g, '');
     const errorCode = searchParams.get('error') || '';
-    const eventId = searchParams.get('eventId') || undefined;
     const pending = getPendingOrder();
 
     if (bkashStatus === 'cancel') {
@@ -52,15 +51,10 @@ export default function BkashCallback() {
       if (trxIDParam) setTrxId(trxIDParam);
       if (pending && pending.orderId === serverOrderId) {
         recordOrder(pending.customerPhone, pending.total);
-        // Same backend event identity as the server copy, so the two deduplicate.
-        trackPurchase(
+        trackOrderPlaced(
           serverOrderId,
           pending.total,
-          pending.items?.map((i) => ({ id: i.productId || '', quantity: i.quantity, name: i.productName, price: i.price, category: '', variant: i.variant || undefined })) || [],
-          pending.delivery,
-          pending.couponCode,
-          { name: pending.customerName, phone: pending.customerPhone, district: pending.district },
-          eventId,
+          pending.items?.map((i) => ({ id: i.productId || '', quantity: i.quantity, name: i.productName, price: i.price })) || [],
         );
       }
       clearPendingOrder();

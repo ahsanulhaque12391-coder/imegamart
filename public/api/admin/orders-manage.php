@@ -519,6 +519,11 @@ if ($action === 'update') {
             require_once __DIR__ . '/../utils/checkout_leads.php';
             telegramOrderConfirmed($pdo, sanitize((string) ($data['orderId'] ?? ''), 50));
         }
+        // A wallet payment marked paid on an already-confirmed order completes its Purchase.
+        if (($data['dimension'] ?? '') === 'payment' && ($data['to'] ?? '') === 'paid') {
+            require_once __DIR__ . '/../utils/server_tracking.php';
+            purchaseOnOrderConfirmed($pdo, sanitize((string) ($data['orderId'] ?? ''), 50));
+        }
     } catch (Throwable $e) {
         if ($pdo->inTransaction()) {
             $pdo->rollBack();
@@ -565,6 +570,10 @@ if ($action === 'bulk') {
                 if (($data['dimension'] ?? '') === 'fulfilment' && ($data['to'] ?? '') === 'confirmed') {
                     require_once __DIR__ . '/../utils/checkout_leads.php';
                     telegramOrderConfirmed($pdo, $orderId);
+                }
+                if (($data['dimension'] ?? '') === 'payment' && ($data['to'] ?? '') === 'paid') {
+                    require_once __DIR__ . '/../utils/server_tracking.php';
+                    purchaseOnOrderConfirmed($pdo, $orderId);
                 }
             } else {
                 $pdo->rollBack();

@@ -624,61 +624,21 @@ if ($method === 'POST') {
 
         serverLog("Order created: $orderId, items: " . count($pricedLines) . ", total: $serverTotal" . ($isGateway ? ' (awaiting bKash)' : ''));
 
-        // ── Purchase event: ONE identity, minted by the backend ──────────
-        // The browser used to generate its own event_id while this endpoint
-        // generated another, so Meta/TikTok saw two undeduplicable Purchase
-        // events per order. Now the backend decides eligibility, mints one id,
-        // persists it, and hands it to the browser to reuse.
-        $purchase = null;
-        $eventId = '';
+        // ── No Purchase at checkout ──────────────────────────────────────
+        // The shop phones every customer first. Purchase is sent by the server
+        // when an admin confirms the order (purchaseOnOrderConfirmed), so fake
+        // orders never train the ad platforms. Keep this browser's identifiers
+        // for that later event, which has no customer request to read them from.
         try {
-            $purchase = purchaseEventFor($pdo, [
-                'order_id' => $orderId,
-                'status'   => 'pending',
-                'payment'  => $payment,
-                // COD is eligible on acceptance; an online payment is not a
-                // purchase until the gateway is verified (see purchaseEligibility).
-                'payment_verified' => false,
-            ], [
-                // GA4 purchase value = sum(item price x qty). Shipping and the
-                // discount travel in their own fields and are never applied twice.
-                'items_value' => $serverSubtotal,
-                'shipping'    => $serverDelivery,
-                'discount'    => $serverDiscount,
-                'order_total' => $serverTotal,
+            purchaseSaveContext($pdo, $orderId, [
+                'fbc' => $fbc, 'fbp' => $fbp, 'fbclid' => $fbclid, 'ttclid' => $ttclid,
+                'client_ip' => trustedClientIp(),
+                'user_agent' => (string) ($_SERVER['HTTP_USER_AGENT'] ?? ''),
+                'visitor_id' => (string) ($_COOKIE['_imm_uid'] ?? ''),
+                'ga_client_id' => purchaseGaClientId((string) ($_COOKIE['_ga'] ?? '')),
             ]);
-        } catch (Exception $peErr) {
-            serverLog('Purchase event mint failed (non-critical): ' . $peErr->getMessage(), 'WARN');
-        }
-
-        if ($purchase !== null) {
-            $eventId = (string) $purchase['event_id'];
-            // Claim the server copy so a repeated callback or a retry of this
-            // endpoint cannot emit a second one.
-            if (purchaseClaimDispatch($pdo, $orderId, 'meta', 'server')) {
-                try {
-                    fireServerPurchaseEvent([
-                        'order_id' => $orderId,
-                        'total' => $serverTotal,
-                        'items' => array_map(static function (array $l): array {
-                            return ['productId' => $l['productId'], 'productName' => $l['name'], 'quantity' => $l['quantity'], 'price' => $l['price']];
-                        }, $pricedLines),
-                        'customer_name' => $data['customerName'] ?? '',
-                        'customer_phone' => $phone,
-                        'customer_email' => $customerEmail,
-                        'district' => $data['district'] ?? '',
-                        'fbclid' => $fbclid,
-                        'ttclid' => $ttclid,
-                        'fbc' => $fbc,
-                        'fbp' => $fbp,
-                    ], $eventId);
-                    purchaseRecordDispatch($pdo, $orderId, 'meta', 'sent', 'accepted', '', 'server');
-                } catch (Exception $trackErr) {
-                    // Tracking must never block checkout or payment processing.
-                    purchaseRecordDispatch($pdo, $orderId, 'meta', 'failed', 'exception', $trackErr->getMessage(), 'server');
-                    serverLog("Server tracking failed (non-critical): " . $trackErr->getMessage(), 'WARN');
-                }
-            }
+        } catch (Exception $ctxErr) {
+            serverLog('Purchase context not saved (non-critical): ' . $ctxErr->getMessage(), 'WARN');
         }
 
         // ── PayPulse session, created only for an order that asked for one ──
@@ -724,9 +684,9 @@ if ($method === 'POST') {
             'verificationMethod' => $verificationMethod,
             ...($paypulse !== null ? ['paypulse' => $paypulse] : []),
             // The browser MUST reuse this id and time for its pixel copies.
-            'eventId' => $eventId,
-            'eventTime' => $purchase !== null ? (string) $purchase['occurred_at'] : '',
-            'purchaseEligible' => $purchase !== null,
+            'eventId' => '',
+            'eventTime' => '',
+            'purchaseEligible' => false,
             // A gateway order still has to be paid on bKash's page.
             'paymentPending' => $isGateway,
             'itemsValue' => $serverSubtotal,
