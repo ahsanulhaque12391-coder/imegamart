@@ -49,13 +49,21 @@ function FallbackHero() {
 
 export default function HeroCarousel() {
   const { data: side } = useHeroSideBanner();
+  const { data, isLoading } = useHeroSlides();
+  const active = (data ?? []).filter((s: HeroSlide) => s.isActive && s.image);
+  // The layout always has two parts: with no side banner saved, the last slide fills the box.
+  const borrowed = !side && active.length >= 2 ? active[active.length - 1] : null;
+  const box = side
+    ? { image: side.image, link: side.link, alt: side.alt || '' }
+    : borrowed && { image: borrowed.image, link: borrowed.ctaLink, alt: borrowed.title || '' };
+  const slides = borrowed ? active.slice(0, -1) : active;
   return (
     <section className="container pt-4 md:pt-6">
-      <div className={side ? 'grid gap-3 lg:grid-cols-[2fr_1fr] lg:gap-5' : ''}>
-        <HeroSlider />
-        {side && (
-          <MaybeLink to={side.link} className={sideFrame}>
-            <Banner src={side.image} alt={side.alt || ''} sizes="(min-width: 1024px) 33vw, 100vw" priority />
+      <div className={box ? 'grid gap-3 lg:grid-cols-[2fr_1fr] lg:gap-5' : ''}>
+        <HeroSlider slides={slides} isLoading={isLoading} />
+        {box && (
+          <MaybeLink to={box.link} className={sideFrame}>
+            <Banner src={box.image} alt={box.alt} sizes="(min-width: 1024px) 33vw, 100vw" priority />
           </MaybeLink>
         )}
       </div>
@@ -63,11 +71,9 @@ export default function HeroCarousel() {
   );
 }
 
-function HeroSlider() {
-  const { data, isLoading } = useHeroSlides();
+function HeroSlider({ slides, isLoading }: { slides: HeroSlide[]; isLoading: boolean }) {
   const { t } = useI18n();
   const fmt = useFormat();
-  const slides = (data ?? []).filter((s: HeroSlide) => s.isActive && s.image);
   const [current, setCurrent] = useState(0);
   const [userPaused, setUserPaused] = useState(false);
   const [hoverPaused, setHoverPaused] = useState(false);

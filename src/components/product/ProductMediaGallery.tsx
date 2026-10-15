@@ -97,7 +97,8 @@ function ProductMediaGallery({ images, media, productName, eager, variantImages 
   const go = (delta: number) => setActiveIndex((i) => (i + delta + count) % count);
   const videoCount = mediaList.filter((m) => m.kind !== 'image').length;
 
-  const frame = 'relative aspect-square w-full overflow-hidden rounded-xl border border-border bg-white';
+  // 4:5 is the shape product photos are shot in here, so they fill the box; any other shape still shows whole.
+  const frame = 'relative aspect-[4/5] w-full overflow-hidden rounded-xl border border-border bg-white';
 
   if (!current) {
     return <OptimizedImage src="" alt={productName} fallbackLabel className={frame} />;
@@ -137,7 +138,7 @@ function ProductMediaGallery({ images, media, productName, eager, variantImages 
             sizes="(max-width: 768px) 100vw, 50vw"
             fit="contain"
             fallbackLabel
-            className="absolute inset-0 p-4 md:p-6"
+            className="absolute inset-0"
           />
         ) : current.kind === 'youtube' ? (
           <YouTubeVideo key={current.key} video={current.video} title={videoTitle} />

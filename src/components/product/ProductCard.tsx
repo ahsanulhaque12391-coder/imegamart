@@ -72,7 +72,7 @@ const ProductCard = forwardRef<HTMLElement, ProductCardProps>(function ProductCa
         ref={ref}
         className="group relative flex h-full flex-col overflow-hidden rounded-xl border border-border bg-card transition-colors hover:border-foreground/25"
       >
-        <Link to={href} onClick={handleSelectItem} tabIndex={-1} aria-hidden="true" className="relative block aspect-square bg-white">
+        <Link to={href} onClick={handleSelectItem} tabIndex={-1} aria-hidden="true" className="relative block aspect-[4/5] bg-white">
           <OptimizedImage
             src={product.images[0]}
             alt=""
@@ -80,7 +80,7 @@ const ProductCard = forwardRef<HTMLElement, ProductCardProps>(function ProductCa
             sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 300px"
             fit="contain"
             fallbackLabel
-            className="absolute inset-0 p-3"
+            className="absolute inset-0"
           />
           {secondImage && !outOfStock && (
             <OptimizedImage

@@ -39,7 +39,7 @@ function ProductSkeleton() {
   return (
     <div className="container py-6 md:py-8" aria-hidden="true">
       <div className="grid gap-6 md:grid-cols-2 md:gap-10">
-        <div className="skeleton aspect-square rounded-xl" />
+        <div className="skeleton aspect-[4/5] rounded-xl" />
         <div className="space-y-4">
           <div className="skeleton h-5 w-28" />
           <div className="skeleton h-8 w-4/5" />
