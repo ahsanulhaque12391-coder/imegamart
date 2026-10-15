@@ -12,6 +12,17 @@
       // Test and dev hosts (e2e on 127.0.0.1, vite on localhost) must never send to the
       // real GTM container or Meta pixel: one e2e run once pushed ~3,200 fake events.
       window.__immLive = !/^(localhost|127\.|0\.0\.0\.0|\[::1\])|\.(local|test|localhost)$/.test(location.hostname);
+      // Our visitor id must exist before the pixel's first event, or a one-page visit
+      // (most ad clicks) carries no external_id. Same format track/identity.php uses;
+      // that endpoint then re-sets it server-side so Safari keeps it for a year.
+      (function (d) {
+        if (/(?:^|; )_imm_uid=/.test(d.cookie)) return;
+        var b = new Uint8Array(6), h = "";
+        (window.crypto || window.msCrypto).getRandomValues(b);
+        for (var i = 0; i < b.length; i++) h += ("0" + b[i].toString(16)).slice(-2);
+        var id = Math.floor(Date.now() / 1000).toString(36) + "." + h;
+        d.cookie = "_imm_uid=" + id + "; path=/; max-age=31536000; SameSite=Lax" + (location.protocol === "https:" ? "; Secure" : "");
+      })(document);
       (function (w, d, id) {
         if (!/^GTM-[A-Z0-9]+$/.test(id)) return;
         d.currentScript.id = "gtm-script"; // TrackingScripts sees this and does not load GTM twice
