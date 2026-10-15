@@ -11,6 +11,9 @@ const configKey = (c: ReturnType<typeof getTrackingConfig>) =>
   [c.fbPixelEnabled && c.fbPixelId, c.gtmEnabled && c.gtmId, c.ga4Enabled && c.ga4Id, c.tiktokPixelEnabled && c.tiktokPixelId]
     .map((v) => v || '').join('|');
 
+// The head PageView id is used by the first route only.
+let headPageViewClaimed = false;
+
 export default function TrackingScripts() {
   const location = useLocation();
   const [initialized, setInitialized] = useState(false);
@@ -236,7 +239,11 @@ export default function TrackingScripts() {
     if (!initialized) return;
 
     const config = getTrackingConfig();
-    const eventId = generateEventId();
+    // index.html already sent the first PageView to the pixel; reuse its id once so
+    // the server copy below deduplicates against it.
+    const headId = (window as unknown as { __immFirstPageViewId?: string }).__immFirstPageViewId;
+    const eventId = headId && !headPageViewClaimed ? headId : generateEventId();
+    headPageViewClaimed = true;
     const testOpts = config.fbTestEventCode ? { eventID: eventId, test_event_code: config.fbTestEventCode } : { eventID: eventId };
 
     // Helmet sets the new page's <title> after this effect, and a product page

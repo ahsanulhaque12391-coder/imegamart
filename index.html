@@ -23,9 +23,10 @@
       })(window, document, "%VITE_GTM_ID%");
     </script>
     <!-- Meta Pixel base code in the page source, as Meta installs it, so Meta's own
-         Pixel Helper / Data Advisor and pixel checkers find the pixel. Only init here:
-         PageView and every other event come from the GTM Meta tag, carrying the
-         event_id the server copy (CAPI) shares, so nothing is counted twice. -->
+         Pixel Helper / Data Advisor and pixel checkers find the pixel and its PageView.
+         The first PageView carries an event_id that TrackingScripts reuses for its
+         server copy (CAPI) and that the GTM Meta tag skips, so it counts once. Later
+         route changes and every other event come from the GTM tag. -->
     <script>
       (function (w, d, id) {
         if (!/^[0-9]{6,20}$/.test(id)) return;
@@ -34,8 +35,11 @@
         n.push=n;n.loaded=!0;n.version="2.0";n.queue=[];t=b.createElement(e);t.async=!0;
         t.src=v;s=b.getElementsByTagName(e)[0];s.parentNode.insertBefore(t,s)}(w,d,"script",
         "https://connect.facebook.net/en_US/fbevents.js");
-        w.fbq("init", id);
+        fbq('init', id);
         w.__immFbInit = true; // the GTM tag then re-inits only to add a customer's details
+        var pv = w.crypto && w.crypto.randomUUID ? w.crypto.randomUUID() : Date.now().toString(36) + "_" + Math.random().toString(36).slice(2, 12);
+        w.__immFirstPageViewId = pv;
+        fbq('track', 'PageView', {}, { eventID: pv });
       })(window, document, "%VITE_META_PIXEL_ID%");
     </script>
     <meta name="theme-color" content="#c41919" />
@@ -111,6 +115,7 @@
     <noscript><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+Bengali:wght@400;500;600;700&display=swap" rel="stylesheet" /></noscript>
   </head>
   <body>
+    <noscript><img height="1" width="1" style="display:none" alt="" src="https://www.facebook.com/tr?id=%VITE_META_PIXEL_ID%&ev=PageView&noscript=1" /></noscript>
     <a href="#main-content" class="sr-only focus:not-sr-only focus:absolute focus:z-[999] focus:top-2 focus:left-2 focus:bg-white focus:text-black focus:px-4 focus:py-2 focus:rounded-lg focus:shadow-lg">মূল বিষয়বস্তুতে যান</a>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>

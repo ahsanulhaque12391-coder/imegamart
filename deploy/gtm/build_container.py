@@ -75,6 +75,8 @@ META_HTML = r"""<script>
     begin_checkout: 'InitiateCheckout', add_payment_info: 'AddPaymentInfo', purchase: 'Purchase', search: 'Search'};
   var name = names[ev];
   if (!name) return;
+  // index.html already sent this load's first PageView with this id.
+  if (ev === 'page_view' && eventId && eventId === window.__immFirstPageViewId) return;
 
   var items = ec.items || [], ids = [], contents = [], count = 0;
   for (var i = 0; i < items.length; i++) {
