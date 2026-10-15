@@ -129,7 +129,7 @@ export default function ShopPage() {
 
   const catName = categories.find((c) => c.slug === selectedCat)?.name;
   const listId = selectedCat || 'all_products';
-  const listName = catName || 'সব পণ্য';
+  const listName = catName || 'All products';
 
   useEffect(() => {
     if (filtered.length > 0) {
@@ -167,11 +167,11 @@ export default function ShopPage() {
   return (
     <>
       <Helmet>
-        <title>{catName ? `${catName} | I Mega Mart` : 'সব পণ্য | I Mega Mart'}</title>
-        <meta name="description" content={catName ? `${catName} ক্যাটাগরির পণ্য দেখুন। ক্যাশ অন ডেলিভারি, সারাদেশে ডেলিভারি।` : 'I Mega Mart এর সব পণ্য দেখুন। ক্যাশ অন ডেলিভারি।'} />
+        <title>{catName ? `${catName} | I Mega Mart` : 'All products | I Mega Mart'}</title>
+        <meta name="description" content={catName ? `Shop ${catName} at I Mega Mart. Cash on delivery, nationwide delivery.` : 'Shop all products at I Mega Mart. Cash on delivery.'} />
         <link rel="canonical" href={canonical} />
         {(searchQuery || inStockOnly || minPrice !== null || maxPrice !== null || page > 1 || sortBy !== 'default') && <meta name="robots" content="noindex, follow" />}
-        <meta property="og:title" content={catName ? `${catName} | I Mega Mart` : 'সব পণ্য | I Mega Mart'} />
+        <meta property="og:title" content={catName ? `${catName} | I Mega Mart` : 'All products | I Mega Mart'} />
         <meta property="og:url" content={canonical} />
         <meta property="og:image" content={shareImage} />
         <meta property="og:type" content="website" />

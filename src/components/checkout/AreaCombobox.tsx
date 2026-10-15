@@ -57,9 +57,9 @@ export default function AreaCombobox({
   const { t } = useI18n();
   const listId = useId();
   const selected = value ? findArea(value) : undefined;
-  const options = useMemo(() => areasInDistrict(district), [district]);
+  const options = useMemo(() => [...areasInDistrict(district)].sort((a, b) => a.name.localeCompare(b.name)), [district]);
 
-  const display = selected ? selected.nameBn : value;
+  const display = selected ? selected.name : value;
   const [query, setQuery] = useState(display);
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(0);
@@ -81,7 +81,7 @@ export default function AreaCombobox({
     if (!open) return [];
     // A pristine, already-chosen field lists its whole district again rather
     // than the one row that matches itself.
-    const q = selected && query === selected.nameBn ? '' : trimmed;
+    const q = selected && query === selected.name ? '' : trimmed;
     return options.filter((a) => matches(a, q));
   }, [open, options, query, selected, trimmed]);
 
@@ -106,7 +106,7 @@ export default function AreaCombobox({
     const exact = options.find((a) => sameName(a, next));
     if (exact) {
       if (exact.id !== value) onSelect(exact);
-      setQuery(exact.nameBn);
+      setQuery(exact.name);
       return;
     }
     if (next !== value) onFreeText(next);
@@ -114,7 +114,7 @@ export default function AreaCombobox({
 
   const choose = (area: Area) => {
     typingRef.current = false;
-    setQuery(area.nameBn);
+    setQuery(area.name);
     setOpen(false);
     onSelect(area);
     inputRef.current?.focus();
@@ -224,8 +224,8 @@ export default function AreaCombobox({
               )}
             >
               <span className="min-w-0 flex-1">
-                <span className="font-medium">{area.nameBn}</span>
-                <span className="text-muted-foreground"> · {area.parent ?? area.name}</span>
+                <span className="font-medium">{area.name}</span>
+                {area.parent && <span className="text-muted-foreground"> · {area.parent}</span>}
               </span>
               {area.id === value && <Check className="h-4 w-4 shrink-0 text-success" aria-hidden="true" />}
             </li>

@@ -50,16 +50,16 @@ export default class ErrorBoundary extends Component<Props, State> {
             <div className="w-16 h-16 mx-auto rounded-full bg-destructive/10 flex items-center justify-center">
               <AlertTriangle className="w-8 h-8 text-destructive" />
             </div>
-            <h2 className="text-xl font-heading font-bold">কিছু একটা সমস্যা হয়েছে</h2>
+            <h2 className="text-xl font-heading font-bold">Something went wrong</h2>
             <p className="text-sm text-muted-foreground">
-              দুঃখিত, একটি অপ্রত্যাশিত ত্রুটি ঘটেছে। আবার চেষ্টা করুন।
+              Sorry, an unexpected error occurred. Please try again.
             </p>
             <div className="flex gap-3 justify-center">
               <Button type="button" variant="outline" onClick={this.reloadPage}>
-                <RefreshCw className="w-4 h-4 mr-2" /> রিলোড করুন
+                <RefreshCw className="w-4 h-4 mr-2" /> Reload
               </Button>
               <Button type="button" onClick={this.goHome}>
-                <Home className="w-4 h-4 mr-2" /> হোমপেজে যান
+                <Home className="w-4 h-4 mr-2" /> Go to homepage
               </Button>
             </div>
           </div>

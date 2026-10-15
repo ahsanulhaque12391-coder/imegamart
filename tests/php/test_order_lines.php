@@ -36,7 +36,7 @@ foreach ([
 ] as $label => $items) {
     $res = orderNormalizeLines($items);
     T::same(false, $res['ok'], "refused: $label");
-    T::same(1, preg_match('/[\x{0980}-\x{09FF}]/u', $res['error']), "with a Bangla message: $label");
+    T::same(1, preg_match('/\.$/', $res['error']), "with a customer-facing sentence: $label");
 }
 T::same(true, orderNormalizeLines([['productId' => 1, 'quantity' => 100]])['ok'], 'the limit itself (100) is allowed');
 
@@ -96,6 +96,6 @@ foreach ([
         $thrown = $e->getMessage();
     }
     T::same(true, $thrown !== null, "refused: $label");
-    T::same(1, preg_match('/[\x{0980}-\x{09FF}]/u', (string) $thrown), "with a Bangla message: $label");
+    T::same(1, preg_match('/\.$/', (string) $thrown), "with a customer-facing sentence: $label");
 }
 T::same(5, (int) $pdo->query('SELECT stock FROM products WHERE id = 1')->fetchColumn(), 'stock is untouched by the refusals');

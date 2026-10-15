@@ -751,6 +751,16 @@ export function areaLabelBn(value: string): string {
   return BY_ID.get(value)?.nameBn ?? value;
 }
 
+/** English label for the storefront, which is English-only. */
+export function areaLabelEn(value: string): string {
+  return BY_ID.get(value)?.name ?? value;
+}
+
+/** orders.district stores the Bengali name; customers see the English one. */
+export function districtLabelEn(districtBn: string): string {
+  return DISTRICTS.find((d) => d.bn === districtBn)?.en ?? districtBn;
+}
+
 /** The zone the server will use. Unknown ids are charged the safe (higher) rate. */
 export function zoneForArea(id: string): DeliveryZone {
   return BY_ID.get(id)?.zone ?? 'outside_dhaka';

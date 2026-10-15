@@ -81,10 +81,10 @@ T::same('configured_number', bdPhoneSuspiciousPattern('01712845630', [
     'blocked_numbers' => ['+8801712845630'],
 ]), 'an admin-configured number is matched in any input format');
 
-T::group('phone: the required Bangla messages are exact');
-T::same('সঠিক ১১ সংখ্যার মোবাইল নম্বর দিন।', bdPhoneFormatMessage(), 'wrong-format message');
+T::group('phone: the required messages are exact');
+T::same('Enter a valid 11-digit mobile number.', bdPhoneFormatMessage(), 'wrong-format message');
 T::same(
-    'এই নম্বরটি দিয়ে অর্ডার করা যাচ্ছে না। নম্বরটি যাচাই করুন বা সহায়তার জন্য যোগাযোগ করুন।',
+    'Orders cannot be placed with this number. Please check it or contact us for help.',
     bdPhoneSuspiciousMessage(),
     'suspicious-pattern message'
 );

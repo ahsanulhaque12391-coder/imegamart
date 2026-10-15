@@ -155,7 +155,7 @@ if ($method === 'POST') {
         serverLog('Order gate: paid submission routed to review (' . $gate['reason'] . ')', 'WARN');
         $gate['decision'] = GUARD_DECISION_REVIEW;
         $gate['reason'] = 'paid_' . $gate['reason'];
-        $gate['message'] = 'আপনার পেমেন্ট পাওয়া গেছে, তবে অর্ডারটি যাচাইয়ের জন্য রাখা হয়েছে। আমরা শীঘ্রই যোগাযোগ করবো।';
+        $gate['message'] = 'Your payment was received, but the order is on hold for review. We will contact you shortly.';
     }
 
     if ($gate['decision'] === GUARD_DECISION_BLACKLIST || $gate['decision'] === GUARD_DECISION_SUSPICIOUS) {
@@ -191,7 +191,7 @@ if ($method === 'POST') {
         if (mb_strlen($customerEmail) > 190 || !mailValidAddress($customerEmail)) {
             jsonResponse([
                 'success' => false,
-                'error'   => 'ইমেইল ঠিকানাটি সঠিক নয়। ঠিক করুন অথবা ঘরটি খালি রাখুন।',
+                'error'   => 'The email address is not valid. Correct it or leave the field empty.',
                 'code'    => 'invalid_email',
                 'field'   => 'email',
             ], 422);
@@ -212,7 +212,7 @@ if ($method === 'POST') {
     if ($isGateway && !bkashGatewayEnabled($pdo)) {
         jsonResponse([
             'success' => false,
-            'error'   => 'bKash অনলাইন পেমেন্ট এখন চালু নেই। অন্য পেমেন্ট পদ্ধতি বেছে নিন।',
+            'error'   => 'bKash online payment is not available right now. Please choose another payment method.',
             'code'    => 'gateway_unavailable',
         ], 422);
     }
@@ -239,7 +239,7 @@ if ($method === 'POST') {
         serverLog('Order refused: payment method ' . $payment . ' unavailable (' . $availability['reason'] . ')', 'INFO');
         jsonResponse([
             'success' => false,
-            'error'   => 'এই পেমেন্ট পদ্ধতিটি এখন চালু নেই। অন্য একটি পদ্ধতি বেছে নিন।',
+            'error'   => 'This payment method is not available right now. Please choose another one.',
             'code'    => 'payment_unavailable',
         ], 422);
     }
@@ -294,7 +294,7 @@ if ($method === 'POST') {
                 }
                 jsonResponse([
                     'success' => false,
-                    'error'   => 'এই অনুরোধটি আগের একটি ভিন্ন অর্ডারের সাথে মিলছে না। পেজটি রিফ্রেশ করে আবার চেষ্টা করুন।',
+                    'error'   => 'This request does not match an earlier order. Please refresh the page and try again.',
                     'code'    => 'idempotency_conflict',
                 ], 409);
             }
@@ -338,7 +338,7 @@ if ($method === 'POST') {
             ]);
         } catch (PDOException $e) {
             serverLog('Review queue insert failed: ' . $e->getMessage(), 'ERROR');
-            jsonResponse(['success' => false, 'error' => 'অর্ডার তৈরি করতে সমস্যা হয়েছে। আবার চেষ্টা করুন।'], 400);
+            jsonResponse(['success' => false, 'error' => 'We could not place your order. Please try again.'], 400);
         }
 
         serverLog("Order held for review: $reviewRef (" . $gate['reason'] . ')', 'INFO');
@@ -485,7 +485,7 @@ if ($method === 'POST') {
             if (empty($line['preorder'])) {
                 $stockUpdateStmt->execute([$line['quantity'], $line['productId'], $line['quantity']]);
                 if ($stockUpdateStmt->rowCount() === 0) {
-                    throw new OrderLineException(sprintf('“%s” পর্যাপ্ত স্টকে নেই। পরিমাণ কমিয়ে আবার চেষ্টা করুন।', $line['name']));
+                    throw new OrderLineException(sprintf('Not enough stock for “%s”. Lower the quantity and try again.', $line['name']));
                 }
             }
         }
@@ -701,7 +701,7 @@ if ($method === 'POST') {
     } catch (Exception $e) {
         $pdo->rollBack();
         serverLog("Order creation failed: " . $e->getMessage(), 'ERROR');
-        jsonResponse(['success' => false, 'error' => 'অর্ডার তৈরি করতে সমস্যা হয়েছে। আবার চেষ্টা করুন।'], 400);
+        jsonResponse(['success' => false, 'error' => 'We could not place your order. Please try again.'], 400);
     }
 }
 

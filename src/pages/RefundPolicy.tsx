@@ -8,24 +8,24 @@ export default function RefundPolicy() {
   return (
     <>
       <Helmet>
-        <title>রিফান্ড পলিসি | I Mega Mart</title>
-        <meta name="description" content="I Mega Mart এর রিফান্ড পলিসি। রিফান্ড সময়সীমা ও পদ্ধতি জানুন।" />
+        <title>Refund Policy | I Mega Mart</title>
+        <meta name="description" content="I Mega Mart refund policy: refund timelines and methods." />
         <link rel="canonical" href={`${SITE_ORIGIN}/refund-policy`} />
-        <meta property="og:title" content="রিফান্ড পলিসি | I Mega Mart" />
+        <meta property="og:title" content="Refund Policy | I Mega Mart" />
         <meta property="og:url" content={`${SITE_ORIGIN}/refund-policy`} />
-        <meta property="og:description" content="I Mega Mart এর রিফান্ড পলিসি। রিফান্ড সময়সীমা ও পদ্ধতি জানুন।" />
+        <meta property="og:description" content="I Mega Mart refund policy: refund timelines and methods." />
         <meta property="og:image" content={shareImage} />
         <meta name="twitter:card" content="summary" />
       </Helmet>
-      <PolicyLayout title="রিফান্ড পলিসি">
-        <p>রিটার্ন অনুমোদিত পণ্যের জন্য আমরা রিফান্ড প্রক্রিয়া করি।</p>
+      <PolicyLayout title="Refund Policy">
+        <p>We process refunds for products whose return has been approved.</p>
         <section>
-          <h2>রিফান্ড সময়সীমা</h2>
-          <ul><li>bKash/Nagad: ৩-৫ কর্মদিবস</li><li>ব্যাংক ট্রান্সফার: ৫-৭ কর্মদিবস</li></ul>
+          <h2>Refund timeline</h2>
+          <ul><li>bKash/Nagad: 3-5 working days</li><li>Bank transfer: 5-7 working days</li></ul>
         </section>
         <section>
-          <h2>রিফান্ড পদ্ধতি</h2>
-          <p>যে পদ্ধতিতে পেমেন্ট করেছেন সেই পদ্ধতিতে রিফান্ড করা হবে। COD অর্ডারের ক্ষেত্রে bKash/Nagad এ রিফান্ড করা হবে।</p>
+          <h2>Refund method</h2>
+          <p>Refunds go back to the method you paid with. Cash on delivery orders are refunded by bKash/Nagad.</p>
         </section>
       </PolicyLayout>
     </>

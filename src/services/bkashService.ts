@@ -37,23 +37,23 @@ async function safeJsonParse(res: Response): Promise<unknown> {
   const rawText = await res.text();
 
   if (!rawText || rawText.trim() === '') {
-    throw new Error('সার্ভার থেকে কোনো রেসপন্স আসেনি। bKash কনফিগারেশন চেক করুন।');
+    throw new Error('No response from the server. Please try again.');
   }
 
   if (rawText.trim().startsWith('<?php') || rawText.trim().startsWith('<?')) {
-    throw new Error('সার্ভার PHP এক্সিকিউট করতে পারছে না। হোস্টিং কনফিগারেশন চেক করুন।');
+    throw new Error('The payment server is not responding. Please try again.');
   }
 
   if (!contentType.includes('application/json')) {
     console.error('Non-JSON bKash API response:', rawText.substring(0, 500));
-    throw new Error('সার্ভার থেকে অপ্রত্যাশিত রেসপন্স এসেছে। API কনফিগারেশন চেক করুন।');
+    throw new Error('Unexpected response from the server. Please try again.');
   }
 
   try {
     return JSON.parse(rawText);
   } catch {
     console.error('Invalid JSON from bKash API:', rawText.substring(0, 500));
-    throw new Error('সার্ভার থেকে ভুল ডাটা এসেছে। অ্যাডমিন প্যানেলে bKash সেটিংস চেক করুন।');
+    throw new Error('Invalid data from the server. Please try again.');
   }
 }
 
@@ -70,7 +70,7 @@ export async function createBkashPayment(orderId: string): Promise<BkashCreateRe
 
   const data = await safeJsonParse(res) as BkashCreateResponse;
   if (!res.ok || !data.success) {
-    throw new Error(data.error || 'bKash পেমেন্ট তৈরি করতে ব্যর্থ। অ্যাডমিন প্যানেলে bKash credentials চেক করুন।');
+    throw new Error(data.error || 'Could not start the bKash payment. Please try again or choose another method.');
   }
   return data;
 }

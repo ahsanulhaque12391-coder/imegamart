@@ -61,7 +61,7 @@ require_once __DIR__ . '/token.php';
 
 $credentials = getBkashCredentials();
 if (!$credentials) {
-    bkashJsonResponse(array('success' => false, 'error' => 'bKash কনফিগার করা হয়নি। অ্যাডমিন প্যানেলে bKash credentials সেট করুন।'), 400);
+    bkashJsonResponse(array('success' => false, 'error' => 'bKash is not configured.'), 400);
 }
 
 try {
@@ -99,5 +99,5 @@ try {
     bkashJsonResponse(array('success' => false, 'error' => $errorMsg), 400);
 } catch (Exception $e) {
     serverLog('bKash create payment error: ' . $e->getMessage(), 'ERROR');
-    bkashJsonResponse(array('success' => false, 'error' => 'bKash পেমেন্ট শুরু করা যায়নি। একটু পরে আবার চেষ্টা করুন।'), 500);
+    bkashJsonResponse(array('success' => false, 'error' => 'Could not start the bKash payment. Please try again shortly.'), 500);
 }

@@ -33,7 +33,7 @@ function mailLayout(string $heading, string $innerHtml, string $footerNote = '')
 
     return <<<HTML
 <!doctype html>
-<html lang="bn"><head><meta charset="utf-8">
+<html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>{$heading}</title></head>
 <body style="margin:0;padding:0;background:#f4f4f5;">
@@ -49,7 +49,7 @@ function mailLayout(string $heading, string $innerHtml, string $footerNote = '')
     {$footer}
   </td></tr>
   <tr><td style="padding:16px 24px;background:#fafafa;border-top:1px solid #e4e4e7;font-family:system-ui,-apple-system,'Segoe UI',Roboto,'Noto Sans Bengali',sans-serif;font-size:12px;color:#71717a;line-height:1.6;">
-    এটি একটি স্বয়ংক্রিয় বার্তা — এর উত্তর দেওয়ার প্রয়োজন নেই।<br>
+    This is an automated message — no reply is needed.<br>
     &copy; {$year} I Mega Mart{$site}
   </td></tr>
 </table>
@@ -75,20 +75,20 @@ function mailOrderTemplate(array $order, string $event, string $trackUrl = ''): 
 
     // Subject and body must match the real state: "received" is not "confirmed".
     $subject = $isConfirmed
-        ? "অর্ডার নিশ্চিত হয়েছে #{$order['order_id']} — I Mega Mart"
-        : "অর্ডার পেয়েছি #{$order['order_id']} — I Mega Mart";
-    $heading = $isConfirmed ? 'আপনার অর্ডার নিশ্চিত হয়েছে' : 'আপনার অর্ডার পেয়েছি';
+        ? "Order confirmed #{$order['order_id']} — I Mega Mart"
+        : "Order received #{$order['order_id']} — I Mega Mart";
+    $heading = $isConfirmed ? 'Your order is confirmed' : 'We received your order';
     $lead = $isConfirmed
-        ? 'আপনার অর্ডারটি যাচাই করে নিশ্চিত করা হয়েছে। শীঘ্রই ডেলিভারির ব্যবস্থা করা হবে।'
-        : 'আপনার অর্ডারটি আমরা পেয়েছি। যাচাই শেষে ডেলিভারির ব্যবস্থা করা হবে।';
+        ? 'Your order has been checked and confirmed. We will arrange delivery soon.'
+        : 'We have received your order. We will arrange delivery once it is confirmed.';
 
     $payment = strtolower((string) ($order['payment'] ?? 'cod'));
     // An unpaid COD order must never be described as paid.
     $paymentLabel = $payment === 'cod'
-        ? 'ক্যাশ অন ডেলিভারি — পণ্য হাতে পেয়ে পরিশোধ করবেন'
-        : strtoupper($payment) . ' — পেমেন্ট যাচাইয়ের অপেক্ষায়';
+        ? 'Cash on delivery — pay when you receive the products'
+        : strtoupper($payment) . ' — payment awaiting verification';
     if ($payment !== 'cod' && !empty($order['payment_verified'])) {
-        $paymentLabel = strtoupper($payment) . ' — পেমেন্ট গৃহীত হয়েছে';
+        $paymentLabel = strtoupper($payment) . ' — payment received';
     }
 
     $rowsHtml = '';
@@ -112,12 +112,12 @@ function mailOrderTemplate(array $order, string $event, string $trackUrl = ''): 
     $discount = (float) ($order['discount'] ?? 0);
     $total = (float) ($order['total'] ?? 0);
 
-    $totalsHtml = '<tr><td colspan="2" style="padding:8px 0;">পণ্যের মোট</td><td style="padding:8px 0;text-align:right;">' . mailMoney($subtotal) . '</td></tr>';
+    $totalsHtml = '<tr><td colspan="2" style="padding:8px 0;">Subtotal</td><td style="padding:8px 0;text-align:right;">' . mailMoney($subtotal) . '</td></tr>';
     if ($discount > 0) {
-        $totalsHtml .= '<tr><td colspan="2" style="padding:4px 0;color:#16a34a;">ছাড়</td><td style="padding:4px 0;text-align:right;color:#16a34a;">−' . mailMoney($discount) . '</td></tr>';
+        $totalsHtml .= '<tr><td colspan="2" style="padding:4px 0;color:#16a34a;">Discount</td><td style="padding:4px 0;text-align:right;color:#16a34a;">−' . mailMoney($discount) . '</td></tr>';
     }
-    $totalsHtml .= '<tr><td colspan="2" style="padding:4px 0;">ডেলিভারি চার্জ</td><td style="padding:4px 0;text-align:right;">' . mailMoney($delivery) . '</td></tr>'
-        . '<tr><td colspan="2" style="padding:10px 0 0;font-weight:700;border-top:1px solid #e4e4e7;">সর্বমোট</td>'
+    $totalsHtml .= '<tr><td colspan="2" style="padding:4px 0;">Delivery charge</td><td style="padding:4px 0;text-align:right;">' . mailMoney($delivery) . '</td></tr>'
+        . '<tr><td colspan="2" style="padding:10px 0 0;font-weight:700;border-top:1px solid #e4e4e7;">Total</td>'
         . '<td style="padding:10px 0 0;text-align:right;font-weight:700;border-top:1px solid #e4e4e7;">' . mailMoney($total) . '</td></tr>';
 
     // Only the existing authorised tracking flow — never a guessable order-detail URL.
@@ -125,27 +125,27 @@ function mailOrderTemplate(array $order, string $event, string $trackUrl = ''): 
     $trackText = '';
     if ($trackUrl !== '') {
         $safeUrl = mailEsc($trackUrl);
-        $trackHtml = '<p style="margin:20px 0 0;"><a href="' . $safeUrl . '" style="display:inline-block;background:#dc2626;color:#ffffff;text-decoration:none;padding:11px 20px;border-radius:8px;font-weight:600;">অর্ডার ট্র্যাক করুন</a></p>';
-        $trackText = "\nঅর্ডার ট্র্যাক করুন: {$trackUrl}\n";
+        $trackHtml = '<p style="margin:20px 0 0;"><a href="' . $safeUrl . '" style="display:inline-block;background:#dc2626;color:#ffffff;text-decoration:none;padding:11px 20px;border-radius:8px;font-weight:600;">Track your order</a></p>';
+        $trackText = "\nTrack your order: {$trackUrl}\n";
     }
 
     $inner = '<p style="margin:0 0 14px;">' . ($name !== '' ? $name . ', ' : '') . mailEsc($lead) . '</p>'
-        . '<p style="margin:0 0 6px;"><strong>অর্ডার নম্বর:</strong> ' . $orderId . '</p>'
-        . '<p style="margin:0 0 16px;"><strong>পেমেন্ট:</strong> ' . mailEsc($paymentLabel) . '</p>'
+        . '<p style="margin:0 0 6px;"><strong>Order number:</strong> ' . $orderId . '</p>'
+        . '<p style="margin:0 0 16px;"><strong>Payment:</strong> ' . mailEsc($paymentLabel) . '</p>'
         . '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="font-size:14px;border-collapse:collapse;">'
-        . '<tr><th align="left" style="padding:0 0 8px;font-size:12px;text-transform:uppercase;color:#71717a;">পণ্য</th>'
-        . '<th style="padding:0 0 8px;font-size:12px;text-transform:uppercase;color:#71717a;">পরিমাণ</th>'
-        . '<th align="right" style="padding:0 0 8px;font-size:12px;text-transform:uppercase;color:#71717a;">মূল্য</th></tr>'
+        . '<tr><th align="left" style="padding:0 0 8px;font-size:12px;text-transform:uppercase;color:#71717a;">Product</th>'
+        . '<th style="padding:0 0 8px;font-size:12px;text-transform:uppercase;color:#71717a;">Qty</th>'
+        . '<th align="right" style="padding:0 0 8px;font-size:12px;text-transform:uppercase;color:#71717a;">Price</th></tr>'
         . $rowsHtml . $totalsHtml . '</table>' . $trackHtml;
 
     $text = ($name !== '' ? "{$name},\n" : '') . $lead . "\n\n"
-        . "অর্ডার নম্বর: {$order['order_id']}\n"
-        . "পেমেন্ট: {$paymentLabel}\n\n"
+        . "Order number: {$order['order_id']}\n"
+        . "Payment: {$paymentLabel}\n\n"
         . $rowsText . "\n"
-        . 'পণ্যের মোট: ' . mailMoney($subtotal) . "\n"
-        . ($discount > 0 ? 'ছাড়: -' . mailMoney($discount) . "\n" : '')
-        . 'ডেলিভারি চার্জ: ' . mailMoney($delivery) . "\n"
-        . 'সর্বমোট: ' . mailMoney($total) . "\n"
+        . 'Subtotal: ' . mailMoney($subtotal) . "\n"
+        . ($discount > 0 ? 'Discount: -' . mailMoney($discount) . "\n" : '')
+        . 'Delivery charge: ' . mailMoney($delivery) . "\n"
+        . 'Total: ' . mailMoney($total) . "\n"
         . $trackText
         . "\n— I Mega Mart";
 
@@ -156,16 +156,16 @@ function mailOrderTemplate(array $order, string $event, string $trackUrl = ''): 
 function mailCustomerVerifyTemplate(string $name, string $verifyUrl, int $minutes): array
 {
     $safeUrl = mailEsc($verifyUrl);
-    $inner = '<p style="margin:0 0 14px;">' . (trim($name) !== '' ? mailEsc($name) . ', ' : '') . 'আপনার I Mega Mart অ্যাকাউন্ট চালু করতে নিচের বোতামে চাপ দিন।</p>'
-        . '<p style="margin:0 0 18px;"><a href="' . $safeUrl . '" style="display:inline-block;background:#dc2626;color:#ffffff;text-decoration:none;padding:11px 20px;border-radius:8px;font-weight:600;">ইমেইল যাচাই করুন</a></p>'
-        . '<p style="margin:0;font-size:13px;color:#71717a;">লিংকটি ' . $minutes . ' মিনিট পর মেয়াদোত্তীর্ণ হবে।</p>';
+    $inner = '<p style="margin:0 0 14px;">' . (trim($name) !== '' ? mailEsc($name) . ', ' : '') . 'Tap the button below to activate your I Mega Mart account.</p>'
+        . '<p style="margin:0 0 18px;"><a href="' . $safeUrl . '" style="display:inline-block;background:#dc2626;color:#ffffff;text-decoration:none;padding:11px 20px;border-radius:8px;font-weight:600;">Verify email</a></p>'
+        . '<p style="margin:0;font-size:13px;color:#71717a;">The link expires in ' . $minutes . ' minutes.</p>';
 
     return [
-        'subject' => 'ইমেইল যাচাই করুন — I Mega Mart',
-        'html' => mailLayout('ইমেইল যাচাই করুন', $inner, 'আপনি যদি অ্যাকাউন্ট খোলেননি, এই বার্তাটি উপেক্ষা করুন।'),
+        'subject' => 'Verify your email — I Mega Mart',
+        'html' => mailLayout('Verify your email', $inner, 'If you did not create an account, ignore this message.'),
         'text' => (trim($name) !== '' ? "$name,\n" : '')
-            . "আপনার I Mega Mart অ্যাকাউন্ট চালু করতে এই লিংকে যান:\n{$verifyUrl}\n\n"
-            . "লিংকটি {$minutes} মিনিট পর মেয়াদোত্তীর্ণ হবে।\nআপনি যদি অ্যাকাউন্ট খোলেননি, এই বার্তাটি উপেক্ষা করুন।\n\n— I Mega Mart",
+            . "Open this link to activate your I Mega Mart account:\n{$verifyUrl}\n\n"
+            . "The link expires in {$minutes} minutes.\nIf you did not create an account, ignore this message.\n\n— I Mega Mart",
     ];
 }
 
@@ -173,19 +173,19 @@ function mailCustomerVerifyTemplate(string $name, string $verifyUrl, int $minute
 function mailPasswordResetTemplate(string $name, string $resetUrl, int $minutes, bool $isAdmin = false): array
 {
     $safeUrl = mailEsc($resetUrl);
-    $who = $isAdmin ? 'আপনার অ্যাডমিন অ্যাকাউন্টের' : 'আপনার অ্যাকাউন্টের';
-    $inner = '<p style="margin:0 0 14px;">' . (trim($name) !== '' ? mailEsc($name) . ', ' : '') . mailEsc($who) . ' পাসওয়ার্ড রিসেট করার অনুরোধ পাওয়া গেছে।</p>'
-        . '<p style="margin:0 0 18px;"><a href="' . $safeUrl . '" style="display:inline-block;background:#dc2626;color:#ffffff;text-decoration:none;padding:11px 20px;border-radius:8px;font-weight:600;">নতুন পাসওয়ার্ড দিন</a></p>'
-        . '<p style="margin:0;font-size:13px;color:#71717a;">লিংকটি ' . $minutes . ' মিনিট পর মেয়াদোত্তীর্ণ হবে এবং একবারই ব্যবহার করা যাবে।</p>';
+    $who = $isAdmin ? 'your admin account' : 'your account';
+    $inner = '<p style="margin:0 0 14px;">' . (trim($name) !== '' ? mailEsc($name) . ', ' : '') . 'We received a request to reset the password for ' . mailEsc($who) . '.</p>'
+        . '<p style="margin:0 0 18px;"><a href="' . $safeUrl . '" style="display:inline-block;background:#dc2626;color:#ffffff;text-decoration:none;padding:11px 20px;border-radius:8px;font-weight:600;">Set a new password</a></p>'
+        . '<p style="margin:0;font-size:13px;color:#71717a;">The link expires in ' . $minutes . ' minutes and can be used once.</p>';
 
     return [
-        'subject' => ($isAdmin ? 'অ্যাডমিন পাসওয়ার্ড রিসেট' : 'পাসওয়ার্ড রিসেট') . ' — I Mega Mart',
-        'html' => mailLayout('পাসওয়ার্ড রিসেট', $inner,
-            'আপনি এই অনুরোধ না করে থাকলে কিছু করার দরকার নেই — আপনার পাসওয়ার্ড অপরিবর্তিত থাকবে।'),
+        'subject' => ($isAdmin ? 'Admin password reset' : 'Password reset') . ' — I Mega Mart',
+        'html' => mailLayout('Password reset', $inner,
+            'If you did not make this request, you do not need to do anything — your password stays the same.'),
         'text' => (trim($name) !== '' ? "$name,\n" : '')
-            . "{$who} পাসওয়ার্ড রিসেট করার অনুরোধ পাওয়া গেছে।\n\n{$resetUrl}\n\n"
-            . "লিংকটি {$minutes} মিনিট পর মেয়াদোত্তীর্ণ হবে এবং একবারই ব্যবহার করা যাবে।\n"
-            . "আপনি এই অনুরোধ না করে থাকলে কিছু করার দরকার নেই।\n\n— I Mega Mart",
+            . "We received a request to reset the password for {$who}.\n\n{$resetUrl}\n\n"
+            . "The link expires in {$minutes} minutes and can be used once.\n"
+            . "If you did not make this request, you do not need to do anything.\n\n— I Mega Mart",
     ];
 }
 
@@ -193,13 +193,13 @@ function mailPasswordResetTemplate(string $name, string $resetUrl, int $minutes,
 function mailSecurityNoticeTemplate(string $name, string $whatHappened, string $whenLocal): array
 {
     $inner = '<p style="margin:0 0 14px;">' . (trim($name) !== '' ? mailEsc($name) . ', ' : '') . mailEsc($whatHappened) . '</p>'
-        . '<p style="margin:0 0 14px;"><strong>সময়:</strong> ' . mailEsc($whenLocal) . ' (ঢাকা)</p>'
-        . '<p style="margin:0;font-size:14px;">এটি আপনি না করে থাকলে এখনই সহায়তার জন্য যোগাযোগ করুন।</p>';
+        . '<p style="margin:0 0 14px;"><strong>Time:</strong> ' . mailEsc($whenLocal) . ' (Dhaka)</p>'
+        . '<p style="margin:0;font-size:14px;">If this was not you, contact us for help right away.</p>';
 
     return [
-        'subject' => 'নিরাপত্তা বিজ্ঞপ্তি — I Mega Mart',
-        'html' => mailLayout('নিরাপত্তা বিজ্ঞপ্তি', $inner),
-        'text' => (trim($name) !== '' ? "$name,\n" : '') . "$whatHappened\n\nসময়: $whenLocal (ঢাকা)\n"
-            . "এটি আপনি না করে থাকলে এখনই সহায়তার জন্য যোগাযোগ করুন।\n\n— I Mega Mart",
+        'subject' => 'Security notice — I Mega Mart',
+        'html' => mailLayout('Security notice', $inner),
+        'text' => (trim($name) !== '' ? "$name,\n" : '') . "$whatHappened\n\nTime: $whenLocal (Dhaka)\n"
+            . "If this was not you, contact us for help right away.\n\n— I Mega Mart",
     ];
 }

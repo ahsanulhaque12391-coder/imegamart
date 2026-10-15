@@ -50,5 +50,5 @@ try {
     bkashJsonResponse(array('success' => false, 'error' => bkashFinalizeMessage($result['status']), 'code' => $result['status'], 'orderId' => $result['orderId']), 400);
 } catch (Exception $e) {
     serverLog('bKash execute error: ' . $e->getMessage(), 'ERROR');
-    bkashJsonResponse(array('success' => false, 'error' => 'পেমেন্ট যাচাই করা যায়নি। আমাদের সাথে যোগাযোগ করুন।'), 500);
+    bkashJsonResponse(array('success' => false, 'error' => 'Payment could not be verified. Please contact us.'), 500);
 }

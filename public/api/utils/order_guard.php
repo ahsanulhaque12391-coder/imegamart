@@ -274,7 +274,7 @@ function guardEvaluateOrder(PDO $pdo, array $input): array
         if ($remaining > 0) {
             return array_merge($result, [
                 'decision'   => GUARD_DECISION_COOLDOWN,
-                'message'    => 'অনেকবার চেষ্টা করা হয়েছে। কিছুক্ষণ পর আবার চেষ্টা করুন অথবা সহায়তার জন্য যোগাযোগ করুন।',
+                'message'    => 'Too many attempts. Please try again later or contact us for help.',
                 'reason'     => 'cooldown_' . $scope,
                 'field'      => 'phone',
                 'retryAfter' => $remaining,
@@ -319,7 +319,7 @@ function guardEvaluateOrder(PDO $pdo, array $input): array
     if (!empty($input['behaviourReview'])) {
         return array_merge($result, [
             'decision' => GUARD_DECISION_REVIEW,
-            'message'  => 'আপনার অনুরোধটি যাচাইয়ের জন্য রাখা হয়েছে। আমরা শীঘ্রই যোগাযোগ করবো।',
+            'message'  => 'Your request is on hold for review. We will contact you shortly.',
             'reason'   => (string) ($input['behaviourReason'] ?? 'behaviour'),
             'field'    => '',
         ]);

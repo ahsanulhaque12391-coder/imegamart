@@ -62,7 +62,7 @@ export default function CustomerProfilePage() {
     setSaving(true);
     try {
       await updateProfile({ name, phone, address });
-      toast.success('প্রোফাইল আপডেট হয়েছে');
+      toast.success('Profile updated');
     } catch (err) {
       toast.error(getErrorMessage(err));
     }
@@ -72,51 +72,51 @@ export default function CustomerProfilePage() {
   const handleLogout = () => {
     logout();
     navigate('/');
-    toast.success('লগআউট সফল');
+    toast.success('Logged out');
   };
 
   return (
     <div className="container max-w-2xl space-y-6 py-6 md:py-10">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1>আমার প্রোফাইল</h1>
+          <h1>My profile</h1>
           <p className="text-[15px] text-muted-foreground">{customer.email}</p>
         </div>
-        <Button variant="outline" onClick={handleLogout}><LogOut aria-hidden="true" />লগআউট</Button>
+        <Button variant="outline" onClick={handleLogout}><LogOut aria-hidden="true" />Log out</Button>
       </div>
 
       <section className="surface p-4 md:p-6" aria-labelledby="pf-details">
-        <h2 id="pf-details" className="mb-4 text-lg font-semibold">ব্যক্তিগত তথ্য</h2>
+        <h2 id="pf-details" className="mb-4 text-lg font-semibold">Personal details</h2>
         <form onSubmit={handleSave} className="space-y-4">
           <div>
-            <label htmlFor="pf-name" className="field-label">নাম</label>
+            <label htmlFor="pf-name" className="field-label">Name</label>
             <input id="pf-name" autoComplete="name" value={name} onChange={(e) => setName(e.target.value)} className="field-control" />
           </div>
           <div>
-            <label htmlFor="pf-email" className="field-label">ইমেইল</label>
+            <label htmlFor="pf-email" className="field-label">Email</label>
             <input id="pf-email" type="email" value={customer.email} disabled className="field-control" />
           </div>
           <div>
-            <label htmlFor="pf-phone" className="field-label">মোবাইল নম্বর</label>
+            <label htmlFor="pf-phone" className="field-label">Mobile number</label>
             <input id="pf-phone" type="tel" inputMode="tel" autoComplete="tel" value={phone} onChange={(e) => setPhone(e.target.value)} className="field-control tabular-nums" placeholder="01XXXXXXXXX" />
           </div>
           <div>
-            <label htmlFor="pf-address" className="field-label">ডেলিভারি ঠিকানা</label>
+            <label htmlFor="pf-address" className="field-label">Delivery address</label>
             <textarea id="pf-address" autoComplete="street-address" rows={3} value={address} onChange={(e) => setAddress(e.target.value)} className="field-control resize-y" />
           </div>
-          <Button type="submit" disabled={saving}>{saving && <Loader2 className="animate-spin" aria-hidden="true" />}সেভ করুন</Button>
+          <Button type="submit" disabled={saving}>{saving && <Loader2 className="animate-spin" aria-hidden="true" />}Save</Button>
         </form>
       </section>
 
       <section className="surface p-4 md:p-6" aria-labelledby="pf-orders">
-        <h2 id="pf-orders" className="mb-1 text-lg font-semibold">আমার অর্ডার</h2>
-        <p className="mb-4 text-sm text-muted-foreground">প্রোফাইলের মোবাইল নম্বর দিয়ে দেওয়া অর্ডারগুলো দেখানো হচ্ছে।</p>
+        <h2 id="pf-orders" className="mb-1 text-lg font-semibold">My orders</h2>
+        <p className="mb-4 text-sm text-muted-foreground">Showing orders placed with your profile's mobile number.</p>
         {ordersState === 'loading' ? (
           <div className="flex justify-center py-8"><Loader2 className="h-6 w-6 animate-spin text-muted-foreground" aria-label={t('misc.loading')} /></div>
         ) : ordersState === 'error' ? (
-          <p className="text-[15px] text-muted-foreground">অর্ডারের তালিকা লোড করা যায়নি। <Link to="/track-order" className="tap-safe font-medium text-foreground underline underline-offset-4">অর্ডার ট্র্যাক</Link> পেজে দেখুন।</p>
+          <p className="text-[15px] text-muted-foreground">Could not load your orders. Check the <Link to="/track-order" className="tap-safe font-medium text-foreground underline underline-offset-4">Track order</Link> page.</p>
         ) : orders.length === 0 ? (
-          <p className="text-[15px] text-muted-foreground">কোনো অর্ডার পাওয়া যায়নি।</p>
+          <p className="text-[15px] text-muted-foreground">No orders found.</p>
         ) : (
           <ul className="space-y-2">
             {orders.map((o) => (

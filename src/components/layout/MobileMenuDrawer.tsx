@@ -18,7 +18,7 @@ const NAV_KEYS = [
 const rowClass = 'flex min-h-12 items-center justify-between rounded-lg px-3 text-base font-medium text-foreground transition-colors hover:bg-secondary';
 
 export default function MobileMenuDrawer() {
-  const { t, lang, setLang } = useI18n();
+  const { t } = useI18n();
   const { isOpen, close } = useMobileMenu();
   const location = useLocation();
   const { data: categories = [] } = useCategories();
@@ -93,17 +93,6 @@ export default function MobileMenuDrawer() {
           )}
         </nav>
 
-        <div className="border-t border-border p-3 safe-bottom">
-          <button
-            type="button"
-            onClick={() => setLang(lang === 'bn' ? 'en' : 'bn')}
-            className="flex min-h-12 w-full items-center justify-between rounded-lg px-3 text-base font-medium hover:bg-secondary"
-            lang={lang === 'bn' ? 'en' : 'bn'}
-          >
-            {lang === 'bn' ? 'English' : 'বাংলা'}
-            <span className="text-sm text-muted-foreground">{t('lang.switch')}</span>
-          </button>
-        </div>
       </div>
     </div>
   );

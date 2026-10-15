@@ -30,7 +30,7 @@ export default function Header() {
   const { open: openMenu, close: closeMenu } = useMobileMenu();
   const { data: categories = [] } = useCategories();
   const { data: products } = useProducts();
-  const { lang, setLang, t } = useI18n();
+  const { t } = useI18n();
   const fmt = useFormat();
   const { customer } = useCustomerAuth();
 
@@ -68,18 +68,6 @@ export default function Header() {
   };
 
   const cartLabel = itemCount > 0 ? t('nav.cartWithCount', { count: fmt.number(itemCount) }) : t('nav.cart');
-  const langButton = (
-    <button
-      type="button"
-      onClick={() => setLang(lang === 'bn' ? 'en' : 'bn')}
-      className="inline-flex h-11 min-w-11 items-center justify-center rounded-lg px-2.5 text-sm font-semibold text-foreground transition-colors hover:bg-secondary"
-      aria-label={t('lang.switchLabel')}
-      lang={lang === 'bn' ? 'en' : 'bn'}
-    >
-      {t('lang.switch')}
-    </button>
-  );
-
   return (
     <header className="sticky top-0 z-40 border-b border-border bg-background" role="banner">
       <div className="container flex h-16 items-center gap-2 md:h-[72px] md:gap-4">
@@ -138,7 +126,6 @@ export default function Header() {
           >
             {searchOpen ? <X className="h-5 w-5" aria-hidden="true" /> : <Search className="h-5 w-5" aria-hidden="true" />}
           </button>
-          <span className="hidden md:inline-flex">{langButton}</span>
           <Link
             to={customer ? '/profile' : '/login'}
             className={`${iconBtn} hidden md:inline-flex`}

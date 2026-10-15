@@ -18,28 +18,28 @@ export default function FAQPage() {
 
   // Answers that depend on settings are generated from the same values checkout uses.
   const methodNames = (isSuccess ? availablePaymentMethods(gateways, siteSettings.payment) : ALL_PAYMENT_METHODS)
-    .map((m) => (m === 'cod' ? 'ক্যাশ অন ডেলিভারি (COD)' : walletLabel(m)));
+    .map((m) => (m === 'cod' ? 'Cash on delivery (COD)' : walletLabel(m)));
   const deliveryAnswer = delivery
-    ? `ঢাকা জেলায় ${formatPrice(delivery.insideDhaka, 'bn')} এবং ঢাকার বাইরে ${formatPrice(delivery.outsideDhaka, 'bn')}।${delivery.freeDeliveryMinAmount ? ` ${formatPrice(delivery.freeDeliveryMinAmount, 'bn')} বা বেশি অর্ডারে ডেলিভারি ফ্রি।` : ''}`
-    : 'চেকআউটে জেলা নির্বাচন করলে ডেলিভারি চার্জ দেখানো হয়।';
+    ? `${formatPrice(delivery.insideDhaka, 'en')} inside Dhaka district and ${formatPrice(delivery.outsideDhaka, 'en')} outside Dhaka.${delivery.freeDeliveryMinAmount ? ` Free delivery on orders of ${formatPrice(delivery.freeDeliveryMinAmount, 'en')} or more.` : ''}`
+    : 'The delivery charge is shown at checkout once you choose your district.';
 
   const faqs = [
-    { q: 'কিভাবে অর্ডার করবো?', a: 'পণ্য নির্বাচন করে "এখনই কিনুন" বা "কার্টে যোগ করুন" বাটনে চাপুন। এরপর নাম, মোবাইল নম্বর, জেলা ও ঠিকানা দিয়ে অর্ডার নিশ্চিত করুন।' },
-    { q: 'ডেলিভারি কত দিনে পাবো?', a: 'ঢাকার ভিতরে ২-৩ কর্মদিবস এবং ঢাকার বাইরে ৩-৫ কর্মদিবসের মধ্যে ডেলিভারি করা হয়।' },
-    { q: 'পেমেন্ট কিভাবে করবো?', a: `${methodNames.join(', ')} — চেকআউটে যেগুলো দেখানো হয় সেগুলোর যেকোনোটি ব্যবহার করতে পারবেন।` },
-    { q: 'রিটার্ন কি সম্ভব?', a: 'হ্যাঁ, পণ্য প্রাপ্তির ৭ দিনের মধ্যে রিটার্ন করতে পারবেন। পণ্য অবশ্যই অব্যবহৃত হতে হবে। বিস্তারিত রিটার্ন পলিসিতে দেখুন।' },
-    { q: 'ডেলিভারি চার্জ কত?', a: deliveryAnswer },
-    { q: 'অর্ডার ট্র্যাক করবো কিভাবে?', a: '"অর্ডার ট্র্যাক" পেজে অর্ডারের সময় দেওয়া মোবাইল নম্বর দিয়ে অবস্থা দেখতে পারবেন। শিপমেন্ট হলে ট্র্যাকিং নম্বরও সেখানে দেখা যাবে।' },
+    { q: 'How do I order?', a: 'Choose a product and tap "Buy now" or "Add to cart". Then enter your name, mobile number, district and address to place the order.' },
+    { q: 'How long does delivery take?', a: '2-3 working days inside Dhaka and 3-5 working days outside Dhaka.' },
+    { q: 'How can I pay?', a: `${methodNames.join(', ')}: you can use any method shown at checkout.` },
+    { q: 'Can I return a product?', a: 'Yes, within 7 days of receiving it. The product must be unused. See the return policy for details.' },
+    { q: 'How much is delivery?', a: deliveryAnswer },
+    { q: 'How do I track my order?', a: 'On the "Track order" page, enter the mobile number you ordered with to see the status. Once shipped, the tracking number appears there too.' },
   ];
 
   return (
     <>
       <Helmet>
-        <title>সচরাচর জিজ্ঞাসা (FAQ) | I Mega Mart</title>
-        <meta name="description" content="I Mega Mart এর সচরাচর জিজ্ঞাসা। অর্ডার, ডেলিভারি, পেমেন্ট, রিটার্ন সম্পর্কে জানুন।" />
+        <title>FAQ | I Mega Mart</title>
+        <meta name="description" content="I Mega Mart FAQ: ordering, delivery, payment and returns." />
         <link rel="canonical" href={`${SITE_ORIGIN}/faq`} />
         <meta property="og:title" content="FAQ | I Mega Mart" />
-        <meta property="og:description" content="সচরাচর জিজ্ঞাসা — অর্ডার, ডেলিভারি, রিটার্ন" />
+        <meta property="og:description" content="FAQ: ordering, delivery, returns" />
         <meta property="og:url" content={`${SITE_ORIGIN}/faq`} />
         <meta property="og:image" content={shareImage} />
         <meta name="twitter:card" content="summary" />
@@ -48,7 +48,7 @@ export default function FAQPage() {
           mainEntity: faqs.map((f) => ({ '@type': 'Question', name: f.q, acceptedAnswer: { '@type': 'Answer', text: f.a } })),
         })}</script>
       </Helmet>
-      <PolicyLayout title="সচরাচর জিজ্ঞাসা">
+      <PolicyLayout title="FAQ">
         <div className="divide-y divide-border rounded-xl border border-border">
           {faqs.map((faq, i) => {
             const open = openIdx === i;

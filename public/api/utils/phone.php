@@ -145,11 +145,11 @@ function bdPhoneHasSequentialRun(string $digits, int $minRun): bool
 /** Bangla message shown inline on the phone field for a malformed number. */
 function bdPhoneFormatMessage(): string
 {
-    return 'সঠিক ১১ সংখ্যার মোবাইল নম্বর দিন।';
+    return 'Enter a valid 11-digit mobile number.';
 }
 
 /** Bangla message for a format-valid number matching a configured pattern. */
 function bdPhoneSuspiciousMessage(): string
 {
-    return 'এই নম্বরটি দিয়ে অর্ডার করা যাচ্ছে না। নম্বরটি যাচাই করুন বা সহায়তার জন্য যোগাযোগ করুন।';
+    return 'Orders cannot be placed with this number. Please check it or contact us for help.';
 }

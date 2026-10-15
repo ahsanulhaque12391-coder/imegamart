@@ -54,13 +54,13 @@ export function productOrderMessage(product: {
   url: string;
 }): string {
   const lines = [
-    'আমি এই প্রোডাক্টটি অর্ডার করতে চাই:',
+    'I want to order this product:',
     '',
-    `পণ্য: ${product.name}`,
+    `Product: ${product.name}`,
   ];
-  if (product.variant) lines.push(`ভ্যারিয়েন্ট: ${product.variant}`);
+  if (product.variant) lines.push(`Variant: ${product.variant}`);
   if (product.sku) lines.push(`SKU: ${product.sku}`);
-  lines.push(`মূল্য: ${product.price}`, `লিংক: ${product.url}`);
+  lines.push(`Price: ${product.price}`, `Link: ${product.url}`);
   return lines.join('\n');
 }
 

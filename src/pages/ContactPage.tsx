@@ -25,10 +25,10 @@ export default function ContactPage() {
   const [opened, setOpened] = useState(false);
 
   const channels = [
-    contact?.phone && { icon: Phone, label: 'ফোন', value: contact.phone, href: `tel:${contact.phone.replace(/[^\d+]/g, '')}` },
+    contact?.phone && { icon: Phone, label: 'Phone', value: contact.phone, href: `tel:${contact.phone.replace(/[^\d+]/g, '')}` },
     whatsapp && { icon: MessageCircle, label: 'WhatsApp', value: formatBdPhoneForDisplay(whatsapp), href: whatsappLink(whatsapp), external: true },
-    contact?.email && { icon: Mail, label: 'ইমেইল', value: contact.email, href: `mailto:${contact.email}` },
-    contact?.address && { icon: MapPin, label: 'ঠিকানা', value: contact.address },
+    contact?.email && { icon: Mail, label: 'Email', value: contact.email, href: `mailto:${contact.email}` },
+    contact?.address && { icon: MapPin, label: 'Address', value: contact.address },
   ].filter(Boolean) as { icon: typeof Phone; label: string; value: string; href?: string; external?: boolean }[];
 
   const canCompose = Boolean(whatsapp || contact?.email);
@@ -36,14 +36,14 @@ export default function ContactPage() {
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
     const next: typeof errors = {};
-    if (!form.name.trim()) next.name = 'আপনার নাম লিখুন';
-    if (!form.message.trim()) next.message = 'বার্তা লিখুন';
+    if (!form.name.trim()) next.name = 'Enter your name';
+    if (!form.message.trim()) next.message = 'Write a message';
     setErrors(next);
     if (Object.keys(next).length) return;
-    const text = `নাম: ${form.name.trim()}\n\n${form.message.trim()}`;
+    const text = `Name: ${form.name.trim()}\n\n${form.message.trim()}`;
     const url = whatsapp
       ? whatsappLink(whatsapp, text)
-      : `mailto:${contact!.email}?subject=${encodeURIComponent('I Mega Mart — গ্রাহক বার্তা')}&body=${encodeURIComponent(text)}`;
+      : `mailto:${contact!.email}?subject=${encodeURIComponent('I Mega Mart — customer message')}&body=${encodeURIComponent(text)}`;
     window.open(url, whatsapp ? '_blank' : '_self', 'noopener');
     setOpened(true);
   };
@@ -51,20 +51,20 @@ export default function ContactPage() {
   return (
     <>
       <Helmet>
-        <title>যোগাযোগ | I Mega Mart</title>
-        <meta name="description" content="I Mega Mart এ যোগাযোগ করুন। ফোন, ইমেইল, WhatsApp এ আমাদের সাথে কথা বলুন।" />
+        <title>Contact | I Mega Mart</title>
+        <meta name="description" content="Contact I Mega Mart by phone, email or WhatsApp." />
         <link rel="canonical" href={`${SITE_ORIGIN}/contact`} />
-        <meta property="og:title" content="যোগাযোগ | I Mega Mart" />
-        <meta property="og:description" content="I Mega Mart এ যোগাযোগ করুন। ফোন, ইমেইল, WhatsApp এ আমাদের সাথে কথা বলুন।" />
+        <meta property="og:title" content="Contact | I Mega Mart" />
+        <meta property="og:description" content="Contact I Mega Mart by phone, email or WhatsApp." />
         <meta property="og:url" content={`${SITE_ORIGIN}/contact`} />
         <meta property="og:image" content={shareImage} />
         <meta name="twitter:card" content="summary" />
       </Helmet>
-      <PolicyLayout title="যোগাযোগ করুন">
+      <PolicyLayout title="Contact us">
         {isLoading ? (
           <div className="grid gap-3 sm:grid-cols-2" aria-hidden="true">{[0, 1, 2].map((i) => <div key={i} className="skeleton h-20 rounded-xl" />)}</div>
         ) : channels.length === 0 ? (
-          <p className="rounded-xl border border-border p-4 text-[15px] text-muted-foreground">যোগাযোগের তথ্য এই মুহূর্তে লোড করা যায়নি। কিছুক্ষণ পর আবার চেষ্টা করুন।</p>
+          <p className="rounded-xl border border-border p-4 text-[15px] text-muted-foreground">Contact details could not be loaded right now. Please try again shortly.</p>
         ) : (
           <ul className="grid gap-3 sm:grid-cols-2">
             {channels.map((c) => {
@@ -93,25 +93,25 @@ export default function ContactPage() {
         {canCompose && (
           <form onSubmit={submit} noValidate className="surface space-y-4 p-4 md:p-6">
             <div>
-              <h2>বার্তা লিখুন</h2>
+              <h2>Send a message</h2>
               <p className="text-[15px] text-muted-foreground">
-                {whatsapp ? 'পাঠান চাপলে বার্তাটি WhatsApp-এ খুলবে; সেখানে পাঠাতে হবে।' : 'পাঠান চাপলে বার্তাটি আপনার ইমেইল অ্যাপে খুলবে; সেখানে পাঠাতে হবে।'}
+                {whatsapp ? 'Send opens the message in WhatsApp; send it from there.' : 'Send opens the message in your email app; send it from there.'}
               </p>
             </div>
             <div>
-              <label htmlFor="contact-name" className="field-label">আপনার নাম</label>
+              <label htmlFor="contact-name" className="field-label">Your name</label>
               <input id="contact-name" autoComplete="name" value={form.name} onChange={(e) => { setForm((f) => ({ ...f, name: e.target.value })); setErrors((er) => ({ ...er, name: undefined })); }}
                 aria-invalid={errors.name ? true : undefined} aria-describedby={errors.name ? 'contact-name-error' : undefined} className="field-control" />
               <FieldError id="contact-name-error" message={errors.name} />
             </div>
             <div>
-              <label htmlFor="contact-message" className="field-label">বার্তা (অর্ডার আইডি থাকলে লিখুন)</label>
+              <label htmlFor="contact-message" className="field-label">Message (include your order ID if you have one)</label>
               <textarea id="contact-message" rows={4} value={form.message} onChange={(e) => { setForm((f) => ({ ...f, message: e.target.value })); setErrors((er) => ({ ...er, message: undefined })); }}
                 aria-invalid={errors.message ? true : undefined} aria-describedby={errors.message ? 'contact-message-error' : undefined} className="field-control resize-y" maxLength={1000} />
               <FieldError id="contact-message-error" message={errors.message} />
             </div>
-            <Button type="submit" size="lg"><Send aria-hidden="true" />{whatsapp ? 'WhatsApp-এ পাঠান' : 'ইমেইলে পাঠান'}</Button>
-            {opened && <p role="status" className="text-[15px] text-muted-foreground">বার্তাটি {whatsapp ? 'WhatsApp' : 'ইমেইল অ্যাপ'}-এ খোলা হয়েছে। সেখান থেকে পাঠানো সম্পন্ন করুন।</p>}
+            <Button type="submit" size="lg"><Send aria-hidden="true" />{whatsapp ? 'Send on WhatsApp' : 'Send by email'}</Button>
+            {opened && <p role="status" className="text-[15px] text-muted-foreground">The message is open in {whatsapp ? 'WhatsApp' : 'your email app'}. Finish sending it there.</p>}
           </form>
         )}
       </PolicyLayout>

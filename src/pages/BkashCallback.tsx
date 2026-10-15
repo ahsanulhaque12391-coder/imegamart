@@ -12,10 +12,10 @@ type Status = 'processing' | 'success' | 'failed' | 'cancelled';
 
 /** Only known outcome codes are shown; nothing from the URL is rendered as text. */
 const FAILURE_MESSAGES: Record<string, string> = {
-  amount_mismatch: 'পেমেন্টের পরিমাণ অর্ডারের মোটের সাথে মেলেনি, তাই অর্ডারটি নিশ্চিত হয়নি। টাকা কেটে থাকলে আমাদের সাথে যোগাযোগ করুন।',
-  invoice_mismatch: 'পেমেন্টটি এই অর্ডারের সাথে মেলেনি, তাই অর্ডারটি নিশ্চিত হয়নি। টাকা কেটে থাকলে আমাদের সাথে যোগাযোগ করুন।',
-  duplicate_payment: 'এই অর্ডারের পেমেন্ট আগেই হয়ে গেছে। দ্বিতীয় পেমেন্টটি ফেরতের জন্য আমাদের সাথে যোগাযোগ করুন।',
-  not_configured: 'bKash পেমেন্ট এখন চালু নেই। অন্য পদ্ধতিতে অর্ডার করুন।',
+  amount_mismatch: 'The payment amount did not match the order total, so the order was not confirmed. If money was deducted, please contact us.',
+  invoice_mismatch: 'The payment did not match this order, so the order was not confirmed. If money was deducted, please contact us.',
+  duplicate_payment: 'This order was already paid. Please contact us to refund the second payment.',
+  not_configured: 'bKash payment is not available right now. Please choose another method.',
 };
 
 /**
@@ -28,7 +28,7 @@ export default function BkashCallback() {
   const navigate = useNavigate();
   const { clearCart } = useCart();
   const [status, setStatus] = useState<Status>('processing');
-  const [message, setMessage] = useState('পেমেন্ট যাচাই করা হচ্ছে…');
+  const [message, setMessage] = useState('Verifying payment…');
   const [orderId, setOrderId] = useState('');
   const [trxId, setTrxId] = useState('');
 
@@ -41,7 +41,7 @@ export default function BkashCallback() {
 
     if (bkashStatus === 'cancel') {
       setStatus('cancelled');
-      setMessage('আপনি পেমেন্ট বাতিল করেছেন। কোনো টাকা কাটা হয়নি, এবং অর্ডারটিও বাতিল করা হয়েছে।');
+      setMessage('You cancelled the payment. No money was deducted and the order was cancelled.');
       clearPendingOrder();
       return;
     }
@@ -61,13 +61,13 @@ export default function BkashCallback() {
       clearCheckoutDraft();
       clearCart();
       setStatus('success');
-      setMessage('পেমেন্ট সফল হয়েছে');
+      setMessage('Payment successful');
       return;
     }
 
     if (serverOrderId) setOrderId(serverOrderId);
     setStatus('failed');
-    setMessage(FAILURE_MESSAGES[errorCode] || 'পেমেন্ট সম্পন্ন হয়নি। আবার চেষ্টা করুন।');
+    setMessage(FAILURE_MESSAGES[errorCode] || 'Payment was not completed. Please try again.');
     clearPendingOrder();
   }, [searchParams, clearCart]);
 
@@ -78,19 +78,19 @@ export default function BkashCallback() {
           <>
             <Loader2 className="mx-auto h-12 w-12 animate-spin text-muted-foreground" aria-hidden="true" />
             <h1 className="text-xl">{message}</h1>
-            <p className="text-[15px] text-muted-foreground">অনুগ্রহ করে এই পেজটি বন্ধ করবেন না।</p>
+            <p className="text-[15px] text-muted-foreground">Please do not close this page.</p>
           </>
         )}
         {status === 'success' && (
           <>
             <CheckCircle className="mx-auto h-12 w-12 text-success" aria-hidden="true" />
             <h1 className="text-xl">{message}</h1>
-            {orderId && <p className="text-[15px] text-muted-foreground">অর্ডার আইডি: <span className="font-mono font-bold text-foreground">{orderId}</span></p>}
+            {orderId && <p className="text-[15px] text-muted-foreground">Order ID: <span className="font-mono font-bold text-foreground">{orderId}</span></p>}
             {trxId && <p className="text-[15px] text-muted-foreground">TrxID: <span className="font-mono font-bold text-foreground">{trxId}</span></p>}
-            <p className="text-[15px] text-muted-foreground">আমরা শীঘ্রই আপনার সাথে যোগাযোগ করবো।</p>
+            <p className="text-[15px] text-muted-foreground">We will contact you shortly.</p>
             <div className="grid gap-2 sm:grid-cols-2">
-              <Button variant="outline" onClick={() => navigate(orderId ? `/track-order?oid=${encodeURIComponent(orderId)}` : '/track-order')}>অর্ডার ট্র্যাক করুন</Button>
-              <Button onClick={() => navigate('/')}>হোমে যান</Button>
+              <Button variant="outline" onClick={() => navigate(orderId ? `/track-order?oid=${encodeURIComponent(orderId)}` : '/track-order')}>Track order</Button>
+              <Button onClick={() => navigate('/')}>Go home</Button>
             </div>
           </>
         )}
@@ -98,10 +98,10 @@ export default function BkashCallback() {
           <>
             <XCircle className="mx-auto h-12 w-12 text-destructive" aria-hidden="true" />
             <h1 className="text-xl">{message}</h1>
-            {orderId && status === 'failed' && <p className="text-[15px] text-muted-foreground">অর্ডার আইডি: <span className="font-mono font-bold text-foreground">{orderId}</span></p>}
+            {orderId && status === 'failed' && <p className="text-[15px] text-muted-foreground">Order ID: <span className="font-mono font-bold text-foreground">{orderId}</span></p>}
             <div className="grid gap-2 sm:grid-cols-2">
-              <Button variant="outline" onClick={() => navigate('/')}>হোমে যান</Button>
-              <Button onClick={() => navigate('/cart')}>আবার চেষ্টা করুন</Button>
+              <Button variant="outline" onClick={() => navigate('/')}>Go home</Button>
+              <Button onClick={() => navigate('/cart')}>Try again</Button>
             </div>
           </>
         )}

@@ -7,7 +7,7 @@ import { Search, Package, Truck, CheckCircle, Clock, XCircle, MapPin, CreditCard
 import { Button } from '@/components/ui/button';
 import { FieldError } from '@/components/checkout/CheckoutFields';
 import PolicyLayout from '@/components/common/PolicyLayout';
-import { areaLabelBn } from '@/lib/areas';
+import { areaLabelEn, districtLabelEn } from '@/lib/areas';
 import { useI18n } from '@/lib/i18n';
 import { useFormat } from '@/lib/format';
 import { cn } from '@/lib/utils';
@@ -213,7 +213,7 @@ export default function TrackOrderPage() {
                 {order.customerEmail && <p className="break-all text-muted-foreground">{order.customerEmail}</p>}
                 {order.address && <p className="mt-1 text-muted-foreground">{order.address}</p>}
                 <p className="text-muted-foreground">
-                  {[areaLabelBn(order.deliveryArea), order.district].filter(Boolean).join(', ')}
+                  {[areaLabelEn(order.deliveryArea), districtLabelEn(order.district)].filter(Boolean).join(', ')}
                   {order.deliveryZoneLabel && <span className="text-sm"> · {order.deliveryZoneLabel}</span>}
                 </p>
                 <p className="mt-1 text-sm text-muted-foreground">{t('track.orderDate')}: {new Date(order.createdAt).toLocaleDateString(dateLang, { year: 'numeric', month: 'long', day: 'numeric' })}</p>

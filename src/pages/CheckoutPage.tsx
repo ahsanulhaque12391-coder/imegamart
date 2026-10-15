@@ -567,7 +567,7 @@ export default function CheckoutPage() {
   return (
     <>
       <Helmet>
-        <title>চেকআউট | I Mega Mart</title>
+        <title>Checkout | I Mega Mart</title>
         <meta name="robots" content="noindex, nofollow" />
       </Helmet>
 

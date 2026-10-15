@@ -1,16 +1,18 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import { ChevronLeft, ChevronRight, Pause, Play } from 'lucide-react';
-import { useHeroSlides } from '@/hooks/useSettings';
+import { useHeroSlides, useHeroSideBanner } from '@/hooks/useSettings';
 import OptimizedImage from '@/components/ui/optimized-image';
 import { useSiteSettings } from '@/lib/siteSettings';
 import { useI18n } from '@/lib/i18n';
 import { useFormat } from '@/lib/format';
 import { Button } from '@/components/ui/button';
-import type { HeroSlide } from '@/types';
+import type { HeroSlide, HeroSideBanner } from '@/types';
 
 const AUTOPLAY_MS = 6000;
 const frame = 'relative aspect-[16/10] w-full overflow-hidden rounded-xl bg-secondary sm:aspect-[2/1] lg:aspect-[3/1] lg:max-h-[420px]';
+// Beside the square side banner the slider takes the row's height instead of its own ratio.
+const framed = (withSide: boolean) => withSide ? `${frame} lg:aspect-auto lg:h-[380px] lg:max-h-none` : frame;
 
 function prefersReducedMotion() {
   return typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
@@ -40,7 +42,41 @@ function FallbackHero() {
   );
 }
 
+/** The square promo box (1:1) beside the slider; full width under it on small screens. */
+function SideBanner({ banner }: { banner: HeroSideBanner }) {
+  const image = (
+    <OptimizedImage
+      src={banner.image}
+      alt={banner.alt || ''}
+      widths={[480, 760]}
+      sizes="(min-width: 1024px) 380px, 100vw"
+      priority
+      placeholder={false}
+      fit="contain"
+      className="absolute inset-0"
+    />
+  );
+  const box = 'relative block aspect-square w-full overflow-hidden rounded-xl bg-secondary lg:h-[380px] lg:w-[380px]';
+  if (!banner.link) return <div className={box}>{image}</div>;
+  return /^https?:\/\//.test(banner.link)
+    ? <a href={banner.link} target="_blank" rel="noopener noreferrer" className={box}>{image}</a>
+    : <Link to={banner.link} className={box}>{image}</Link>;
+}
+
 export default function HeroCarousel() {
+  const { data: side } = useHeroSideBanner();
+  if (!side) return <HeroSlider withSide={false} />;
+  return (
+    <section className="container pt-4 md:pt-6">
+      <div className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_380px] lg:gap-4">
+        <HeroSlider withSide />
+        <SideBanner banner={side} />
+      </div>
+    </section>
+  );
+}
+
+function HeroSlider({ withSide }: { withSide: boolean }) {
   const { data, isLoading } = useHeroSlides();
   const overlay = useSiteSettings().heroOverlay;
   const { t } = useI18n();
@@ -66,20 +102,22 @@ export default function HeroCarousel() {
   }, [autoplay, userPaused, hoverPaused, go]);
 
   if (isLoading) {
-    return <section className="container pt-4 md:pt-6"><div className={`${frame} animate-pulse`} /></section>;
+    const box = <div className={`${framed(withSide)} animate-pulse`} />;
+    return withSide ? box : <section className="container pt-4 md:pt-6">{box}</section>;
   }
 
   if (count === 0) {
-    return <section className="container pt-4 md:pt-6"><FallbackHero /></section>;
+    return withSide ? <FallbackHero /> : <section className="container pt-4 md:pt-6"><FallbackHero /></section>;
   }
 
   const slide = slides[Math.min(current, count - 1)];
   // Admin overlay strength (0–50) → scrim opacity; a floor keeps text readable.
   const scrim = Math.min(0.8, Math.max(0.45, 0.35 + ((overlay?.enabled === false ? 10 : overlay?.bgOpacity ?? 20) / 100)));
 
+  const Wrapper = withSide ? 'div' : 'section';
   return (
-    <section
-      className="container pt-4 md:pt-6"
+    <Wrapper
+      className={withSide ? 'min-w-0' : 'container pt-4 md:pt-6'}
       aria-roledescription="carousel"
       aria-label={t('hero.label')}
       onMouseEnter={() => setHoverPaused(true)}
@@ -88,7 +126,7 @@ export default function HeroCarousel() {
       onBlurCapture={() => setHoverPaused(false)}
     >
       <div
-        className={frame}
+        className={framed(withSide)}
         onTouchStart={(e) => { touchX.current = e.touches[0].clientX; }}
         onTouchEnd={(e) => {
           if (touchX.current === null) return;
@@ -104,6 +142,8 @@ export default function HeroCarousel() {
           aria-roledescription="slide"
           aria-label={t('hero.slide', { n: fmt.number(current + 1), total: fmt.number(count) })}
         >
+          {/* The whole banner stays visible (contain); a blurred copy fills the frame's leftover bands. */}
+          <img src={slide.image} alt="" aria-hidden="true" className="absolute inset-0 h-full w-full scale-110 object-cover blur-2xl" decoding="async" />
           <OptimizedImage
             src={slide.image}
             alt={slide.title || ''}
@@ -111,6 +151,7 @@ export default function HeroCarousel() {
             sizes="100vw"
             priority={current === 0}
             placeholder={false}
+            fit="contain"
             className="absolute inset-0"
           />
           <div
@@ -158,6 +199,6 @@ export default function HeroCarousel() {
           </>
         )}
       </div>
-    </section>
+    </Wrapper>
   );
 }

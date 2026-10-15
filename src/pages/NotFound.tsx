@@ -12,19 +12,19 @@ const NotFound = () => {
   return (
     <>
       <Helmet>
-        <title>পৃষ্ঠা পাওয়া যায়নি | I Mega Mart</title>
+        <title>Page not found | I Mega Mart</title>
         <meta name="robots" content="noindex, nofollow" />
       </Helmet>
       <div className="container pb-12">
-        <h1 className="sr-only">পৃষ্ঠা পাওয়া যায়নি</h1>
+        <h1 className="sr-only">Page not found</h1>
         <StatusNotice
-          title="পৃষ্ঠাটি খুঁজে পাওয়া যায়নি"
-          description="লিংকটি ভুল হতে পারে বা পৃষ্ঠাটি সরিয়ে ফেলা হয়েছে।"
-          action={<><Button asChild><Link to="/shop">সব পণ্য দেখুন</Link></Button><Button asChild variant="outline"><Link to="/">হোমপেজে যান</Link></Button></>}
+          title="We couldn't find that page"
+          description="The link may be wrong or the page may have been removed."
+          action={<><Button asChild><Link to="/shop">Shop all products</Link></Button><Button asChild variant="outline"><Link to="/">Go to homepage</Link></Button></>}
         />
         {suggested.length > 0 && (
           <section aria-labelledby="nf-products">
-            <h2 id="nf-products" className="mb-4 text-xl font-bold">আরও পণ্য দেখুন</h2>
+            <h2 id="nf-products" className="mb-4 text-xl font-bold">More products</h2>
             <div className="grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-4">
               {suggested.map((p, i) => <ProductCard key={p.id} product={p} listId="not_found" listName="Not Found" index={i} />)}
             </div>

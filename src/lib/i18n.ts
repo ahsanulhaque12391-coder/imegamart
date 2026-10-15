@@ -447,13 +447,9 @@ export const translations: Record<string, Record<Lang, string>> = {
   'misc.viewCart': { bn: 'কার্ট দেখুন', en: 'View cart' },
 };
 
+// The storefront is English-only; an old saved 'bn' choice is ignored.
 function readLang(): Lang {
-  try {
-    const stored = localStorage.getItem('app_lang');
-    return stored === 'en' ? 'en' : 'bn';
-  } catch {
-    return 'bn';
-  }
+  return 'en';
 }
 
 function applyDocumentLang(lang: Lang) {

@@ -147,14 +147,14 @@ export default function ProductPage() {
   const specRows = [
     ...(product.specifications ?? []).map((s) => ({ k: s.key, v: s.value })),
     ...(product.attributes ?? []).map((a) => ({ k: a.name, v: a.value })),
-    ...(product.weight ? [{ k: 'ওজন', v: product.weight }] : []),
+    ...(product.weight ? [{ k: 'Weight', v: product.weight }] : []),
   ].filter((r, i, arr) => r.k && r.v && arr.findIndex((x) => x.k === r.k) === i);
   const methods = gatewaysLoaded ? availablePaymentMethods(gateways, siteSettings.payment) : [];
 
   const ensureOptions = () => {
     const missing = [sizes.length > 0 && !selectedSize ? t('product.size') : '', colors.length > 0 && !selectedColor ? t('product.color') : ''].filter(Boolean);
     if (missing.length === 0) return true;
-    setOptionError(t('product.chooseOptions', { options: missing.join(' ও ') }));
+    setOptionError(t('product.chooseOptions', { options: missing.join(' and ') }));
     optionsRef.current?.querySelector<HTMLElement>('button:not([disabled])')?.focus();
     return false;
   };

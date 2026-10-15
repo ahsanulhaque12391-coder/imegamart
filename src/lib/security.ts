@@ -174,8 +174,8 @@ export function validateInputLength(
   min: number,
   max: number,
 ): { valid: boolean; error?: string } {
-  if (value.length < min) return { valid: false, error: `সর্বনিম্ন ${min} অক্ষর প্রয়োজন` };
-  if (value.length > max) return { valid: false, error: `সর্বোচ্চ ${max} অক্ষর অনুমতি` };
+  if (value.length < min) return { valid: false, error: `At least ${min} characters required` };
+  if (value.length > max) return { valid: false, error: `At most ${max} characters allowed` };
   return { valid: true };
 }
 

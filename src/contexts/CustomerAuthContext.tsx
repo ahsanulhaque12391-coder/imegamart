@@ -70,7 +70,7 @@ export function CustomerAuthProvider({ children }: { children: ReactNode }) {
     try {
       json = await res.json();
     } catch {
-      throw new Error('সার্ভার থেকে সঠিক রেসপন্স পাওয়া যায়নি');
+      throw new Error('The server sent an invalid response');
     }
     if (!res.ok) throw new Error(json.error || 'Signup failed');
     setCustomer(json.customer);

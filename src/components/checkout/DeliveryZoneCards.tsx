@@ -73,7 +73,7 @@ export default function DeliveryZoneCards({
       {areaId && value && (
         <p className="mt-2 text-sm text-muted-foreground">
           {area
-            ? t('checkout.zoneMatched', { area: area.nameBn })
+            ? t('checkout.zoneMatched', { area: area.name })
             : t('checkout.zoneByDistrict', { area: areaId })}
         </p>
       )}

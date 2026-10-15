@@ -100,7 +100,7 @@ describe('checkout input handling', () => {
     // rejection reads identically to the inline hint.
     expect(validateDelivery({ name: '', phone: '123', area: '', district: '', zone: '', address: ' ' }, t)).toEqual({
       name: 'error.nameRequired',
-      phone: 'সঠিক ১১ সংখ্যার মোবাইল নম্বর দিন।',
+      phone: 'Enter a valid 11-digit mobile number.',
       district: 'error.districtRequired',
       area: 'error.areaRequired',
       zone: 'error.zoneRequired',
@@ -138,9 +138,10 @@ describe('checkout input handling', () => {
     expect(payableAmount({ subtotal: 1000, discount: 100, delivery: null, zone: 'inside_dhaka', deliveryKnown: false })).toEqual({ includesDelivery: false, amount: 900 });
   });
 
-  it('keeps Bangla server errors and replaces technical English ones', () => {
+  it('keeps customer-facing server errors and replaces technical ones', () => {
     const t = (k: string) => k;
-    expect(friendlyOrderError('অর্ডার তৈরি করতে সমস্যা হয়েছে।', t)).toBe('অর্ডার তৈরি করতে সমস্যা হয়েছে।');
+    expect(friendlyOrderError('We could not place your order. Please try again.', t)).toBe('We could not place your order. Please try again.');
+    expect(friendlyOrderError('Missing required field: phone', t)).toBe('error.orderFailed');
     expect(friendlyOrderError('Failed to fetch', t)).toBe('error.orderFailed');
   });
 });

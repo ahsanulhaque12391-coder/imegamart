@@ -19,7 +19,7 @@ if (realpath((string) ($_SERVER['SCRIPT_FILENAME'] ?? '')) === __FILE__) {
 
     $credentials = getBkashCredentials();
     if (!$credentials) {
-        bkashJsonResponse(array('success' => false, 'error' => 'bKash কনফিগার করা হয়নি। অ্যাডমিন প্যানেলে bKash credentials সেট করুন।'), 400);
+        bkashJsonResponse(array('success' => false, 'error' => 'bKash is not configured.'), 400);
     }
 
     try {

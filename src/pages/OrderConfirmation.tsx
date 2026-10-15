@@ -16,7 +16,7 @@ import { recordOrder } from '@/lib/fraudChecker';
 import { useCart } from '@/contexts/CartContext';
 import { clearBuyNowItem } from '@/lib/buyNowItem';
 import { clearCheckoutDraft } from '@/lib/checkoutDraft';
-import { areaLabelBn } from '@/lib/areas';
+import { areaLabelEn, districtLabelEn } from '@/lib/areas';
 import {
   getPayPulsePending, claimPurchaseTracking,
   fetchPaymentStatus, POLL_DELAYS_MS, type PaymentState,
@@ -152,7 +152,7 @@ export default function OrderConfirmation() {
     // no amount of guessing at the reference changes that.
     return (
       <div className="container">
-        <StatusNotice title="কোনো অর্ডার পাওয়া যায়নি" description="অর্ডারের অবস্থা দেখতে অর্ডার ট্র্যাক পেজ ব্যবহার করুন।"
+        <StatusNotice title="No order found" description="Use the Track order page to see your order status."
           action={<><Button asChild><Link to="/track-order">{t('support.track')}</Link></Button><Button asChild variant="outline"><Link to="/shop">{t('cart.startShopping')}</Link></Button></>} />
       </div>
     );
@@ -160,7 +160,7 @@ export default function OrderConfirmation() {
 
   const paymentLabel = paymentMethodLabel(order.payment, t('checkout.cod'));
   const copyId = async () => {
-    try { await navigator.clipboard.writeText(order.orderId); toast.success('অর্ডার আইডি কপি হয়েছে'); } catch { /* ID remains visible */ }
+    try { await navigator.clipboard.writeText(order.orderId); toast.success('Order ID copied'); } catch { /* ID remains visible */ }
   };
 
   const failed = verification === 'failed' || verification === 'expired' || verification === 'cancelled';
@@ -169,7 +169,7 @@ export default function OrderConfirmation() {
   return (
     <>
       <Helmet>
-        <title>{failed ? 'পেমেন্ট সম্পন্ন হয়নি' : 'অর্ডার সফল'} | I Mega Mart</title>
+        <title>{failed ? 'Payment not completed' : 'Order placed'} | I Mega Mart</title>
         <meta name="robots" content="noindex, nofollow" />
       </Helmet>
       <div className="container max-w-2xl py-8 md:py-12">
@@ -205,13 +205,13 @@ export default function OrderConfirmation() {
           {confirmed && (
             <>
               <CheckCircle className="mx-auto h-14 w-14 text-success" aria-hidden="true" />
-              <h1 className="mt-3">অর্ডার সফল হয়েছে</h1>
+              <h1 className="mt-3">Order placed</h1>
               {verification === 'paid' && (
                 <p className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-success/10 px-3 py-1 text-sm font-medium text-success">
                   <CheckCircle className="h-4 w-4" aria-hidden="true" />{t('pay.paidBadge')}
                 </p>
               )}
-              <p className="mx-auto mt-2 max-w-md text-base text-muted-foreground">ধন্যবাদ, {order.customerName}। অর্ডার নিশ্চিত করতে আমরা শীঘ্রই {order.customerPhone} নম্বরে যোগাযোগ করবো।</p>
+              <p className="mx-auto mt-2 max-w-md text-base text-muted-foreground">Thank you, {order.customerName}. We will call {order.customerPhone} shortly to confirm your order.</p>
             </>
           )}
         </div>
@@ -221,7 +221,7 @@ export default function OrderConfirmation() {
             <p className="text-sm text-muted-foreground">{t('track.orderId')}</p>
             <p className="font-mono text-xl font-bold tracking-wide">{order.orderId}</p>
           </div>
-          <Button variant="outline" onClick={() => void copyId()}><Copy aria-hidden="true" />কপি করুন</Button>
+          <Button variant="outline" onClick={() => void copyId()}><Copy aria-hidden="true" />Copy</Button>
         </div>
 
         <section className="surface mt-4 overflow-hidden" aria-labelledby="oc-items">
@@ -243,7 +243,7 @@ export default function OrderConfirmation() {
 
         <div className="mt-4 grid gap-4 md:grid-cols-2">
           <section className="surface p-4 text-[15px]" aria-labelledby="oc-delivery">
-            <h2 id="oc-delivery" className="!text-base">ডেলিভারি ঠিকানা</h2>
+            <h2 id="oc-delivery" className="!text-base">Delivery address</h2>
             <p className="mt-2 font-medium">{order.customerName}</p>
             <p className="text-muted-foreground">{order.customerPhone}</p>
             {/* The whole address the customer typed, in the order they typed
@@ -251,7 +251,7 @@ export default function OrderConfirmation() {
                 made the line look like we had lost half of it — and it is the
                 half the courier sorts on. */}
             <p className="text-muted-foreground">
-              {[order.address, order.area ? areaLabelBn(order.area) : '', order.district].filter(Boolean).join(', ')}
+              {[order.address, order.area ? areaLabelEn(order.area) : '', districtLabelEn(order.district)].filter(Boolean).join(', ')}
             </p>
           </section>
           <section className="surface p-4" aria-labelledby="oc-payment">

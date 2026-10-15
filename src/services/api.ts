@@ -8,7 +8,7 @@
  * unavailable/empty state instead of demo products, ratings or countdowns.
  */
 
-import type { Product, ProductFaq, Category, Coupon, Review, HeroSlide, DeliveryCharges, ContactInfo, PromoBanner } from '@/types';
+import type { Product, ProductFaq, Category, Coupon, Review, HeroSlide, HeroSideBanner, DeliveryCharges, ContactInfo, PromoBanner } from '@/types';
 import { parseConfiguredPromoBanners } from '@/lib/promoBanners';
 import { authFetch } from '@/lib/apiFetch';
 
@@ -524,6 +524,12 @@ export async function getHeroSlides(): Promise<HeroSlide[]> {
   const settings = await getSettings();
   const slides = parseSetting(settings.hero_slides);
   return Array.isArray(slides) ? (slides as HeroSlide[]) : [];
+}
+
+export async function getHeroSideBanner(): Promise<HeroSideBanner | null> {
+  const settings = await getSettings();
+  const banner = parseSetting(settings.hero_side_banner) as HeroSideBanner | null;
+  return banner && banner.isActive && typeof banner.image === 'string' && banner.image.trim() ? banner : null;
 }
 
 /** Storefront banners: admin-configured only (no built-in promotional defaults). */

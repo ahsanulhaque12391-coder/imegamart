@@ -37,12 +37,12 @@ T::group('gate: decisions');
 
 $invalid = guardEvaluateOrder($pdo, ['phone' => '013333333333', 'sessionId' => 's1']);
 T::same(GUARD_DECISION_INVALID, $invalid['decision'], '12-digit number is rejected as invalid');
-T::same('সঠিক ১১ সংখ্যার মোবাইল নম্বর দিন।', $invalid['message'], 'invalid uses the required Bangla message');
+T::same('Enter a valid 11-digit mobile number.', $invalid['message'], 'invalid uses the required message');
 
 $suspicious = guardEvaluateOrder($pdo, ['phone' => '01711111111', 'sessionId' => 's2']);
 T::same(GUARD_DECISION_SUSPICIOUS, $suspicious['decision'], '01711111111 is blocked as a pattern');
-T::same('এই নম্বরটি দিয়ে অর্ডার করা যাচ্ছে না। নম্বরটি যাচাই করুন বা সহায়তার জন্য যোগাযোগ করুন।',
-    $suspicious['message'], 'suspicious uses the required Bangla message');
+T::same('Orders cannot be placed with this number. Please check it or contact us for help.',
+    $suspicious['message'], 'suspicious uses the required message');
 
 $good = guardEvaluateOrder($pdo, ['phone' => '+8801712845630', 'sessionId' => 's3']);
 T::same(GUARD_DECISION_ACCEPT, $good['decision'], 'a normal number is accepted');

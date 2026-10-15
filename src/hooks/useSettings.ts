@@ -1,11 +1,15 @@
 import { useQuery } from '@tanstack/react-query';
-import { getHeroSlides, getPromoBanners, getTrustBarItems, getDeliveryCharges, getContactInfo, getFlashSaleConfig, getCoupons, getReviews } from '@/services/api';
+import { getHeroSlides, getHeroSideBanner, getPromoBanners, getTrustBarItems, getDeliveryCharges, getContactInfo, getFlashSaleConfig, getCoupons, getReviews } from '@/services/api';
 import { getPaymentGatewayConfig } from '@/services/paymentConfig';
 import { paymentOptions, type GatewayConfig, type PaymentMethodId } from '@/lib/paymentMethods';
 import type { PaymentSettings } from '@/lib/siteSettings';
 
 export function useHeroSlides() {
   return useQuery({ queryKey: ['heroSlides'], queryFn: getHeroSlides, staleTime: 5 * 60_000 });
+}
+
+export function useHeroSideBanner() {
+  return useQuery({ queryKey: ['heroSideBanner'], queryFn: getHeroSideBanner, staleTime: 5 * 60_000 });
 }
 
 export function usePromoBanners() {

@@ -19,7 +19,7 @@ function settingsPublicKeys(): array
 {
     return [
         'site_branding', 'delivery_charges', 'contact_info', 'trust_bar',
-        'hero_slides', 'promo_banners', 'flash_sale', 'tracking_config',
+        'hero_slides', 'hero_side_banner', 'promo_banners', 'flash_sale', 'tracking_config',
         'payment_settings_public', 'announcement', 'policies', 'seo_meta',
         'social_links', 'home_sections', 'theme_config', 'store_status',
     ];

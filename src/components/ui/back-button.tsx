@@ -26,7 +26,7 @@ const BackButton = forwardRef<HTMLButtonElement, BackButtonProps>(
         ref={ref}
         onClick={handleBack}
         className={`inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground transition-colors active:scale-95 ${className}`}
-        aria-label="পেছনে যান"
+        aria-label="Go back"
       >
         <ArrowLeft className="w-4 h-4" />
         {label && <span>{label}</span>}

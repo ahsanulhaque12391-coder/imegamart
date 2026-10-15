@@ -168,6 +168,14 @@ export interface HeroSlide {
   isActive: boolean;
 }
 
+/** The square promo box beside the hero slider (admin: Content -> Hero). */
+export interface HeroSideBanner {
+  image: string;
+  link?: string;
+  alt?: string;
+  isActive: boolean;
+}
+
 export interface PromoBanner {
   id: string;
   image: string;

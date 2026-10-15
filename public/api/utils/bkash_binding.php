@@ -68,23 +68,23 @@ function bkashBindOrder(PDO $pdo, string $orderId): array
     $order = $stmt->fetch(PDO::FETCH_ASSOC);
 
     if (!$order) {
-        return $fail('order_not_found', 'অর্ডারটি পাওয়া যায়নি।');
+        return $fail('order_not_found', 'Order not found.');
     }
     if ($order['payment'] !== 'bkash') {
-        return $fail('not_bkash', 'এই অর্ডারটি bKash অনলাইন পেমেন্টের জন্য নয়।');
+        return $fail('not_bkash', 'This order is not for bKash online payment.');
     }
     if ((string) ($order['payment_txn_id'] ?? '') !== '') {
         // A Send Money order already carries the customer's own TxnID.
-        return $fail('manual_payment', 'এই অর্ডারের পেমেন্ট Send Money-র মাধ্যমে হয়েছে।');
+        return $fail('manual_payment', 'This order is paid by Send Money.');
     }
     if ($order['payment_status'] === 'paid') {
-        return $fail('already_paid', 'এই অর্ডারের পেমেন্ট আগেই সম্পন্ন হয়েছে।');
+        return $fail('already_paid', 'This order has already been paid.');
     }
     if (in_array($order['status'], ['cancelled', 'returned'], true)) {
-        return $fail('closed', 'এই অর্ডারটি বাতিল হয়েছে। নতুন করে অর্ডার করুন।');
+        return $fail('closed', 'This order was cancelled. Please place a new order.');
     }
     if ((float) $order['total'] <= 0) {
-        return $fail('no_amount', 'অর্ডারের মোট পরিমাণ সঠিক নয়।');
+        return $fail('no_amount', 'The order total is not valid.');
     }
     return ['ok' => true, 'code' => 'ok', 'error' => '', 'order' => $order];
 }
@@ -130,13 +130,13 @@ function bkashFinalizeMessage(string $status): string
     switch ($status) {
         case 'amount_mismatch':
         case 'invoice_mismatch':
-            return 'পেমেন্টের পরিমাণ বা অর্ডার অর্ডারের সাথে মেলেনি, তাই অর্ডারটি নিশ্চিত করা হয়নি। টাকা কেটে থাকলে আমাদের সাথে যোগাযোগ করুন।';
+            return 'The payment amount or order did not match, so the order was not confirmed. If money was deducted, please contact us.';
         case 'duplicate_payment':
-            return 'এই অর্ডারের পেমেন্ট আগেই হয়ে গেছে। দ্বিতীয় পেমেন্টটি ফেরতের জন্য আমাদের সাথে যোগাযোগ করুন।';
+            return 'This order was already paid. Please contact us to refund the second payment.';
         case 'not_completed':
-            return 'পেমেন্ট সম্পন্ন হয়নি। আবার চেষ্টা করুন।';
+            return 'Payment was not completed. Please try again.';
         default:
-            return 'পেমেন্ট যাচাই করা যায়নি। আমাদের সাথে যোগাযোগ করুন।';
+            return 'Payment could not be verified. Please contact us.';
     }
 }
 

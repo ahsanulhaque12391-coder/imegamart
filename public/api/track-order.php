@@ -18,11 +18,11 @@ $orderId = sanitize($_GET['order_id'] ?? '', 50);
 $phone = preg_replace('/[^0-9]/', '', sanitize($_GET['phone'] ?? '', 20));
 
 if (!$phone) {
-    jsonResponse(['error' => 'ফোন নম্বর দিন'], 400);
+    jsonResponse(['error' => 'Enter your phone number'], 400);
 }
 
 if (!preg_match('/^01[3-9]\d{8}$/', $phone)) {
-    jsonResponse(['error' => 'সঠিক ফোন নম্বর দিন'], 400);
+    jsonResponse(['error' => 'Enter a valid phone number'], 400);
 }
 
 $pdo = getDB();
@@ -41,7 +41,7 @@ $pdo = getDB();
  */
 function trackOrderDetail(array $order, array $items): array
 {
-    $zoneLabels = ['inside_dhaka' => 'ঢাকার ভিতরে', 'outside_dhaka' => 'ঢাকার বাইরে'];
+    $zoneLabels = ['inside_dhaka' => 'Inside Dhaka', 'outside_dhaka' => 'Outside Dhaka'];
     $zone = (string) ($order['delivery_zone'] ?? '');
 
     return [
@@ -102,7 +102,7 @@ if ($orderId) {
     $order = $stmt->fetch();
 
     if (!$order) {
-        jsonResponse(['error' => 'অর্ডার পাওয়া যায়নি। অর্ডার আইডি ও ফোন নম্বর সঠিক কিনা দেখুন।'], 404);
+        jsonResponse(['error' => 'Order not found. Check the order ID and phone number.'], 404);
     }
 
     $itemStmt = $pdo->prepare("SELECT product_name, variant, quantity, price, total FROM order_items WHERE order_id = ?");
@@ -118,7 +118,7 @@ $stmt->execute([$phone]);
 $rows = $stmt->fetchAll();
 
 if (!$rows) {
-    jsonResponse(['error' => 'এই ফোন নম্বরে কোনো অর্ডার পাওয়া যায়নি।'], 404);
+    jsonResponse(['error' => 'No orders found for this phone number.'], 404);
 }
 
 $orders = [];

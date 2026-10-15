@@ -14,36 +14,36 @@ export default function ShippingPolicy() {
   return (
     <>
       <Helmet>
-        <title>শিপিং পলিসি | I Mega Mart</title>
-        <meta name="description" content="I Mega Mart এর শিপিং পলিসি। ডেলিভারি সময়, চার্জ ও প্রক্রিয়া জানুন।" />
+        <title>Shipping Policy | I Mega Mart</title>
+        <meta name="description" content="I Mega Mart shipping policy: delivery times, charges and process." />
         <link rel="canonical" href={`${SITE_ORIGIN}/shipping-policy`} />
-        <meta property="og:title" content="শিপিং পলিসি | I Mega Mart" />
+        <meta property="og:title" content="Shipping Policy | I Mega Mart" />
         <meta property="og:url" content={`${SITE_ORIGIN}/shipping-policy`} />
-        <meta property="og:description" content="I Mega Mart এর শিপিং পলিসি। ডেলিভারি সময়, চার্জ ও প্রক্রিয়া জানুন।" />
+        <meta property="og:description" content="I Mega Mart shipping policy: delivery times, charges and process." />
         <meta property="og:image" content={shareImage} />
         <meta name="twitter:card" content="summary" />
       </Helmet>
-      <PolicyLayout title="শিপিং পলিসি">
+      <PolicyLayout title="Shipping Policy">
         <section>
-          <h2>ডেলিভারি সময়</h2>
-          <ul><li>ঢাকার ভিতরে: ২-৩ কর্মদিবস</li><li>ঢাকার বাইরে: ৩-৫ কর্মদিবস</li></ul>
+          <h2>Delivery time</h2>
+          <ul><li>Inside Dhaka: 2-3 working days</li><li>Outside Dhaka: 3-5 working days</li></ul>
         </section>
         <section>
-          <h2>ডেলিভারি চার্জ</h2>
+          <h2>Delivery charge</h2>
           {delivery ? (
             <ul>
-              <li>ঢাকা জেলার ভিতরে: {fmt.price(delivery.insideDhaka)}</li>
-              <li>ঢাকা জেলার বাইরে: {fmt.price(delivery.outsideDhaka)}</li>
-              {delivery.freeDeliveryMinAmount && <li>{fmt.price(delivery.freeDeliveryMinAmount)} বা বেশি অর্ডারে ডেলিভারি ফ্রি</li>}
+              <li>Inside Dhaka district: {fmt.price(delivery.insideDhaka)}</li>
+              <li>Outside Dhaka district: {fmt.price(delivery.outsideDhaka)}</li>
+              {delivery.freeDeliveryMinAmount && <li>Free delivery on orders of {fmt.price(delivery.freeDeliveryMinAmount)} or more</li>}
             </ul>
           ) : (
-            <p>চেকআউটে জেলা নির্বাচন করলে আপনার অর্ডারের ডেলিভারি চার্জ দেখানো হবে।</p>
+            <p>Your delivery charge is shown at checkout once you choose your district.</p>
           )}
-          <p className="text-[15px] text-muted-foreground">অর্ডার দেওয়ার সময় আমাদের সার্ভার এই চার্জই হিসাব করে।</p>
+          <p className="text-[15px] text-muted-foreground">These are the charges our server applies when you place the order.</p>
         </section>
         <section>
-          <h2>ডেলিভারি প্রক্রিয়া</h2>
-          <p>অর্ডার কনফার্ম হওয়ার পর আমরা আপনাকে ফোনে যোগাযোগ করবো। প্রোডাক্ট শিপমেন্ট হলে ট্র্যাকিং নম্বর পাঠানো হবে। <Link to="/track-order" className="tap-safe font-medium text-foreground underline underline-offset-4">অর্ডার ট্র্যাক</Link> পেজেও অবস্থা দেখতে পারবেন।</p>
+          <h2>Delivery process</h2>
+          <p>We will call you to confirm your order. Once it ships we send you a tracking number. You can also check the status on the <Link to="/track-order" className="tap-safe font-medium text-foreground underline underline-offset-4">Track order</Link> page.</p>
         </section>
       </PolicyLayout>
     </>

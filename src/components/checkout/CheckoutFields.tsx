@@ -45,9 +45,12 @@ export function validateDelivery(form: CheckoutDraft, t: (k: string) => string):
   return e;
 }
 
-/** Backend messages in Bangla are shown as-is; technical English errors get a friendly Bangla message. */
+/**
+ * Customer-facing server messages are full sentences ("… Please try again.");
+ * technical ones ("Failed to fetch", "Missing required field: x") are not, and get a friendly message.
+ */
 export function friendlyOrderError(message: string | undefined, t: (k: string) => string): string {
-  return message && /[ঀ-৿]/.test(message) ? message : t('error.orderFailed');
+  return message && /[.!]$/.test(message.trim()) ? message : t('error.orderFailed');
 }
 
 export function FieldError({ id, message }: { id: string; message?: string }) {
@@ -146,7 +149,7 @@ export function DeliveryFields({
           >
             <option value="">{t('checkout.districtPlaceholder')}</option>
             {DISTRICTS.map((d) => (
-              <option key={d.bn} value={d.bn}>{d.bn} · {d.en}</option>
+              <option key={d.bn} value={d.bn}>{d.en}</option>
             ))}
           </select>
           <label htmlFor={id('district')} className="mfield-label">{t('checkout.districtLabel')}</label>

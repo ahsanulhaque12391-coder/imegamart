@@ -94,7 +94,7 @@ if ($method === 'POST') {
         $stmt = $pdo->prepare("SELECT COUNT(*) FROM reviews WHERE email = ? AND product_id = ? AND created_at > DATE_SUB(NOW(), INTERVAL 24 HOUR)");
         $stmt->execute([$email, $productId]);
         if ($stmt->fetchColumn() > 0) {
-            logAndError('আপনি ইতিমধ্যে এই পণ্যে রিভিউ দিয়েছেন। ২৪ ঘণ্টা পর আবার চেষ্টা করুন।', 429);
+            logAndError('You already reviewed this product. Please try again after 24 hours.', 429);
         }
         
         // Check if this email has ordered this product (for verified badge)
@@ -116,7 +116,7 @@ if ($method === 'POST') {
         // If logAndError already sent response, this won't execute
         serverLog("Reviews POST error: " . $e->getMessage(), 'ERROR');
         http_response_code(500);
-        echo json_encode(['success' => false, 'error' => 'রিভিউ জমা দিতে সমস্যা হয়েছে'], JSON_UNESCAPED_UNICODE);
+        echo json_encode(['success' => false, 'error' => 'Could not submit your review'], JSON_UNESCAPED_UNICODE);
         exit;
     }
 }

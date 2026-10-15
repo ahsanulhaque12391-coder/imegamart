@@ -102,9 +102,9 @@ export function hasSuspiciousPattern(local: string, repeatedRun = 7, sequentialR
 }
 
 /** The two required Bangla messages, kept in one place. */
-export const PHONE_FORMAT_MESSAGE = 'সঠিক ১১ সংখ্যার মোবাইল নম্বর দিন।';
+export const PHONE_FORMAT_MESSAGE = 'Enter a valid 11-digit mobile number.';
 export const PHONE_BLOCKED_MESSAGE =
-  'এই নম্বরটি দিয়ে অর্ডার করা যাচ্ছে না। নম্বরটি যাচাই করুন বা সহায়তার জন্য যোগাযোগ করুন।';
+  'Orders cannot be placed with this number. Please check it or contact us for help.';
 
 export type PhoneVerdict = 'ok' | 'incomplete' | 'invalid' | 'blocked';
 

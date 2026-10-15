@@ -9,32 +9,32 @@ export default function ReturnPolicy() {
   return (
     <>
       <Helmet>
-        <title>রিটার্ন পলিসি | I Mega Mart</title>
-        <meta name="description" content="I Mega Mart এর রিটার্ন পলিসি। ৭ দিনে রিটার্ন, শর্তাবলী ও প্রক্রিয়া জানুন।" />
+        <title>Return Policy | I Mega Mart</title>
+        <meta name="description" content="I Mega Mart return policy: 7-day returns, conditions and process." />
         <link rel="canonical" href={`${SITE_ORIGIN}/return-policy`} />
-        <meta property="og:title" content="রিটার্ন পলিসি | I Mega Mart" />
+        <meta property="og:title" content="Return Policy | I Mega Mart" />
         <meta property="og:url" content={`${SITE_ORIGIN}/return-policy`} />
-        <meta property="og:description" content="I Mega Mart এর রিটার্ন পলিসি। ৭ দিনে রিটার্ন, শর্তাবলী ও প্রক্রিয়া জানুন।" />
+        <meta property="og:description" content="I Mega Mart return policy: 7-day returns, conditions and process." />
         <meta property="og:image" content={shareImage} />
         <meta name="twitter:card" content="summary" />
       </Helmet>
-      <PolicyLayout title="রিটার্ন পলিসি">
-        <p>আমরা ৭ দিনের রিটার্ন পলিসি অফার করি। পণ্য গ্রহণের ৭ দিনের মধ্যে রিটার্ন করতে পারবেন।</p>
+      <PolicyLayout title="Return Policy">
+        <p>We offer a 7-day return policy. You can return a product within 7 days of receiving it.</p>
         <section>
-          <h2>রিটার্ন শর্তাবলী</h2>
+          <h2>Return conditions</h2>
           <ul>
-            <li>পণ্য অবশ্যই অব্যবহৃত ও মূল প্যাকেজিংসহ হতে হবে</li>
-            <li>ভুল বা ক্ষতিগ্রস্ত পণ্যে সম্পূর্ণ রিফান্ড</li>
-            <li>মন পরিবর্তনে রিটার্ন শিপিং চার্জ গ্রাহক বহন করবেন</li>
+            <li>The product must be unused and in its original packaging</li>
+            <li>Full refund for wrong or damaged products</li>
+            <li>For change-of-mind returns, the customer pays the return shipping</li>
           </ul>
         </section>
         <section>
-          <h2>রিটার্ন প্রক্রিয়া</h2>
+          <h2>Return process</h2>
           <ol>
-            <li><Link to="/contact" className="tap-safe font-medium text-foreground underline underline-offset-4">আমাদের সাথে যোগাযোগ করুন</Link></li>
-            <li>রিটার্ন অনুমোদন পান</li>
-            <li>পণ্য পাঠান</li>
-            <li>পণ্য গ্রহণের ৩-৫ দিনের মধ্যে রিফান্ড (বিস্তারিত <Link to="/refund-policy" className="tap-safe font-medium text-foreground underline underline-offset-4">রিফান্ড পলিসিতে</Link>)</li>
+            <li><Link to="/contact" className="tap-safe font-medium text-foreground underline underline-offset-4">Contact us</Link></li>
+            <li>Get the return approved</li>
+            <li>Send the product back</li>
+            <li>Refund within 3-5 days of us receiving it (see the <Link to="/refund-policy" className="tap-safe font-medium text-foreground underline underline-offset-4">refund policy</Link>)</li>
           </ol>
         </section>
       </PolicyLayout>

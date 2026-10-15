@@ -117,10 +117,10 @@ describe('field verdict', () => {
     expect(evaluatePhoneField('0121223333333', false).verdict).toBe('invalid');
   });
 
-  it('uses the exact required Bangla wording', () => {
-    expect(PHONE_FORMAT_MESSAGE).toBe('সঠিক ১১ সংখ্যার মোবাইল নম্বর দিন।');
+  it('uses the exact required wording', () => {
+    expect(PHONE_FORMAT_MESSAGE).toBe('Enter a valid 11-digit mobile number.');
     expect(PHONE_BLOCKED_MESSAGE).toBe(
-      'এই নম্বরটি দিয়ে অর্ডার করা যাচ্ছে না। নম্বরটি যাচাই করুন বা সহায়তার জন্য যোগাযোগ করুন।',
+      'Orders cannot be placed with this number. Please check it or contact us for help.',
     );
     expect(evaluatePhoneField('01711111111', false).message).toBe(PHONE_BLOCKED_MESSAGE);
   });

@@ -39,7 +39,7 @@ if ($method === 'POST') {
     $name = sanitize($data['name'] ?? '', 200);
     
     if (!$email || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
-        logAndError('সঠিক ইমেইল দিন', 400);
+        logAndError('Enter a valid email', 400);
     }
     
     try {
@@ -58,9 +58,9 @@ if ($method === 'POST') {
             serverLog("Welcome email failed for {$email}: " . $mailErr->getMessage(), 'ERROR');
         }
 
-        jsonResponse(['success' => true, 'message' => 'সাবস্ক্রাইব সফল হয়েছে!']);
+        jsonResponse(['success' => true, 'message' => 'Subscribed!']);
     } catch (Exception $e) {
-        logAndError('সাবস্ক্রাইব করতে সমস্যা হয়েছে', 500);
+        logAndError('Could not subscribe', 500);
     }
 }
 

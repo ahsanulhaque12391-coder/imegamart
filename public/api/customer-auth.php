@@ -125,11 +125,11 @@ if ($action === 'signup') {
     $phone = sanitize($data['phone'] ?? '', 20);
     $password = $data['password'] ?? '';
 
-    if (!$name) logAndError('নাম আবশ্যক', 400);
-    if (!$email || !filter_var($email, FILTER_VALIDATE_EMAIL)) logAndError('সঠিক ইমেইল দিন', 400);
-    if (strlen($password) < 8) logAndError('পাসওয়ার্ড কমপক্ষে ৮ অক্ষরের হতে হবে', 400);
+    if (!$name) logAndError('Name is required', 400);
+    if (!$email || !filter_var($email, FILTER_VALIDATE_EMAIL)) logAndError('Enter a valid email', 400);
+    if (strlen($password) < 8) logAndError('Password must be at least 8 characters', 400);
     if (!preg_match('/[A-Za-z]/', $password) || !preg_match('/[0-9]/', $password)) {
-        logAndError('পাসওয়ার্ডে অক্ষর ও সংখ্যা উভয়ই থাকতে হবে', 400);
+        logAndError('Password must contain both letters and numbers', 400);
     }
 
     rateLimit('customer_signup', 5, 300, $email);
@@ -138,7 +138,7 @@ if ($action === 'signup') {
     $stmt = $pdo->prepare("SELECT id FROM customers WHERE email = ?");
     $stmt->execute([$email]);
     if ($stmt->fetch()) {
-        logAndError('এই ইমেইল দিয়ে আগেই একাউন্ট আছে', 409);
+        logAndError('An account with this email already exists', 409);
     }
 
     try {
@@ -170,7 +170,7 @@ if ($action === 'signup') {
         ], 201);
     } catch (PDOException $e) {
         serverLog("Customer signup DB error: " . $e->getMessage(), 'ERROR');
-        logAndError('সাইন আপ করতে সমস্যা হয়েছে। আবার চেষ্টা করুন।', 500);
+        logAndError('Sign up failed. Please try again.', 500);
     }
 }
 
@@ -179,7 +179,7 @@ if ($action === 'login') {
     $email = strtolower(trim($data['email'] ?? ''));
     $password = $data['password'] ?? '';
 
-    if (!$email || !$password) logAndError('ইমেইল ও পাসওয়ার্ড দিন', 400);
+    if (!$email || !$password) logAndError('Enter your email and password', 400);
 
     rateLimit('customer_login', 10, 300, $email);
 
@@ -188,11 +188,11 @@ if ($action === 'login') {
     $customer = $stmt->fetch();
 
     if (!$customer || empty($customer['password_hash']) || !password_verify($password, (string)$customer['password_hash'])) {
-        logAndError('ইমেইল বা পাসওয়ার্ড ভুল', 401);
+        logAndError('Incorrect email or password', 401);
     }
 
     if (!(int)$customer['is_active']) {
-        logAndError('আপনার একাউন্ট নিষ্ক্রিয়', 403);
+        logAndError('Your account is disabled', 403);
     }
 
     $token = bin2hex(random_bytes(32));
@@ -271,16 +271,16 @@ if ($action === 'verify') {
 if ($action === 'update_profile') {
     $token = $data['token'] ?? '';
     if (!$token) $token = getCookieToken(IM_CUSTOMER_COOKIE); // C1: cookie fallback
-    if (!$token || strlen($token) !== 64) logAndError('লগইন করুন', 401);
+    if (!$token || strlen($token) !== 64) logAndError('Please log in', 401);
 
     $stmt = $pdo->prepare("SELECT setting_value FROM site_settings WHERE setting_key = ?");
     $stmt->execute(["customer_token_$token"]);
     $row = $stmt->fetch();
-    if (!$row) logAndError('সেশন মেয়াদ উত্তীর্ণ', 401);
+    if (!$row) logAndError('Your session has expired', 401);
 
     $tokenData = json_decode($row['setting_value'], true);
     if (!$tokenData || ($tokenData['type'] ?? '') !== 'customer' || strtotime($tokenData['expiry']) < time()) {
-        logAndError('সেশন মেয়াদ উত্তীর্ণ। আবার লগইন করুন।', 401);
+        logAndError('Your session has expired. Please log in again.', 401);
     }
 
     $customerId = (int)$tokenData['customerId'];
@@ -291,7 +291,7 @@ if ($action === 'update_profile') {
     if (isset($data['phone'])) { $fields[] = "phone = ?"; $params[] = sanitize($data['phone'], 20); }
     if (isset($data['address'])) { $fields[] = "address = ?"; $params[] = sanitize($data['address'], 1000); }
 
-    if (empty($fields)) logAndError('আপডেট করার কিছু নেই', 400);
+    if (empty($fields)) logAndError('Nothing to update', 400);
 
     $params[] = $customerId;
     $pdo->prepare("UPDATE customers SET " . implode(', ', $fields) . " WHERE id = ?")->execute($params);
@@ -325,7 +325,7 @@ if ($action === 'send_reset_code') {
     require_once __DIR__ . '/utils/client_ip.php';
 
     $email = strtolower(trim($data['email'] ?? ''));
-    if (!$email || !filter_var($email, FILTER_VALIDATE_EMAIL)) logAndError('সঠিক ইমেইল দিন', 400);
+    if (!$email || !filter_var($email, FILTER_VALIDATE_EMAIL)) logAndError('Enter a valid email', 400);
 
     // Per-email and per-IP, so one address cannot be used to lock out the host
     // and one host cannot grind through many addresses.
@@ -336,7 +336,7 @@ if ($action === 'send_reset_code') {
     $stmt->execute([$email]);
     $customer = $stmt->fetch();
 
-    $genericReply = ['success' => true, 'message' => 'যদি এই ইমেইল দিয়ে একাউন্ট থাকে, তাহলে রিসেট কোড পাঠানো হয়েছে।'];
+    $genericReply = ['success' => true, 'message' => 'If an account exists for this email, a reset code has been sent.'];
 
     if (!$customer) {
         // Same answer and comparable work as the success path, so neither the
@@ -362,12 +362,12 @@ if ($action === 'send_reset_code') {
 
     $rendered = mailPasswordResetTemplate(
         (string) ($customer['name'] ?? ''),
-        $resetUrl !== '' ? $resetUrl : '(কোডটি ব্যবহার করুন)',
+        $resetUrl !== '' ? $resetUrl : '(use the code)',
         (int) $challenge['minutes'],
         false
     );
     // The 6-digit code travels in the same message as a fallback to the link.
-    $codeLine = 'আপনার রিসেট কোড: ' . $challenge['code'];
+    $codeLine = 'Your reset code: ' . $challenge['code'];
     $rendered['html'] = str_replace('</p>', '</p>', $rendered['html'])
         . '<div style="text-align:center;margin:18px 0;font-family:system-ui,sans-serif;">'
         . '<span style="display:inline-block;background:#f4f4f5;border:2px dashed #dc2626;border-radius:10px;'
@@ -399,7 +399,7 @@ if ($action === 'verify_reset_code') {
     $email = strtolower(trim($data['email'] ?? ''));
     $code = preg_replace('/\D/', '', (string) ($data['code'] ?? ''));
 
-    if (!$email || $code === '') logAndError('ইমেইল ও কোড দিন', 400);
+    if (!$email || $code === '') logAndError('Enter your email and code', 400);
     rateLimit('customer_reset_verify', 10, 600, $email);
 
     $stmt = $pdo->prepare("SELECT id FROM customers WHERE email = ? AND is_active = 1");
@@ -407,7 +407,7 @@ if ($action === 'verify_reset_code') {
     $customer = $stmt->fetch();
     if (!$customer) {
         resetDummyWork();
-        logAndError('কোডটি ভুল বা মেয়াদোত্তীর্ণ।', 400);
+        logAndError('The code is wrong or has expired.', 400);
     }
 
     $verdict = resetVerifyCode($pdo, RESET_ACCOUNT_CUSTOMER, (int) $customer['id'], $code);
@@ -415,8 +415,8 @@ if ($action === 'verify_reset_code') {
         // One message for every failure mode: a wrong code, an expired code and
         // an exhausted challenge are indistinguishable to the caller.
         $message = $verdict['reason'] === 'too_many_attempts'
-            ? 'অনেকবার ভুল কোড দেওয়া হয়েছে। আবার নতুন কোড নিন।'
-            : 'কোডটি ভুল বা মেয়াদোত্তীর্ণ।';
+            ? 'Too many wrong codes. Please request a new code.'
+            : 'The code is wrong or has expired.';
         logAndError($message, 400);
     }
 
@@ -431,7 +431,7 @@ if ($action === 'reset_password') {
     require_once __DIR__ . '/utils/reset_tokens.php';
 
     $newPassword = (string) ($data['newPassword'] ?? '');
-    if (strlen($newPassword) < 8) logAndError('পাসওয়ার্ড কমপক্ষে ৮ অক্ষরের হতে হবে', 400);
+    if (strlen($newPassword) < 8) logAndError('Password must be at least 8 characters', 400);
 
     $token = (string) ($data['resetToken'] ?? $data['token'] ?? '');
     $email = strtolower(trim((string) ($data['email'] ?? '')));
@@ -458,12 +458,12 @@ if ($action === 'reset_password') {
     }
 
     if (!$row) {
-        logAndError('রিসেট লিংক বা কোডটি ভুল অথবা মেয়াদোত্তীর্ণ।', 400);
+        logAndError('The reset link or code is wrong or has expired.', 400);
     }
 
     // Single-use: only the caller that wins this update may proceed.
     if (!resetConsume($pdo, (int) $row['id'])) {
-        logAndError('এই রিসেট অনুরোধটি আগেই ব্যবহার হয়ে গেছে।', 400);
+        logAndError('This reset request has already been used.', 400);
     }
 
     $customerId = (int) $row['account_id'];
@@ -485,7 +485,7 @@ if ($action === 'reset_password') {
     }
 
     serverLog('Customer password reset completed for customer id ' . $customerId, 'INFO');
-    jsonResponse(['success' => true, 'message' => 'পাসওয়ার্ড সফলভাবে রিসেট হয়েছে!']);
+    jsonResponse(['success' => true, 'message' => 'Password reset successfully!']);
 }
 
 logAndError('Invalid action', 400);

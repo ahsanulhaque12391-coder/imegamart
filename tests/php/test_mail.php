@@ -93,17 +93,17 @@ $order = [
 ];
 
 $received = mailOrderTemplate($order, 'order_received');
-T::same(true, strpos($received['subject'], 'পেয়েছি') !== false, 'received subject says received');
+T::same(true, strpos($received['subject'], 'received') !== false, 'received subject says received');
 T::same(false, strpos($received['subject'], 'নিশ্চিত') !== false, 'received subject does not claim confirmed');
 T::same(true, strpos($received['html'], 'IMTESTMAIL1') !== false, 'order reference is present');
 T::same(true, strpos($received['html'], '2,270.00') !== false, 'the server total is rendered');
-T::same(true, strpos($received['html'], 'পণ্য হাতে পেয়ে পরিশোধ') !== false, 'COD is described as pay-on-delivery');
+T::same(true, strpos($received['html'], 'pay when you receive') !== false, 'COD is described as pay-on-delivery');
 T::same(false, strpos($received['html'], 'পরিশোধিত') !== false, 'COD is never labelled paid');
 T::same(true, $received['text'] !== '', 'a plain-text alternative exists');
 T::same(true, strpos($received['text'], 'IMTESTMAIL1') !== false, 'the text part carries the reference too');
 
 $confirmed = mailOrderTemplate($order, 'order_confirmed');
-T::same(true, strpos($confirmed['subject'], 'নিশ্চিত') !== false, 'confirmed subject says confirmed');
+T::same(true, strpos($confirmed['subject'], 'confirmed') !== false, 'confirmed subject says confirmed');
 
 T::group('mail: customer content in a template is escaped');
 $xss = mailOrderTemplate(array_merge($order, [
@@ -126,15 +126,15 @@ foreach (['order_guard', 'REMOTE_ADDR', 'blacklist', '203.0.113'] as $internal) 
 T::group('mail: reset templates carry the link but never a password');
 $reset = mailPasswordResetTemplate('রহিম', 'https://imegamartbd.com/reset?token=abc', 15, false);
 T::same(true, strpos($reset['html'], 'token=abc') !== false, 'the reset link is present');
-T::same(true, strpos($reset['html'], '15 মিনিট') !== false, 'the expiry is stated');
+T::same(true, strpos($reset['html'], '15 minutes') !== false, 'the expiry is stated');
 T::same(true, strpos($reset['text'], 'token=abc') !== false, 'the text part carries the link');
 
 $adminReset = mailPasswordResetTemplate('Admin', 'https://imegamartbd.com/reset?token=xyz', 15, true);
-T::same(true, strpos($adminReset['subject'], 'অ্যাডমিন') !== false, 'admin reset is labelled as such');
+T::same(true, strpos($adminReset['subject'], 'Admin') !== false, 'admin reset is labelled as such');
 
 T::group('mail: templates are complete HTML documents with a viewport');
 foreach ([$received, $reset, $adminReset] as $i => $tpl) {
     T::same(true, strpos($tpl['html'], '<!doctype html>') === 0, "template $i starts with a doctype");
     T::same(true, strpos($tpl['html'], 'width=device-width') !== false, "template $i is mobile-readable");
-    T::same(true, strpos($tpl['html'], 'lang="bn"') !== false, "template $i declares Bangla");
+    T::same(true, strpos($tpl['html'], 'lang="en"') !== false, "template $i declares English");
 }

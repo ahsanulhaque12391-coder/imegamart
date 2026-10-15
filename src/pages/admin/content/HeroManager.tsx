@@ -5,7 +5,7 @@ import { Save, Plus, Trash2, Star, X, Loader2, GripVertical, Eye, EyeOff, Layout
 import ImageUpload from '@/components/ui/image-upload';
 import { getSettings, saveSetting, invalidateSettingsCache, uploadImage } from '@/services/api';
 import { toast } from 'sonner';
-import type { Review, HeroSlide, PromoBanner } from '@/types';
+import type { Review, HeroSlide, HeroSideBanner, PromoBanner } from '@/types';
 import { defaultPromoBanners, mergePromoBanners } from '@/lib/promoBanners';
 import { defaultHomeSections, type HomeSectionConfig, type SectionFilterType } from '@/lib/siteSettings';
 import { useSiteSettings, persistSiteSettings } from '@/lib/siteSettings';
@@ -185,6 +185,74 @@ export default function HeroManager() {
       <Button size="sm" onClick={handleSave} disabled={saving}>
         {saving && <Loader2 className="w-4 h-4 mr-1 animate-spin" />}
         <Save className="w-4 h-4 mr-1" /> Save Changes
+      </Button>
+      <SideBannerManager />
+    </div>
+  );
+}
+
+/** The square (1:1) promo box shown beside the hero slider. */
+function SideBannerManager() {
+  const [banner, setBanner] = useState<HeroSideBanner>({ image: '', link: '/shop', alt: '', isActive: true });
+  const [saving, setSaving] = useState(false);
+  const queryClient = useQueryClient();
+
+  useEffect(() => {
+    void loadSettings().then((s) => {
+      const raw = (s as Record<string, unknown>).hero_side_banner;
+      const parsed = typeof raw === 'string' ? JSON.parse(raw) : raw;
+      if (parsed && typeof parsed === 'object') setBanner((b) => ({ ...b, ...(parsed as HeroSideBanner) }));
+    }).catch(() => {});
+  }, []);
+
+  const save = async () => {
+    setSaving(true);
+    try {
+      await saveSetting('hero_side_banner', JSON.stringify(banner));
+      invalidateSettingsCache();
+      queryClient.invalidateQueries({ queryKey: ['heroSideBanner'] });
+      queryClient.invalidateQueries({ queryKey: ['settings'] });
+      toast.success('Side banner saved');
+    } catch {
+      toast.error('Side banner could not be saved');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <div className="mt-6 space-y-2 rounded-lg border p-3">
+      <div className="flex items-center justify-between">
+        <div>
+          <p className="text-sm font-medium">Side box banner (1:1)</p>
+          <p className="text-xs text-muted-foreground">Square image shown beside the hero slider. Upload a 1:1 image, e.g. 800 × 800.</p>
+        </div>
+        <label className="inline-flex items-center gap-1.5 text-xs">
+          <input type="checkbox" checked={banner.isActive} onChange={(e) => setBanner({ ...banner, isActive: e.target.checked })} className="rounded" />
+          Active
+        </label>
+      </div>
+      <div className="grid grid-cols-2 gap-2">
+        <input aria-label="Side banner link" value={banner.link || ''} onChange={(e) => setBanner({ ...banner, link: e.target.value })} className="w-full px-3 py-2 text-sm border rounded-lg" placeholder="Link, e.g. /shop or /product/..." />
+        <input aria-label="Side banner alt text" value={banner.alt || ''} onChange={(e) => setBanner({ ...banner, alt: e.target.value })} className="w-full px-3 py-2 text-sm border rounded-lg" placeholder="Image description" />
+      </div>
+      <ImageUpload
+        compact
+        value={banner.image}
+        onUpload={async ({ blob, fileName }) => {
+          try {
+            const uploaded = await uploadImage(new File([blob], fileName, { type: blob.type || 'image/webp' }));
+            setBanner((b) => ({ ...b, image: uploaded.url }));
+          } catch {
+            toast.error('Image upload failed');
+          }
+        }}
+        optimizeOptions={{ maxWidth: 1000, maxSizeMB: 1, quality: 0.92 }}
+        label="Upload side banner"
+      />
+      <Button size="sm" onClick={save} disabled={saving || !banner.image}>
+        {saving && <Loader2 className="w-4 h-4 mr-1 animate-spin" />}
+        <Save className="w-4 h-4 mr-1" /> Save side banner
       </Button>
     </div>
   );

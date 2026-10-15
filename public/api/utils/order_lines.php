@@ -12,7 +12,7 @@
 
 const ORDER_MAX_LINES = 50;
 const ORDER_MAX_QTY_PER_LINE = 100;
-const ORDER_MSG_PRODUCT_MISSING = 'অর্ডারের একটি পণ্য খুঁজে পাওয়া যায়নি। পেজটি রিফ্রেশ করে আবার চেষ্টা করুন।';
+const ORDER_MSG_PRODUCT_MISSING = 'A product in your order could not be found. Please refresh the page and try again.';
 
 /** A checkout problem the customer can act on; its message is safe to show. */
 class OrderLineException extends RuntimeException
@@ -43,10 +43,10 @@ function orderNormalizeLines($items): array
         return ['ok' => false, 'lines' => [], 'error' => $message];
     };
     if (!is_array($items) || $items === [] || array_values($items) !== $items) {
-        return $fail('অর্ডারে অন্তত একটি পণ্য থাকতে হবে।');
+        return $fail('Your order must contain at least one product.');
     }
     if (count($items) > ORDER_MAX_LINES) {
-        return $fail('একটি অর্ডারে সর্বোচ্চ ৫০টি আলাদা পণ্য রাখা যায়।');
+        return $fail('An order can contain at most 50 different products.');
     }
 
     $lines = [];
@@ -60,14 +60,14 @@ function orderNormalizeLines($items): array
         }
         $quantity = orderStrictInt($item['quantity'] ?? 1);
         if ($quantity === null || $quantity < 1 || $quantity > ORDER_MAX_QTY_PER_LINE) {
-            return $fail('পণ্যের পরিমাণ ১ থেকে ১০০-এর মধ্যে একটি পূর্ণ সংখ্যা হতে হবে।');
+            return $fail('Quantity must be a whole number from 1 to 100.');
         }
         $variant = $item['variant'] ?? '';
         if ($variant === null) {
             $variant = '';
         }
         if (!is_string($variant) || mb_strlen($variant) > 120) {
-            return $fail('পণ্যের অপশনটি সঠিক নয়। অপশন আবার বেছে নিন।');
+            return $fail('The product option is not valid. Please choose it again.');
         }
         $lines[] = ['productId' => $productId, 'quantity' => $quantity, 'variant' => trim($variant)];
     }
@@ -106,13 +106,13 @@ function orderPriceLines(PDO $pdo, array $lines): array
         $stmt->execute([$line['productId']]);
         $product = $stmt->fetch(PDO::FETCH_ASSOC);
         if (!$product) {
-            throw new OrderLineException('অর্ডারের একটি পণ্য আর পাওয়া যাচ্ছে না। কার্ট আপডেট করে আবার চেষ্টা করুন।');
+            throw new OrderLineException('A product in your order is no longer available. Update your cart and try again.');
         }
         // The catalogue stores sanitize()d text; callers re-sanitize on insert.
         $name = html_entity_decode((string) $product['name'], ENT_QUOTES | ENT_HTML5, 'UTF-8');
         $price = round((float) $product['price'], 2);
         if ($price <= 0) {
-            throw new OrderLineException(sprintf('“%s” এখন অর্ডার করা যাচ্ছে না।', $name));
+            throw new OrderLineException(sprintf('“%s” cannot be ordered right now.', $name));
         }
 
         // Two lines for the same product share its stock. A product the shop
@@ -121,7 +121,7 @@ function orderPriceLines(PDO $pdo, array $lines): array
         $preorder = !empty($product['allow_preorder']);
         $wanted[$product['id']] = ($wanted[$product['id']] ?? 0) + $line['quantity'];
         if (!$preorder && (int) $product['stock'] < $wanted[$product['id']]) {
-            throw new OrderLineException(sprintf('“%s” পর্যাপ্ত স্টকে নেই। পরিমাণ কমিয়ে আবার চেষ্টা করুন।', $name));
+            throw new OrderLineException(sprintf('Not enough stock for “%s”. Lower the quantity and try again.', $name));
         }
 
         $variants = json_decode((string) ($product['variants'] ?? ''), true);
@@ -144,14 +144,14 @@ function orderPriceLines(PDO $pdo, array $lines): array
                 }
             }
             if ($match === null) {
-                throw new OrderLineException(sprintf('“%s”-এর বেছে নেওয়া অপশনটি পাওয়া যাচ্ছে না। অপশন আবার বেছে নিন।', $name));
+                throw new OrderLineException(sprintf('The chosen option for “%s” is not available. Please choose it again.', $name));
             }
             if (isset($match['stock']) && is_numeric($match['stock']) && (int) $match['stock'] < $line['quantity']) {
-                throw new OrderLineException(sprintf('“%s”-এর এই অপশনটি পর্যাপ্ত স্টকে নেই।', $name));
+                throw new OrderLineException(sprintf('Not enough stock for this option of “%s”.', $name));
             }
             $label = orderVariantLabel($match);
         } elseif ($line['variant'] !== '') {
-            throw new OrderLineException(sprintf('“%s”-এর কোনো অপশন নেই। কার্ট আপডেট করে আবার চেষ্টা করুন।', $name));
+            throw new OrderLineException(sprintf('“%s” has no options. Update your cart and try again.', $name));
         }
 
         // What the shop paid. NULL stays NULL: an unpriced item must report as
