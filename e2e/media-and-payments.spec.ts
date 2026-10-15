@@ -71,22 +71,24 @@ test.describe('product video', () => {
 
     await page.goto(PRODUCT);
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('মেটাল আর্ম ডেস্ক ল্যাম্প');
-    await expect(page.getByRole('button', { name: 'কার্টে যোগ করুন', exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Add to Cart', exact: true })).toBeVisible();
 
-    const frame = page.locator('main .aspect-square').first();
+    const frame = page.locator('main [class*="aspect-"]').first();
     await expect(frame.getByRole('img', { name: /মেটাল আর্ম ডেস্ক ল্যাম্প/ })).toBeVisible();
     const photoBox = await frame.boundingBox();
 
-    const tab = page.getByRole('button', { name: 'পণ্যের ভিডিও' });
+    const tab = page.getByRole('button', { name: 'Product video' });
     await expect(tab).toBeVisible();
-    await expect(tab).toContainText('পণ্যের ভিডিও');
-    expect(youtube, 'nothing is fetched from YouTube before the shopper asks').toEqual([]);
+    await expect(tab).toContainText('Product video');
+    // Thumbnails may show (no consent gate since 2026-10-15); the player itself must wait for a press.
+    const playerHits = () => youtube.filter((u) => !u.includes('ytimg.com'));
+    expect(playerHits(), 'no YouTube player is loaded before the shopper asks').toEqual([]);
     expect(probes, 'a product page never probes the admin resolver').toEqual([]);
 
     await tab.click();
-    const play = page.getByRole('button', { name: /^ভিডিও চালান/ });
+    const play = page.getByRole('button', { name: /^Play video/ });
     await expect(play).toBeVisible();
-    expect(youtube, 'opening the tab alone loads nothing from YouTube').toEqual([]);
+    expect(playerHits(), 'opening the tab alone loads no YouTube player').toEqual([]);
     const videoBox = await frame.boundingBox();
     // The page may scroll to the tab, so compare size, not position.
     expect({ w: videoBox?.width, h: videoBox?.height }, 'the media frame does not change size')
@@ -103,7 +105,7 @@ test.describe('product video', () => {
     const box = await page.locator('[data-video-state="ready"] > div').boundingBox();
     expect(box && box.width >= 200 && box.height >= 200, 'the player respects the 200×200 minimum').toBe(true);
 
-    await page.getByRole('button', { name: /ছবি ১ দেখুন/ }).click();
+    await page.getByRole('button', { name: /View image 1/ }).click();
     await expect(player).toHaveCount(0);
     expect(await page.evaluate(() => (window as unknown as { __ytPlayers: { destroyed: boolean }[] }).__ytPlayers.every((p) => p.destroyed)),
       'switching to a photo destroys the player, which stops playback').toBe(true);
@@ -113,10 +115,10 @@ test.describe('product video', () => {
   test('leaving the product stops the video', async ({ page }) => {
     await stubYouTube(page);
     await page.goto(PRODUCT);
-    await page.getByRole('button', { name: 'পণ্যের ভিডিও' }).click();
-    await page.getByRole('button', { name: /^ভিডিও চালান/ }).click();
+    await page.getByRole('button', { name: 'Product video' }).click();
+    await page.getByRole('button', { name: /^Play video/ }).click();
     await expect(page.locator('[data-video-state="ready"]')).toBeVisible();
-    await page.getByRole('link', { name: 'শপ' }).first().click();
+    await page.getByRole('link', { name: 'Shop' }).first().click();
     await expect(page).toHaveURL(/\/shop/);
     // The product page unmounts once the shop route has rendered, not at the URL change.
     await expect.poll(() => page.evaluate(() => (window as unknown as { __ytPlayers: { destroyed: boolean }[] }).__ytPlayers.every((p) => p.destroyed))).toBe(true);
@@ -125,39 +127,39 @@ test.describe('product video', () => {
   test('an embedding-disabled video explains itself and links to YouTube, without claiming a workaround', async ({ page }) => {
     await stubYouTube(page, { errorCode: 150 });
     await page.goto(PRODUCT);
-    await page.getByRole('button', { name: 'পণ্যের ভিডিও' }).click();
-    await page.getByRole('button', { name: /^ভিডিও চালান/ }).click();
-    const alert = page.getByRole('alert').filter({ hasText: 'অনুমতি দেননি' });
+    await page.getByRole('button', { name: 'Product video' }).click();
+    await page.getByRole('button', { name: /^Play video/ }).click();
+    const alert = page.getByRole('alert').filter({ hasText: 'allow playback' });
     await expect(alert).toBeVisible();
-    const link = alert.getByRole('link', { name: 'YouTube-এ দেখুন' });
+    const link = alert.getByRole('link', { name: 'Watch on YouTube' });
     await expect(link).toHaveAttribute('href', `https://www.youtube.com/watch?v=${VIDEO_ID}`);
     await expect(link).toHaveAttribute('rel', 'noopener noreferrer');
     await expect(link).toHaveAttribute('target', '_blank');
-    await expect(alert.getByRole('button', { name: 'আবার চেষ্টা করুন' })).toHaveCount(0);
+    await expect(alert.getByRole('button', { name: 'Try again' })).toHaveCount(0);
   });
 
   test('a removed or private video says so and offers no dead link', async ({ page }) => {
     await stubYouTube(page, { errorCode: 100 });
     await page.goto(PRODUCT);
-    await page.getByRole('button', { name: 'পণ্যের ভিডিও' }).click();
-    await page.getByRole('button', { name: /^ভিডিও চালান/ }).click();
-    const alert = page.getByRole('alert').filter({ hasText: 'প্রাইভেট' });
+    await page.getByRole('button', { name: 'Product video' }).click();
+    await page.getByRole('button', { name: /^Play video/ }).click();
+    const alert = page.getByRole('alert').filter({ hasText: 'private' });
     await expect(alert).toBeVisible();
     await expect(alert.getByRole('link')).toHaveCount(0);
     // Photos stay one tap away.
-    await page.getByRole('button', { name: /ছবি ১ দেখুন/ }).click();
-    await expect(page.locator('main .aspect-square').first().getByRole('img', { name: /মেটাল আর্ম ডেস্ক ল্যাম্প/ })).toBeVisible();
+    await page.getByRole('button', { name: /View image 1/ }).click();
+    await expect(page.locator('main [class*="aspect-"]').first().getByRole('img', { name: /মেটাল আর্ম ডেস্ক ল্যাম্প/ })).toBeVisible();
   });
 
   test('if the player cannot load, the shopper can retry or open YouTube', async ({ page }) => {
     await stubYouTube(page, { fail: true });
     await page.goto(PRODUCT);
-    await page.getByRole('button', { name: 'পণ্যের ভিডিও' }).click();
-    await page.getByRole('button', { name: /^ভিডিও চালান/ }).click();
-    const alert = page.getByRole('alert').filter({ hasText: 'লোড করা যায়নি' });
+    await page.getByRole('button', { name: 'Product video' }).click();
+    await page.getByRole('button', { name: /^Play video/ }).click();
+    const alert = page.getByRole('alert').filter({ hasText: 'could not load' });
     await expect(alert).toBeVisible();
-    await expect(alert.getByRole('button', { name: 'আবার চেষ্টা করুন' })).toBeVisible();
-    await expect(alert.getByRole('link', { name: 'YouTube-এ দেখুন' })).toBeVisible();
+    await expect(alert.getByRole('button', { name: 'Try again' })).toBeVisible();
+    await expect(alert.getByRole('link', { name: 'Watch on YouTube' })).toBeVisible();
   });
 
   test('no horizontal overflow and a usable player at phone and tablet widths', async ({ page, isMobile }) => {
@@ -166,14 +168,14 @@ test.describe('product video', () => {
     for (const width of [360, 390, 430, 768]) {
       await page.setViewportSize({ width, height: 900 });
       await page.goto(PRODUCT);
-      await page.getByRole('button', { name: 'পণ্যের ভিডিও' }).click();
-      await page.getByRole('button', { name: /^ভিডিও চালান/ }).click();
+      await page.getByRole('button', { name: 'Product video' }).click();
+      await page.getByRole('button', { name: /^Play video/ }).click();
       await expect(page.locator('[data-video-state="ready"]')).toBeVisible();
       const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
       expect(overflow, `no horizontal scroll at ${width}px`).toBeLessThanOrEqual(0);
       const box = await page.locator('[data-video-state="ready"] > div').boundingBox();
       expect(box && box.width >= 200 && box.height >= 200, `player ≥ 200×200 at ${width}px`).toBe(true);
-      const buy = await page.getByRole('button', { name: 'এখনই কিনুন', exact: true }).boundingBox();
+      const buy = await page.getByRole('button', { name: 'Buy Now', exact: true }).boundingBox();
       expect(buy && buy.width > 0, `the buy button is still there at ${width}px`).toBe(true);
     }
   });
@@ -182,8 +184,8 @@ test.describe('product video', () => {
 test.describe('payment logos', () => {
   async function toCheckout(page: Page) {
     await page.goto('/product/premium-wireless-earbuds');
-    await page.getByRole('button', { name: 'কার্টে যোগ করুন', exact: true }).click();
-    await expect(page.getByText('কার্টে যোগ হয়েছে').first()).toBeVisible();
+    await page.getByRole('button', { name: 'Add to Cart', exact: true }).click();
+    await expect(page.getByText('Added to cart').first()).toBeVisible();
     await page.goto('/checkout');
   }
 
@@ -193,9 +195,9 @@ test.describe('payment logos', () => {
     await toCheckout(page);
     // By name, not by ordinal: checkout has more than one radio fieldset now
     // (the delivery-zone cards come first in the form).
-    const picker = page.getByRole('group', { name: 'পেমেন্ট পদ্ধতি' });
+    const picker = page.getByRole('group', { name: 'Payment method' });
     for (const label of ['bKash', 'Nagad', 'Rocket', 'upay']) {
-      const logo = picker.getByRole('img', { name: `${label} লোগো` });
+      const logo = picker.getByRole('img', { name: `${label} logo` });
       await expect(logo).toBeVisible();
       const info = await logo.evaluate((img: HTMLImageElement) => ({
         loaded: img.complete && img.naturalWidth > 0,
@@ -215,23 +217,23 @@ test.describe('payment logos', () => {
     }
     // Nagad is switched off in the fixtures: its logo stays (unfiltered) but it cannot be chosen.
     await expect(picker.getByRole('radio', { name: /Nagad/ })).toBeDisabled();
-    await expect(picker.locator('[id$="-nagad-desc"]')).toHaveText('এই মুহূর্তে চালু নেই');
+    await expect(picker.locator('[id$="-nagad-desc"]')).toHaveText('Not available right now');
     for (const label of ['bKash', 'Rocket', 'upay']) await expect(picker.getByRole('radio', { name: new RegExp(label) })).toBeEnabled();
-    await expect(picker.getByText(/Send Money করে ট্রানজ্যাকশন আইডি দিন/).first()).toBeVisible();
+    await expect(picker.getByText(/Send money from your/).first()).toBeVisible();
     expect(remote, 'no logo is fetched from a provider site').toEqual([]);
   });
 
   test('the payment instructions and footer use the same logos', async ({ page }) => {
     await toCheckout(page);
     await page.getByRole('radio', { name: /Rocket/ }).check();
-    await expect(page.getByText('Rocket নম্বর')).toBeVisible();
+    await expect(page.getByText('Rocket number')).toBeVisible();
     // The footer is deliberately cut to one line on /checkout and
     // /order-confirmed (Footer.MINIMAL_ON), so the full footer — the one that
     // carries the logos — has to be read on an ordinary page.
     await page.goto('/');
     const footer = page.locator('footer');
-    await expect(footer.getByRole('img', { name: 'bKash লোগো' })).toBeVisible();
-    await expect(footer.getByRole('img', { name: 'Rocket লোগো' })).toBeVisible();
+    await expect(footer.getByRole('img', { name: 'bKash logo' })).toBeVisible();
+    await expect(footer.getByRole('img', { name: 'Rocket logo' })).toBeVisible();
     const broken = await page.evaluate(() => [...document.images].filter((i) => i.complete && i.naturalWidth === 0 && /assets\//.test(i.src)).map((i) => i.src));
     expect(broken, 'zero missing logo assets').toEqual([]);
   });

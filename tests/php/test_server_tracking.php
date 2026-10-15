@@ -18,3 +18,8 @@ T::same(hash('sha256', 'kurigram'), $p['user_data']['ct'], 'ct is the hash of th
 T::same(hash('sha256', 'bd'), $p['user_data']['country'], 'country is hashed');
 T::same(hash('sha256', 'visitor-123'), $p['user_data']['external_id'], 'the browser visitor id is the external id');
 T::same(hash('sha256', '8801712345678'), $p['user_data']['ph'], 'the phone is hashed with the 88 prefix');
+
+T::group('server tracking: phones become 8801XXXXXXXXX before hashing');
+foreach (['01712345678', '+8801712345678', '8801712345678', '1712345678', '017-1234-5678'] as $raw) {
+    T::same('8801712345678', normalizePhoneForTracking($raw), "normalises $raw");
+}

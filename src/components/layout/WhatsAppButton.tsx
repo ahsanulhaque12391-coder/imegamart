@@ -28,7 +28,7 @@ export default function WhatsAppButton() {
       rel="noopener noreferrer"
       aria-label={t('whatsapp.label')}
       title={t('whatsapp.label')}
-      className="fixed bottom-[calc(6rem+env(safe-area-inset-bottom))] left-4 z-30 inline-flex h-12 w-12 items-center justify-center rounded-full bg-success text-success-foreground shadow-raised transition-transform hover:scale-105 md:bottom-6 md:left-6"
+      className="fixed bottom-[calc(5rem+env(safe-area-inset-bottom))] left-4 z-30 inline-flex h-12 w-12 items-center justify-center rounded-full bg-success text-success-foreground shadow-raised transition-transform hover:scale-105 md:bottom-6 md:left-6"
     >
       <WhatsAppIcon className="h-6 w-6" />
     </a>

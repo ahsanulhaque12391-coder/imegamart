@@ -65,7 +65,7 @@ test('every visitor is measured: there is no cookie banner to answer', async ({ 
     ad_user_data: 'granted',
     analytics_storage: 'granted',
   });
-  await expect(page.getByRole('button', { name: 'সম্মতি দিন' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Accept' })).toHaveCount(0);
 });
 
 test('the advertising cookies come from the server, so Safari cannot cut them to 7 days', async ({ page, context }) => {

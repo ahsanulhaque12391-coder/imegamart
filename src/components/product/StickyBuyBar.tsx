@@ -75,9 +75,10 @@ export default function StickyBuyBar({
       // the tab order while off screen.
       aria-hidden={!shown}
       className={[
-        'fixed inset-x-0 bottom-0 z-40 border-t border-border bg-background/95 backdrop-blur',
-        'pb-[max(env(safe-area-inset-bottom),10px)] pt-2.5 shadow-overlay transition-transform duration-200',
-        shown ? 'translate-y-0' : 'pointer-events-none translate-y-full',
+        // Phones: sits just above the floating tab bar instead of under it.
+        'fixed inset-x-0 bottom-[calc(max(env(safe-area-inset-bottom),6px)+3.75rem)] z-30 border-t border-border bg-background/95 backdrop-blur md:bottom-0 md:z-40',
+        'pb-2.5 pt-2.5 shadow-overlay transition-all duration-200 md:pb-[max(env(safe-area-inset-bottom),10px)]',
+        shown ? 'translate-y-0 opacity-100' : 'pointer-events-none translate-y-4 opacity-0',
       ].join(' ')}
     >
       <div className="container flex items-center gap-3">

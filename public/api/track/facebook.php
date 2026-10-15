@@ -4,8 +4,6 @@
  * Reads access token from DB (tracking_config) — never from frontend.
  */
 header('Content-Type: application/json');
-header('Access-Control-Allow-Origin: *');
-header('Access-Control-Allow-Headers: Content-Type');
 
 if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
     http_response_code(204);
@@ -20,6 +18,15 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
 $input = json_decode(file_get_contents('php://input'), true);
 if (!$input) {
     echo json_encode(['success' => false, 'error' => 'Invalid JSON']);
+    exit;
+}
+// Purchases go to the ad platforms only from the server, when an admin confirms
+// the order (purchaseOnOrderConfirmed). This public relay must never forward one,
+// or anyone could post fake sales and skew ad optimisation.
+$relayName = (string) ($input['event_name'] ?? 'PageView');
+if (!preg_match('/^[A-Za-z]{2,40}$/', $relayName) || in_array(strtolower($relayName), ['purchase', 'completepayment'], true)) {
+    http_response_code(400);
+    echo json_encode(['success' => false, 'error' => 'Event not accepted']);
     exit;
 }
 
@@ -156,7 +163,7 @@ $graphPayload = [
 ];
 
 // Use test_event_code from DB config (or override from input for admin testing)
-$tec = !empty($input['test_event_code']) ? $input['test_event_code'] : $testEventCode;
+$tec = $testEventCode; // only the admin-set code; a visitor must not divert events to Test Events
 if (!empty($tec)) {
     $graphPayload['test_event_code'] = $tec;
 }

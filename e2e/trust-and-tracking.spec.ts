@@ -42,18 +42,18 @@ test('an ad click id is captured on landing and survives navigation', async ({ p
 
 test('a completed order carries the click ids to the server', async ({ page, request }) => {
   await page.goto(`/product/${IN_STOCK}?fbclid=E2EFB123&ttclid=E2ETT456`);
-  await page.getByRole('button', { name: 'এখনই কিনুন', exact: true }).click();
+  await page.getByRole('button', { name: 'Buy Now', exact: true }).click();
   await expect(page).toHaveURL(/\/checkout\?mode=buynow/);
 
-  await page.getByLabel('পূর্ণ নাম', { exact: true }).fill('টেস্ট গ্রাহক');
-  await page.getByLabel('মোবাইল নম্বর', { exact: true }).fill('01715839274');
-  await page.getByLabel('সম্পূর্ণ ঠিকানা', { exact: true }).fill('বাসা ১২, রোড ৩');
-  await page.getByLabel('জেলা', { exact: true }).selectOption('ঢাকা');
-  const area = page.getByLabel('থানা / এলাকা', { exact: true });
+  await page.getByLabel('Full name', { exact: true }).fill('টেস্ট গ্রাহক');
+  await page.getByLabel('Mobile number', { exact: true }).fill('01715839274');
+  await page.getByLabel('Full address', { exact: true }).fill('বাসা ১২, রোড ৩');
+  await page.getByLabel('District', { exact: true }).selectOption('ঢাকা');
+  const area = page.getByLabel('Thana / area', { exact: true });
   await area.click();
   await area.fill('dhanmondi');
-  await page.getByRole('option', { name: /^ধানমন্ডি ·/ }).first().click();
-  await page.getByRole('button', { name: 'অর্ডার নিশ্চিত করুন' }).first().click();
+  await page.getByRole('option', { name: /^Dhanmondi$/ }).first().click();
+  await page.getByRole('button', { name: 'Place order' }).first().click();
   await expect(page).toHaveURL(/order-confirmed/);
 
   const orders = await (await request.get('/__mock/orders')).json();
@@ -64,16 +64,16 @@ test('a completed order carries the click ids to the server', async ({ page, req
 
 test('an order with no ad click sends no click ids at all', async ({ page, request }) => {
   await page.goto(`/product/${IN_STOCK}`);
-  await page.getByRole('button', { name: 'এখনই কিনুন', exact: true }).click();
-  await page.getByLabel('পূর্ণ নাম', { exact: true }).fill('টেস্ট গ্রাহক');
-  await page.getByLabel('মোবাইল নম্বর', { exact: true }).fill('01715839274');
-  await page.getByLabel('সম্পূর্ণ ঠিকানা', { exact: true }).fill('বাসা ১২, রোড ৩');
-  await page.getByLabel('জেলা', { exact: true }).selectOption('ঢাকা');
-  const area = page.getByLabel('থানা / এলাকা', { exact: true });
+  await page.getByRole('button', { name: 'Buy Now', exact: true }).click();
+  await page.getByLabel('Full name', { exact: true }).fill('টেস্ট গ্রাহক');
+  await page.getByLabel('Mobile number', { exact: true }).fill('01715839274');
+  await page.getByLabel('Full address', { exact: true }).fill('বাসা ১২, রোড ৩');
+  await page.getByLabel('District', { exact: true }).selectOption('ঢাকা');
+  const area = page.getByLabel('Thana / area', { exact: true });
   await area.click();
   await area.fill('dhanmondi');
-  await page.getByRole('option', { name: /^ধানমন্ডি ·/ }).first().click();
-  await page.getByRole('button', { name: 'অর্ডার নিশ্চিত করুন' }).first().click();
+  await page.getByRole('option', { name: /^Dhanmondi$/ }).first().click();
+  await page.getByRole('button', { name: 'Place order' }).first().click();
   await expect(page).toHaveURL(/order-confirmed/);
 
   const orders = await (await request.get('/__mock/orders')).json();
@@ -95,7 +95,7 @@ test('the viewer badge shows only when other people are really there', async ({ 
   await request.post('/__mock/viewers', { data: { productId: 102, count: 2 } });
   await page.reload();
   await expect(badge).toBeVisible();
-  await expect(badge).toContainText('২');
+  await expect(badge).toContainText('2');
 });
 
 // ── Pre-order ───────────────────────────────────────────────────────────────
@@ -103,24 +103,24 @@ test('the viewer badge shows only when other people are really there', async ({ 
 test('an out-of-stock product open for pre-order sells, with the wait stated', async ({ page, request }) => {
   await page.goto(`/product/${PREORDER}`);
 
-  const cta = page.getByRole('button', { name: 'প্রি-অর্ডার করুন' }).first();
+  const cta = page.getByRole('button', { name: 'Pre-Order Now' }).first();
   await expect(cta).toBeEnabled();
-  await expect(page.getByText('প্রি-অর্ডারের জন্য উপলব্ধ')).toBeVisible();
+  await expect(page.getByText('Available to pre-order')).toBeVisible();
   // The customer is told it is not in stock BEFORE they commit.
-  await expect(page.getByText(/এখন স্টকে নেই/)).toBeVisible();
-  await expect(page.getByRole('button', { name: 'স্টক শেষ' })).toHaveCount(0);
+  await expect(page.getByText(/Pre-order now/)).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Out of stock' })).toHaveCount(0);
 
   await cta.click();
   await expect(page).toHaveURL(/\/checkout\?mode=buynow/);
-  await page.getByLabel('পূর্ণ নাম', { exact: true }).fill('টেস্ট গ্রাহক');
-  await page.getByLabel('মোবাইল নম্বর', { exact: true }).fill('01715839274');
-  await page.getByLabel('সম্পূর্ণ ঠিকানা', { exact: true }).fill('বাসা ১২, রোড ৩');
-  await page.getByLabel('জেলা', { exact: true }).selectOption('ঢাকা');
-  const area = page.getByLabel('থানা / এলাকা', { exact: true });
+  await page.getByLabel('Full name', { exact: true }).fill('টেস্ট গ্রাহক');
+  await page.getByLabel('Mobile number', { exact: true }).fill('01715839274');
+  await page.getByLabel('Full address', { exact: true }).fill('বাসা ১২, রোড ৩');
+  await page.getByLabel('District', { exact: true }).selectOption('ঢাকা');
+  const area = page.getByLabel('Thana / area', { exact: true });
   await area.click();
   await area.fill('dhanmondi');
-  await page.getByRole('option', { name: /^ধানমন্ডি ·/ }).first().click();
-  await page.getByRole('button', { name: 'অর্ডার নিশ্চিত করুন' }).first().click();
+  await page.getByRole('option', { name: /^Dhanmondi$/ }).first().click();
+  await page.getByRole('button', { name: 'Place order' }).first().click();
 
   // The server applies the same exemption, so the order is really created.
   await expect(page).toHaveURL(/order-confirmed/);
@@ -132,9 +132,9 @@ test('an out-of-stock product open for pre-order sells, with the wait stated', a
 test('an out-of-stock product WITHOUT pre-order still cannot be bought', async ({ page }) => {
   await page.goto('/product/portable-bluetooth-speaker');
   // Fixture has stock; drive it to the out-of-stock state the guard protects.
-  const buy = page.getByRole('button', { name: /এখনই কিনুন|স্টক শেষ/ }).first();
+  const buy = page.getByRole('button', { name: /Buy Now|Out of stock/ }).first();
   await expect(buy).toBeVisible();
   // Pre-order copy must never appear on a product the shop has not opened for it.
-  await expect(page.getByText('প্রি-অর্ডারের জন্য উপলব্ধ')).toHaveCount(0);
-  await expect(page.getByText(/এখন স্টকে নেই/)).toHaveCount(0);
+  await expect(page.getByText('Available to pre-order')).toHaveCount(0);
+  await expect(page.getByText(/Pre-order now/)).toHaveCount(0);
 });

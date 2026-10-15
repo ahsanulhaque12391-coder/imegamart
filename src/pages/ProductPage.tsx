@@ -208,6 +208,9 @@ export default function ProductPage() {
       ? { text: t('product.onlyLeft', { count: fmt.number(availableStock) }), cls: 'text-warning-foreground' }
       : { text: t('product.inStock'), cls: 'text-success' };
 
+  // Facebook and Google need an absolute image URL; uploads are stored as site paths.
+  const shareImage = product.images[0] ? new URL(product.images[0], SITE_ORIGIN).href : `${SITE_ORIGIN}/logo.png`;
+
   const optionBtn = 'inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg border px-3.5 text-[15px] font-medium transition-colors disabled:cursor-not-allowed disabled:text-muted-foreground/60 disabled:line-through';
 
   return (
@@ -218,13 +221,11 @@ export default function ProductPage() {
         <link rel="canonical" href={productUrl} />
         <meta property="og:title" content={product.name} />
         <meta property="og:description" content={metaDescription} />
-        <meta property="og:image" content={product.images[0]} />
-        <meta property="og:image:width" content="1200" />
-        <meta property="og:image:height" content="630" />
+        <meta property="og:image" content={shareImage} />
         <meta property="og:url" content={productUrl} />
         <meta property="og:type" content="product" />
         <meta property="og:site_name" content="I Mega Mart" />
-        <meta property="og:locale" content="bn_BD" />
+        <meta property="og:locale" content="en_US" />
         <meta property="product:price:amount" content={String(product.price)} />
         <meta property="product:price:currency" content="BDT" />
         <meta property="product:availability" content={product.stock > 0 ? 'in stock' : 'out of stock'} />
@@ -240,14 +241,14 @@ export default function ProductPage() {
         <meta name="twitter:card" content="summary_large_image" />
         <meta name="twitter:title" content={product.name} />
         <meta name="twitter:description" content={metaDescription} />
-        <meta name="twitter:image" content={product.images[0]} />
+        <meta name="twitter:image" content={shareImage} />
         <meta name="twitter:label1" content="Price" />
         <meta name="twitter:data1" content={`৳${product.price.toLocaleString('en-IN')}`} />
         <meta name="twitter:label2" content="Availability" />
         <meta name="twitter:data2" content={product.stock > 0 ? 'In Stock' : 'Out of Stock'} />
       </Helmet>
       <ProductJsonLd
-        name={product.name} description={product.description} image={product.images[0]} price={product.price}
+        name={product.name} description={product.description} image={shareImage} price={product.price}
         sku={product.sku} brand={product.brand} rating={summary.average} reviewCount={summary.count}
         inStock={product.stock > 0} url={productUrl}
       />

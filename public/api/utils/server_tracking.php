@@ -50,6 +50,8 @@ function normalizePhoneForTracking($raw) {
     while (strlen($digits) > 11 && substr($digits, 0, 2) === '88') {
         $digits = substr($digits, 2);
     }
+    // "1712345678" (leading 0 dropped) is the same number as 01712345678.
+    if (strlen($digits) === 10 && $digits[0] === '1') $digits = '0' . $digits;
     return '88' . $digits;
 }
 
@@ -143,6 +145,7 @@ function buildTrackingPayload($eventName, $eventId, $orderData) {
     $customData = [
         'value' => floatval($orderData['total'] ?? 0),
         'currency' => 'BDT',
+        'content_type' => 'product',
     ];
 
     if (!empty($orderData['order_id'])) {

@@ -37,19 +37,19 @@ export default function MobileBottomNav() {
 
   return (
     <nav
-      className="fixed inset-x-3 bottom-[max(env(safe-area-inset-bottom),12px)] z-40 rounded-2xl border border-border bg-background/95 shadow-[0_8px_30px_rgba(0,0,0,0.12)] backdrop-blur md:hidden"
+      className="fixed inset-x-2 bottom-[max(env(safe-area-inset-bottom),6px)] z-40 rounded-2xl border border-border bg-background/95 shadow-[0_8px_30px_rgba(0,0,0,0.12)] backdrop-blur md:hidden"
       aria-label={t('nav.mobile')}
     >
-      <div className="mx-auto flex h-16 max-w-md items-stretch">
+      <div className="mx-auto flex h-14 max-w-md items-stretch">
         {tab(t('nav.home'), '/', Home)}
         {tab(t('nav.shop'), '/shop', Store)}
         <div className="relative flex flex-1 justify-center">
           <Link
             to="/cart"
             aria-current={cartActive ? 'page' : undefined}
-            className="absolute -top-6 inline-flex h-14 w-14 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-lg ring-4 ring-background transition-transform active:scale-95"
+            className="absolute -top-3 inline-flex h-12 w-12 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-lg ring-4 ring-background transition-transform active:scale-95"
           >
-            <ShoppingCart className="h-6 w-6" strokeWidth={2} aria-hidden="true" />
+            <ShoppingCart className="h-5 w-5" strokeWidth={2} aria-hidden="true" />
             <span className="sr-only">
               {t('nav.cart')}
               {itemCount > 0 && `, ${t('cart.items', { count: fmt.number(itemCount) })}`}

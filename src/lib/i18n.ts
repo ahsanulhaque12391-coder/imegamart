@@ -114,7 +114,6 @@ export const translations: Record<string, Record<Lang, string>> = {
   // ── Product card / price / rating ──
   'card.cart': { bn: 'কার্ট', en: 'Cart' },
   'card.buy': { bn: 'কিনুন', en: 'Buy' },
-  'card.add': { bn: 'যোগ করুন', en: 'Add' },
   'card.outOfStock': { bn: 'স্টক শেষ', en: 'Out of stock' },
   'card.addToCartAria': { bn: '{{name}} কার্টে যোগ করুন', en: 'Add {{name}} to cart' },
   'card.buyNowAria': { bn: '{{name}} এখনই কিনুন', en: 'Buy {{name}} now' },

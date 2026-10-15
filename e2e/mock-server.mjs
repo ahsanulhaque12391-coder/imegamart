@@ -229,7 +229,7 @@ async function handleApi(req, res, url) {
     if (!canonical.ok) {
       return send(res, 422, {
         success: false,
-        error: 'সঠিক ১১ সংখ্যার মোবাইল নম্বর দিন।',
+        error: 'Enter a valid 11-digit mobile number.',
         code: 'invalid_phone',
         field: 'phone',
       });
@@ -238,13 +238,13 @@ async function handleApi(req, res, url) {
     if (BLACKLIST.has(phone) || (hasSuspiciousPattern(phone) && !ALLOWLIST.has(phone))) {
       return send(res, 422, {
         success: false,
-        error: 'এই নম্বরটি দিয়ে অর্ডার করা যাচ্ছে না। নম্বরটি যাচাই করুন বা সহায়তার জন্য যোগাযোগ করুন।',
+        error: 'Orders cannot be placed with this number. Please check it or contact us for help.',
         code: 'phone_blocked',
         field: 'phone',
       });
     }
     if (String(data.address).includes('FAIL')) {
-      return send(res, 400, { success: false, error: 'অর্ডার তৈরি করতে সমস্যা হয়েছে। আবার চেষ্টা করুন।' });
+      return send(res, 400, { success: false, error: 'We could not place your order. Please try again.' });
     }
     // Same payment rules as orders.php: known method, and wallets must carry send-money evidence.
     const WALLETS = ['bkash', 'nagad', 'rocket', 'upay'];
@@ -268,18 +268,18 @@ async function handleApi(req, res, url) {
     const pay = fx.settings.site_branding.payment || {};
     const receiving = { bkash: pay.bkashNumber || pay.paymentNumber, nagad: pay.nagadNumber || pay.paymentNumber, rocket: pay.rocketNumber, upay: pay.upayNumber };
     if (fx.paymentGateways[payment]?.enabled === false || (WALLETS.includes(payment) && !String(receiving[payment] || '').trim())) {
-      return send(res, 422, { success: false, error: 'এই পেমেন্ট পদ্ধতিটি এখন চালু নেই। অন্য একটি পদ্ধতি বেছে নিন।', code: 'payment_unavailable' });
+      return send(res, 422, { success: false, error: 'This payment method is not available right now. Please choose another one.', code: 'payment_unavailable' });
     }
     let subtotal = 0;
     const items = [];
     for (const it of data.items || []) {
       const p = fx.products.find((x) => String(x.id) === String(it.productId));
       const qty = Math.max(1, Number(it.quantity) || 1);
-      if (!p) return send(res, 400, { success: false, error: 'অর্ডার তৈরি করতে সমস্যা হয়েছে। আবার চেষ্টা করুন।' });
+      if (!p) return send(res, 400, { success: false, error: 'We could not place your order. Please try again.' });
       // A product open for pre-order is exempt from the stock gate — the same
       // rule public/api/utils/order_lines.php applies.
       if (p.stock < qty && !p.allow_preorder) {
-        return send(res, 400, { success: false, error: 'অর্ডার তৈরি করতে সমস্যা হয়েছে। আবার চেষ্টা করুন।' });
+        return send(res, 400, { success: false, error: 'We could not place your order. Please try again.' });
       }
       subtotal += p.price * qty; // server price — client price is ignored, like orders.php
       items.push({ product_name: p.name, variant: it.variant || null, quantity: qty, price: p.price, total: p.price * qty });
@@ -303,8 +303,8 @@ async function handleApi(req, res, url) {
   if (route === 'track-order.php' && req.method === 'GET') {
     const phone = (url.searchParams.get('phone') || '').replace(/\D/g, '');
     const oid = url.searchParams.get('order_id');
-    if (!phone) return send(res, 400, { error: 'ফোন নম্বর দিন' });
-    if (!/^01[3-9]\d{8}$/.test(phone)) return send(res, 400, { error: 'সঠিক ফোন নম্বর দিন' });
+    if (!phone) return send(res, 400, { error: 'Enter your phone number' });
+    if (!/^01[3-9]\d{8}$/.test(phone)) return send(res, 400, { error: 'Enter a valid phone number' });
     const shape = (o) => ({
       orderId: o.orderId, customerName: o.customerName, district: o.district, status: o.status,
       trackingNumber: null, courierName: null, subtotal: o.subtotal, delivery: o.delivery,
@@ -313,10 +313,10 @@ async function handleApi(req, res, url) {
     const mine = orders.filter((o) => o.phone === phone);
     if (oid) {
       const o = mine.find((x) => x.orderId === oid);
-      if (!o) return send(res, 404, { error: 'অর্ডার পাওয়া যায়নি। অর্ডার আইডি ও ফোন নম্বর সঠিক কিনা দেখুন।' });
+      if (!o) return send(res, 404, { error: 'Order not found. Check the order ID and phone number.' });
       return send(res, 200, { success: true, order: shape(o) });
     }
-    if (!mine.length) return send(res, 404, { error: 'এই ফোন নম্বরে কোনো অর্ডার পাওয়া যায়নি।' });
+    if (!mine.length) return send(res, 404, { error: 'No orders found for this phone number.' });
     return send(res, 200, { success: true, orders: mine.map(shape) });
   }
 
@@ -379,7 +379,7 @@ async function handleApi(req, res, url) {
       if (body.email === 'test@example.com' && body.password === 'secret123') {
         return send(res, 200, { success: true, customer }, { 'Set-Cookie': 'mock_customer=1; Path=/; HttpOnly; SameSite=Strict' });
       }
-      return send(res, 401, { error: 'ইমেইল বা পাসওয়ার্ড সঠিক নয়' });
+      return send(res, 401, { error: 'Incorrect email or password' });
     }
     if (body.action === 'logout') return send(res, 200, { success: true }, { 'Set-Cookie': 'mock_customer=; Path=/; Max-Age=0' });
     return send(res, 400, { error: 'Unsupported in mock' });

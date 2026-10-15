@@ -696,10 +696,11 @@ if ($method === 'POST') {
         ], 201);
 
     } catch (OrderLineException $e) {
-        $pdo->rollBack();
+        if ($pdo->inTransaction()) $pdo->rollBack();
         jsonResponse(['success' => false, 'error' => $e->getMessage(), 'code' => 'invalid_items'], 422);
     } catch (Exception $e) {
-        $pdo->rollBack();
+        // A failure after commit (a notification, a cache) must not turn a saved order into an error.
+        if ($pdo->inTransaction()) $pdo->rollBack();
         serverLog("Order creation failed: " . $e->getMessage(), 'ERROR');
         jsonResponse(['success' => false, 'error' => 'We could not place your order. Please try again.'], 400);
     }

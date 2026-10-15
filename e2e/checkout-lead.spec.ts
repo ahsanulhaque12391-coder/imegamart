@@ -28,23 +28,23 @@ const bodyOf = (r: Request) => r.postDataJSON() as Record<string, unknown>;
 
 async function toCheckout(page: Page) {
   await page.goto('/product/led-desk-lamp');
-  await page.getByRole('button', { name: 'কার্টে যোগ করুন', exact: true }).click();
-  await expect(page.getByText('কার্টে যোগ হয়েছে').first()).toBeVisible();
+  await page.getByRole('button', { name: 'Add to Cart', exact: true }).click();
+  await expect(page.getByText('Added to cart').first()).toBeVisible();
   await page.goto('/checkout');
 }
 
 async function fillContact(page: Page, scope: Page | ReturnType<Page['getByRole']> = page) {
-  await scope.getByLabel('পূর্ণ নাম', { exact: true }).fill('টেস্ট গ্রাহক');
-  await scope.getByLabel('মোবাইল নম্বর', { exact: true }).fill('01712845630');
+  await scope.getByLabel('Full name', { exact: true }).fill('টেস্ট গ্রাহক');
+  await scope.getByLabel('Mobile number', { exact: true }).fill('01712845630');
   // District first: it is what scopes the thana list, and the thana field
   // stays disabled until it is answered.
-  await scope.getByLabel('জেলা', { exact: true }).selectOption('ঢাকা');
-  const areaInput = scope.getByLabel('থানা / এলাকা', { exact: true });
+  await scope.getByLabel('District', { exact: true }).selectOption('ঢাকা');
+  const areaInput = scope.getByLabel('Thana / area', { exact: true });
   await areaInput.click();
   await areaInput.fill('dhanmondi');
-  await scope.getByRole('option', { name: /^ধানমন্ডি ·/ }).first().click();
-  await scope.getByLabel('সম্পূর্ণ ঠিকানা', { exact: true }).fill('বাসা ১২, রোড ৩, ধানমন্ডি');
-  await scope.getByLabel('সম্পূর্ণ ঠিকানা', { exact: true }).blur();
+  await scope.getByRole('option', { name: /^Dhanmondi$/ }).first().click();
+  await scope.getByLabel('Full address', { exact: true }).fill('বাসা ১২, রোড ৩, ধানমন্ডি');
+  await scope.getByLabel('Full address', { exact: true }).blur();
 }
 
 test('no checkbox; one debounced minimal draft is saved automatically and the order carries its reference', async ({ page }) => {
@@ -64,7 +64,7 @@ test('no checkbox; one debounced minimal draft is saved automatically and the or
   expect(JSON.stringify(body)).not.toContain('ধানমন্ডি');
 
   const orderRequest = page.waitForRequest((r) => r.url().includes('/api/orders.php') && r.method() === 'POST');
-  await page.getByRole('button', { name: 'অর্ডার নিশ্চিত করুন' }).first().click();
+  await page.getByRole('button', { name: 'Place order' }).first().click();
   expect((await orderRequest).postDataJSON()).toMatchObject({ checkoutAttemptRef: MOCK_REF });
   await expect(page).toHaveURL(/order-confirmed/);
   await page.waitForTimeout(1000);
@@ -74,10 +74,10 @@ test('no checkbox; one debounced minimal draft is saved automatically and the or
 test('partial input sends nothing, and nothing is sent per keystroke', async ({ page }) => {
   const seen = draftRequests(page);
   await toCheckout(page);
-  const name = page.getByLabel('পূর্ণ নাম', { exact: true });
+  const name = page.getByLabel('Full name', { exact: true });
   await name.pressSequentially('টেস্ট গ্রাহক', { delay: 30 });
-  await page.getByLabel('মোবাইল নম্বর', { exact: true }).pressSequentially('01712', { delay: 30 });
-  await page.getByLabel('মোবাইল নম্বর', { exact: true }).blur();
+  await page.getByLabel('Mobile number', { exact: true }).pressSequentially('01712', { delay: 30 });
+  await page.getByLabel('Mobile number', { exact: true }).blur();
   await page.waitForTimeout(1500);
   expect(seen).toHaveLength(0);
 });
@@ -87,7 +87,7 @@ test('replacing the number with an invalid one tells the server to forget the de
   await toCheckout(page);
   await fillContact(page);
   await expect.poll(() => seen.length, { timeout: 5000 }).toBe(1);
-  const phone = page.getByLabel('মোবাইল নম্বর', { exact: true });
+  const phone = page.getByLabel('Mobile number', { exact: true });
   await phone.fill('0171');
   await phone.blur();
   await expect.poll(() => seen.length, { timeout: 5000 }).toBe(2);
@@ -103,7 +103,7 @@ test('a failing draft save never affects the order', async ({ page }) => {
   await fillContact(page);
   await page.waitForTimeout(1200);
   const orderRequest = page.waitForRequest((r) => r.url().includes('/api/orders.php') && r.method() === 'POST');
-  await page.getByRole('button', { name: 'অর্ডার নিশ্চিত করুন' }).first().click();
+  await page.getByRole('button', { name: 'Place order' }).first().click();
   expect((await orderRequest).postDataJSON()).not.toHaveProperty('checkoutAttemptRef');
   await expect(page).toHaveURL(/order-confirmed/);
 });
@@ -111,7 +111,7 @@ test('a failing draft save never affects the order', async ({ page }) => {
 test('Buy Now has no checkbox either and saves as buy_now', async ({ page }) => {
   const seen = draftRequests(page);
   await page.goto('/product/led-desk-lamp');
-  await page.getByRole('button', { name: 'এখনই কিনুন', exact: true }).click();
+  await page.getByRole('button', { name: 'Buy Now', exact: true }).click();
   // Buy Now is its own route now, so the draft source has to survive a real
   // navigation rather than living inside a dialog.
   await expect(page).toHaveURL(/\/checkout\?mode=buynow/);
