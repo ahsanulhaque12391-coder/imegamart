@@ -1,6 +1,11 @@
 User-agent: Googlebot
 Allow: /
 Disallow: /api/
+# Pages render from these public reads; blocking them makes Google see empty pages (soft 404).
+Allow: /api/products.php
+Allow: /api/categories.php
+Allow: /api/settings.php
+Allow: /api/reviews.php
 Disallow: /cart
 Disallow: /checkout
 Disallow: /order-confirmed
@@ -11,6 +16,11 @@ Disallow: /manage-*
 User-agent: Bingbot
 Allow: /
 Disallow: /api/
+# Pages render from these public reads; blocking them makes Google see empty pages (soft 404).
+Allow: /api/products.php
+Allow: /api/categories.php
+Allow: /api/settings.php
+Allow: /api/reviews.php
 Disallow: /cart
 Disallow: /checkout
 Disallow: /order-confirmed
@@ -27,6 +37,11 @@ Allow: /
 User-agent: *
 Allow: /
 Disallow: /api/
+# Pages render from these public reads; blocking them makes Google see empty pages (soft 404).
+Allow: /api/products.php
+Allow: /api/categories.php
+Allow: /api/settings.php
+Allow: /api/reviews.php
 Disallow: /cart
 Disallow: /checkout
 Disallow: /order-confirmed
