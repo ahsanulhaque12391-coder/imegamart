@@ -93,7 +93,7 @@ export default function StickyBuyBar({
         <div className="flex shrink-0 gap-2">
           {/* Phones get the icon only, so both actions fit beside the price. */}
           <Button
-            variant="primaryOutline" className="px-3 sm:px-4" aria-label={t('product.addToCart')}
+            variant="primaryOutline" className="min-w-11 px-3 sm:px-4" aria-label={t('product.addToCart')}
             onClick={onAddToCart} disabled={outOfStock} tabIndex={shown ? undefined : -1}
           >
             <ShoppingCart aria-hidden="true" /><span className="hidden sm:inline">{t('product.addToCart')}</span>
