@@ -46,12 +46,6 @@ function filterProducts(products: Product[], filter: SectionFilterType): Product
   }
 }
 
-/** How many products a section can put on screen initially (used for de-duplication). */
-function sectionCapacity(s: HomeSectionConfig): number {
-  if (s.productCount) return s.productCount;
-  return s.scrollable ? 12 : (s.initialCount ?? Math.min(s.colsDesktop ?? 5, 5) * 2);
-}
-
 export default function HomePage() {
   const { data: products = [], isError, isLoading, refetch } = useProducts();
   // `isPending` stays true until the offer settings have settled (loaded or failed).
@@ -86,18 +80,15 @@ export default function HomePage() {
   const flashLive = isFlashSaleLive(flash);
   const flashProducts = useMemo(() => (flashLive ? liveFlashProducts(products) : []), [flashLive, products]);
 
-  // Each product appears once on the homepage: the offer first, then sections in order.
+  // A product shows in every section the admin ticked it for (a small catalogue
+  // would otherwise leave every section after the first one empty).
   const sectionProducts = useMemo(() => {
-    const shown = new Set(flashProducts.map(p => p.id));
     const out = new Map<string, Product[]>();
     for (const s of visibleSections) {
-      const base = s.categorySlug ? products.filter(p => p.categorySlug === s.categorySlug) : filterProducts(products, s.filter);
-      const unique = base.filter(p => !shown.has(p.id));
-      unique.slice(0, sectionCapacity(s)).forEach(p => shown.add(p.id));
-      out.set(s.id, unique);
+      out.set(s.id, s.categorySlug ? products.filter(p => p.categorySlug === s.categorySlug) : filterProducts(products, s.filter));
     }
     return out;
-  }, [visibleSections, products, flashProducts]);
+  }, [visibleSections, products]);
 
   const renderSection = (section: HomeSectionConfig, idx: number) => {
     const list = sectionProducts.get(section.id) ?? [];

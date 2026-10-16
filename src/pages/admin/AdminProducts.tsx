@@ -5,7 +5,7 @@ import { authFetch } from '@/lib/apiFetch';
 import { Search, Plus, Edit2, Trash2, X, Video, Youtube, Film, Link, Play, Loader2, Upload, CheckSquare, Square, Palette, Ruler, Tag, Package, Bug, ChevronDown, ChevronUp, ImagePlus, Download } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import ImageUpload from '@/components/ui/image-upload';
-import { getProducts, createProduct, updateProduct, deleteProduct, getCategories, uploadImage, getApiDebugLog, clearApiDebugLog, onDebugLogChange } from '@/services/api';
+import { getProducts, getProductBySlug, createProduct, updateProduct, deleteProduct, getCategories, uploadImage, getApiDebugLog, clearApiDebugLog, onDebugLogChange } from '@/services/api';
 import type { ApiDebugEntry } from '@/services/api';
 import { toast } from 'sonner';
 import type { Product, ProductMedia, ProductVariant, ProductAttribute, ProductFaq } from '@/types';
@@ -113,6 +113,9 @@ export default function AdminProducts() {
   const [faqList, setFaqList] = useState<ProductFaq[]>([]);
   const [boxContentsList, setBoxContentsList] = useState<string[]>([]);
   const [activeFormTab, setActiveFormTab] = useState<'basic' | 'media' | 'variants' | 'attributes'>('basic');
+  const [descLoading, setDescLoading] = useState(false);
+  const descReadyRef = useRef(true);
+  const editIdRef = useRef<string | null>(null);
 
   const loadData = useCallback(async () => {
     setLoading(true);
@@ -154,6 +157,22 @@ export default function AdminProducts() {
     setFaqList(product?.faqs ?? []);
     setBoxContentsList(product?.boxContents ?? []);
     setActiveFormTab('basic');
+    // The list API leaves description out, so load it before the form can save
+    // one; until then (or if the load fails) the save must not send it at all.
+    descReadyRef.current = !product;
+    setDescLoading(!!product);
+    if (product) {
+      const openedId = product.id;
+      getProductBySlug(product.slug)
+        .then(full => {
+          if (editIdRef.current !== openedId || !full) return;
+          descReadyRef.current = true;
+          setFormData(f => ({ ...f, description: full.description || '' }));
+        })
+        .catch(() => toast.error('Could not load the description; saving will keep the current one'))
+        .finally(() => { if (editIdRef.current === openedId) setDescLoading(false); });
+    }
+    editIdRef.current = product?.id ?? null;
     setFormData({
       name: product?.name || '', slug: product?.slug || '',
       description: product?.description || '', shortDescription: product?.shortDescription || '',
@@ -206,7 +225,7 @@ export default function AdminProducts() {
     const payload = {
       name: formData.name.trim(),
       slug: formData.slug.trim() || formData.name.trim().toLowerCase().replace(/[^a-z0-9\u0980-\u09FF]+/g, '-').replace(/-+$/, ''),
-      description: formData.description,
+      ...(descReadyRef.current ? { description: formData.description } : {}),
       shortDescription: formData.shortDescription || null,
       price: parseFloat(formData.price),
       originalPrice: formData.originalPrice ? parseFloat(formData.originalPrice) : null,
@@ -805,7 +824,7 @@ export default function AdminProducts() {
                   </div>
                   <div>
                     <label htmlFor="prod-desc" className="text-xs font-medium mb-1.5 block text-muted-foreground">Description</label>
-                    <textarea id="prod-desc" value={formData.description} onChange={e => updateField('description', e.target.value)} rows={4} className="w-full px-3.5 py-2.5 text-sm border rounded-lg resize-none focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all" />
+                    <textarea id="prod-desc" value={formData.description} disabled={descLoading} placeholder={descLoading ? 'Loading description…' : undefined} onChange={e => updateField('description', e.target.value)} rows={4} className="w-full px-3.5 py-2.5 text-sm border rounded-lg resize-none focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all" />
                   </div>
                   <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
                     <div>

@@ -133,13 +133,11 @@ test.describe('trustworthy information', () => {
     await expect(page.getByRole('heading', { level: 1 })).toHaveText(/ডেস্ক ল্যাম্প/);
   });
 
-  test('homepage headings carry no emoji and each product appears once', async ({ page }) => {
+  test('homepage headings carry no emoji', async ({ page }) => {
     await page.goto('/');
     await expect(page.getByRole('timer')).toBeVisible();
     const headings = await page.locator('main h2').allInnerTexts();
     expect(headings.join(' ')).not.toMatch(/\p{Extended_Pictographic}/u);
-    const names = await page.locator('main article h3').allInnerTexts();
-    expect(new Set(names).size).toBe(names.length);
   });
 });
 
