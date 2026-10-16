@@ -2,6 +2,8 @@ User-agent: Googlebot
 Allow: /
 Disallow: /api/
 Disallow: /cart
+Disallow: /checkout
+Disallow: /order-confirmed
 Disallow: /login
 Disallow: /profile
 Disallow: /manage-*
@@ -10,6 +12,8 @@ User-agent: Bingbot
 Allow: /
 Disallow: /api/
 Disallow: /cart
+Disallow: /checkout
+Disallow: /order-confirmed
 Disallow: /login
 Disallow: /profile
 Disallow: /manage-*
@@ -24,6 +28,8 @@ User-agent: *
 Allow: /
 Disallow: /api/
 Disallow: /cart
+Disallow: /checkout
+Disallow: /order-confirmed
 Disallow: /login
 Disallow: /profile
 Disallow: /manage-*

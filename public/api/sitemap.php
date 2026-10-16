@@ -53,7 +53,7 @@ try {
     $stmt = $pdo->query("SELECT slug, created_at FROM products WHERE stock > 0 ORDER BY created_at DESC LIMIT 5000");
     while ($row = $stmt->fetch()) {
         echo '<url>';
-        echo '<loc>' . $domain . '/product/' . htmlspecialchars($row['slug']) . '</loc>';
+        echo '<loc>' . $domain . '/product/' . htmlspecialchars(rawurlencode($row['slug'])) . '</loc>'; // a slug may hold spaces
         echo '<lastmod>' . date('Y-m-d', strtotime($row['created_at'])) . '</lastmod>';
         echo '<changefreq>weekly</changefreq>';
         echo '<priority>0.8</priority>';
@@ -64,7 +64,7 @@ try {
     $stmt = $pdo->query("SELECT slug FROM categories WHERE is_active = 1 ORDER BY sort_order");
     while ($row = $stmt->fetch()) {
         echo '<url>';
-        echo '<loc>' . $domain . '/shop?cat=' . htmlspecialchars($row['slug']) . '</loc>';
+        echo '<loc>' . $domain . '/shop?cat=' . htmlspecialchars(rawurlencode($row['slug'])) . '</loc>';
         echo '<changefreq>weekly</changefreq>';
         echo '<priority>0.7</priority>';
         echo '</url>';
