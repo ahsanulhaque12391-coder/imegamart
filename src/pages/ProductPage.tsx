@@ -14,7 +14,6 @@ import { useCart } from '@/contexts/CartContext';
 import ProductCard from '@/components/product/ProductCard';
 import ProductMediaGallery from '@/components/product/ProductMediaGallery';
 import ReviewForm from '@/components/product/ReviewForm';
-import StickyBuyBar from '@/components/product/StickyBuyBar';
 import { setBuyNowItem } from '@/lib/buyNowItem';
 import Price from '@/components/common/Price';
 import RatingInline from '@/components/common/RatingInline';
@@ -68,7 +67,6 @@ export default function ProductPage() {
   const [selectedColor, setSelectedColor] = useState<string>();
   const [optionError, setOptionError] = useState('');
   const navigate = useNavigate();
-  const ctaRef = useRef<HTMLDivElement>(null);
   const { data: contactInfo } = useContactInfo();
   const viewersNow = useProductPresence(product?.id);
   const optionsRef = useRef<HTMLDivElement>(null);
@@ -369,7 +367,7 @@ export default function ProductPage() {
               </div>
             )}
 
-            <div ref={ctaRef} data-pdp-cta className="space-y-2">
+            <div className="space-y-2">
               <div className="grid gap-2 sm:grid-cols-2">
                 <Button size="lg" onClick={handleBuyNow} disabled={outOfStock}>
                   {outOfStock ? t('product.outOfStock') : preorder ? t('product.preorderNow') : t('product.buyNow')}
@@ -520,14 +518,6 @@ export default function ProductPage() {
         )}
       </div>
 
-      <StickyBuyBar
-        product={product}
-        watchRef={ctaRef}
-        outOfStock={outOfStock}
-        ctaLabel={outOfStock ? t('product.outOfStock') : preorder ? t('product.preorderNow') : t('product.buyNow')}
-        onBuyNow={handleBuyNow}
-        onAddToCart={handleAddToCart}
-      />
     </>
   );
 }

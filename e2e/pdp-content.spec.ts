@@ -67,31 +67,6 @@ test('box contents render above the specification table, and not at all when emp
   await expect(page.getByRole('heading', { name: /বক্সে যা থাকছে|What's in the box/ })).toHaveCount(0);
 });
 
-test('the sticky buy bar appears only after the main CTA scrolls away', async ({ page }) => {
-  await page.goto(`/product/${WITH_CONTENT}`);
-  const bar = page.locator('[data-sticky-buy-bar]');
-
-  // At the top the real CTA is on screen; a second one would be noise.
-  await expect(bar).toHaveAttribute('aria-hidden', 'true');
-
-  // Scroll until the real CTA has actually left the top of the viewport —
-  // the exact condition the bar keys off. Asserting the precondition
-  // separately means a failure says which half is wrong, and it holds on
-  // every viewport without guessing a pixel amount.
-  const ctaBottom = () => page.evaluate(() => {
-    const el = document.querySelector('[data-pdp-cta]');
-    return el ? el.getBoundingClientRect().bottom : Number.POSITIVE_INFINITY;
-  });
-  await page.locator('footer').first().scrollIntoViewIfNeeded();
-  await expect.poll(ctaBottom, { message: 'main CTA scrolled above the viewport' }).toBeLessThan(0);
-  await expect(bar).toHaveAttribute('aria-hidden', 'false');
-  await expect(bar.getByText('মেটাল আর্ম ডেস্ক ল্যাম্প')).toBeVisible();
-
-  // Back to the top and it gets out of the way again.
-  await page.evaluate(() => window.scrollTo(0, 0));
-  await expect(bar).toHaveAttribute('aria-hidden', 'true');
-});
-
 test('Order on WhatsApp carries the product, SKU, price and link', async ({ page }) => {
   await page.goto(`/product/${WITH_CONTENT}`);
   const link = page.getByRole('link', { name: /হোয়াটসঅ্যাপে অর্ডার করুন|Order on WhatsApp/ });

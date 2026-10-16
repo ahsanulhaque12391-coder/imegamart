@@ -76,8 +76,23 @@ export function saveTrackingConfig(config: TrackingConfig): void {
   localStorage.setItem(TRACKING_KEY, JSON.stringify(safe));
 }
 
-/** Load public tracking config from dedicated API (no tokens returned) */
-export async function loadTrackingConfigFromApi(): Promise<TrackingConfig> {
+let configRequest: Promise<TrackingConfig> | null = null;
+
+/** Load public tracking config from dedicated API (no tokens returned); one request per page load. */
+export function loadTrackingConfigFromApi(): Promise<TrackingConfig> {
+  return (configRequest ??= fetchTrackingConfig());
+}
+
+/**
+ * The config, waiting for the API on a first visit. Events fired before it arrives
+ * (a product page opened straight from an ad) were otherwise dropped from CAPI.
+ */
+export async function trackingConfigReady(): Promise<TrackingConfig> {
+  const cached = getTrackingConfig();
+  return cached.fbPixelId || cached.tiktokPixelId ? cached : loadTrackingConfigFromApi();
+}
+
+async function fetchTrackingConfig(): Promise<TrackingConfig> {
   try {
     const res = await fetch(`${API_BASE}/api/tracking-config.php`);
     if (res.ok) {

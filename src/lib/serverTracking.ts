@@ -3,7 +3,7 @@
  * Sends event data ONLY to backend PHP endpoints.
  * Tokens are read server-side — NEVER sent from browser.
  */
-import { getTrackingConfig } from '@/lib/trackingConfig';
+import { trackingConfigReady } from '@/lib/trackingConfig';
 import {
   isDuplicateEvent,
   isValidEventId,
@@ -213,7 +213,7 @@ async function sendServerEvent(platform: 'facebook' | 'tiktok', payload: ServerE
 }
 
 export async function sendFacebookCAPI(eventName: string, eventId: string, userData?: { name?: string; phone?: string; email?: string; district?: string }, customData?: ServerEventPayload['custom_data']) {
-  const config = getTrackingConfig();
+  const config = await trackingConfigReady();
   // Only the id gates CAPI: the "enabled" toggle is the site's own pixel script, which is off when GTM loads the pixel.
   if (!config.fbPixelId) return;
 
@@ -236,7 +236,7 @@ export async function sendFacebookCAPI(eventName: string, eventId: string, userD
 }
 
 export async function sendTikTokCAPI(eventName: string, eventId: string, userData?: { name?: string; phone?: string; email?: string; district?: string }, customData?: ServerEventPayload['custom_data']) {
-  const config = getTrackingConfig();
+  const config = await trackingConfigReady();
   if (!config.tiktokPixelId) return;
 
   if (isDuplicateEvent(`tt:${eventName}`, eventId)) return;
