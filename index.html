@@ -145,15 +145,17 @@
             document.head.appendChild(link);
             // The hero's blurred backdrop paints first (it is the LCP): start
             // its smallest variant alongside the sharp image.
+            var smallest = null;
             if (alsoSmallest && m && widths.length) {
+              smallest = m[1] + m[2] + ".w" + widths[0] + ".webp";
               var l2 = document.createElement("link");
               l2.rel = "preload";
               l2.as = "image";
               l2.setAttribute("fetchpriority", "high");
-              l2.href = m[1] + m[2] + ".w" + widths[0] + ".webp";
+              l2.href = smallest;
               document.head.appendChild(l2);
             }
-            return { srcset: link.getAttribute("imagesrcset") || "", href: link.href || src.split("?")[0] };
+            return { srcset: link.getAttribute("imagesrcset") || "", href: link.href || src.split("?")[0], smallest: smallest };
           };
           boot.then(function (s) {
             var slides = s && s.hero_slides;
@@ -175,13 +177,24 @@
               // file is shown and nothing moves.
               var box = document.getElementById("boot-hero");
               if (box && cand) {
+                // Same two layers the React Banner paints (blurred cover fill +
+                // contained sharp image): the frame-filling backdrop is what
+                // Lighthouse counts as the LCP, so it must be in THIS paint —
+                // otherwise React's later, larger backdrop restarts the clock.
+                box.style.position = "relative";
+                var bg = new Image();
+                bg.alt = "";
+                bg.src = cand.smallest || cand.href;
+                bg.setAttribute("fetchpriority", "high");
+                bg.style.cssText = "position:absolute;inset:0;width:100%;height:100%;object-fit:cover;filter:blur(32px);transform:scale(1.1)";
+                box.appendChild(bg);
                 var im = new Image();
                 im.alt = "";
                 im.decoding = "async";
                 im.setAttribute("fetchpriority", "high");
                 if (cand.srcset) { im.srcset = cand.srcset; im.sizes = heroSizes; }
                 im.src = cand.href;
-                im.style.cssText = "width:100%;height:100%;object-fit:contain";
+                im.style.cssText = "position:absolute;inset:0;width:100%;height:100%;object-fit:contain";
                 box.appendChild(im);
               }
               return;

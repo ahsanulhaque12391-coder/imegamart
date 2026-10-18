@@ -73,9 +73,11 @@ export default function HeroCarousel() {
   // The layout always has two parts: with no side banner saved, the last slide fills the box.
   // Only on wide screens, where the box is shown; phones keep every slide in the slider.
   const borrowed = wide && !side && active.length >= 2 ? active[active.length - 1] : null;
+  // The alt doubles as the wrapping link's accessible name, so it must never
+  // be empty (axe link-name) — slides are often saved without a title.
   const box = side
-    ? { image: side.image, link: side.link, alt: side.alt || '' }
-    : borrowed && { image: borrowed.image, link: borrowed.ctaLink, alt: borrowed.title || '' };
+    ? { image: side.image, link: side.link, alt: side.alt || 'Offer banner' }
+    : borrowed && { image: borrowed.image, link: borrowed.ctaLink, alt: borrowed.title || borrowed.ctaText || 'Offer banner' };
   const slides = borrowed ? active.slice(0, -1) : active;
   return (
     <section className="container pt-4 md:pt-6">
@@ -142,7 +144,7 @@ function HeroSlider({ slides, isLoading }: { slides: HeroSlide[]; isLoading: boo
           aria-label={t('hero.slide', { n: fmt.number(current + 1), total: fmt.number(count) })}>
           {/* 60vw on phones caps the srcset pick at the 960 variant: a full-bleed
               banner needs no 1920px file on a 412px screen (~2.3x density). */}
-          <Banner src={slide.image} alt={slide.title || slide.ctaText || ''} sizes="(min-width: 1024px) 66vw, 60vw" priority={current === 0} />
+          <Banner src={slide.image} alt={slide.title || slide.ctaText || 'Offer banner'} sizes="(min-width: 1024px) 66vw, 60vw" priority={current === 0} />
         </span>
       </MaybeLink>
 
