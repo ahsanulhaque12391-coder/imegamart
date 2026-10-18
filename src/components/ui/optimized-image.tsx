@@ -103,6 +103,17 @@ export function preloadImage(src: string | undefined, sizes: string): void {
   document.head.appendChild(link);
 }
 
+/**
+ * Smallest known variant of an image — for blurred backdrops, which only need a
+ * few dozen pixels. The hero was downloading the full 1920px original twice
+ * (once sharp, once just to blur it), ~250KB per slide for a blur.
+ */
+export function backdropSrc(src: string): string {
+  const smallest = describedVariants(src).srcSet?.split(', ')[0]?.split(' ')[0];
+  if (smallest) return smallest;
+  return src.includes('unsplash.com') ? withImageParams(src, 64, 30) : src;
+}
+
 function buildSizes(widths: number[]): string {
   const sorted = [...widths].sort((a, b) => a - b);
   if (sorted.length <= 1) return '100vw';

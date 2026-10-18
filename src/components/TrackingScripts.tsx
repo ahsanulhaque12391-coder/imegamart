@@ -212,29 +212,45 @@ export default function TrackingScripts() {
   // The owner removed the cookie banner (2026-10-15): every visitor is
   // measured, and the privacy policy says so.
   useEffect(() => {
+    const start = () => {
+      // First-party identity cookies, set by the server so Safari cannot cut
+      // them to seven days. Not gated on consent: these are the shop's own
+      // first-party ids, and the server-side CAPI is useless without them.
+      void primeTrackingIdentity();
 
-    // First-party identity cookies, set by the server so Safari cannot cut
-    // them to seven days. Not gated on consent: these are the shop's own
-    // first-party ids, and the server-side CAPI is useless without them.
-    void primeTrackingIdentity();
+      const anythingConfigured = (c: ReturnType<typeof getTrackingConfig>) =>
+        Boolean(c.fbPixelId || c.gtmId || c.ga4Id || c.tiktokPixelId);
 
-    const anythingConfigured = (c: ReturnType<typeof getTrackingConfig>) =>
-      Boolean(c.fbPixelId || c.gtmId || c.ga4Id || c.tiktokPixelId);
-
-    const cachedConfig = getTrackingConfig();
-    if (anythingConfigured(cachedConfig)) {
-      initializeTracking(true);
-    }
-
-    // Refresh the config from the API. Re-initialise if anything that matters
-    // has moved since the last run, such as the ids arriving for the first time.
-    loadTrackingConfigFromApi().then((freshConfig) => {
-      if (!anythingConfigured(freshConfig)) return;
-      const last = applied.current;
-      if (!last || last.ids !== configKey(freshConfig)) {
+      const cachedConfig = getTrackingConfig();
+      if (anythingConfigured(cachedConfig)) {
         initializeTracking(true);
       }
-    }).catch(() => {});
+
+      // Refresh the config from the API. Re-initialise if anything that matters
+      // has moved since the last run, such as the ids arriving for the first time.
+      loadTrackingConfigFromApi().then((freshConfig) => {
+        if (!anythingConfigured(freshConfig)) return;
+        const last = applied.current;
+        if (!last || last.ids !== configKey(freshConfig)) {
+          initializeTracking(true);
+        }
+      }).catch(() => {});
+    };
+
+    // The TikTok/GA4 tags this injects cost ~1.5s of phone main thread, which
+    // was most of the Lighthouse TBT. Let the page paint and settle first; the
+    // head's own GTM + Meta snippets (index.html) already cover the landing
+    // PageView, and the route effect below waits for `initialized` anyway.
+    const idle = () => {
+      if ('requestIdleCallback' in window) window.requestIdleCallback(start, { timeout: 2500 });
+      else window.setTimeout(start, 1200);
+    };
+    if (document.readyState === 'complete') {
+      idle();
+      return;
+    }
+    window.addEventListener('load', idle, { once: true });
+    return () => window.removeEventListener('load', idle);
   }, [initializeTracking]);
 
   // ── Track page views on route change ──

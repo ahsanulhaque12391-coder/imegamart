@@ -2,7 +2,7 @@ import { useState, useEffect, useCallback, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import { ChevronLeft, ChevronRight, Pause, Play } from 'lucide-react';
 import { useHeroSlides, useHeroSideBanner } from '@/hooks/useSettings';
-import OptimizedImage from '@/components/ui/optimized-image';
+import OptimizedImage, { backdropSrc } from '@/components/ui/optimized-image';
 import { useI18n } from '@/lib/i18n';
 import { useFormat } from '@/lib/format';
 import { Button } from '@/components/ui/button';
@@ -22,7 +22,7 @@ function prefersReducedMotion() {
 function Banner({ src, alt, sizes, priority }: { src: string; alt: string; sizes: string; priority?: boolean }) {
   return (
     <>
-      <img src={src} alt="" aria-hidden="true" className="absolute inset-0 h-full w-full scale-110 object-cover blur-2xl" decoding="async" />
+      <img src={backdropSrc(src)} alt="" aria-hidden="true" className="absolute inset-0 h-full w-full scale-110 object-cover blur-2xl" decoding="async" />
       <OptimizedImage src={src} alt={alt} widths={[640, 960, 1280, 1920]} sizes={sizes} priority={priority} placeholder={false} fit="contain" className="absolute inset-0" />
     </>
   );

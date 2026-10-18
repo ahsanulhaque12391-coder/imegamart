@@ -108,8 +108,9 @@ export default function InstantSearch({ value, onChange, onSubmit, onClose, inpu
             placeholder={placeholder}
             autoFocus={autoFocus}
             autoComplete="off"
+            // aria-expanded is not allowed on a searchbox (axe aria-allowed-attr);
+            // aria-controls is global and carries the relationship on its own.
             aria-controls={showPanel ? panelId : undefined}
-            aria-expanded={showPanel}
             className="h-11 w-full rounded-lg border border-input bg-background pl-11 pr-11 text-base text-foreground placeholder:text-muted-foreground focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20 [&::-webkit-search-cancel-button]:hidden"
           />
           {value && (
