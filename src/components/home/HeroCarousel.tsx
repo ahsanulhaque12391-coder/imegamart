@@ -140,7 +140,9 @@ function HeroSlider({ slides, isLoading }: { slides: HeroSlide[]; isLoading: boo
       <MaybeLink key={slide.id ?? current} to={slide.ctaLink} className="absolute inset-0 block animate-in fade-in duration-500">
         <span role="group" aria-roledescription="slide"
           aria-label={t('hero.slide', { n: fmt.number(current + 1), total: fmt.number(count) })}>
-          <Banner src={slide.image} alt={slide.title || slide.ctaText || ''} sizes="(min-width: 1024px) 66vw, 100vw" priority={current === 0} />
+          {/* 60vw on phones caps the srcset pick at the 960 variant: a full-bleed
+              banner needs no 1920px file on a 412px screen (~2.3x density). */}
+          <Banner src={slide.image} alt={slide.title || slide.ctaText || ''} sizes="(min-width: 1024px) 66vw, 60vw" priority={current === 0} />
         </span>
       </MaybeLink>
 

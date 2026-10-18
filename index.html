@@ -164,7 +164,8 @@
               }
             }
             if (first) {
-              preload(String(first.image), "(min-width: 1024px) 66vw, 100vw", true);
+              // Same sizes string the hero <img> uses (60vw caps phones at w960).
+              preload(String(first.image), "(min-width: 1024px) 66vw, 60vw", true);
               return;
             }
             // No hero banner: the largest paint is a product card.
