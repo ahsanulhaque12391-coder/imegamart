@@ -51,4 +51,3 @@ Disallow: /manage-*
 Disallow: /bkash/
 
 Sitemap: https://immbd.com/sitemap.xml
-Agentmap: https://immbd.com/.well-known/ai-catalog.json
