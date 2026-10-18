@@ -2,37 +2,15 @@
   "specVersion": "1.0",
   "entries": [
     {
-      "identifier": "urn:air:immbd.com:catalog:products",
-      "displayName": "I Mega Mart product catalogue API",
-      "type": "application/json",
-      "url": "https://immbd.com/api/products.php",
-      "description": "Public JSON list of products sold by I Mega Mart (Bangladesh) with names, slugs, prices in BDT and stock status.",
+      "identifier": "urn:air:immbd.com:docs:llms",
+      "displayName": "I Mega Mart site guide for AI agents",
+      "type": "text/markdown; profile=\"urn:air:agent-skills\"",
+      "url": "https://immbd.com/llms.txt",
+      "description": "Markdown guide to I Mega Mart (online shop, Bangladesh): links to the product catalogue API, sitemap, order tracking, contact and policies.",
       "representativeQueries": [
         "what products does I Mega Mart sell",
-        "price of the musical baby bouncer on immbd.com",
-        "is this item in stock at I Mega Mart"
-      ]
-    },
-    {
-      "identifier": "urn:air:immbd.com:docs:llms",
-      "displayName": "I Mega Mart site guide for language models",
-      "type": "text/markdown",
-      "url": "https://immbd.com/llms.txt",
-      "description": "llms.txt overview of the shop: catalogue, order tracking, contact and policies.",
-      "representativeQueries": [
-        "how do I order from I Mega Mart",
-        "track an order on immbd.com"
-      ]
-    },
-    {
-      "identifier": "urn:air:immbd.com:catalog:sitemap",
-      "displayName": "I Mega Mart sitemap",
-      "type": "application/xml",
-      "url": "https://immbd.com/sitemap.xml",
-      "description": "Every public product, category and page URL on immbd.com.",
-      "representativeQueries": [
-        "list the pages on immbd.com",
-        "all product URLs of I Mega Mart"
+        "how do I order from immbd.com",
+        "track an order on I Mega Mart"
       ]
     }
   ]

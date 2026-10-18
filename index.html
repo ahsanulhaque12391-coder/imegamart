@@ -33,7 +33,13 @@
         var s = d.createElement("script");
         s.async = true;
         s.src = "https://www.googletagmanager.com/gtm.js?id=" + id;
-        if (w.__immLive) d.head.appendChild(s);
+        // gtm.js + the gtag.js it pulls cost ~1.4s of phone main thread — most of
+        // the Lighthouse blocking time. Everything pushed to dataLayer before it
+        // loads is queued and processed when it does, so nothing is lost by
+        // letting the page finish loading first.
+        var add = function () { if (w.__immLive) d.head.appendChild(s); };
+        if (d.readyState === "complete") add();
+        else w.addEventListener("load", add, { once: true });
       })(window, document, "%VITE_GTM_ID%");
     </script>
     <!-- Meta Pixel base code in the page source, as Meta installs it, so Meta's own
@@ -144,7 +150,23 @@
   <body>
     <noscript><img height="1" width="1" style="display:none" alt="" src="https://www.facebook.com/tr?id=%VITE_META_PIXEL_ID%&ev=PageView&noscript=1" /></noscript>
     <a href="#main-content" class="sr-only focus:not-sr-only focus:absolute focus:z-[999] focus:top-2 focus:left-2 focus:bg-white focus:text-black focus:px-4 focus:py-2 focus:rounded-lg focus:shadow-lg">Skip to main content</a>
-    <div id="root"></div>
+    <!-- Paint-first shell: the browser shows this the moment HTML+CSS arrive,
+         instead of a white screen until the React bundle finishes executing.
+         React's first render replaces the whole #root, and since this shell is
+         removed (not moved) that replacement adds nothing to CLS. -->
+    <div id="root"><div aria-hidden="true" style="min-height:100vh;background:#fff">
+      <div style="height:64px;border-bottom:1px solid #e5e7eb"></div>
+      <div style="max-width:1280px;margin:0 auto;padding:16px">
+        <div style="aspect-ratio:5/2;border-radius:12px;background:#f1f5f9"></div>
+        <div style="margin-top:20px;height:24px;width:176px;border-radius:6px;background:#f1f5f9"></div>
+        <div style="margin-top:14px;display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px">
+          <div style="aspect-ratio:3/4;border-radius:12px;background:#f1f5f9"></div>
+          <div style="aspect-ratio:3/4;border-radius:12px;background:#f1f5f9"></div>
+          <div style="aspect-ratio:3/4;border-radius:12px;background:#f1f5f9"></div>
+          <div style="aspect-ratio:3/4;border-radius:12px;background:#f1f5f9"></div>
+        </div>
+      </div>
+    </div></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>
