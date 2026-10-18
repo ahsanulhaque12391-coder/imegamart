@@ -116,7 +116,7 @@
           window.__imBootProducts = prods;
           if (location.pathname !== "/") return;
           var preload = function (src, sizes, alsoSmallest) {
-            if (typeof src !== "string" || !src || src.indexOf("data:") === 0) return;
+            if (typeof src !== "string" || !src || src.indexOf("data:") === 0) return null;
             var link = document.createElement("link");
             link.rel = "preload";
             link.as = "image";
@@ -153,6 +153,7 @@
               l2.href = m[1] + m[2] + ".w" + widths[0] + ".webp";
               document.head.appendChild(l2);
             }
+            return { srcset: link.getAttribute("imagesrcset") || "", href: link.href || src.split("?")[0] };
           };
           boot.then(function (s) {
             var slides = s && s.hero_slides;
@@ -165,7 +166,24 @@
             }
             if (first) {
               // Same sizes string the hero <img> uses (60vw caps phones at w960).
-              preload(String(first.image), "(min-width: 1024px) 66vw, 60vw", true);
+              var heroSizes = "(min-width: 1024px) 66vw, 60vw";
+              var cand = preload(String(first.image), heroSizes, true);
+              // Paint the real banner inside the static shell BEFORE React
+              // boots: the largest paint then happens at image-load time, not
+              // after the whole bundle has executed. React's first render swaps
+              // in an <img> with identical srcset/sizes, so the same cached
+              // file is shown and nothing moves.
+              var box = document.getElementById("boot-hero");
+              if (box && cand) {
+                var im = new Image();
+                im.alt = "";
+                im.decoding = "async";
+                im.setAttribute("fetchpriority", "high");
+                if (cand.srcset) { im.srcset = cand.srcset; im.sizes = heroSizes; }
+                im.src = cand.href;
+                im.style.cssText = "width:100%;height:100%;object-fit:contain";
+                box.appendChild(im);
+              }
               return;
             }
             // No hero banner: the largest paint is a product card.
@@ -198,7 +216,7 @@
     <div id="root"><div aria-hidden="true" style="min-height:100vh;background:#fff">
       <div style="height:64px;border-bottom:1px solid #e5e7eb"></div>
       <div style="max-width:1280px;margin:0 auto;padding:16px">
-        <div style="aspect-ratio:5/2;border-radius:12px;background:#f1f5f9"></div>
+        <div id="boot-hero" style="aspect-ratio:5/2;border-radius:12px;background:#f1f5f9;overflow:hidden"></div>
         <div style="margin-top:20px;height:24px;width:176px;border-radius:6px;background:#f1f5f9"></div>
         <div style="margin-top:14px;display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px">
           <div style="aspect-ratio:3/4;border-radius:12px;background:#f1f5f9"></div>
