@@ -1,0 +1,20 @@
+# I Mega Mart
+
+> I Mega Mart (immbd.com) is an online shop in Bangladesh selling consumer products at great prices, with cash on delivery and fast home delivery nationwide. Prices are in Bangladeshi Taka (BDT).
+
+## Shop
+
+- [All products](https://immbd.com/shop): the browsable product catalogue
+- [Sitemap](https://immbd.com/sitemap.xml): every product and category URL
+- [Product data API](https://immbd.com/api/products.php): public JSON list of products with names, prices and stock
+
+## Customer service
+
+- [Track an order](https://immbd.com/track-order): order status by order ID and phone number
+- [Contact](https://immbd.com/contact): phone, WhatsApp and address
+
+## Optional
+
+- [Return policy](https://immbd.com/return-policy)
+- [Refund policy](https://immbd.com/refund-policy)
+- [Privacy policy](https://immbd.com/privacy-policy)

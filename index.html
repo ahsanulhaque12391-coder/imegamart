@@ -103,7 +103,7 @@
             }
             if (!first) return;
             var src = String(first.image);
-            if (src.indexOf("unsplash.com") !== -1 || src.indexOf("data:") === 0) return;
+            if (src.indexOf("data:") === 0) return;
             var link = document.createElement("link");
             link.rel = "preload";
             link.as = "image";
@@ -117,6 +117,15 @@
             if (m && iw > 0 && widths.length) {
               link.setAttribute("imagesrcset", widths.map(function (w) { return m[1] + m[2] + ".w" + w + ".webp " + w + "w"; }).concat([src.slice(0, q) + " " + iw + "w"]).join(", "));
               link.setAttribute("imagesizes", "100vw");
+            } else if (src.indexOf("unsplash.com") !== -1) {
+              // Same srcset/sizes OptimizedImage builds, so the browser reuses
+              // this download instead of fetching the stored 1920px original.
+              var uu = new URL(src);
+              link.setAttribute("imagesrcset", [640, 960, 1280, 1920].map(function (w) {
+                uu.searchParams.set("w", String(w)); uu.searchParams.set("q", "75"); uu.searchParams.set("auto", "format");
+                return uu.toString() + " " + w + "w";
+              }).join(", "));
+              link.setAttribute("imagesizes", "(min-width: 1024px) 66vw, 100vw");
             } else {
               link.href = src;
             }
