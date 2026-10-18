@@ -101,6 +101,19 @@ export default function HomePage() {
               <InlineSectionControls section={section} onUpdate={updateSection} onDelete={deleteSection} onDuplicate={duplicateSection} />
             </div>
           )}
+          {/* Shoppers never see an empty section (ProductSection returns null), so
+              without this the admin stares at a section that silently "does not
+              work". Say why it is empty and where to fix it. */}
+          {isAdmin && list.length === 0 && (
+            <div className="container pt-2">
+              <p className="rounded-xl border border-dashed border-amber-400/60 bg-amber-50/50 px-4 py-5 text-sm text-muted-foreground">
+                <strong>“{section.title}”</strong> is empty — no product matches{' '}
+                {section.categorySlug ? <>category <strong>{section.categorySlug}</strong></> : <>the <strong>{section.filter}</strong> tick</>}.
+                Tick it on products in Admin → Products. Shoppers don’t see empty sections.
+                {section.filter === 'flashSale' && !section.categorySlug && ' Flash Sale products also need a product end date in the future (or none).'}
+              </p>
+            </div>
+          )}
           <ProductSection
             title={section.title}
             products={list}
@@ -160,6 +173,16 @@ export default function HomePage() {
           {/* Offer and sections render together once both sources settle: the offer decides
               which products the sections de-duplicate, and appearing later would shift them. */}
           {!isLoading && !flashPending && flashLive && flashProducts.length > 0 && <FlashSale config={flash} products={flashProducts} />}
+          {/* The countdown block vanishing when the end date passes looks like a bug
+              to the owner; say what happened, admin-only. */}
+          {isAdmin && !isLoading && !flashPending && !flashLive && products.some(p => p.isFlashSale) && (
+            <div className="container pt-4">
+              <p className="rounded-xl border border-dashed border-amber-400/60 bg-amber-50/50 px-4 py-4 text-sm text-muted-foreground">
+                The <strong>Flash Sale block</strong> is hidden: its end date has passed (or it is switched off).
+                Your Flash Sale–ticked products are unaffected — set a new end date in Admin → Content → Flash Sale to bring the block back.
+              </p>
+            </div>
+          )}
 
           {isLoading || flashPending ? (
             <div className="container section" aria-hidden="true">
