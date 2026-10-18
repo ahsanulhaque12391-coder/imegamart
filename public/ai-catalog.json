@@ -1,9 +1,5 @@
 {
   "specVersion": "1.0",
-  "host": {
-    "displayName": "I Mega Mart",
-    "domain": "immbd.com"
-  },
   "entries": [
     {
       "identifier": "urn:air:immbd.com:catalog:products",
