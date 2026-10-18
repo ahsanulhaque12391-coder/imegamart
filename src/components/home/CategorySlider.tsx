@@ -33,12 +33,22 @@ export default function CategorySlider() {
   }, [categories, products, categoryImages]);
 
   if (catLoading || prodLoading) {
+    // Same frame, paddings and grid as the loaded cards: the swap must not
+    // change the section's height, or everything below it shifts (CLS).
     return (
       <section className="container section" aria-hidden="true">
         <div className="skeleton mb-5 h-7 w-48" />
-        <div className="flex gap-3 overflow-hidden">
-          {[0, 1, 2, 3, 4].map((i) => <div key={i} className="skeleton h-[124px] w-[104px] shrink-0 rounded-xl" />)}
-        </div>
+        <ul className="-mx-4 flex gap-3 overflow-hidden px-4 pb-1 md:mx-0 md:grid md:grid-cols-[repeat(auto-fill,minmax(150px,1fr))] md:px-0">
+          {[0, 1, 2, 3, 4].map((i) => (
+            <li key={i} className="w-[104px] shrink-0 md:w-auto">
+              <div className="flex h-full flex-col items-center gap-2 rounded-xl border border-border bg-card px-2 py-3">
+                <div className="skeleton h-14 w-14 rounded-lg" />
+                <div className="skeleton h-4 w-16 rounded" />
+                <div className="skeleton h-3 w-10 rounded" />
+              </div>
+            </li>
+          ))}
+        </ul>
       </section>
     );
   }

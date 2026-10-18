@@ -1,0 +1,5 @@
+Options -Indexes
+<FilesMatch "\.(php|phar|phtml|php[0-9])$">
+  Order allow,deny
+  Deny from all
+</FilesMatch>
