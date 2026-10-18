@@ -114,6 +114,7 @@
           window.__imBootSettings = boot;
           var prods = fetch("/api/products.php", opts).then(asJson).catch(none);
           window.__imBootProducts = prods;
+          window.__imBootCategories = fetch("/api/categories.php", opts).then(asJson).catch(none);
           if (location.pathname !== "/") return;
           var preload = function (src, sizes, alsoSmallest) {
             if (typeof src !== "string" || !src || src.indexOf("data:") === 0) return null;
@@ -199,7 +200,17 @@
               }
               return;
             }
-            // No hero banner: the largest paint is a product card.
+            // No hero banner: React will show the text fallback, which would
+            // only paint after the whole bundle runs. Paint the same words in
+            // the shell now — they become the LCP at first-paint time (React's
+            // identical, equal-sized copy never restarts the LCP clock).
+            var box = document.getElementById("boot-hero");
+            if (box) {
+              box.style.cssText += ";aspect-ratio:auto;background:#f8fafc;border:1px solid #e5e7eb;padding:32px 20px";
+              box.innerHTML = '<p style="margin:0;font-size:24px;font-weight:700;color:#111">Everyday essentials in one place</p>'
+                + '<p style="margin:8px 0 0;max-width:36rem;font-size:16px;color:#555">Order online and get delivery to any district in Bangladesh.</p>';
+            }
+            // ...and the product cards are the largest images — start them early.
             prods.then(function (p) {
               var list = p && p.data;
               if (!Array.isArray(list)) return;

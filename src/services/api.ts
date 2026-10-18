@@ -340,7 +340,20 @@ export async function deleteProduct(id: number | string): Promise<ApiMutationRes
 
 // ─── Categories ───
 
+// First call reuses index.html's boot request, like products and settings.
+let _categoriesBootUsed = false;
+
 export async function getCategories(): Promise<Category[]> {
+  if (!_categoriesBootUsed && typeof window !== 'undefined') {
+    _categoriesBootUsed = true;
+    const boot = (window as unknown as { __imBootCategories?: Promise<unknown | null> }).__imBootCategories;
+    if (boot) {
+      const data = await boot.catch(() => null);
+      if (data && typeof data === 'object') {
+        return extractList(data).map((item) => mapApiCategory(item as RawCategory));
+      }
+    }
+  }
   const res = await apiCall<unknown>('categories.php');
   return extractList(res).map((item) => mapApiCategory(item as RawCategory));
 }
