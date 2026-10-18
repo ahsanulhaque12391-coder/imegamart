@@ -38,6 +38,20 @@ export default defineConfig(() => ({
   plugins: [
     react(),
     { name: "site-origin", transformIndexHtml: (html: string) => html.split("__SITE_ORIGIN__").join(siteOrigin) },
+    {
+      // The stylesheet was render-blocking, but the first paint is the inline-
+      // styled shell in #root, which needs no CSS; React paints long after the
+      // 17KB CSS has arrived, so there is no unstyled flash to guard against.
+      name: "async-css",
+      transformIndexHtml: {
+        order: "post" as const,
+        handler: (html: string) =>
+          html.replace(
+            /<link rel="stylesheet"([^>]*?)href="(\/assets\/[^"]+\.css)"([^>]*)>/,
+            `<link rel="stylesheet"$1href="$2"$3 media="print" onload="this.media='all'"><noscript><link rel="stylesheet" href="$2"></noscript>`,
+          ),
+      },
+    },
     // Vite copies public/ verbatim, which would otherwise ship api/config.local.php
     // — and its production credentials — inside every build.
     stripSecrets(),

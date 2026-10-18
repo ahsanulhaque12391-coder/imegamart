@@ -297,11 +297,26 @@ function mapApiCategory(c: RawCategory): Category {
 
 // ─── Products ───
 
+// The first plain list request of a page load reuses the one index.html's boot
+// script already started while the bundle was still downloading (same pattern
+// as getSettings and __imBootSettings above).
+let _productsBootUsed = false;
+
 export async function getProducts(opts?: { category?: string; search?: string; slug?: string }): Promise<Product[]> {
   const params = new URLSearchParams();
   if (opts?.category) params.set('category', opts.category);
   if (opts?.search) params.set('search', opts.search);
   if (opts?.slug) params.set('slug', opts.slug);
+  if (!opts?.category && !opts?.search && !opts?.slug && !_productsBootUsed && typeof window !== 'undefined') {
+    _productsBootUsed = true;
+    const boot = (window as unknown as { __imBootProducts?: Promise<unknown | null> }).__imBootProducts;
+    if (boot) {
+      const data = await boot.catch(() => null);
+      if (data && typeof data === 'object' && Array.isArray((data as { data?: unknown }).data)) {
+        return extractList(data).map((item) => mapApiProduct(item as RawProduct));
+      }
+    }
+  }
   const res = await apiCall<unknown>(`products.php?${params}`);
   return extractList(res).map((item) => mapApiProduct(item as RawProduct));
 }

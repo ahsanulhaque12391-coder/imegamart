@@ -99,28 +99,24 @@
     <meta name="twitter:image" data-rh="true" content="__SITE_ORIGIN__/logo.png" />
     <link rel="canonical" data-rh="true" href="__SITE_ORIGIN__" />
     <link rel="icon" type="image/png" href="/favicon.png?v=5" />
-    <!-- Boot: fetch the public settings while the app bundle downloads (the app reuses this
-         one request), and on the home page preload the first hero image — the usual largest
-         paint — with the same srcset/sizes its <img> uses. Any failure here is harmless. -->
+    <!-- Boot: fetch the public settings AND the product list while the app bundle
+         downloads (the app reuses both requests), and on the home page preload the
+         largest paint — the first hero image, or with no hero banner the first
+         product-card images — with the same srcset/sizes their <img> uses.
+         Any failure here is harmless. -->
     <script>
       (function () {
         try {
-          var boot = fetch("/api/settings.php", { credentials: "include", headers: { "Content-Type": "application/json" } })
-            .then(function (r) { return r.ok ? r.json() : null; })
-            .catch(function () { return null; });
+          var opts = { credentials: "include", headers: { "Content-Type": "application/json" } };
+          var asJson = function (r) { return r.ok ? r.json() : null; };
+          var none = function () { return null; };
+          var boot = fetch("/api/settings.php", opts).then(asJson).catch(none);
           window.__imBootSettings = boot;
+          var prods = fetch("/api/products.php", opts).then(asJson).catch(none);
+          window.__imBootProducts = prods;
           if (location.pathname !== "/") return;
-          boot.then(function (s) {
-            var slides = s && s.hero_slides;
-            if (typeof slides === "string") slides = JSON.parse(slides);
-            if (!Array.isArray(slides)) return;
-            var first = null;
-            for (var i = 0; i < slides.length; i++) {
-              if (slides[i] && slides[i].isActive && slides[i].image) { first = slides[i]; break; }
-            }
-            if (!first) return;
-            var src = String(first.image);
-            if (src.indexOf("data:") === 0) return;
+          var preload = function (src, sizes) {
+            if (typeof src !== "string" || !src || src.indexOf("data:") === 0) return;
             var link = document.createElement("link");
             link.rel = "preload";
             link.as = "image";
@@ -133,7 +129,7 @@
             var widths = params && params.get("v") ? params.get("v").split(",").map(Number).filter(function (w) { return w > 0 && w < iw; }).sort(function (a, b) { return a - b; }) : [];
             if (m && iw > 0 && widths.length) {
               link.setAttribute("imagesrcset", widths.map(function (w) { return m[1] + m[2] + ".w" + w + ".webp " + w + "w"; }).concat([src.slice(0, q) + " " + iw + "w"]).join(", "));
-              link.setAttribute("imagesizes", "100vw");
+              link.setAttribute("imagesizes", sizes);
             } else if (src.indexOf("unsplash.com") !== -1) {
               // Same srcset/sizes OptimizedImage builds, so the browser reuses
               // this download instead of fetching the stored 1920px original.
@@ -142,11 +138,34 @@
                 uu.searchParams.set("w", String(w)); uu.searchParams.set("q", "75"); uu.searchParams.set("auto", "format");
                 return uu.toString() + " " + w + "w";
               }).join(", "));
-              link.setAttribute("imagesizes", "(min-width: 1024px) 66vw, 100vw");
+              link.setAttribute("imagesizes", sizes);
             } else {
               link.href = src;
             }
             document.head.appendChild(link);
+          };
+          boot.then(function (s) {
+            var slides = s && s.hero_slides;
+            if (typeof slides === "string") slides = JSON.parse(slides);
+            var first = null;
+            if (Array.isArray(slides)) {
+              for (var i = 0; i < slides.length; i++) {
+                if (slides[i] && slides[i].isActive && slides[i].image) { first = slides[i]; break; }
+              }
+            }
+            if (first) {
+              preload(String(first.image), "(min-width: 1024px) 66vw, 100vw");
+              return;
+            }
+            // No hero banner: the largest paint is a product card.
+            prods.then(function (p) {
+              var list = p && p.data;
+              if (!Array.isArray(list)) return;
+              for (var j = 0; j < Math.min(2, list.length); j++) {
+                var img = list[j] && list[j].images && list[j].images[0];
+                if (img) preload(String(img), "(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 300px");
+              }
+            });
           });
         } catch (e) { /* the app loads settings itself */ }
       })();
