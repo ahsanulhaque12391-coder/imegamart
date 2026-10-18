@@ -22,7 +22,12 @@ function prefersReducedMotion() {
 function Banner({ src, alt, sizes, priority }: { src: string; alt: string; sizes: string; priority?: boolean }) {
   return (
     <>
-      <img src={backdropSrc(src)} alt="" aria-hidden="true" className="absolute inset-0 h-full w-full scale-110 object-cover blur-2xl" decoding="async" />
+      {/* The backdrop covers the whole frame, so Lighthouse counts IT as the
+          LCP element — the first slide's copy must not wait in line. */}
+      <img src={backdropSrc(src)} alt="" aria-hidden="true" className="absolute inset-0 h-full w-full scale-110 object-cover blur-2xl"
+        loading={priority ? 'eager' : 'lazy'} decoding="async"
+        // @ts-expect-error — fetchpriority is valid HTML but not yet in React types
+        fetchpriority={priority ? 'high' : undefined} />
       <OptimizedImage src={src} alt={alt} widths={[640, 960, 1280, 1920]} sizes={sizes} priority={priority} placeholder={false} fit="contain" className="absolute inset-0" />
     </>
   );

@@ -115,7 +115,7 @@
           var prods = fetch("/api/products.php", opts).then(asJson).catch(none);
           window.__imBootProducts = prods;
           if (location.pathname !== "/") return;
-          var preload = function (src, sizes) {
+          var preload = function (src, sizes, alsoSmallest) {
             if (typeof src !== "string" || !src || src.indexOf("data:") === 0) return;
             var link = document.createElement("link");
             link.rel = "preload";
@@ -143,6 +143,16 @@
               link.href = src;
             }
             document.head.appendChild(link);
+            // The hero's blurred backdrop paints first (it is the LCP): start
+            // its smallest variant alongside the sharp image.
+            if (alsoSmallest && m && widths.length) {
+              var l2 = document.createElement("link");
+              l2.rel = "preload";
+              l2.as = "image";
+              l2.setAttribute("fetchpriority", "high");
+              l2.href = m[1] + m[2] + ".w" + widths[0] + ".webp";
+              document.head.appendChild(l2);
+            }
           };
           boot.then(function (s) {
             var slides = s && s.hero_slides;
@@ -154,7 +164,7 @@
               }
             }
             if (first) {
-              preload(String(first.image), "(min-width: 1024px) 66vw, 100vw");
+              preload(String(first.image), "(min-width: 1024px) 66vw, 100vw", true);
               return;
             }
             // No hero banner: the largest paint is a product card.
