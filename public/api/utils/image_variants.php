@@ -83,10 +83,7 @@ function imgInspect(string $path): array
         return ['ok' => false, 'reason' => 'not_an_image'];
     }
     [$w, $h, $type] = $info;
-    if ($type === IMAGETYPE_WEBP) {
-        return ['ok' => false, 'reason' => 'already_webp'];
-    }
-    if (!in_array($type, [IMAGETYPE_JPEG, IMAGETYPE_PNG, IMAGETYPE_GIF], true)) {
+    if (!in_array($type, [IMAGETYPE_JPEG, IMAGETYPE_PNG, IMAGETYPE_GIF, IMAGETYPE_WEBP], true)) {
         return ['ok' => false, 'reason' => 'unsupported_type'];
     }
     if ($w * $h > IMG_MAX_PIXELS) {
@@ -95,6 +92,14 @@ function imgInspect(string $path): array
     $bytes = (string) file_get_contents($path);
     if ($type === IMAGETYPE_GIF && substr_count($bytes, "\x21\xF9\x04") > 1) {
         return ['ok' => false, 'reason' => 'animated'];
+    }
+    if ($type === IMAGETYPE_WEBP) {
+        // GD cannot decode animated WebP; a static one needs no EXIF handling.
+        if (strpos(substr($bytes, 0, 64), 'ANIM') !== false) {
+            return ['ok' => false, 'reason' => 'animated'];
+        }
+        return ['ok' => true, 'reason' => '', 'mime' => (string) $info['mime'], 'type' => $type,
+            'w' => $w, 'h' => $h, 'orientation' => 1];
     }
     if (imgIccStatus($bytes, $type) === 'other') {
         return ['ok' => false, 'reason' => 'non_srgb_icc_profile'];
@@ -123,6 +128,7 @@ function imgLoad(string $path, int $type, int $orientation)
         case IMAGETYPE_JPEG: $img = @imagecreatefromjpeg($path); break;
         case IMAGETYPE_PNG: $img = @imagecreatefrompng($path); break;
         case IMAGETYPE_GIF: $img = @imagecreatefromgif($path); break;
+        case IMAGETYPE_WEBP: $img = @imagecreatefromwebp($path); break;
         default: $img = false;
     }
     if (!$img) {
@@ -183,6 +189,23 @@ function imgWriteLossless($img, string $dest): bool
     return @rename($tmp, $dest);
 }
 
+/**
+ * Lossy derivative, used only when the SOURCE is already a lossy WebP: a
+ * lossless re-encode of lossy pixels is nearly always larger than the source,
+ * so the lossless-only rule would leave such uploads with no small variant at
+ * all — the original full-size file was then served into 150px product cards.
+ * The original is never touched; only the .wNNN.webp thumbnails are lossy.
+ */
+function imgWriteLossy($img, string $dest, int $quality = 80): bool
+{
+    $tmp = $dest . '.tmp' . bin2hex(random_bytes(3));
+    if (!@imagewebp($img, $tmp, $quality)) {
+        @unlink($tmp);
+        return false;
+    }
+    return @rename($tmp, $dest);
+}
+
 function imgResize($src, int $width)
 {
     $w = imagesx($src);
@@ -227,6 +250,38 @@ function imgBuildVariants(string $path): array
     }
     $dir = dirname($path);
     $stem = imgStem(basename($path));
+    $isWebp = $inspect['type'] === IMAGETYPE_WEBP;
+
+    if ($isWebp) {
+        // Already WebP: the original IS the full-size deliverable. Only the
+        // small derivatives are produced (lossy — see imgWriteLossy).
+        $servedFile = basename($path);
+        $servedBytes = $result['source']['bytes'];
+        $widths = [];
+        foreach (IMG_DERIVATIVE_WIDTHS as $width) {
+            if ($width >= $inspect['w']) {
+                continue; // never upscale
+            }
+            $dPath = "$dir/$stem.w$width.webp";
+            $resized = imgResize($img, $width);
+            $ok = imgWriteLossy($resized, $dPath);
+            imagedestroy($resized);
+            clearstatcache(true, $dPath);
+            $bytes = $ok ? (int) filesize($dPath) : 0;
+            if ($ok && $bytes < $servedBytes) {
+                $result['derivatives'][$width] = ['file' => basename($dPath), 'bytes' => $bytes];
+                $widths[] = $width;
+            } else {
+                @unlink($dPath);
+                $result['exceptions'][] = "w{$width}_not_smaller";
+            }
+        }
+        imagedestroy($img);
+        $result['status'] = 'converted';
+        $result['delivery'] = ['file' => $servedFile, 'bytes' => $servedBytes, 'widths' => $widths, 'iw' => $inspect['w'], 'ih' => $inspect['h']];
+        return $result;
+    }
+
     $fullPath = "$dir/$stem.ll.webp";
     if (!imgWriteLossless($img, $fullPath)) {
         imagedestroy($img);
@@ -281,6 +336,42 @@ function imgBuildVariants(string $path): array
     $result['status'] = 'converted';
     $result['delivery'] = ['file' => $servedFile, 'bytes' => $servedBytes, 'widths' => $widths, 'iw' => $inspect['w'], 'ih' => $inspect['h']];
     return $result;
+}
+
+/**
+ * Self-describing URL for an image that is ALREADY stored (its plain URL sits
+ * in a product row), built from whichever .wNNN.webp files exist next to it.
+ * Products saved before the variant pipeline — or whose variants were created
+ * later — get a srcset this way without touching the database. A URL that is
+ * not a plain /uploads/ path comes back unchanged.
+ */
+function imgDescribeStoredUrl($url)
+{
+    if (!is_string($url) || $url === '' || strpos($url, '?') !== false
+        || strncmp($url, '/uploads/', 9) !== 0 || strpos($url, '..') !== false) {
+        return $url;
+    }
+    static $cache = [];
+    if (array_key_exists($url, $cache)) {
+        return $cache[$url];
+    }
+    $path = dirname(__DIR__, 2) . $url; // utils/ -> api/ -> public web root
+    $dir = dirname($path);
+    $stem = imgStem(basename($path));
+    $widths = [];
+    foreach (IMG_DERIVATIVE_WIDTHS as $w) {
+        if (is_file("$dir/$stem.w$w.webp")) {
+            $widths[] = $w;
+        }
+    }
+    if ($widths === []) {
+        return $cache[$url] = $url;
+    }
+    $info = @getimagesize($path);
+    if ($info === false) {
+        return $cache[$url] = $url;
+    }
+    return $cache[$url] = $url . '?iw=' . (int) $info[0] . '&ih=' . (int) $info[1] . '&v=' . implode(',', $widths);
 }
 
 /** The self-describing delivery URL for a result, given the directory's public URL. */

@@ -8,6 +8,7 @@ require_once __DIR__ . '/config.php';
 require_once __DIR__ . '/middleware/auth.php';
 require_once __DIR__ . '/middleware/cache.php';
 require_once __DIR__ . '/utils/product_media.php';
+require_once __DIR__ . '/utils/image_variants.php';
 
 /**
  * The cost price a request is asking for, or NULL when it is not stating one.
@@ -248,7 +249,9 @@ if ($method === 'GET') {
 
     // Parse JSON fields
     foreach ($products as &$p) {
-        $p['images'] = json_decode($p['images'] ?? '[]', true) ?: [];
+        // Variant descriptors are added at serve time from the files on disk,
+        // so images uploaded before the WebP pipeline still get a srcset.
+        $p['images'] = array_map('imgDescribeStoredUrl', json_decode($p['images'] ?? '[]', true) ?: []);
         $p['tags'] = json_decode($p['tags'] ?? '[]', true) ?: [];
         $p['variants'] = json_decode($p['variants'] ?? 'null', true);
         $p['attributes'] = json_decode($p['attributes'] ?? '[]', true) ?: [];

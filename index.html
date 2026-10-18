@@ -50,11 +50,22 @@
     <script>
       (function (w, d, id) {
         if (!/^[0-9]{6,20}$/.test(id) || !w.__immLive) return;
-        !function(f,b,e,v,n,t,s){if(f.fbq)return;n=f.fbq=function(){n.callMethod?
-        n.callMethod.apply(n,arguments):n.queue.push(arguments)};if(!f._fbq)f._fbq=n;
-        n.push=n;n.loaded=!0;n.version="2.0";n.queue=[];t=b.createElement(e);t.async=!0;
-        t.src=v;s=b.getElementsByTagName(e)[0];s.parentNode.insertBefore(t,s)}(w,d,"script",
-        "https://connect.facebook.net/en_US/fbevents.js");
+        // Same stub Meta's snippet creates, but fbevents.js itself downloads
+        // after the page has loaded: its ~400ms of parse/eval sat inside the
+        // blocking-time window. init + the first PageView queue immediately
+        // and flush the moment the library arrives.
+        if (w.fbq) return;
+        var n = (w.fbq = function () { n.callMethod ? n.callMethod.apply(n, arguments) : n.queue.push(arguments); });
+        if (!w._fbq) w._fbq = n;
+        n.push = n; n.loaded = !0; n.version = "2.0"; n.queue = [];
+        var loadFbLib = function () {
+          var t = d.createElement("script");
+          t.async = !0;
+          t.src = "https://connect.facebook.net/en_US/fbevents.js";
+          d.head.appendChild(t);
+        };
+        if (d.readyState === "complete") loadFbLib();
+        else w.addEventListener("load", loadFbLib, { once: true });
         // Advanced matching: our visitor id, the same external_id the server copy sends.
         var uid = (d.cookie.match(/(?:^|; )_imm_uid=([^;]+)/) || [])[1];
         // The id is written literally (as in Meta's own snippet); some checkers only read that form.
