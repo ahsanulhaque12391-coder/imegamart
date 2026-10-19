@@ -18,16 +18,46 @@ function prefersReducedMotion() {
   return typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 }
 
-/** Text is part of the artwork, so the slide is just the picture — whole, over a blurred fill for any leftover band. */
+/**
+ * Average colour of each edge column of the image. The bands beside a
+ * contained banner continue the banner's own background as SOLID colour —
+ * the owner found the old blurred fill ugly, and a solid edge extension
+ * reads as the banner simply being wider.
+ */
+function edgeFill(img: HTMLImageElement): string | null {
+  try {
+    const c = document.createElement('canvas');
+    c.width = 10;
+    c.height = 10;
+    const ctx = c.getContext('2d');
+    if (!ctx) return null;
+    ctx.drawImage(img, 0, 0, 10, 10);
+    const col = (x: number) => {
+      const d = ctx.getImageData(x, 0, 1, 10).data;
+      let r = 0, g = 0, b = 0;
+      for (let i = 0; i < d.length; i += 4) { r += d[i]; g += d[i + 1]; b += d[i + 2]; }
+      const n = d.length / 4;
+      return `rgb(${Math.round(r / n)}, ${Math.round(g / n)}, ${Math.round(b / n)})`;
+    };
+    return `linear-gradient(to right, ${col(0)} 0%, ${col(0)} 50%, ${col(9)} 50%, ${col(9)} 100%)`;
+  } catch {
+    return null; // tainted canvas or blocked storage: the neutral frame stays
+  }
+}
+
+/** Text is part of the artwork, so the slide is just the picture — whole, over a solid edge-colour fill for any leftover band. */
 function Banner({ src, alt, sizes, priority }: { src: string; alt: string; sizes: string; priority?: boolean }) {
+  const [fill, setFill] = useState<string | null>(null);
+  useEffect(() => {
+    setFill(null);
+    const probe = new Image();
+    probe.src = backdropSrc(src); // smallest variant: tiny and usually cached
+    probe.onload = () => setFill(edgeFill(probe));
+    return () => { probe.onload = null; };
+  }, [src]);
   return (
     <>
-      {/* The backdrop covers the whole frame, so Lighthouse counts IT as the
-          LCP element — the first slide's copy must not wait in line. */}
-      <img src={backdropSrc(src)} alt="" aria-hidden="true" className="absolute inset-0 h-full w-full scale-110 object-cover blur-2xl"
-        loading={priority ? 'eager' : 'lazy'} decoding="async"
-        // @ts-expect-error — fetchpriority is valid HTML but not yet in React types
-        fetchpriority={priority ? 'high' : undefined} />
+      <div aria-hidden="true" className="absolute inset-0" style={fill ? { background: fill } : undefined} />
       <OptimizedImage src={src} alt={alt} widths={[640, 960, 1280, 1920]} sizes={sizes} priority={priority} placeholder={false} fit="contain" className="absolute inset-0" />
     </>
   );

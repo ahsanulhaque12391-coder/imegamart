@@ -178,17 +178,11 @@
               // file is shown and nothing moves.
               var box = document.getElementById("boot-hero");
               if (box && cand) {
-                // Same two layers the React Banner paints (blurred cover fill +
-                // contained sharp image): the frame-filling backdrop is what
-                // Lighthouse counts as the LCP, so it must be in THIS paint —
-                // otherwise React's later, larger backdrop restarts the clock.
+                // Same layers the React Banner paints: a solid edge-colour fill
+                // (sampled from the image — never a blur) under the contained
+                // sharp image. Backgrounds do not count for LCP, so the image
+                // here IS the LCP and React's equal-sized copy never restarts it.
                 box.style.position = "relative";
-                var bg = new Image();
-                bg.alt = "";
-                bg.src = cand.smallest || cand.href;
-                bg.setAttribute("fetchpriority", "high");
-                bg.style.cssText = "position:absolute;inset:0;width:100%;height:100%;object-fit:cover;filter:blur(32px);transform:scale(1.1)";
-                box.appendChild(bg);
                 var im = new Image();
                 im.alt = "";
                 im.decoding = "async";
@@ -196,6 +190,22 @@
                 if (cand.srcset) { im.srcset = cand.srcset; im.sizes = heroSizes; }
                 im.src = cand.href;
                 im.style.cssText = "position:absolute;inset:0;width:100%;height:100%;object-fit:contain";
+                im.onload = function () {
+                  try {
+                    var c = document.createElement("canvas");
+                    c.width = 10; c.height = 10;
+                    var x = c.getContext("2d");
+                    if (!x) return;
+                    x.drawImage(im, 0, 0, 10, 10);
+                    var col = function (px) {
+                      var d = x.getImageData(px, 0, 1, 10).data, r = 0, g = 0, b = 0, i;
+                      for (i = 0; i < d.length; i += 4) { r += d[i]; g += d[i + 1]; b += d[i + 2]; }
+                      var n = d.length / 4;
+                      return "rgb(" + Math.round(r / n) + "," + Math.round(g / n) + "," + Math.round(b / n) + ")";
+                    };
+                    box.style.background = "linear-gradient(to right," + col(0) + " 0 50%," + col(9) + " 50% 100%)";
+                  } catch (e) { /* neutral background stays */ }
+                };
                 box.appendChild(im);
               }
               return;
