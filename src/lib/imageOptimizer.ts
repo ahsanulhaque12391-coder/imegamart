@@ -160,11 +160,16 @@ export async function optimizeImage(
   const originalSize = file.size;
 
   // Step 1: Normalize dimensions without distorting aspect ratio.
+  // Cropping happens ONLY when the caller asked for a ratio. The merged
+  // DEFAULTS used to decide this, so the hero banner uploader — which passes
+  // only a maxWidth — inherited the product cards' 4:5 cover-crop and every
+  // wide banner was silently cut down the sides, text and all.
+  const callerWantsCrop = Boolean(options?.targetRatioW && options?.targetRatioH && options?.fitMode !== 'contain');
   let processedFile: File | Blob = file;
-  if (opts.fitMode === 'cover' && opts.targetRatioW && opts.targetRatioH && opts.maxWidth && opts.maxHeight) {
+  if (callerWantsCrop && opts.fitMode === 'cover' && opts.maxWidth && opts.maxHeight) {
     processedFile = await cropAndResize(file, opts.maxWidth, opts.maxHeight, opts.quality);
-  } else if (opts.maxWidth || opts.maxHeight) {
-    processedFile = await resizeToFit(file, opts.maxWidth, opts.maxHeight, opts.quality);
+  } else if (opts.maxWidth || options?.maxHeight) {
+    processedFile = await resizeToFit(file, opts.maxWidth, options?.maxHeight, opts.quality);
   }
 
   // Step 2: Compress with browser-image-compression
