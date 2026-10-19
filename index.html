@@ -198,10 +198,8 @@
                     if (!x) return;
                     x.drawImage(im, 0, 0, 10, 10);
                     var col = function (px) {
-                      var d = x.getImageData(px, 0, 1, 10).data, r = 0, g = 0, b = 0, i;
-                      for (i = 0; i < d.length; i += 4) { r += d[i]; g += d[i + 1]; b += d[i + 2]; }
-                      var n = d.length / 4;
-                      return "rgb(" + Math.round(r / n) + "," + Math.round(g / n) + "," + Math.round(b / n) + ")";
+                      var t = x.getImageData(px, 0, 1, 1).data, b = x.getImageData(px, 9, 1, 1).data;
+                      return "rgb(" + Math.round((t[0] + b[0]) / 2) + "," + Math.round((t[1] + b[1]) / 2) + "," + Math.round((t[2] + b[2]) / 2) + ")";
                     };
                     box.style.background = "linear-gradient(to right," + col(0) + " 0 50%," + col(9) + " 50% 100%)";
                   } catch (e) { /* neutral background stays */ }

@@ -33,11 +33,12 @@ function edgeFill(img: HTMLImageElement): string | null {
     if (!ctx) return null;
     ctx.drawImage(img, 0, 0, 10, 10);
     const col = (x: number) => {
-      const d = ctx.getImageData(x, 0, 1, 10).data;
-      let r = 0, g = 0, b = 0;
-      for (let i = 0; i < d.length; i += 4) { r += d[i]; g += d[i + 1]; b += d[i + 2]; }
-      const n = d.length / 4;
-      return `rgb(${Math.round(r / n)}, ${Math.round(g / n)}, ${Math.round(b / n)})`;
+      // Corners only: a banner's subject often reaches the edge's middle, but
+      // its corners are almost always the flat background colour.
+      const top = ctx.getImageData(x, 0, 1, 1).data;
+      const bottom = ctx.getImageData(x, 9, 1, 1).data;
+      const avg = (i: number) => Math.round((top[i] + bottom[i]) / 2);
+      return `rgb(${avg(0)}, ${avg(1)}, ${avg(2)})`;
     };
     return `linear-gradient(to right, ${col(0)} 0%, ${col(0)} 50%, ${col(9)} 50%, ${col(9)} 100%)`;
   } catch {
