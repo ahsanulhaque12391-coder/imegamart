@@ -34,6 +34,7 @@ if (!in_array($relayName, $relayAllowed, true)) {
 // per-visitor limit is keyed on IP + our _imm_uid cookie; the per-IP ceiling
 // only catches floods. Every 429 is logged so real traffic being cut shows up.
 require_once __DIR__ . '/../middleware/rate_limit.php';
+require_once __DIR__ . '/../utils/logger.php'; // the limiter runs before config.php is loaded
 $relay429 = function (string $scope) use ($relayName): void {
     serverLog('Relay 429 (' . $scope . ') ' . $relayName . ' ip=' . ($_SERVER['REMOTE_ADDR'] ?? '?') . ' uid=' . substr((string) ($_COOKIE['_imm_uid'] ?? ''), 0, 12), 'WARN');
 };
