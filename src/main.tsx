@@ -64,4 +64,9 @@ lazyInit();
 
 // NOTE: CSP is handled via .htaccess HTTP header — do NOT inject CSP meta tag
 
-createRoot(document.getElementById("root")!).render(<App />);
+// The boot shell (index.html) paints the hero banner before the bundle runs; it
+// is the page's Largest Contentful Paint. Committing React before that paint
+// would replace the shell and make React's own copy the LCP, 1-2 s later on a
+// phone. index.html resolves this once the image is on screen (2 s cap).
+const heroPainted = (window as unknown as { __immHeroPaint?: Promise<void> }).__immHeroPaint ?? Promise.resolve();
+void heroPainted.then(() => { createRoot(document.getElementById("root")!).render(<App />); });

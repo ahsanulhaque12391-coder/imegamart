@@ -147,6 +147,11 @@
           var none = function () { return null; };
           var boot = fetch("/api/settings.php", opts).then(asJson).catch(none);
           window.__imBootSettings = boot;
+          // main.tsx waits for this before React's first commit (2 s cap): the
+          // shell's hero <img> must have painted, or React's equal-sized copy
+          // becomes the LCP at commit time — 1-2 s later on a phone.
+          window.__immHeroPaint = new Promise(function (res) { window.__immHeroPainted = res; setTimeout(res, 2000); });
+          var settle = function () { if (window.__immHeroPainted) window.__immHeroPainted(); };
           var prods = fetch("/api/products.php", opts).then(asJson).catch(none);
           window.__imBootProducts = prods;
           window.__imBootCategories = fetch("/api/categories.php", opts).then(asJson).catch(none);
@@ -228,7 +233,10 @@
                 if (cand.srcset) { im.srcset = cand.srcset; im.sizes = heroSizes; }
                 im.src = cand.href;
                 im.style.cssText = "position:absolute;inset:0;width:100%;height:100%;object-fit:contain";
+                im.onerror = settle;
                 im.onload = function () {
+                  // Two frames later the image is on screen; only then may React take over.
+                  requestAnimationFrame(function () { requestAnimationFrame(settle); });
                   try {
                     var c = document.createElement("canvas");
                     c.width = 10; c.height = 10;
@@ -244,8 +252,10 @@
                 };
                 box.appendChild(im);
               }
+              if (!(box && cand)) settle();
               return;
             }
+            settle();
             // No hero banner: React will show the text fallback, which would
             // only paint after the whole bundle runs. Paint the same words in
             // the shell now — they become the LCP at first-paint time (React's
