@@ -27,7 +27,7 @@
         var done = false;
         var run = function () { if (done) return; done = true; fn(); };
         var arm = function () {
-          ["pointerdown", "keydown", "touchstart", "wheel", "scroll"].forEach(function (ev) { window.addEventListener(ev, run, { once: true, passive: true }); });
+          ["pointerdown", "keydown", "touchstart", "wheel"].forEach(function (ev) { window.addEventListener(ev, run, { once: true, passive: true }); });
           // 7 s, not 3.5: on a phone the page is still settling at 3.5 s, and the tag
           // libraries then run inside the first-interaction window. A visitor who
           // neither touches nor scrolls for 7 s is a bounce; the server-side relay
