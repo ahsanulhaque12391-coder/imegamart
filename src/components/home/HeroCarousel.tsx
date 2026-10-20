@@ -27,7 +27,7 @@ function edgeFill(img: HTMLImageElement): string | null {
     const c = document.createElement('canvas');
     c.width = 10;
     c.height = 10;
-    const ctx = c.getContext('2d');
+    const ctx = c.getContext('2d', { willReadFrequently: true }); // getImageData follows; avoids the Canvas2D console warning
     if (!ctx) return null;
     ctx.drawImage(img, 0, 0, 10, 10);
     const col = (x: number) => {

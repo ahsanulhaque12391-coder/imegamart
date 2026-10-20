@@ -57,6 +57,9 @@ if ($isProduct && !empty($productMatch[1])) {
         $stmt = $pdo->prepare("SELECT id, name, slug, short_description, description, price, original_price, images, stock, brand, category, sku, rating, review_count FROM products WHERE slug = ? LIMIT 1");
         $stmt->execute([$slug]);
         $p = $stmt->fetch();
+        if (!$p) {
+            http_response_code(404); // a removed product is a real 404 for crawlers, not a 200 with generic tags
+        }
         if ($p) {
             $images = json_decode($p['images'] ?? '[]', true) ?: [];
             $desc = strip_tags($p['short_description'] ?: $p['description'] ?: '');

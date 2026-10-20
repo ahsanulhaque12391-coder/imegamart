@@ -607,7 +607,8 @@ export default function CheckoutPage({ embedded = false, embeddedItem, armed = t
           <ChevronRight className="h-4 w-4" aria-hidden="true" />
           <span className="font-medium text-foreground" aria-current="page">{t('checkout.title')}</span>
         </nav>}
-        <h1 className="mb-5">{t('checkout.title')}</h1>
+        {/* Inside a product page the product name is the h1. */}
+        {embedded ? <h2 className="mb-5">{t('checkout.title')}</h2> : <h1 className="mb-5">{t('checkout.title')}</h1>}
 
         <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_400px] lg:gap-10">
           <div className="space-y-5">

@@ -1,3 +1,4 @@
+import { Helmet } from 'react-helmet-async';
 import { useState } from 'react';
 import { getErrorMessage } from '@/lib/errors';
 import { useNavigate } from 'react-router-dom';
@@ -122,6 +123,7 @@ export default function CustomerLoginPage() {
   const card = (title: string, subtitle: string, children: React.ReactNode) => (
     <div className="container flex min-h-[70vh] items-start justify-center py-8 md:items-center md:py-12">
       <div className="surface w-full max-w-md p-5 md:p-8">
+        <Helmet><title>{title} | I Mega Mart</title><meta name="robots" content="noindex, nofollow" /></Helmet>
         <h1 className="text-2xl">{title}</h1>
         <p className="mb-6 mt-1 text-[15px] text-muted-foreground">{subtitle}</p>
         {children}
