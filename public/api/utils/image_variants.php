@@ -196,7 +196,7 @@ function imgWriteLossless($img, string $dest): bool
  * all — the original full-size file was then served into 150px product cards.
  * The original is never touched; only the .wNNN.webp thumbnails are lossy.
  */
-function imgWriteLossy($img, string $dest, int $quality = 80): bool
+function imgWriteLossy($img, string $dest, int $quality = 92): bool
 {
     $tmp = $dest . '.tmp' . bin2hex(random_bytes(3));
     if (!@imagewebp($img, $tmp, $quality)) {
@@ -259,8 +259,8 @@ function imgBuildVariants(string $path): array
         $servedBytes = $result['source']['bytes'];
         $widths = [];
         foreach (IMG_DERIVATIVE_WIDTHS as $width) {
-            if ($width >= $inspect['w']) {
-                continue; // never upscale
+            if ($width >= $inspect['w'] * 0.9) {
+                continue; // never upscale; a near-full-size copy is only a second lossy pass
             }
             $dPath = "$dir/$stem.w$width.webp";
             $resized = imgResize($img, $width);
