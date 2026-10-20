@@ -157,11 +157,18 @@ $event = [
 
 // Send to TikTok Events API
 $url = "https://business-api.tiktok.com/open_api/v1.3/event/track/";
-$payload = json_encode([
+$body = [
     'event_source' => 'web',
     'event_source_id' => $pixelId,
     'data' => [$event],
-]);
+];
+// Optional: TikTok Events Manager -> Test events shows events carrying the
+// panel's code and does not count them. Only a short code shape is forwarded.
+$testCode = strtoupper(trim((string) ($input['test_event_code'] ?? '')));
+if (preg_match('/^TEST[0-9A-Z]{3,12}$/', $testCode)) {
+    $body['test_event_code'] = $testCode;
+}
+$payload = json_encode($body);
 
 $ch = curl_init($url);
 curl_setopt_array($ch, [
