@@ -180,8 +180,11 @@ export default function TrackingScripts() {
     }
 
     // ── 7. TikTok Pixel ──
+    // The library itself waits for the first interaction (index.html's
+    // __immWhenIdle); the queue stub in <head> holds every event until then.
+    const whenIdle = (window as unknown as { __immWhenIdle?: (fn: () => void) => void }).__immWhenIdle || ((fn: () => void) => fn());
     if (live && granted && config.tiktokPixelEnabled && config.tiktokPixelId) {
-      if (!document.getElementById('tt-pixel-script')) {
+      whenIdle(() => { if (!document.getElementById('tt-pixel-script')) {
         const script = document.createElement('script');
         script.id = 'tt-pixel-script';
         script.innerHTML = `
@@ -192,7 +195,7 @@ export default function TrackingScripts() {
           }(window, document, 'ttq');
         `;
         document.head.appendChild(script);
-      }
+      } });
     }
 
     if (import.meta.env.DEV) {

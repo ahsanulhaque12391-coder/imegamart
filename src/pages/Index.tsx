@@ -3,11 +3,7 @@ import { Helmet } from 'react-helmet-async';
 import { useProducts } from '@/hooks/useProducts';
 import { useFlashSaleConfig } from '@/hooks/useSettings';
 import LazySection from '@/components/ui/lazy-section';
-import { useSectionManager, InlineSectionControls, AddSectionButton, SortableSection } from '@/components/home/SectionEditor';
-import {
-  DndContext, closestCenter, KeyboardSensor, PointerSensor, useSensor, useSensors, type DragEndEvent,
-} from '@dnd-kit/core';
-import { SortableContext, sortableKeyboardCoordinates, verticalListSortingStrategy } from '@dnd-kit/sortable';
+import { useSectionManager, InlineSectionControls, AddSectionButton } from '@/components/home/SectionEditor';
 import type { Product } from '@/types';
 import type { HomeSectionConfig, SectionFilterType } from '@/lib/siteSettings';
 import { useShareImage } from '@/lib/shareImage';
@@ -24,6 +20,8 @@ import { isFlashSaleLive, liveFlashProducts } from '@/lib/offers';
 import ProductSection from '@/components/home/ProductSection';
 
 const CustomerReviews = lazy(() => import('@/components/home/CustomerReviews'));
+// Admin-only drag-to-reorder; shoppers never download @dnd-kit.
+const SortableSections = lazy(() => import('@/components/home/SortableSections'));
 const PromoBanners = lazy(() => import('@/components/home/PromoBanners'));
 const SupportLinks = lazy(() => import('@/components/home/SupportLinks'));
 const JsonLdSection = lazy(() => import('@/components/seo/JsonLd').then(m => ({
@@ -58,18 +56,8 @@ export default function HomePage() {
     .filter(s => s.visible || isAdmin)
     .sort((a, b) => a.sortOrder - b.sortOrder);
 
-  const sensors = useSensors(
-    useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
-    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
-  );
-
-  const handleDragEnd = (event: DragEndEvent) => {
-    const { active, over } = event;
-    if (!over || active.id === over.id) return;
+  const handleMove = (oldIndex: number, newIndex: number) => {
     const ids = visibleSections.map(s => s.id);
-    const oldIndex = ids.indexOf(String(active.id));
-    const newIndex = ids.indexOf(String(over.id));
-    if (oldIndex < 0 || newIndex < 0) return;
     const reordered = [...ids];
     const [moved] = reordered.splice(oldIndex, 1);
     reordered.splice(newIndex, 0, moved);
@@ -192,13 +180,11 @@ export default function HomePage() {
               </div>
             </div>
           ) : isAdmin ? (
-            <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
-              <SortableContext items={visibleSections.map(s => s.id)} strategy={verticalListSortingStrategy}>
-                {visibleSections.map((section, idx) => (
-                  <SortableSection key={section.id} id={section.id}>{renderSection(section, idx)}</SortableSection>
-                ))}
-              </SortableContext>
-            </DndContext>
+            <Suspense fallback={visibleSections.map((section, idx) => <div key={section.id}>{renderSection(section, idx)}</div>)}>
+              <SortableSections ids={visibleSections.map(s => s.id)} onMove={handleMove}>
+                {visibleSections.map((section, idx) => renderSection(section, idx))}
+              </SortableSections>
+            </Suspense>
           ) : (
             visibleSections.map((section, idx) => <div key={section.id}>{renderSection(section, idx)}</div>)
           )}

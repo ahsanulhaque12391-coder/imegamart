@@ -1,7 +1,5 @@
 import { useState } from 'react';
-import { Pencil, Plus, Trash2, Eye, EyeOff, Check, X, Settings2, GripVertical, Copy } from 'lucide-react';
-import { useSortable } from '@dnd-kit/sortable';
-import { CSS } from '@dnd-kit/utilities';
+import { Pencil, Plus, Trash2, Eye, EyeOff, Check, X, Settings2, Copy } from 'lucide-react';
 import { isAdminLoggedIn } from '@/lib/adminAuth';
 import {
   useSiteSettings,
@@ -273,30 +271,6 @@ export function InlineSectionControls({ section, onUpdate, onDelete, onDuplicate
  * Sortable wrapper for a homepage section. Renders a hover-revealed drag handle on the left
  * and applies dnd-kit transforms. Only meant to be used inside a DndContext + SortableContext.
  */
-export function SortableSection({ id, children }: { id: string; children: React.ReactNode }) {
-  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id });
-  const style: React.CSSProperties = {
-    transform: CSS.Transform.toString(transform),
-    transition,
-    zIndex: isDragging ? 30 : undefined,
-    opacity: isDragging ? 0.85 : 1,
-  };
-  return (
-    <div ref={setNodeRef} style={style} className={`relative ${isDragging ? 'cursor-grabbing' : ''}`}>
-      <button
-        type="button"
-        {...attributes}
-        {...listeners}
-        aria-label="Drag to reorder section"
-        className="absolute left-2 top-6 z-20 p-2 rounded-full bg-card/80 backdrop-blur-md border border-border/40 shadow-sm text-muted-foreground hover:text-primary hover:border-primary/40 opacity-0 hover:opacity-100 group-hover/sortable:opacity-100 transition-all duration-300 cursor-grab active:cursor-grabbing touch-none"
-      >
-        <GripVertical className="w-4 h-4" />
-      </button>
-      {children}
-    </div>
-  );
-}
-
 export function AddSectionButton({ onAdd }: { onAdd: () => void }) {
   return (
     <div className="container py-6">

@@ -12,6 +12,22 @@
       // Test and dev hosts (e2e on 127.0.0.1, vite on localhost) must never send to the
       // real GTM container or Meta pixel: one e2e run once pushed ~3,200 fake events.
       window.__immLive = !/^(localhost|127\.|0\.0\.0\.0|\[::1\])|\.(local|test|localhost)$/.test(location.hostname);
+      // Third-party tag libraries (GTM, fbevents, TikTok) cost ~1 s of phone main
+      // thread. They start after the page has loaded AND the visitor has touched,
+      // scrolled or typed — or after 3.5 s, whichever comes first. Their stubs
+      // queue every event fired before then, and the server-side relay does not
+      // wait at all, so nothing is lost; only the heavy scripts move off the
+      // critical path.
+      window.__immWhenIdle = function (fn) {
+        var done = false;
+        var run = function () { if (done) return; done = true; fn(); };
+        var arm = function () {
+          ["pointerdown", "keydown", "touchstart", "wheel", "scroll"].forEach(function (ev) { window.addEventListener(ev, run, { once: true, passive: true }); });
+          setTimeout(run, 3500);
+        };
+        if (document.readyState === "complete") arm();
+        else window.addEventListener("load", arm, { once: true });
+      };
       // Our visitor id must exist before the pixel's first event, or a one-page visit
       // (most ad clicks) carries no external_id. Same format track/identity.php uses;
       // that endpoint then re-sets it server-side so Safari keeps it for a year.
@@ -37,9 +53,7 @@
         // the Lighthouse blocking time. Everything pushed to dataLayer before it
         // loads is queued and processed when it does, so nothing is lost by
         // letting the page finish loading first.
-        var add = function () { if (w.__immLive) d.head.appendChild(s); };
-        if (d.readyState === "complete") add();
-        else w.addEventListener("load", add, { once: true });
+        w.__immWhenIdle(function () { if (w.__immLive) d.head.appendChild(s); });
       })(window, document, "%VITE_GTM_ID%");
     </script>
     <!-- Meta Pixel base code in the page source, as Meta installs it, so Meta's own
@@ -64,8 +78,7 @@
           t.src = "https://connect.facebook.net/en_US/fbevents.js";
           d.head.appendChild(t);
         };
-        if (d.readyState === "complete") loadFbLib();
-        else w.addEventListener("load", loadFbLib, { once: true });
+        w.__immWhenIdle(loadFbLib);
         // Advanced matching: our visitor id (the same external_id the server copy
         // sends), country, and the SHA-256 phone/name a returning buyer typed at
         // checkout (serverTracking.ts keeps them in localStorage). Meta's pixel
@@ -190,8 +203,11 @@
               }
             }
             if (first) {
-              // Same sizes string the hero <img> uses (60vw caps phones at w960).
-              var heroSizes = "(min-width: 1024px) 1248px, 60vw";
+              // Same sizes string the hero <img> uses: the box is the container
+              // minus its 16px padding, so a 2.6x phone needs the full-size file.
+              // The React copy must choose the SAME candidate — a larger pick
+              // there would restart the LCP clock at React-commit time.
+              var heroSizes = "(min-width: 1280px) 1248px, calc(100vw - 32px)";
               var cand = preload(String(first.image), heroSizes, true);
               // Paint the real banner inside the static shell BEFORE React
               // boots: the largest paint then happens at image-load time, not
