@@ -30,8 +30,18 @@ if (!in_array($relayName, $relayAllowed, true)) {
     echo json_encode(['success' => false, 'error' => 'Event not accepted']);
     exit;
 }
+// Bangladesh carriers put many visitors behind one CGNAT address, so the
+// per-visitor limit is keyed on IP + our _imm_uid cookie; the per-IP ceiling
+// only catches floods. Every 429 is logged so real traffic being cut shows up.
 require_once __DIR__ . '/../middleware/rate_limit.php';
-rateLimit('track_relay', 120, 60); // per IP; a real visitor sends well under this
+$relay429 = function (string $scope) use ($relayName): void {
+    serverLog('Relay 429 (' . $scope . ') ' . $relayName . ' ip=' . ($_SERVER['REMOTE_ADDR'] ?? '?') . ' uid=' . substr((string) ($_COOKIE['_imm_uid'] ?? ''), 0, 12), 'WARN');
+};
+rateLimit('track_relay_ip', 1000, 60, null, fn() => $relay429('ip'));
+$relayVisitor = preg_replace('/[^A-Za-z0-9._-]/', '', (string) ($_COOKIE['_imm_uid'] ?? ''));
+if ($relayVisitor !== '') {
+    rateLimit('track_relay_visitor', 60, 60, $relayVisitor, fn() => $relay429('visitor'));
+}
 
 // ── Load credentials from DB (secure — never from frontend) ──
 require_once __DIR__ . '/../config.php';

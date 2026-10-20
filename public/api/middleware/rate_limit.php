@@ -36,7 +36,7 @@ function clearRateLimit($action = 'default', ?string $identifier = null): void {
     }
 }
 
-function rateLimit($action = 'default', $maxAttempts = 30, $windowSeconds = 60, ?string $identifier = null) {
+function rateLimit($action = 'default', $maxAttempts = 30, $windowSeconds = 60, ?string $identifier = null, ?callable $onLimit = null) {
     $file = rateLimitFilePath($action, $identifier);
     $data = array('attempts' => array(), 'blocked_until' => 0);
 
@@ -57,6 +57,7 @@ function rateLimit($action = 'default', $maxAttempts = 30, $windowSeconds = 60, 
 
     if ($data['blocked_until'] > time()) {
         $retryAfter = $data['blocked_until'] - time();
+        if ($onLimit) $onLimit();
         http_response_code(429);
         header('Retry-After: ' . $retryAfter);
         echo json_encode(array('success' => false, 'error' => 'Too many requests. Try again later.', 'retry_after' => $retryAfter));
@@ -75,6 +76,7 @@ function rateLimit($action = 'default', $maxAttempts = 30, $windowSeconds = 60, 
     if (count($data['attempts']) >= (int) $maxAttempts) {
         $data['blocked_until'] = time() + (int) $windowSeconds;
         @file_put_contents($file, json_encode($data));
+        if ($onLimit) $onLimit();
         http_response_code(429);
         header('Retry-After: ' . (int) $windowSeconds);
         echo json_encode(array('success' => false, 'error' => 'Rate limit exceeded. Please wait.', 'retry_after' => (int) $windowSeconds));
