@@ -19,7 +19,7 @@
       window.__immLive = !/^(localhost|127\.|0\.0\.0\.0|\[::1\])|\.(local|test|localhost)$/.test(location.hostname);
       // Third-party tag libraries (GTM, fbevents, TikTok) cost ~1 s of phone main
       // thread. They start after the page has loaded AND the visitor has touched,
-      // scrolled or typed — or after 3.5 s, whichever comes first. Their stubs
+      // scrolled or typed — or after 7 s, whichever comes first. Their stubs
       // queue every event fired before then, and the server-side relay does not
       // wait at all, so nothing is lost; only the heavy scripts move off the
       // critical path.
@@ -28,7 +28,11 @@
         var run = function () { if (done) return; done = true; fn(); };
         var arm = function () {
           ["pointerdown", "keydown", "touchstart", "wheel", "scroll"].forEach(function (ev) { window.addEventListener(ev, run, { once: true, passive: true }); });
-          setTimeout(run, 3500);
+          // 7 s, not 3.5: on a phone the page is still settling at 3.5 s, and the tag
+          // libraries then run inside the first-interaction window. A visitor who
+          // neither touches nor scrolls for 7 s is a bounce; the server-side relay
+          // has already sent that PageView to Meta and TikTok.
+          setTimeout(run, 7000);
         };
         if (document.readyState === "complete") arm();
         else window.addEventListener("load", arm, { once: true });
