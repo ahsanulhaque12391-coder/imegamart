@@ -30,6 +30,9 @@ RewriteCond %{REQUEST_URI} !^/uploads/ [NC]
 RewriteCond %{REQUEST_FILENAME} !-f
 RewriteRule ^(.*)$ /prerender.php [L,QSA]
 
+# Home page through boot.php: index.html with the hero banner preload inlined (LCP)
+RewriteRule ^$ /boot.php [L]
+
 # SPA fallback (humans only — bots handled above)
 RewriteRule ^index\.html$ - [L]
 RewriteCond %{REQUEST_FILENAME} !-f
