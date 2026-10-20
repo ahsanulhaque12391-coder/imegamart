@@ -163,40 +163,23 @@ export default function AdminProducts() {
     setFaqList(product?.faqs ?? []);
     setBoxContentsList(product?.boxContents ?? []);
     setActiveFormTab('basic');
-    // The list API leaves description out (and its rows can be a cache behind a
-    // save from moments ago), so re-seed the WHOLE form from the single-product
-    // read — the database truth. Until it arrives (or if it fails) the save
-    // must not send a description at all; every other field keeps what the
-    // partial update on the server would keep anyway.
+    // The list API leaves description out, so load it before the form can save
+    // one; until then (or if the load fails) the save must not send it at all.
     descReadyRef.current = !product;
     setDescLoading(!!product);
     if (product) {
       const openedId = product.id;
       getProductBySlug(product.slug)
-        .then(raw => {
-          if (editIdRef.current !== openedId || !raw) return;
-          const full = mapApiProduct(raw as unknown as RawProductRow);
+        .then(full => {
+          if (editIdRef.current !== openedId || !full) return;
           descReadyRef.current = true;
-          setMediaList(full.media ?? []);
-          setProductImages(full.images?.length ? [...full.images] : []);
-          setVariantList(full.variants ?? []);
-          setAttributeList(full.attributes ?? []);
-          setSpecList(full.specifications ?? []);
-          setFaqList(full.faqs ?? []);
-          setBoxContentsList(full.boxContents ?? []);
-          setFormData({
-            name: full.name, slug: full.slug,
-            description: full.description || '', shortDescription: full.shortDescription || '',
-            price: full.price?.toString() || '', costPrice: full.costPrice?.toString() || '',
-            originalPrice: full.originalPrice?.toString() || '',
-            stock: full.stock?.toString() || '', sku: full.sku || '',
-            categorySlug: full.categorySlug || categoryList[0]?.slug || '',
-            weight: full.weight || '', brand: full.brand || '',
-            isFeatured: full.isFeatured, isTrending: full.isTrending,
-            isBestSeller: full.isBestSeller, isNewArrival: full.isNewArrival,
-            isFlashSale: full.isFlashSale,
-            soldBase: full.soldBase ? String(full.soldBase) : '', showStockBadge: !!full.showStockBadge, inlineCheckout: !!full.inlineCheckout,
-          });
+          // ONLY the description is merged in. The list row already carries every
+          // other field, and re-seeding the whole form from this (camelCase)
+          // product with the snake_case row mapper blanked cost price, original
+          // price and the ticks — then a Save wrote those blanks to the database.
+          // Merging one field also means nothing the admin has typed meanwhile
+          // is overwritten.
+          setFormData(f => ({ ...f, description: full.description || '' }));
         })
         .catch(() => toast.error('Could not load the description; saving will keep the current one'))
         .finally(() => { if (editIdRef.current === openedId) setDescLoading(false); });
