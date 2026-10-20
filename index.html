@@ -248,18 +248,20 @@
                 // register as "larger" and restart the LCP clock.
                 var dims = /[?&]iw=(\d+)&ih=(\d+)/.exec(String(first.image));
                 if (dims) { im.width = Number(dims[1]); im.height = Number(dims[2]); }
-                // sync: with async decoding the load event fires before the pixels are
-                // decoded, React then replaces the shell before this image ever paints
-                // and its own copy becomes the LCP. A 480x192 webp decodes in ~2 ms.
-                im.decoding = "sync";
+                // async + decode(): a sync-decoded image painted in its load frame is not
+                // registered as an LCP candidate by Chrome, and with plain async decoding
+                // the load event fires before the pixels exist. Waiting for decode()
+                // makes the shell paint count, and React only takes over after it.
+                im.decoding = "async";
                 im.setAttribute("fetchpriority", "high");
                 if (cand.srcset) { im.srcset = cand.srcset; im.sizes = heroSizes; }
                 im.src = cand.href;
                 im.style.cssText = "position:absolute;inset:0;width:100%;height:100%;object-fit:contain";
                 im.onerror = settle;
                 im.onload = function () {
-                  // Two frames later the image is on screen; only then may React take over.
-                  requestAnimationFrame(function () { requestAnimationFrame(settle); });
+                  // Decoded, then two frames later it is on screen; only then may React take over.
+                  var go = function () { requestAnimationFrame(function () { requestAnimationFrame(settle); }); };
+                  if (im.decode) im.decode().then(go, go); else go();
                   try {
                     var c = document.createElement("canvas");
                     c.width = 10; c.height = 10;
