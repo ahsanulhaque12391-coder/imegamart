@@ -61,6 +61,22 @@ try {
          ON DUPLICATE KEY UPDATE last_seen = NOW()'
     )->execute([$productId, $sessionHash]);
 
+    // Distinct visitors per product per day (Asia/Dhaka), kept for a week. The
+    // same salted hash, so still nothing that identifies a person.
+    $pdo->exec("CREATE TABLE IF NOT EXISTS product_view_days (
+        product_id INT NOT NULL,
+        view_date DATE NOT NULL,
+        session_hash CHAR(64) NOT NULL,
+        PRIMARY KEY (product_id, view_date, session_hash)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+    $today = (new DateTime('now', new DateTimeZone('Asia/Dhaka')))->format('Y-m-d');
+    $pdo->prepare('INSERT IGNORE INTO product_view_days (product_id, view_date, session_hash) VALUES (?, ?, ?)')
+        ->execute([$productId, $today, $sessionHash]);
+    $pdo->exec("DELETE FROM product_view_days WHERE view_date < (CURDATE() - INTERVAL 7 DAY)");
+    $todayStmt = $pdo->prepare('SELECT COUNT(*) FROM product_view_days WHERE product_id = ? AND view_date = ?');
+    $todayStmt->execute([$productId, $today]);
+    $viewedToday = (int) $todayStmt->fetchColumn();
+
     // NOTE: `INTERVAL ? SECOND` binds as a string and MySQL evaluates it as
     // INTERVAL 0 under native prepared statements (config.php sets
     // ATTR_EMULATE_PREPARES => false). Bound, the sweep below became
@@ -84,10 +100,11 @@ try {
     jsonResponse([
         'success' => true,
         'others' => (int) $stmt->fetchColumn(),
+        'today' => $viewedToday,
         'windowSeconds' => PRESENCE_WINDOW_SECONDS,
     ]);
 } catch (Exception $e) {
     // A badge is never worth a broken product page.
     serverLog('Product presence failed (non-critical): ' . $e->getMessage(), 'WARN');
-    jsonResponse(['success' => false, 'others' => 0], 200);
+    jsonResponse(['success' => false, 'others' => 0, 'today' => 0], 200);
 }

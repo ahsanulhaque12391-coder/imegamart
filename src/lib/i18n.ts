@@ -244,6 +244,7 @@ export const translations: Record<string, Record<Lang, string>> = {
   'checkout.phoneLabel': { bn: 'মোবাইল নম্বর', en: 'Mobile number' },
   'checkout.phoneHint': { bn: '১১ সংখ্যার নম্বর, যেমন 01712345678', en: '11 digits, e.g. 01712345678' },
   'product.viewingNow': { bn: '{{count}} জন এখন এটি দেখছেন', en: '{{count}} others viewing now' },
+  'product.viewedToday': { bn: 'আজ {{count}} জন দেখেছেন', en: '{{count}} people viewed today' },
   'product.preorderNow': { bn: 'প্রি-অর্ডার করুন', en: 'Pre-Order Now' },
   'product.preorderAvailable': { bn: 'প্রি-অর্ডারের জন্য উপলব্ধ', en: 'Available to pre-order' },
   'product.preorderNotice': { bn: 'পণ্যটি এখন স্টকে নেই। প্রি-অর্ডার করলে স্টকে আসার পর ৭–১৪ দিনের মধ্যে ডেলিভারি দেওয়া হবে এবং আমরা ফোনে জানিয়ে দেব।', en: 'This item is out of stock. Pre-order now and we will deliver within 7–14 days of restocking, and call you to confirm.' },

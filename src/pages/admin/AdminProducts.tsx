@@ -594,6 +594,20 @@ export default function AdminProducts() {
     }
   };
 
+  /** The thumbnail is images[0]; replacing it keeps the gallery as it is. */
+  const setThumbnail = async (result: { blob: Blob; fileName: string; dataUrl: string }) => {
+    setImageUploading(true);
+    try {
+      const url = await serverUploadImage(result.blob, result.fileName);
+      setProductImages(prev => [url, ...prev.slice(1)]);
+      toast.success('Thumbnail uploaded');
+    } catch {
+      toast.error('Image upload to the server failed — check the server configuration', { duration: 5000 });
+    } finally {
+      setImageUploading(false);
+    }
+  };
+
   const removeProductImage = (idx: number) => {
     setProductImages(prev => prev.filter((_, i) => i !== idx));
   };
@@ -905,9 +919,9 @@ export default function AdminProducts() {
                   </div>
                   <div className="grid gap-3 border-t pt-4 md:grid-cols-3">
                     <div>
-                      <label htmlFor="prod-sold-base" className="text-xs font-medium mb-1.5 block text-muted-foreground">Sold before this shop</label>
+                      <label htmlFor="prod-sold-base" className="text-xs font-medium mb-1.5 block text-muted-foreground">Sold count to display (starting number)</label>
                       <input id="prod-sold-base" type="number" min="0" value={formData.soldBase} onChange={e => updateField('soldBase', e.target.value)} placeholder="e.g. 120" className="w-full px-3.5 py-2.5 text-sm border rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all" />
-                      <p className="mt-1 text-[11px] text-muted-foreground">Added to real orders from this shop{editProduct?.soldCount ? ` (shows ${editProduct.soldCount} sold now)` : ''}.</p>
+                      <p className="mt-1 text-[11px] text-muted-foreground">Your earlier/offline sales; real orders from this shop are added on top{editProduct?.soldCount ? ` (shows ${editProduct.soldCount} sold now)` : ''}.</p>
                     </div>
                     <label className="flex items-start gap-2 pt-6 text-sm cursor-pointer">
                       <input type="checkbox" checked={formData.showStockBadge} onChange={e => updateField('showStockBadge', e.target.checked)} className="mt-0.5 rounded accent-primary w-4 h-4" />
@@ -951,21 +965,49 @@ export default function AdminProducts() {
                     <div className="flex items-center justify-between">
                       <div className="flex items-center gap-2">
                         <ImagePlus className="w-4 h-4 text-primary" />
-                        <label className="text-sm font-medium">Product Images ({productImages.length})</label>
+                        <label className="text-sm font-medium">Thumbnail (main image)</label>
                       </div>
-                      <span className="text-[10px] text-muted-foreground">The first image is shown as the main image</span>
+                      <span className="text-[10px] text-muted-foreground">Shown on cards, the homepage and as the first gallery photo</span>
                     </div>
 
-                    {productImages.length > 0 && (
+                    <div className="flex items-start gap-3">
+                      <div className="relative w-24 h-30 shrink-0 rounded-lg overflow-hidden border bg-secondary" style={{ height: '7.5rem' }}>
+                        {productImages[0]
+                          ? <img src={productImages[0]} alt="Thumbnail" className="w-full h-full object-cover" />
+                          : <div className="flex h-full items-center justify-center text-[10px] text-muted-foreground">No thumbnail</div>}
+                      </div>
+                      <div className="flex-1 space-y-2">
+                        <ImageUpload
+                          compact
+                          value=""
+                          onUpload={setThumbnail}
+                          onClear={() => {}}
+                          optimizeOptions={{ maxWidth: 1200, maxHeight: 1500, targetRatioW: 4, targetRatioH: 5, maxSizeMB: 1, quality: 0.92 }}
+                          label={productImages[0] ? 'Replace thumbnail' : 'Upload thumbnail'}
+                        />
+                        {productImages[0] && (
+                          <button type="button" onClick={() => removeProductImage(0)} className="text-xs text-destructive hover:underline">Remove thumbnail</button>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="border rounded-xl p-4 space-y-3 bg-secondary/20">
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center gap-2">
+                        <ImagePlus className="w-4 h-4 text-primary" />
+                        <label className="text-sm font-medium">Gallery images ({Math.max(0, productImages.length - 1)})</label>
+                      </div>
+                      <span className="text-[10px] text-muted-foreground">Extra photos on the product page, in this order</span>
+                    </div>
+
+                    {productImages.length > 1 && (
                       <div className="flex flex-wrap gap-2">
-                        {productImages.map((img, idx) => (
+                        {productImages.map((img, idx) => idx === 0 ? null : (
                           <div key={idx} className="relative group w-20 h-24 rounded-lg overflow-hidden border bg-secondary">
-                            <img src={img} alt={`Product ${idx + 1}`} className="w-full h-full object-cover" />
-                            {idx === 0 && (
-                              <span className="absolute top-0.5 left-0.5 bg-primary text-primary-foreground text-[7px] font-bold px-1 rounded">MAIN</span>
-                            )}
+                            <img src={img} alt={`Gallery ${idx}`} className="w-full h-full object-cover" />
                             <div className="absolute inset-0 bg-foreground/0 group-hover:bg-foreground/30 transition-colors flex items-center justify-center gap-1 opacity-0 group-hover:opacity-100">
-                              {idx > 0 && (
+                              {idx > 1 && (
                                 <button onClick={() => moveImage(idx, -1)} className="w-5 h-5 bg-background/90 rounded flex items-center justify-center text-[10px]">←</button>
                               )}
                               {idx < productImages.length - 1 && (
@@ -986,7 +1028,7 @@ export default function AdminProducts() {
                       onUpload={addProductImage}
                       onClear={() => {}}
                       optimizeOptions={{ maxWidth: 1200, maxHeight: 1500, targetRatioW: 4, targetRatioH: 5, maxSizeMB: 1, quality: 0.92 }}
-                      label={productImages.length === 0 ? 'Upload the first image' : 'Add more images'}
+                      label={productImages[0] ? 'Add gallery image' : 'Add gallery image (upload a thumbnail first)'}
                     />
 
                     {imageUploading && (

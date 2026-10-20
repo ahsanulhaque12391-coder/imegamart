@@ -71,7 +71,7 @@ export default function ProductPage() {
   const [optionError, setOptionError] = useState('');
   const navigate = useNavigate();
   const { data: contactInfo } = useContactInfo();
-  const viewersNow = useProductPresence(product?.id);
+  const { others: viewersNow, today: viewedToday } = useProductPresence(product?.id);
   // The embedded checkout exists from page load but only counts as 'checkout
   // started' (tracking) once the customer actually pressed Buy Now.
   const [checkoutArmed, setCheckoutArmed] = useState(false);
@@ -316,10 +316,19 @@ export default function ProductPage() {
               </p>
               {/* Real concurrent viewers, excluding this one. Hidden at 0 —
                   there is no "1 person" floor and no invented number. */}
-              {viewersNow > 0 && (
-                <p className="inline-flex items-center gap-1.5 rounded-full bg-success/10 px-2.5 py-1 text-sm font-medium text-success">
-                  <Eye className="h-3.5 w-3.5" aria-hidden="true" />
-                  {t('product.viewingNow', { count: fmt.number(viewersNow) })}
+              {(viewersNow > 0 || viewedToday > 1) && (
+                <p className="flex flex-wrap gap-1.5">
+                  {viewersNow > 0 && (
+                    <span className="inline-flex items-center gap-1.5 rounded-full bg-success/10 px-2.5 py-1 text-sm font-medium text-success">
+                      <Eye className="h-3.5 w-3.5" aria-hidden="true" />
+                      {t('product.viewingNow', { count: fmt.number(viewersNow) })}
+                    </span>
+                  )}
+                  {viewedToday > 1 && (
+                    <span className="inline-flex items-center gap-1.5 rounded-full bg-secondary px-2.5 py-1 text-sm font-medium text-foreground/80">
+                      {t('product.viewedToday', { count: fmt.number(viewedToday) })}
+                    </span>
+                  )}
                 </p>
               )}
               {product.shortDescription && <p className="text-base text-foreground/85">{product.shortDescription}</p>}

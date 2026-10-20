@@ -27,8 +27,10 @@ function sessionId(): string {
   }
 }
 
-export function useProductPresence(productId: string | undefined): number {
+/** Live viewers (excluding this tab) and distinct visitors today — both real. */
+export function useProductPresence(productId: string | undefined): { others: number; today: number } {
   const [others, setOthers] = useState(0);
+  const [today, setToday] = useState(0);
   // Kept in a ref so the polling effect never restarts on a count change.
   const cancelled = useRef(false);
 
@@ -47,8 +49,11 @@ export function useProductPresence(productId: string | undefined): number {
           body: JSON.stringify({ productId: Number(productId), sessionId: id }),
         });
         if (!res.ok) return;
-        const json = await res.json() as { others?: number };
-        if (!cancelled.current) setOthers(Math.max(0, Number(json.others) || 0));
+        const json = await res.json() as { others?: number; today?: number };
+        if (!cancelled.current) {
+          setOthers(Math.max(0, Number(json.others) || 0));
+          setToday(Math.max(0, Number(json.today) || 0));
+        }
       } catch {
         // Offline or endpoint missing: leave the badge hidden rather than
         // showing a stale or invented number.
@@ -73,5 +78,5 @@ export function useProductPresence(productId: string | undefined): number {
     };
   }, [productId]);
 
-  return others;
+  return { others, today };
 }
