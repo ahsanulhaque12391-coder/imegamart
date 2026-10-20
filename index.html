@@ -206,7 +206,14 @@
           // boot.php inlines the active slide into the HTML for "/" (plus its
           // <link rel=preload>), so the hero paints without waiting for settings.
           var injected = window.__imBootHero;
-          (injected ? Promise.resolve({ hero_slides: [injected] }) : boot).then(function (s) {
+          // This script runs in <head>; the shell box is in <body>. With the slide
+          // already known the promise would resolve before the box is parsed.
+          var whenShell = new Promise(function (res) {
+            var tick = function () { if (document.getElementById("boot-hero") || document.readyState !== "loading") res(); else setTimeout(tick, 10); };
+            tick();
+          });
+          Promise.all([injected ? Promise.resolve({ hero_slides: [injected] }) : boot, whenShell]).then(function (both) {
+            var s = both[0];
             var slides = s && s.hero_slides;
             if (typeof slides === "string") slides = JSON.parse(slides);
             var first = null;
