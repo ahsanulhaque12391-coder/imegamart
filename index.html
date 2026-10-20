@@ -241,7 +241,11 @@
                 // sharp image. Backgrounds do not count for LCP, so the image
                 // here IS the LCP and React's equal-sized copy never restarts it.
                 box.style.position = "relative";
-                var im = new Image();
+                // boot.php already put this <img> in the HTML for "/" (parser-discovered,
+                // the canonical LCP setup); otherwise build the same element now.
+                var im = box.querySelector("img");
+                var fresh = !im;
+                if (fresh) im = new Image();
                 im.alt = "";
                 // Same intrinsic-size attributes as React's <img>: Chrome sizes
                 // the LCP candidate from them, and a mismatch let React's copy
@@ -252,11 +256,13 @@
                 // registered as an LCP candidate by Chrome, and with plain async decoding
                 // the load event fires before the pixels exist. Waiting for decode()
                 // makes the shell paint count, and React only takes over after it.
-                im.decoding = "async";
-                im.setAttribute("fetchpriority", "high");
-                if (cand.srcset) { im.srcset = cand.srcset; im.sizes = heroSizes; }
-                im.src = cand.href;
-                im.style.cssText = "position:absolute;inset:0;width:100%;height:100%;object-fit:contain";
+                if (fresh) {
+                  im.decoding = "async";
+                  im.setAttribute("fetchpriority", "high");
+                  if (cand.srcset) { im.srcset = cand.srcset; im.sizes = heroSizes; }
+                  im.src = cand.href;
+                  im.style.cssText = "position:absolute;inset:0;width:100%;height:100%;object-fit:contain";
+                }
                 im.onerror = settle;
                 im.onload = function () {
                   // Decoded, then two frames later it is on screen; only then may React take over.
@@ -275,7 +281,8 @@
                     box.style.background = "linear-gradient(to right," + col(0) + " 0 50%," + col(9) + " 50% 100%)";
                   } catch (e) { /* neutral background stays */ }
                 };
-                box.appendChild(im);
+                if (fresh) box.appendChild(im);
+                else if (im.complete && im.naturalWidth > 0) im.onload();
               }
               if (!(box && cand)) settle();
               return;

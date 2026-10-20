@@ -56,6 +56,16 @@ try {
             $inject .= '<link rel="preload" as="image" fetchpriority="high" href="' . htmlspecialchars($img, ENT_QUOTES) . '">';
         }
         $inject .= '<script>window.__imBootHero=' . json_encode($first, JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) . ';</script>';
+        // The shell <img> itself, parsed with the HTML: a script-inserted image is
+        // sometimes not registered as the LCP candidate by Chrome; a parser one is.
+        $attrs = isset($set)
+            ? 'src="' . htmlspecialchars($path, ENT_QUOTES) . '" srcset="' . htmlspecialchars(implode(', ', $set), ENT_QUOTES) . '" sizes="' . $sizes . '" width="' . $iw . '" height="' . (int) ($p['ih'] ?? 0) . '"'
+            : (preg_match('#^(/|https://)#', $img) ? 'src="' . htmlspecialchars($img, ENT_QUOTES) . '"' : '');
+        if ($attrs !== '') {
+            $shellImg = '<img ' . $attrs . ' alt="" fetchpriority="high" decoding="async" style="position:absolute;inset:0;width:100%;height:100%;object-fit:contain">';
+            $html = str_replace('<div id="boot-hero" style="aspect-ratio:5/2;border-radius:12px;background:#f1f5f9;overflow:hidden"></div>',
+                '<div id="boot-hero" style="aspect-ratio:5/2;border-radius:12px;background:#f1f5f9;overflow:hidden;position:relative">' . $shellImg . '</div>', $html);
+        }
     }
 } catch (Throwable $e) {
     $inject = '';
