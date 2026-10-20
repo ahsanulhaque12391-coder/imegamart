@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import { ChevronLeft, ChevronRight, Pause, Play } from 'lucide-react';
-import { useHeroSlides, useHeroSideBanner } from '@/hooks/useSettings';
+import { useHeroSlides } from '@/hooks/useSettings';
 import OptimizedImage, { backdropSrc } from '@/components/ui/optimized-image';
 import { useI18n } from '@/lib/i18n';
 import { useFormat } from '@/lib/format';
@@ -9,10 +9,8 @@ import { Button } from '@/components/ui/button';
 import type { HeroSlide } from '@/types';
 
 const AUTOPLAY_MS = 6000;
-// Ghorer Bazar layout: a 5:2 slider and, beside it, a 5:4 box — at a 2:1 column
-// split both come out the same height. Upload 1000×400 slides and a 500×400 box.
+// One full-width 5:2 banner slider, nothing beside it. Upload 1000×400 slides.
 const frame = 'group relative aspect-[5/2] w-full overflow-hidden rounded-lg bg-secondary';
-const sideFrame = 'relative aspect-[5/4] w-full overflow-hidden rounded-lg bg-secondary';
 
 function prefersReducedMotion() {
   return typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
@@ -83,44 +81,12 @@ function FallbackHero() {
   );
 }
 
-function useWide() {
-  const query = '(min-width: 1024px)';
-  const [wide, setWide] = useState(() => typeof window !== 'undefined' && window.matchMedia?.(query).matches);
-  useEffect(() => {
-    const mql = window.matchMedia?.(query);
-    if (!mql) return;
-    const onChange = () => setWide(mql.matches);
-    mql.addEventListener('change', onChange);
-    return () => mql.removeEventListener('change', onChange);
-  }, []);
-  return wide;
-}
-
 export default function HeroCarousel() {
-  const { data: side } = useHeroSideBanner();
   const { data, isLoading } = useHeroSlides();
-  const wide = useWide();
   const active = (data ?? []).filter((s: HeroSlide) => s.isActive && s.image);
-  // The layout always has two parts: with no side banner saved, the last slide fills the box.
-  // Only on wide screens, where the box is shown; phones keep every slide in the slider.
-  const borrowed = wide && !side && active.length >= 2 ? active[active.length - 1] : null;
-  // The alt doubles as the wrapping link's accessible name, so it must never
-  // be empty (axe link-name) — slides are often saved without a title.
-  const box = side
-    ? { image: side.image, link: side.link, alt: side.alt || 'Offer banner' }
-    : borrowed && { image: borrowed.image, link: borrowed.ctaLink, alt: borrowed.title || borrowed.ctaText || 'Offer banner' };
-  const slides = borrowed ? active.slice(0, -1) : active;
   return (
     <section className="container pt-4 md:pt-6">
-      <div className={box ? 'grid gap-3 lg:grid-cols-[2fr_1fr] lg:gap-5' : ''}>
-        <HeroSlider slides={slides} isLoading={isLoading} />
-        {box && (
-          // Phones show only the big banner, as Ghorer Bazar does.
-          <MaybeLink to={box.link} className={`${sideFrame} hidden lg:block`}>
-            <Banner src={box.image} alt={box.alt} sizes="(min-width: 1024px) 33vw, 100vw" priority />
-          </MaybeLink>
-        )}
-      </div>
+      <HeroSlider slides={active} isLoading={isLoading} />
     </section>
   );
 }
@@ -175,7 +141,7 @@ function HeroSlider({ slides, isLoading }: { slides: HeroSlide[]; isLoading: boo
           aria-label={t('hero.slide', { n: fmt.number(current + 1), total: fmt.number(count) })}>
           {/* 60vw on phones caps the srcset pick at the 960 variant: a full-bleed
               banner needs no 1920px file on a 412px screen (~2.3x density). */}
-          <Banner src={slide.image} alt={slide.title || slide.ctaText || 'Offer banner'} sizes="(min-width: 1024px) 66vw, 60vw" priority={current === 0} />
+          <Banner src={slide.image} alt={slide.title || slide.ctaText || 'Offer banner'} sizes="(min-width: 1024px) 1248px, 60vw" priority={current === 0} />
         </span>
       </MaybeLink>
 
