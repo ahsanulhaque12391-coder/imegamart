@@ -3,6 +3,11 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <!-- The stylesheet arrives later (non-blocking). Until then the UA gives <body>
+         an 8px margin, which made the boot shell hero 364px wide instead of 380:
+         React's 380px copy then counted as a NEW, larger LCP. Same geometry from
+         the first paint on. -->
+    <style>body{margin:0}</style>
     <!-- Google Tag Manager, in the page source so it starts before the app bundle and
          pixel checkers can see it. The id comes from VITE_GTM_ID at build time; with no
          id nothing loads and TrackingScripts falls back to the Admin -> Tracking id.
