@@ -13,9 +13,6 @@ if ($html === false) {
     http_response_code(500);
     exit;
 }
-header('Content-Type: text/html; charset=utf-8');
-header('Cache-Control: no-cache');
-
 $inject = '';
 try {
     require_once __DIR__ . '/api/config.php';
@@ -64,6 +61,9 @@ try {
     $inject = '';
 }
 
+// After config.php, which sets JSON/API headers on include.
+header('Content-Type: text/html; charset=utf-8');
+header('Cache-Control: no-cache');
 if ($inject !== '') {
     $html = preg_replace('#<meta name="viewport"[^>]*>#', '$0' . $inject, $html, 1);
 }
