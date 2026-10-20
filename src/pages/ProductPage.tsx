@@ -1,4 +1,4 @@
-import { useMemo, useState, useEffect, useRef } from 'react';
+import { useMemo, useState, useEffect, useRef, lazy, Suspense } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import { Helmet } from 'react-helmet-async';
 import { toast } from 'sonner';
@@ -6,6 +6,9 @@ import { ChevronRight, ShoppingCart, Truck, CreditCard, RotateCcw, AlertCircle, 
 import { useProduct, useProducts } from '@/hooks/useProducts';
 import { useProductReviews } from '@/hooks/useReviewSummary';
 import { useProductPresence } from '@/hooks/useProductPresence';
+
+// Loaded only for products whose admin ticked 'checkout form on product page'.
+const CheckoutPage = lazy(() => import('@/pages/CheckoutPage'));
 import { useDeliveryCharges, usePaymentGateways, availablePaymentMethods, useContactInfo } from '@/hooks/useSettings';
 import { useSiteSettings } from '@/lib/siteSettings';
 import { paymentMethodLabel } from '@/lib/paymentMethods';
@@ -69,6 +72,9 @@ export default function ProductPage() {
   const navigate = useNavigate();
   const { data: contactInfo } = useContactInfo();
   const viewersNow = useProductPresence(product?.id);
+  // The embedded checkout exists from page load but only counts as 'checkout
+  // started' (tracking) once the customer actually pressed Buy Now.
+  const [checkoutArmed, setCheckoutArmed] = useState(false);
   const optionsRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -195,6 +201,11 @@ export default function ProductPage() {
     // A route, not a modal: the checkout survives a reload, a back/forward and
     // the bKash round trip, and the funnel gets a real URL to measure.
     setBuyNowItem({ productId: product.id, quantity, size: selectedSize, color: selectedColor });
+    if (product.inlineCheckout) {
+      setCheckoutArmed(true);
+      document.getElementById('pdp-checkout')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      return;
+    }
     navigate('/checkout?mode=buynow');
   };
 
@@ -299,7 +310,10 @@ export default function ProductPage() {
 
             <div className="space-y-2">
               <Price price={product.price} originalPrice={product.originalPrice} size="lg" />
-              <p className={cn('text-[15px] font-medium', availability.cls)}>{availability.text}</p>
+              <p className={cn('text-[15px] font-medium', availability.cls)}>
+                {availability.text}
+                {(product.soldCount ?? 0) > 0 && <span className="ml-2 font-normal text-muted-foreground">· {t('product.soldCount', { count: fmt.number(product.soldCount ?? 0) })}</span>}
+              </p>
               {/* Real concurrent viewers, excluding this one. Hidden at 0 —
                   there is no "1 person" floor and no invented number. */}
               {viewersNow > 0 && (
@@ -507,6 +521,15 @@ export default function ProductPage() {
             <ReviewForm productId={product.id} />
           </section>
         </div>
+
+        {product.inlineCheckout && !outOfStock && (
+          <section id="pdp-checkout" className="mt-12 scroll-mt-20 rounded-2xl border border-border bg-card p-4 md:p-6" aria-labelledby="pdp-checkout-title">
+            <h2 id="pdp-checkout-title" className="mb-4 text-xl font-bold md:text-2xl">{t('product.orderHere')}</h2>
+            <Suspense fallback={<div className="skeleton h-64 rounded-xl" />}>
+              <CheckoutPage embedded armed={checkoutArmed} embeddedItem={{ productId: product.id, quantity, size: selectedSize, color: selectedColor }} />
+            </Suspense>
+          </section>
+        )}
 
         {related.length > 0 && (
           <section className="mt-12" aria-labelledby="pdp-related">

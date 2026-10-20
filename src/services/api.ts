@@ -236,6 +236,9 @@ interface RawProduct {
   tags?: unknown; variants?: unknown; attributes?: unknown; specifications?: unknown;
   faqs?: unknown; box_contents?: unknown; boxContents?: unknown;
   allow_preorder?: string | number | boolean; allowPreorder?: string | number | boolean;
+  sold_count?: string | number; sold_base?: string | number; soldBase?: string | number;
+  show_stock_badge?: string | number | boolean; showStockBadge?: string | number | boolean;
+  inline_checkout?: string | number | boolean; inlineCheckout?: string | number | boolean;
   created_at?: string; createdAt?: string; updated_at?: string; updatedAt?: string;
 }
 
@@ -280,6 +283,9 @@ function mapApiProduct(p: RawProduct): Product {
     faqs: normalizeFaqs(p.faqs),
     boxContents: normalizeStringArray(p.boxContents ?? p.box_contents),
     allowPreorder: Number(p.allow_preorder ?? p.allowPreorder ?? 0) === 1,
+    soldCount: Number(p.sold_count ?? 0), soldBase: Number(p.sold_base ?? p.soldBase ?? 0),
+    showStockBadge: Number(p.show_stock_badge ?? p.showStockBadge ?? 0) === 1,
+    inlineCheckout: Number(p.inline_checkout ?? p.inlineCheckout ?? 0) === 1,
     createdAt: p.created_at || p.createdAt || '', updatedAt: p.updated_at || p.updatedAt || '',
   };
 }

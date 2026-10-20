@@ -124,6 +124,11 @@ function ensureProductColumns(PDO $pdo): void {
         'faqs' => 'JSON',
         'box_contents' => 'JSON',
         'allow_preorder' => 'TINYINT(1) DEFAULT 0',
+        // Sales made before/outside this shop, added to the real order count shown on cards.
+        'sold_base' => 'INT DEFAULT 0',
+        'show_stock_badge' => 'TINYINT(1) DEFAULT 0',
+        // Checkout form embedded at the bottom of the product page (Buy Now scrolls to it).
+        'inline_checkout' => 'TINYINT(1) DEFAULT 0',
     ];
 
     foreach ($required as $col => $definition) {
@@ -203,7 +208,7 @@ if ($method === 'GET') {
     while ($c = $colRes->fetch()) {
         $productCols[] = $c['Field'];
     }
-    foreach (['cost_price', 'faqs', 'box_contents', 'allow_preorder'] as $optional) {
+    foreach (['cost_price', 'faqs', 'box_contents', 'allow_preorder', 'sold_base', 'show_stock_badge', 'inline_checkout'] as $optional) {
         if (in_array($optional, $productCols, true)) {
             $selectCols .= ", $optional";
         }
@@ -247,6 +252,23 @@ if ($method === 'GET') {
     $stmt->execute($params);
     $products = $stmt->fetchAll();
 
+    // Real units sold per product: every order that was not cancelled, rejected or
+    // still pending. Never breaks the catalogue if the order tables are absent.
+    $soldByProduct = [];
+    try {
+        $soldRes = $pdo->query(
+            "SELECT oi.product_id, SUM(oi.quantity) AS qty FROM order_items oi
+               JOIN orders o ON o.id = oi.order_id
+              WHERE LOWER(o.status) NOT IN ('pending','cancelled','rejected','blocked','failed','refunded','returned','needs_review','test')
+              GROUP BY oi.product_id"
+        );
+        foreach ($soldRes->fetchAll() as $row) {
+            $soldByProduct[(string) $row['product_id']] = (int) $row['qty'];
+        }
+    } catch (Throwable $e) {
+        /* no orders yet, or tables not installed: every count is the base alone */
+    }
+
     // Parse JSON fields
     foreach ($products as &$p) {
         // Variant descriptors are added at serve time from the files on disk,
@@ -262,6 +284,9 @@ if ($method === 'GET') {
         $p['faqs'] = json_decode($p['faqs'] ?? '[]', true) ?: [];
         $p['boxContents'] = json_decode($p['box_contents'] ?? '[]', true) ?: [];
         $p['allowPreorder'] = (bool) ($p['allow_preorder'] ?? 0);
+        $p['sold_count'] = (int) ($p['sold_base'] ?? 0) + ($soldByProduct[(string) $p['id']] ?? 0);
+        $p['showStockBadge'] = (bool) ($p['show_stock_badge'] ?? 0);
+        $p['inlineCheckout'] = (bool) ($p['inline_checkout'] ?? 0);
         // Only validated, canonical media ever leaves the server — a legacy or
         // tampered row is cleaned here rather than trusted by the storefront.
         $p['media'] = productMediaSanitizeStored(json_decode($p['media'] ?? '[]', true));
@@ -354,6 +379,9 @@ if ($method === 'POST') {
             'faqs' => json_encode(productNormalizeFaqs($data['faqs'] ?? []), JSON_UNESCAPED_UNICODE),
             'box_contents' => json_encode(productNormalizeBoxContents($data['boxContents'] ?? $data['box_contents'] ?? []), JSON_UNESCAPED_UNICODE),
             'allow_preorder' => intval($data['allowPreorder'] ?? $data['allow_preorder'] ?? 0),
+            'sold_base' => max(0, intval($data['soldBase'] ?? $data['sold_base'] ?? 0)),
+            'show_stock_badge' => intval($data['showStockBadge'] ?? $data['show_stock_badge'] ?? 0),
+            'inline_checkout' => intval($data['inlineCheckout'] ?? $data['inline_checkout'] ?? 0),
         ];
 
         foreach ($fieldMap as $col => $val) {
@@ -406,7 +434,7 @@ if ($method === 'PUT') {
         $existingCols[] = $col['Field'];
     }
 
-    $allowed = ['name','slug','description','short_description','price','cost_price','original_price','category','category_slug','category_id','stock','sku','weight','brand','is_featured','is_trending','is_best_seller','is_new_arrival','is_flash_sale','flash_sale_end_date','allow_preorder'];
+    $allowed = ['name','slug','description','short_description','price','cost_price','original_price','category','category_slug','category_id','stock','sku','weight','brand','is_featured','is_trending','is_best_seller','is_new_arrival','is_flash_sale','flash_sale_end_date','allow_preorder','sold_base','show_stock_badge','inline_checkout'];
     $fields = [];
     $params = [];
 
@@ -414,6 +442,7 @@ if ($method === 'PUT') {
         'shortDescription' => 'short_description', 'originalPrice' => 'original_price',
         'costPrice' => 'cost_price',
         'allowPreorder' => 'allow_preorder',
+        'soldBase' => 'sold_base', 'showStockBadge' => 'show_stock_badge', 'inlineCheckout' => 'inline_checkout',
         'categorySlug' => 'category_slug', 'categoryId' => 'category_id',
         'isFeatured' => 'is_featured', 'isTrending' => 'is_trending',
         'isBestSeller' => 'is_best_seller', 'isNewArrival' => 'is_new_arrival',

@@ -67,6 +67,14 @@ export interface Product {
   boxContents?: string[];
   /** Offer pre-order instead of hiding the CTA when stock runs out. */
   allowPreorder?: boolean;
+  /** Units sold: real confirmed orders + the admin's 'sold before this shop' base. */
+  soldCount?: number;
+  /** Admin-entered sales made outside this shop, added to the real count. */
+  soldBase?: number;
+  /** Show 'In stock: N pcs' on cards. */
+  showStockBadge?: boolean;
+  /** Embed the checkout form at the bottom of the product page. */
+  inlineCheckout?: boolean;
   createdAt: string;
   updatedAt: string;
 }

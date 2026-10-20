@@ -34,6 +34,7 @@ interface RawProductRow {
   specifications?: { key: string; value: string }[];
   faqs?: ProductFaq[]; box_contents?: string[]; boxContents?: string[];
   allow_preorder?: string | number | boolean; allowPreorder?: string | number | boolean;
+  sold_count?: string | number; sold_base?: string | number; show_stock_badge?: string | number; inline_checkout?: string | number;
   created_at?: string; updated_at?: string;
 }
 
@@ -72,6 +73,8 @@ function mapApiProduct(p: RawProductRow): Product {
     faqs: p.faqs || [],
     boxContents: p.boxContents || p.box_contents || [],
     allowPreorder: Number(p.allow_preorder ?? p.allowPreorder ?? 0) === 1,
+    soldCount: Number(p.sold_count ?? 0), soldBase: Number(p.sold_base ?? 0),
+    showStockBadge: Number(p.show_stock_badge ?? 0) === 1, inlineCheckout: Number(p.inline_checkout ?? 0) === 1,
     createdAt: p.created_at || '',
     updatedAt: p.updated_at || '',
   };
@@ -107,6 +110,7 @@ export default function AdminProducts() {
     weight: '', brand: '',
     isFeatured: false, isTrending: false, isBestSeller: false,
     isNewArrival: false, isFlashSale: false,
+    soldBase: '', showStockBadge: false, inlineCheckout: false,
   });
   const [variantList, setVariantList] = useState<ProductVariant[]>([]);
   const [attributeList, setAttributeList] = useState<ProductAttribute[]>([]);
@@ -191,6 +195,7 @@ export default function AdminProducts() {
             isFeatured: full.isFeatured, isTrending: full.isTrending,
             isBestSeller: full.isBestSeller, isNewArrival: full.isNewArrival,
             isFlashSale: full.isFlashSale,
+            soldBase: full.soldBase ? String(full.soldBase) : '', showStockBadge: !!full.showStockBadge, inlineCheckout: !!full.inlineCheckout,
           });
         })
         .catch(() => toast.error('Could not load the description; saving will keep the current one'))
@@ -208,6 +213,7 @@ export default function AdminProducts() {
       isFeatured: product?.isFeatured || false, isTrending: product?.isTrending || false,
       isBestSeller: product?.isBestSeller || false, isNewArrival: product?.isNewArrival || false,
       isFlashSale: product?.isFlashSale || false,
+      soldBase: product?.soldBase ? String(product.soldBase) : '', showStockBadge: !!product?.showStockBadge, inlineCheckout: !!product?.inlineCheckout,
     });
     setShowForm(true);
   };
@@ -268,6 +274,9 @@ export default function AdminProducts() {
       isBestSeller: formData.isBestSeller ? 1 : 0,
       isNewArrival: formData.isNewArrival ? 1 : 0,
       isFlashSale: formData.isFlashSale ? 1 : 0,
+      soldBase: Math.max(0, parseInt(formData.soldBase) || 0),
+      showStockBadge: formData.showStockBadge ? 1 : 0,
+      inlineCheckout: formData.inlineCheckout ? 1 : 0,
       variants: variantList.length > 0 ? variantList : null,
       attributes: attributeList.filter(a => a.name && a.value),
       specifications: specList.filter(s => s.key && s.value),
@@ -893,6 +902,21 @@ export default function AdminProducts() {
                       <label htmlFor="prod-weight" className="text-xs font-medium mb-1.5 block text-muted-foreground">Weight</label>
                       <input id="prod-weight" value={formData.weight} onChange={e => updateField('weight', e.target.value)} className="w-full px-3.5 py-2.5 text-sm border rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all" placeholder="250g, 1kg..." />
                     </div>
+                  </div>
+                  <div className="grid gap-3 border-t pt-4 md:grid-cols-3">
+                    <div>
+                      <label htmlFor="prod-sold-base" className="text-xs font-medium mb-1.5 block text-muted-foreground">Sold before this shop</label>
+                      <input id="prod-sold-base" type="number" min="0" value={formData.soldBase} onChange={e => updateField('soldBase', e.target.value)} placeholder="e.g. 120" className="w-full px-3.5 py-2.5 text-sm border rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all" />
+                      <p className="mt-1 text-[11px] text-muted-foreground">Added to real orders from this shop{editProduct?.soldCount ? ` (shows ${editProduct.soldCount} sold now)` : ''}.</p>
+                    </div>
+                    <label className="flex items-start gap-2 pt-6 text-sm cursor-pointer">
+                      <input type="checkbox" checked={formData.showStockBadge} onChange={e => updateField('showStockBadge', e.target.checked)} className="mt-0.5 rounded accent-primary w-4 h-4" />
+                      <span>Stock badge on cards<span className="block text-[11px] text-muted-foreground">"In stock: N pcs" on homepage and shop cards</span></span>
+                    </label>
+                    <label className="flex items-start gap-2 pt-6 text-sm cursor-pointer">
+                      <input type="checkbox" checked={formData.inlineCheckout} onChange={e => updateField('inlineCheckout', e.target.checked)} className="mt-0.5 rounded accent-primary w-4 h-4" />
+                      <span>Checkout form on product page<span className="block text-[11px] text-muted-foreground">Buy Now scrolls to an order form at the bottom of the page (landing-page style)</span></span>
+                    </label>
                   </div>
                   <div className="space-y-2 pt-3">
                     <p className="text-xs font-medium text-muted-foreground">Show on homepage — each tick places this product in the matching section:</p>

@@ -122,6 +122,12 @@ const ProductCard = forwardRef<HTMLElement, ProductCardProps>(function ProductCa
             </Link>
           </h3>
           {summary && <RatingInline average={summary.average} count={summary.count} />}
+          {((product.soldCount ?? 0) > 0 || (product.showStockBadge && !outOfStock)) && (
+            <p className="flex flex-wrap gap-x-2 gap-y-0.5 text-xs text-muted-foreground">
+              {(product.soldCount ?? 0) > 0 && <span className="font-medium text-foreground/80">{t('product.soldCount', { count: fmt.number(product.soldCount ?? 0) })}</span>}
+              {product.showStockBadge && !outOfStock && <span className="text-success">{t('product.inStockPcs', { count: fmt.number(product.stock) })}</span>}
+            </p>
+          )}
 
           <div className="mt-auto flex flex-col gap-3 pt-1">
             <Price price={product.price} originalPrice={product.originalPrice} size="sm" showDiscount={false} className="md:[&>span:first-child]:text-lg" />

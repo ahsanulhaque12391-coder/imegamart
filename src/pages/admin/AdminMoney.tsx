@@ -10,6 +10,39 @@ import { getAdminRoutes } from '@/lib/adminPath';
 import { useSiteSettingsStore } from '@/lib/siteSettings';
 import { listOrders, RANGE_PRESETS, STATUS_TABS, type OrderList } from './orders/ordersApi';
 import { taka } from './orders/OrderCard';
+import { authFetch } from '@/lib/apiFetch';
+import { toast } from 'sonner';
+import { Megaphone, Trash2 } from 'lucide-react';
+
+// ─── Ad spend (hand-entered per day) ───
+interface AdSpendRow { id: number; spendDate: string; platform: string; amount: number; note: string }
+const AD_PLATFORMS: [string, string][] = [['facebook', 'Facebook / Meta'], ['tiktok', 'TikTok'], ['google', 'Google'], ['other', 'Other']];
+
+/** Local calendar bounds for a Money period, YYYY-MM-DD; null = unbounded. */
+function periodDates(period: string): { from: string | null; to: string | null } {
+  const ymd = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  const today = new Date();
+  const shift = (n: number) => { const d = new Date(today); d.setDate(d.getDate() + n); return d; };
+  switch (period) {
+    case 'today': return { from: ymd(today), to: ymd(today) };
+    case 'yesterday': return { from: ymd(shift(-1)), to: ymd(shift(-1)) };
+    case 'last7': return { from: ymd(shift(-6)), to: ymd(today) };
+    case 'last30': return { from: ymd(shift(-29)), to: ymd(today) };
+    case 'this_month': return { from: ymd(new Date(today.getFullYear(), today.getMonth(), 1)), to: ymd(today) };
+    case 'prev_month': return { from: ymd(new Date(today.getFullYear(), today.getMonth() - 1, 1)), to: ymd(new Date(today.getFullYear(), today.getMonth(), 0)) };
+    default: return { from: null, to: null };
+  }
+}
+
+async function loadAdSpend(period: string): Promise<{ rows: AdSpendRow[]; total: number }> {
+  const { from, to } = periodDates(period);
+  const q = new URLSearchParams();
+  if (from) q.set('from', from);
+  if (to) q.set('to', to);
+  const res = await authFetch(`/api/admin/ad-spend.php?${q}`);
+  if (!res.ok) throw new Error('Could not load ad spend');
+  return res.json();
+}
 
 const PERIODS = ['today', 'yesterday', 'last7', 'last30', 'this_month', 'prev_month', 'all'];
 const METHODS: [string, string][] = [['cod', 'Cash on delivery'], ['bkash', 'bKash'], ['nagad', 'Nagad'], ['rocket', 'Rocket'], ['upay', 'upay']];
@@ -49,6 +82,38 @@ export default function AdminMoney() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [reload, setReload] = useState(0);
+  const [ads, setAds] = useState<{ rows: AdSpendRow[]; total: number } | null>(null);
+  const [adForm, setAdForm] = useState({ spendDate: periodDates('today').from || '', platform: 'facebook', amount: '', note: '' });
+  const [adSaving, setAdSaving] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    loadAdSpend(period).then((r) => { if (!cancelled) setAds(r); }).catch(() => { if (!cancelled) setAds({ rows: [], total: 0 }); });
+    return () => { cancelled = true; };
+  }, [period, reload]);
+
+  const addAdSpend = async () => {
+    const amount = parseFloat(adForm.amount);
+    if (!adForm.spendDate || !(amount > 0)) { toast.error('Date and a positive amount are required'); return; }
+    setAdSaving(true);
+    try {
+      const res = await authFetch('/api/admin/ad-spend.php', { method: 'POST', body: JSON.stringify({ ...adForm, amount }) });
+      if (!res.ok) throw new Error((await res.json().catch(() => ({})))?.error || 'Could not save');
+      toast.success('Ad spend added');
+      setAdForm((f) => ({ ...f, amount: '', note: '' }));
+      setReload((n) => n + 1);
+    } catch (err) {
+      toast.error(getErrorMessage(err) || 'Could not save');
+    } finally {
+      setAdSaving(false);
+    }
+  };
+
+  const removeAdSpend = async (id: number) => {
+    if (!confirm('Remove this ad spend entry?')) return;
+    const res = await authFetch(`/api/admin/ad-spend.php?id=${id}`, { method: 'DELETE' });
+    if (res.ok) setReload((n) => n + 1); else toast.error('Could not remove');
+  };
 
   useEffect(() => {
     let cancelled = false;
@@ -116,6 +181,40 @@ export default function AdminMoney() {
               <Card icon={PiggyBank} tone={profit?.available && profit.grossProfit < 0 ? 'bg-rose-50 text-rose-600' : 'bg-green-50 text-green-600'}
                 label="Gross profit" value={profit?.available ? taka(profit.grossProfit) : '—'}
                 hint={profit?.available ? (profit.ordersMissingCost ? `${profit.ordersMissingCost} orders lack a cost price` : 'Goods sold − goods cost') : 'Add cost prices to products'} />
+            </div>
+            <div className="mt-3 grid grid-cols-2 gap-3 md:grid-cols-4">
+              <Card icon={Megaphone} tone="bg-orange-50 text-orange-600" label="Ad spend" value={taka(ads?.total ?? 0)} hint={`${ads?.rows.length ?? 0} entries in this period`} />
+              <Card icon={PiggyBank} tone={profit?.available && profit.grossProfit - (ads?.total ?? 0) < 0 ? 'bg-rose-50 text-rose-600' : 'bg-green-50 text-green-600'}
+                label="Net profit" value={profit?.available ? taka(profit.grossProfit - (ads?.total ?? 0)) : '—'} hint="Gross profit − ad spend" />
+            </div>
+          </section>
+
+          <section>
+            <h3 className="mb-2 text-sm font-semibold">Ad spend</h3>
+            <div className="rounded-xl border bg-card p-3.5 shadow-sm">
+              <div className="grid gap-2 sm:grid-cols-[auto_auto_1fr_1fr_auto]">
+                <input type="date" aria-label="Date" value={adForm.spendDate} onChange={(e) => setAdForm({ ...adForm, spendDate: e.target.value })} className="h-10 rounded-lg border bg-background px-3 text-sm" />
+                <select aria-label="Platform" value={adForm.platform} onChange={(e) => setAdForm({ ...adForm, platform: e.target.value })} className="h-10 rounded-lg border bg-background px-3 text-sm">
+                  {AD_PLATFORMS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+                </select>
+                <input type="number" min="1" step="0.01" inputMode="decimal" aria-label="Amount (BDT)" placeholder="Amount ৳" value={adForm.amount} onChange={(e) => setAdForm({ ...adForm, amount: e.target.value })} className="h-10 rounded-lg border bg-background px-3 text-sm" />
+                <input aria-label="Note" placeholder="Note (campaign name)" value={adForm.note} onChange={(e) => setAdForm({ ...adForm, note: e.target.value })} className="h-10 rounded-lg border bg-background px-3 text-sm" />
+                <Button size="sm" className="h-10" onClick={addAdSpend} disabled={adSaving}>{adSaving ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : 'Add'}</Button>
+              </div>
+              <p className="mt-1.5 text-[11px] text-muted-foreground">Enter what you paid Facebook, TikTok or Google each day (in Taka). Net profit above subtracts it from gross profit for the same period.</p>
+              {ads && ads.rows.length > 0 && (
+                <ul className="mt-3 divide-y text-sm">
+                  {ads.rows.map((r) => (
+                    <li key={r.id} className="flex items-center gap-3 py-2">
+                      <span className="w-24 shrink-0 tabular-nums text-muted-foreground">{r.spendDate}</span>
+                      <span className="w-28 shrink-0">{AD_PLATFORMS.find(([v]) => v === r.platform)?.[1] ?? r.platform}</span>
+                      <span className="min-w-0 flex-1 truncate text-muted-foreground">{r.note}</span>
+                      <span className="shrink-0 font-semibold tabular-nums">{taka(r.amount)}</span>
+                      <button type="button" onClick={() => removeAdSpend(r.id)} aria-label={`Remove ${r.spendDate} ${r.platform} ad spend`} className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-destructive/10 hover:text-destructive"><Trash2 className="h-4 w-4" aria-hidden="true" /></button>
+                    </li>
+                  ))}
+                </ul>
+              )}
             </div>
           </section>
 

@@ -5,6 +5,55 @@ return array (
   'generated' => '2026-09-29 17:54 UTC from a fresh install on 10.4.32-MariaDB',
   'tables' => 
   array (
+    'ad_spend' =>
+    array (
+      'create' => 'CREATE TABLE IF NOT EXISTS `ad_spend` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `spend_date` date NOT NULL,
+  `platform` varchar(20) NOT NULL DEFAULT \'facebook\',
+  `amount` decimal(12,2) NOT NULL DEFAULT 0.00,
+  `note` varchar(200) DEFAULT NULL,
+  `created_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  KEY `idx_ad_spend_date` (`spend_date`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4',
+      'columns' =>
+      array (
+        'id' => 'int(11) NOT NULL AUTO_INCREMENT',
+        'spend_date' => 'date NOT NULL',
+        'platform' => 'varchar(20) NOT NULL DEFAULT \'facebook\'',
+        'amount' => 'decimal(12,2) NOT NULL DEFAULT 0.00',
+        'note' => 'varchar(200) DEFAULT NULL',
+        'created_at' => 'datetime NOT NULL DEFAULT CURRENT_TIMESTAMP',
+      ),
+      'indexes' =>
+      array (
+        'PRIMARY' =>
+        array (
+          'unique' => true,
+          'columns' =>
+          array (
+            0 => 'id',
+          ),
+          'prefix' =>
+          array (
+            0 => NULL,
+          ),
+        ),
+        'idx_ad_spend_date' =>
+        array (
+          'unique' => false,
+          'columns' =>
+          array (
+            0 => 'spend_date',
+          ),
+          'prefix' =>
+          array (
+            0 => NULL,
+          ),
+        ),
+      ),
+    ),
     'admin_mfa' => 
     array (
       'create' => 'CREATE TABLE IF NOT EXISTS `admin_mfa` (

@@ -32,7 +32,16 @@ import { loadCheckoutDraft, saveCheckoutDraft, clearCheckoutDraft, normalizeBdPh
 import { useCheckoutLeadCapture } from '@/hooks/useCheckoutLeadCapture';
 import type { CartItem, Product } from '@/types';
 
-export default function CheckoutPage() {
+interface CheckoutPageProps {
+  /** Rendered inside a product page instead of as the /checkout route. */
+  embedded?: boolean;
+  /** The line being bought when embedded: follows the product page's own quantity/variant pickers. */
+  embeddedItem?: { productId: string; quantity: number; size?: string; color?: string };
+  /** Embedded only: the customer pressed Buy Now, so begin-checkout tracking may fire. */
+  armed?: boolean;
+}
+
+export default function CheckoutPage({ embedded = false, embeddedItem, armed = true }: CheckoutPageProps = {}) {
   const {
     items: cartItems, subtotal: cartSubtotal, couponDiscount: cartCouponDiscount,
     clearCart, appliedCoupon, addToCart,
@@ -41,7 +50,7 @@ export default function CheckoutPage() {
   const [searchParams] = useSearchParams();
   // Buy Now is this same page priced for one line instead of the cart, so the
   // form, validation, fraud checks and payment handling stay in one place.
-  const buyNowMode = searchParams.get('mode') === 'buynow';
+  const buyNowMode = embedded || searchParams.get('mode') === 'buynow';
   // Where PayPulse sends a customer who backed out of the payment page. Their
   // cart was deliberately left intact, so this is a notice, not an error — the
   // order exists and is simply unpaid.
@@ -56,7 +65,8 @@ export default function CheckoutPage() {
   // on every render, so a tab left open cannot check out at a stale price.
   const buyNowLines = useMemo<CartItem[]>(() => {
     if (!buyNowMode) return [];
-    return loadBuyNowItems().flatMap((stored) => {
+    const stored = embedded ? (embeddedItem ? [embeddedItem] : []) : loadBuyNowItems();
+    return stored.flatMap((stored) => {
       const product = allProducts.find((p) => p.id === stored.productId);
       if (!product) return [];
       const variant = stored.size || stored.color
@@ -67,7 +77,7 @@ export default function CheckoutPage() {
       return [{ product, quantity: Math.min(stored.quantity, available), selectedVariant: variant }];
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [buyNowMode, allProducts, buyNowRevision]);
+  }, [buyNowMode, allProducts, buyNowRevision, embedded, embeddedItem?.productId, embeddedItem?.quantity, embeddedItem?.size, embeddedItem?.color]);
 
   // Memoised: this array is an effect dependency, and a fresh one each render
   // would re-fire the begin_checkout tracking on every keystroke.
@@ -132,22 +142,23 @@ export default function CheckoutPage() {
   // is being shown). Buy Now waits for the catalogue before deciding the
   // product is gone, otherwise a slow load would bounce the customer out.
   useEffect(() => {
+    if (embedded) return; // the product page owns navigation
     if (items.length > 0 || placedRef.current) return;
     if (buyNowMode && !catalogueReady) return;
     navigate(buyNowMode ? '/shop' : '/cart', { replace: true });
-  }, [items.length, buyNowMode, catalogueReady, navigate]);
+  }, [items.length, buyNowMode, catalogueReady, navigate, embedded]);
 
   useEffect(() => { saveCheckoutDraft(form); }, [form]);
 
   useEffect(() => {
     getBkashPaymentType().then((type) => setBkashMerchantMode(type === 'merchant')).catch(() => {});
-    if (items.length > 0 && !trackedCheckout.current) {
+    if (items.length > 0 && armed && !trackedCheckout.current) {
       const ecomItems = items.map((i) => toGA4Item({ id: i.product.id, name: i.product.name, price: i.product.price, category: i.product.category }, i.quantity));
       trackInitiateCheckout(subtotal, itemCount, ecomItems);
       // begin_checkout click is tracked on the cart page button — not here (avoids duplicates).
       trackedCheckout.current = true;
     }
-  }, [items, subtotal, itemCount]);
+  }, [items, subtotal, itemCount, armed]);
 
   const methodsKey = methods.join(',');
   useEffect(() => {
@@ -566,19 +577,21 @@ export default function CheckoutPage() {
 
   return (
     <>
-      <Helmet>
-        <title>Checkout | I Mega Mart</title>
-        <meta name="robots" content="noindex, nofollow" />
-      </Helmet>
+      {!embedded && (
+        <Helmet>
+          <title>Checkout | I Mega Mart</title>
+          <meta name="robots" content="noindex, nofollow" />
+        </Helmet>
+      )}
 
-      <div className="container py-4 pb-44 md:py-8 lg:pb-12">
-        <nav aria-label="Breadcrumb" className="mb-4 flex items-center gap-1.5 text-sm text-muted-foreground">
+      <div className={embedded ? '' : 'container py-4 pb-44 md:py-8 lg:pb-12'}>
+        {!embedded && <nav aria-label="Breadcrumb" className="mb-4 flex items-center gap-1.5 text-sm text-muted-foreground">
           <Link to={buyNowMode ? '/shop' : '/cart'} className="tap-safe tap-safe-x inline-flex min-h-6 min-w-6 items-center justify-center hover:text-foreground">
             {buyNowMode ? t('nav.shop') : t('nav.cart')}
           </Link>
           <ChevronRight className="h-4 w-4" aria-hidden="true" />
           <span className="font-medium text-foreground" aria-current="page">{t('checkout.title')}</span>
-        </nav>
+        </nav>}
         <h1 className="mb-5">{t('checkout.title')}</h1>
 
         <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_400px] lg:gap-10">
@@ -693,8 +706,9 @@ export default function CheckoutPage() {
         </div>
       </div>
 
-      {/* Phone/tablet action bar (the tab bar is hidden on this route). */}
-      <div className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-background px-4 pt-3 pb-[max(env(safe-area-inset-bottom),12px)] shadow-overlay lg:hidden">
+      {/* Phone/tablet action bar (the tab bar is hidden on this route). Embedded in a
+          product page it sits in normal flow under the form instead. */}
+      <div className={embedded ? 'mt-4 rounded-xl border border-border bg-background p-4 lg:hidden' : 'fixed inset-x-0 bottom-0 z-40 border-t border-border bg-background px-4 pt-3 pb-[max(env(safe-area-inset-bottom),12px)] shadow-overlay lg:hidden'}>
         <div className="mx-auto max-w-2xl">
           <div className="mb-2 flex items-baseline justify-between gap-3">
             <span className="text-sm text-muted-foreground">{includesDelivery ? t('checkout.total') : t('checkout.totalExclDelivery')}</span>
