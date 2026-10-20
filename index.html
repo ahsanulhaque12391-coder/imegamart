@@ -248,7 +248,10 @@
                 // register as "larger" and restart the LCP clock.
                 var dims = /[?&]iw=(\d+)&ih=(\d+)/.exec(String(first.image));
                 if (dims) { im.width = Number(dims[1]); im.height = Number(dims[2]); }
-                im.decoding = "async";
+                // sync: with async decoding the load event fires before the pixels are
+                // decoded, React then replaces the shell before this image ever paints
+                // and its own copy becomes the LCP. A 480x192 webp decodes in ~2 ms.
+                im.decoding = "sync";
                 im.setAttribute("fetchpriority", "high");
                 if (cand.srcset) { im.srcset = cand.srcset; im.sizes = heroSizes; }
                 im.src = cand.href;
