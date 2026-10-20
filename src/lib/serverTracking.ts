@@ -175,6 +175,7 @@ function processRetryQueue() {
         body: JSON.stringify(item.body),
         keepalive: true,
       });
+      void res.text().catch(() => {}); // drain: an unread body keeps the request "in flight" and the page never reaches network idle
       if (!res.ok && item.retries < MAX_RETRIES) {
         retryQueue.push({ ...item, retries: item.retries + 1 });
       }
@@ -206,6 +207,10 @@ async function sendServerEvent(platform: 'facebook' | 'tiktok', payload: ServerE
       body: JSON.stringify(body),
       keepalive: true,
     });
+    // Drain the body: an unread fetch body leaves the request "in flight" in the
+    // browser, so the page never reaches network idle (Lighthouse then keeps
+    // tracing until its 45 s cap and counts every late tag in the score).
+    void res.text().catch(() => {});
 
     if (!res.ok) {
       retryQueue.push({ platform, body, retries: 0 });
