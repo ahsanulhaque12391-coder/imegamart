@@ -66,10 +66,20 @@
         };
         if (d.readyState === "complete") loadFbLib();
         else w.addEventListener("load", loadFbLib, { once: true });
-        // Advanced matching: our visitor id, the same external_id the server copy sends.
+        // Advanced matching: our visitor id (the same external_id the server copy
+        // sends), country, and the SHA-256 phone/name a returning buyer typed at
+        // checkout (serverTracking.ts keeps them in localStorage). Meta's pixel
+        // accepts pre-hashed values; this is what lifts Event Match Quality for
+        // ViewContent / AddToCart, which otherwise carry only external_id.
         var uid = (d.cookie.match(/(?:^|; )_imm_uid=([^;]+)/) || [])[1];
+        var am = { country: "bd" };
+        if (uid) am.external_id = decodeURIComponent(uid);
+        try {
+          var known = JSON.parse(localStorage.getItem("imm_match") || "{}");
+          ["ph", "em", "fn", "ln"].forEach(function (k) { if (/^[a-f0-9]{64}$/.test(known[k] || "")) am[k] = known[k]; });
+        } catch (e) {}
         // The id is written literally (as in Meta's own snippet); some checkers only read that form.
-        fbq('init', '%VITE_META_PIXEL_ID%', uid ? { external_id: decodeURIComponent(uid) } : {});
+        fbq('init', '%VITE_META_PIXEL_ID%', am);
         w.__immFbInit = true; // the GTM tag then re-inits only to add a customer's details
         var pv = w.crypto && w.crypto.randomUUID ? w.crypto.randomUUID() : Date.now().toString(36) + "_" + Math.random().toString(36).slice(2, 12);
         w.__immFirstPageViewId = pv;
