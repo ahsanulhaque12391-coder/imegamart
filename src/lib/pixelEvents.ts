@@ -42,6 +42,10 @@ function ttq(event: string, params?: Record<string, unknown>, opts?: Record<stri
   }
 }
 
+// TikTok wants a content_id on every commerce event, or Events Manager flags it.
+const ttContents = (items: GA4Item[]) =>
+  items.map(i => ({ content_id: i.item_id, content_type: 'product', content_name: i.item_name, quantity: i.quantity, price: i.price }));
+
 // ── Dev logging ──
 
 function logEvent(name: string, data?: unknown) {
@@ -291,6 +295,7 @@ export function trackViewCart(items: GA4Item[], value: number) {
   if (config.tiktokPixelEnabled && config.tiktokPixelId) {
     ttq('ViewContent', {
       content_type: 'product',
+      contents: ttContents(items),
       value,
       currency: 'BDT',
     }, { event_id: eventId });
@@ -339,6 +344,8 @@ export function trackInitiateCheckout(
 
   if (config.tiktokPixelEnabled && config.tiktokPixelId) {
     ttq('InitiateCheckout', {
+      content_type: 'product',
+      contents: ttContents(items),
       value: totalValue,
       currency: 'BDT',
       quantity: numItems,
@@ -381,6 +388,8 @@ export function trackAddShippingInfo(items: GA4Item[], value: number, shippingTi
 
   if (config.tiktokPixelEnabled && config.tiktokPixelId) {
     ttq('AddShippingInfo', {
+      content_type: 'product',
+      contents: ttContents(items),
       value,
       currency: 'BDT',
     }, { event_id: eventId });
@@ -420,6 +429,8 @@ export function trackAddPaymentInfo(totalValue: number, paymentType: string, ite
 
   if (config.tiktokPixelEnabled && config.tiktokPixelId) {
     ttq('AddPaymentInfo', {
+      content_type: 'product',
+      contents: ttContents(items),
       value: totalValue,
       currency: 'BDT',
     }, { event_id: eventId });

@@ -61,8 +61,7 @@ $eventMap = [
     'AddToCart' => 'AddToCart',
     'InitiateCheckout' => 'InitiateCheckout',
     'AddPaymentInfo' => 'AddPaymentInfo',
-    'Purchase' => 'CompletePayment',
-    'CompletePayment' => 'CompletePayment',
+    'Purchase' => 'Purchase',
     'Search' => 'Search',
 ];
 

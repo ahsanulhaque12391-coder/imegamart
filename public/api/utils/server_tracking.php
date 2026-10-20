@@ -261,7 +261,7 @@ function fireToTikTokCAPI($payload, array $orderData = [], ?PDO $pdo = null) {
         if (!$pixelId || !$accessToken) return null;
 
         $eventMap = [
-            'Purchase' => 'CompletePayment',
+            'Purchase' => 'Purchase', // this account's Events Manager lists Purchase, not CompletePayment
             'PageView' => 'Pageview',
             'ViewContent' => 'ViewContent',
             'AddToCart' => 'AddToCart',

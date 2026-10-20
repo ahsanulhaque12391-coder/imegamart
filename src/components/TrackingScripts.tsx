@@ -243,7 +243,7 @@ export default function TrackingScripts() {
     // PageView, and the route effect below waits for `initialized` anyway.
     const idle = () => {
       if ('requestIdleCallback' in window) window.requestIdleCallback(start, { timeout: 2500 });
-      else window.setTimeout(start, 1200);
+      else setTimeout(start, 1200);
     };
     if (document.readyState === 'complete') {
       idle();
