@@ -295,22 +295,21 @@ function fireToTikTokCAPI($payload, array $orderData = [], ?PDO $pdo = null) {
         }
         if (!empty($cd['order_id'])) $properties['order_id'] = $cd['order_id'];
 
+        if (!empty($properties['contents'])) $properties['content_type'] = 'product';
         $rawEvent = $payload['event_name'];
+        // Events API v1.3 shape; the v1.2 body this used to send was rejected
+        // (HTTP 400, code 40002), so no server Purchase ever reached TikTok.
         $event = [
             'event' => $eventMap[$rawEvent] ?? $rawEvent,
-            'event_id' => $payload['event_id'],
-            'timestamp' => date('c', $payload['event_time']),
-            'context' => [
-                'user' => $ttUser,
-                'page' => ['url' => $payload['page_url'] ?? ''],
-                'ip' => $ttUser['ip'],
-                'user_agent' => $ttUser['user_agent'],
-            ],
-            'properties' => $properties,
+            'event_time' => (int) $payload['event_time'],
+            'event_id' => (string) $payload['event_id'],
+            'user' => $ttUser,
+            'page' => ['url' => (string) ($payload['page_url'] ?? '')],
+            'properties' => (object) $properties,
         ];
 
         $url = "https://business-api.tiktok.com/open_api/v1.3/event/track/";
-        $body = json_encode(['pixel_code' => $pixelId, 'event' => [$event]]);
+        $body = json_encode(['event_source' => 'web', 'event_source_id' => $pixelId, 'data' => [$event]]);
 
         $ch = curl_init($url);
         curl_setopt_array($ch, [
@@ -328,10 +327,12 @@ function fireToTikTokCAPI($payload, array $orderData = [], ?PDO $pdo = null) {
         $httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
         curl_close($ch);
 
-        if (function_exists('serverLog') && ($httpCode < 200 || $httpCode >= 300)) {
-            serverLog("TikTok CAPI failed: HTTP $httpCode, response: $response", 'ERROR');
+        $decoded = json_decode((string) $response, true);
+        $ok = $httpCode >= 200 && $httpCode < 300 && (int) ($decoded['code'] ?? 0) === 0;
+        if (function_exists('serverLog') && !$ok) {
+            serverLog("TikTok CAPI failed: HTTP $httpCode, response: " . substr((string) $response, 0, 300), 'ERROR');
         }
-        return $httpCode >= 200 && $httpCode < 300;
+        return $ok;
     } catch (Exception $e) {
         if (function_exists('serverLog')) {
             serverLog("TikTok CAPI exception: " . $e->getMessage(), 'ERROR');

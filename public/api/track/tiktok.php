@@ -108,6 +108,12 @@ $ttclid = (string) ($_COOKIE['_ttclid'] ?? $rawUser['ttclid'] ?? '');
 if ($ttclid !== '') {
     $userData['ttclid'] = $ttclid;
 }
+// The pixel's own browser cookie: lets TikTok match this server copy to the
+// same visitor the pixel saw (and dedupe against it).
+$ttp = (string) ($_COOKIE['_ttp'] ?? '');
+if ($ttp !== '') {
+    $userData['ttp'] = $ttp;
+}
 
 // Build event properties
 $properties = [];
@@ -131,28 +137,30 @@ if (!empty($input['custom_data'])) {
     }
     if (!empty($cd['order_id'])) $properties['order_id'] = $cd['order_id'];
     if (!empty($cd['search_string'])) $properties['query'] = $cd['search_string'];
+    if (!empty($properties['contents'])) $properties['content_type'] = 'product';
 }
 
+// Events API v1.3 shape (event_source + event_source_id + data[]). The old
+// v1.2 body (pixel_code + event[] + ISO timestamp + context{}) is answered
+// with HTTP 400 code 40002 by this endpoint, so nothing was ever recorded.
 $event = [
     'event' => $eventName,
-    'event_id' => $input['event_id'] ?? uniqid('tt_'),
-    'timestamp' => date('c', $input['event_time'] ?? time()),
-    'context' => [
-        'user' => $userData,
-        'page' => [
-            'url' => $input['page_url'] ?? '',
-        ],
-        'ip' => $userData['ip'] ?? '',
-        'user_agent' => $userData['user_agent'] ?? '',
+    'event_time' => (int) ($input['event_time'] ?? time()),
+    'event_id' => (string) ($input['event_id'] ?? uniqid('tt_')),
+    'user' => $userData,
+    'page' => [
+        'url' => (string) ($input['page_url'] ?? ''),
+        'referrer' => (string) ($input['referrer'] ?? ($_SERVER['HTTP_REFERER'] ?? '')),
     ],
-    'properties' => $properties,
+    'properties' => (object) $properties,
 ];
 
 // Send to TikTok Events API
 $url = "https://business-api.tiktok.com/open_api/v1.3/event/track/";
 $payload = json_encode([
-    'pixel_code' => $pixelId,
-    'event' => [$event],
+    'event_source' => 'web',
+    'event_source_id' => $pixelId,
+    'data' => [$event],
 ]);
 
 $ch = curl_init($url);
@@ -178,8 +186,15 @@ if ($curlError) {
     exit;
 }
 
+$decoded = json_decode($response, true);
+// TikTok answers HTTP 200 with a non-zero "code" for rejected payloads, so the
+// body decides — and a rejection is logged, or the failure stays invisible.
+$ok = $httpCode >= 200 && $httpCode < 300 && (int) ($decoded['code'] ?? 0) === 0;
+if (!$ok && function_exists('serverLog')) {
+    serverLog('TikTok Events API rejected ' . $eventName . ': HTTP ' . $httpCode . ' ' . substr((string) $response, 0, 300), 'ERROR');
+}
 echo json_encode([
-    'success' => $httpCode >= 200 && $httpCode < 300,
+    'success' => $ok,
     'http_code' => $httpCode,
-    'response' => json_decode($response, true),
+    'response' => $decoded,
 ]);
