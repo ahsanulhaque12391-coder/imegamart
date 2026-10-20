@@ -68,6 +68,13 @@ export function getAvailableStock(product: Product, variant?: { size?: string; c
  * Exported because Buy Now prices one line rather than the cart, so it has to
  * discount its own subtotal with exactly these rules.
  */
+/** The part of an order a coupon may discount: everything, or only its listed products. */
+export function couponEligibleSubtotal(coupon: Coupon | null, items: CartItem[]): number {
+  if (!coupon) return 0;
+  const ids = coupon.productIds ?? [];
+  return items.reduce((sum, i) => (ids.length === 0 || ids.includes(String(i.product.id)) ? sum + i.product.price * i.quantity : sum), 0);
+}
+
 export function computeCouponDiscount(coupon: Coupon | null, subtotal: number): number {
   if (!coupon || (coupon.minOrderAmount && subtotal < coupon.minOrderAmount)) return 0;
   return coupon.type === 'percentage'
@@ -138,13 +145,20 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
       const data = await res.json();
       if (!data.valid) return couponMessage(data.error);
       const coupon = data.coupon;
-      if (coupon.minOrderAmount && subtotal < coupon.minOrderAmount) {
+      const productIds: string[] = Array.isArray(coupon.productIds) ? coupon.productIds.map(String) : [];
+      // Buy Now has no cart lines here; its page checks eligibility against its own line.
+      const lines = itemsRef.current;
+      const eligible = lines.length ? couponEligibleSubtotal({ ...coupon, productIds } as Coupon, lines) : subtotal;
+      if (productIds.length && lines.length && eligible <= 0) {
+        return t('coupon.notForItems');
+      }
+      if (coupon.minOrderAmount && eligible < coupon.minOrderAmount) {
         return t('coupon.minOrder', { amount: formatPrice(coupon.minOrderAmount) });
       }
       setAppliedCoupon({
         id: '', code: coupon.code, type: coupon.type, value: coupon.value,
         minOrderAmount: coupon.minOrderAmount, maxDiscount: coupon.maxDiscount,
-        usageLimit: 0, usedCount: 0, validFrom: '', validTo: '', isActive: true,
+        usageLimit: 0, usedCount: 0, validFrom: '', validTo: '', isActive: true, productIds,
       });
       return null;
     } catch {
@@ -154,7 +168,7 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const removeCoupon = useCallback(() => setAppliedCoupon(null), []);
 
-  const couponDiscount = computeCouponDiscount(appliedCoupon, subtotal);
+  const couponDiscount = computeCouponDiscount(appliedCoupon, couponEligibleSubtotal(appliedCoupon, items));
 
   /**
    * Priced by delivery zone, which the thana decides (src/lib/areas.ts).

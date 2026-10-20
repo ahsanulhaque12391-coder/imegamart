@@ -234,6 +234,7 @@ export const translations: Record<string, Record<Lang, string>> = {
   'coupon.invalid': { bn: 'কুপন কোডটি সঠিক নয় বা মেয়াদ শেষ।', en: 'This coupon is invalid or expired.' },
   'coupon.limit': { bn: 'এই কুপনের ব্যবহারের সীমা শেষ।', en: 'This coupon has reached its usage limit.' },
   'coupon.minOrder': { bn: 'এই কুপনের জন্য কমপক্ষে {{amount}} অর্ডার করতে হবে।', en: 'This coupon needs an order of at least {{amount}}.' },
+  'coupon.notForItems': { bn: 'এই কুপনটি আপনার কার্টের পণ্যের জন্য প্রযোজ্য নয়।', en: 'This coupon does not apply to the items in your order.' },
   'coupon.error': { bn: 'কুপন যাচাই করা যায়নি। আবার চেষ্টা করুন।', en: "Couldn't check the coupon. Please try again." },
 
   // ── Checkout ──

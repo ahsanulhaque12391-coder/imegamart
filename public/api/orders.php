@@ -378,7 +378,7 @@ if ($method === 'POST') {
 
         // ── SECURITY: Validate coupon and calculate discount server-side ──
         $couponCode = $data['couponCode'] ?? null;
-        $couponResult = validateCouponServer($pdo, $couponCode, $serverSubtotal);
+        $couponResult = validateCouponServer($pdo, $couponCode, $serverSubtotal, $pricedLines);
         $serverDiscount = $couponResult['discount'];
 
         // Final server-calculated total

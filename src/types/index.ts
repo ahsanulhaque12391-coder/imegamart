@@ -144,6 +144,8 @@ export interface Coupon {
   validFrom: string;
   validTo: string;
   isActive: boolean;
+  /** Restrict to these product ids; empty/absent = every product. */
+  productIds?: string[];
 }
 
 export interface Review {

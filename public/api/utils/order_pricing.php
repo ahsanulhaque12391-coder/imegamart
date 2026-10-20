@@ -64,19 +64,46 @@ function calculateDeliveryCharge(PDO $pdo, string $district, float $subtotal, ?s
 }
 
 // ── Helper: Validate coupon and return discount ──
-function validateCouponServer(PDO $pdo, ?string $couponCode, float $subtotal): array {
+/**
+ * @param array $lines priced order lines ({productId, price, quantity}); when the
+ *                     coupon is restricted to certain products, only those lines
+ *                     count towards the discount and the minimum.
+ */
+function validateCouponServer(PDO $pdo, ?string $couponCode, float $subtotal, array $lines = []): array {
     if (!$couponCode || trim($couponCode) === '') {
         return ['valid' => false, 'discount' => 0];
     }
     $code = strtoupper(trim($couponCode));
 
     try {
+        // Dates compared as Asia/Dhaka calendar days, inclusive — see coupons.php.
+        $today = (new DateTime('now', new DateTimeZone('Asia/Dhaka')))->format('Y-m-d');
+        $hasProductIds = false;
+        try {
+            $hasProductIds = in_array('product_ids', array_column($pdo->query('SHOW COLUMNS FROM coupons')->fetchAll(), 'Field'), true);
+        } catch (PDOException $e) { /* older table: unrestricted coupons only */ }
+        $productCol = $hasProductIds ? ', product_ids' : '';
         // Lock row to prevent race condition on used_count
-        $stmt = $pdo->prepare("SELECT id, code, type, value, min_order_amount, max_discount, usage_limit, used_count FROM coupons WHERE code = ? AND is_active = 1 AND valid_from <= NOW() AND valid_to >= NOW() FOR UPDATE");
-        $stmt->execute([$code]);
+        $stmt = $pdo->prepare("SELECT id, code, type, value, min_order_amount, max_discount, usage_limit, used_count$productCol FROM coupons WHERE code = ? AND is_active = 1 AND DATE(valid_from) <= ? AND DATE(valid_to) >= ? FOR UPDATE");
+        $stmt->execute([$code, $today, $today]);
         $coupon = $stmt->fetch();
 
         if (!$coupon) return ['valid' => false, 'discount' => 0];
+
+        $ids = json_decode((string) ($coupon['product_ids'] ?? ''), true);
+        if (is_array($ids) && $ids) {
+            $allowed = array_map('strval', $ids);
+            $eligible = 0.0;
+            foreach ($lines as $line) {
+                if (in_array((string) ($line['productId'] ?? ''), $allowed, true)) {
+                    $eligible += (float) ($line['price'] ?? 0) * (int) ($line['quantity'] ?? 0);
+                }
+            }
+            if ($eligible <= 0) {
+                return ['valid' => false, 'discount' => 0, 'error' => 'Coupon does not apply to these products'];
+            }
+            $subtotal = $eligible;
+        }
 
         if ($coupon['usage_limit'] && $coupon['used_count'] >= $coupon['usage_limit']) {
             return ['valid' => false, 'discount' => 0, 'error' => 'Coupon usage limit reached'];

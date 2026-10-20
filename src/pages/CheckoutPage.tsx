@@ -5,7 +5,7 @@ import { Helmet } from 'react-helmet-async';
 import { toast } from 'sonner';
 import { ChevronRight, AlertTriangle, Loader2 } from 'lucide-react';
 import { createOrder as createOrderApi, ApiError } from '@/services/api';
-import { useCart, getAvailableStock, computeCouponDiscount } from '@/contexts/CartContext';
+import { useCart, getAvailableStock, computeCouponDiscount, couponEligibleSubtotal } from '@/contexts/CartContext';
 import { useProducts } from '@/hooks/useProducts';
 import { useDeliveryCharges, usePaymentGateways, type PaymentMethodId } from '@/hooks/useSettings';
 import { Button } from '@/components/ui/button';
@@ -89,7 +89,7 @@ export default function CheckoutPage({ embedded = false, embeddedItem, armed = t
   const subtotal = buyNowMode
     ? items.reduce((sum, i) => sum + i.product.price * i.quantity, 0)
     : cartSubtotal;
-  const couponDiscount = buyNowMode ? computeCouponDiscount(appliedCoupon, subtotal) : cartCouponDiscount;
+  const couponDiscount = buyNowMode ? computeCouponDiscount(appliedCoupon, couponEligibleSubtotal(appliedCoupon, items)) : cartCouponDiscount;
   // The catalogue has to arrive before a missing product means "gone".
   const catalogueReady = allProducts.length > 0;
   const { data: gateways } = usePaymentGateways();

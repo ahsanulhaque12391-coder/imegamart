@@ -2,7 +2,7 @@ import { useState, useEffect, useCallback } from 'react';
 import { getErrorMessage } from "@/lib/errors";
 import { Plus, Edit2, Trash2, X, Copy, Check, Save, Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { getCoupons, createCoupon, updateCoupon, deleteCoupon as deleteCouponApi } from '@/services/api';
+import { getCoupons, createCoupon, updateCoupon, deleteCoupon as deleteCouponApi, getProducts } from '@/services/api';
 import { toast } from 'sonner';
 import type { Coupon } from '@/types';
 
@@ -10,6 +10,7 @@ const emptyCoupon = (): Omit<Coupon, 'id'> => ({
   code: '', type: 'percentage', value: 10, minOrderAmount: 0, maxDiscount: undefined,
   usageLimit: undefined, usedCount: 0, validFrom: new Date().toISOString().slice(0, 10),
   validTo: new Date(Date.now() + 30 * 86400000).toISOString().slice(0, 10), isActive: true,
+  productIds: [],
 });
 
 export default function AdminCoupons() {
@@ -21,6 +22,12 @@ export default function AdminCoupons() {
   const [form, setForm] = useState<Omit<Coupon, 'id'>>(emptyCoupon());
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [sortOrder, setSortOrder] = useState<'newest' | 'oldest'>('newest');
+  const [products, setProducts] = useState<{ id: string; name: string }[]>([]);
+  const [productSearch, setProductSearch] = useState('');
+
+  useEffect(() => {
+    getProducts().then((list) => setProducts(list.map((p) => ({ id: String(p.id), name: p.name })))).catch(() => setProducts([]));
+  }, []);
 
   const sortedCoupons = [...coupons].sort((a, b) => {
     const da = new Date(a.validTo).getTime();
@@ -51,12 +58,16 @@ export default function AdminCoupons() {
 
   const openEdit = (c: Coupon) => {
     setEditCoupon(c);
-    setForm({ code: c.code, type: c.type, value: c.value, minOrderAmount: c.minOrderAmount, maxDiscount: c.maxDiscount, usageLimit: c.usageLimit, usedCount: c.usedCount, validFrom: c.validFrom, validTo: c.validTo, isActive: c.isActive });
+    setForm({ code: c.code, type: c.type, value: c.value, minOrderAmount: c.minOrderAmount, maxDiscount: c.maxDiscount, usageLimit: c.usageLimit, usedCount: c.usedCount, validFrom: c.validFrom.slice(0, 10), validTo: c.validTo.slice(0, 10), isActive: c.isActive, productIds: c.productIds ?? [] });
+    setProductSearch('');
     setShowForm(true);
   };
 
   const handleSave = async () => {
     if (!form.code.trim()) { toast.error('Coupon code is required'); return; }
+    if (!(form.value > 0)) { toast.error('Value must be more than 0'); return; }
+    if (form.type === 'percentage' && form.value > 100) { toast.error('A percentage cannot be more than 100'); return; }
+    if (form.validTo < form.validFrom) { toast.error('"Valid To" is before "Valid From"'); return; }
     setSaving(true);
     try {
       if (editCoupon) {
@@ -126,6 +137,7 @@ export default function AdminCoupons() {
               <th className="text-left px-4 py-2.5 font-medium text-muted-foreground">Code</th>
               <th className="text-left px-4 py-2.5 font-medium text-muted-foreground">Type</th>
               <th className="text-left px-4 py-2.5 font-medium text-muted-foreground">Value</th>
+              <th className="text-left px-4 py-2.5 font-medium text-muted-foreground">Products</th>
               <th className="text-left px-4 py-2.5 font-medium text-muted-foreground">Usage</th>
               <th className="text-left px-4 py-2.5 font-medium text-muted-foreground">Valid Until</th>
               <th className="text-left px-4 py-2.5 font-medium text-muted-foreground">Status</th>
@@ -145,6 +157,7 @@ export default function AdminCoupons() {
                 </td>
                 <td className="px-4 py-2.5 capitalize">{c.type}</td>
                 <td className="px-4 py-2.5 font-medium">{c.type === 'percentage' ? `${c.value}%` : `৳${c.value}`}</td>
+                <td className="px-4 py-2.5 text-muted-foreground">{c.productIds?.length ? `${c.productIds.length} selected` : 'All'}</td>
                 <td className="px-4 py-2.5">{c.usedCount}/{c.usageLimit || '∞'}</td>
                 <td className="px-4 py-2.5 text-muted-foreground">{c.validTo}</td>
                 <td className="px-4 py-2.5">
@@ -226,6 +239,35 @@ export default function AdminCoupons() {
                     className="w-full px-3 py-2 text-sm border rounded-lg" placeholder="Optional" />
                 </div>
               )}
+              <fieldset className="rounded-lg border p-3">
+                <legend className="px-1 text-sm font-medium">Applies to</legend>
+                <div className="flex flex-wrap gap-4 text-sm">
+                  <label className="inline-flex items-center gap-2 cursor-pointer">
+                    <input type="radio" name="coupon-scope" checked={(form.productIds ?? []).length === 0} onChange={() => setForm(f => ({ ...f, productIds: [] }))} className="accent-primary" /> All products
+                  </label>
+                  <label className="inline-flex items-center gap-2 cursor-pointer">
+                    <input type="radio" name="coupon-scope" checked={(form.productIds ?? []).length > 0} onChange={() => setForm(f => ({ ...f, productIds: f.productIds?.length ? f.productIds : [products[0]?.id].filter(Boolean) }))} className="accent-primary" /> Only selected products
+                  </label>
+                </div>
+                {(form.productIds ?? []).length > 0 && (
+                  <div className="mt-2 space-y-1.5">
+                    <input value={productSearch} onChange={e => setProductSearch(e.target.value)} placeholder="Search products…" aria-label="Search products" className="w-full px-3 py-1.5 text-sm border rounded-lg" />
+                    <div className="max-h-40 overflow-y-auto rounded-lg border divide-y">
+                      {products.filter(p => p.name.toLowerCase().includes(productSearch.toLowerCase())).map(p => {
+                        const on = (form.productIds ?? []).includes(p.id);
+                        return (
+                          <label key={p.id} className="flex items-center gap-2 px-2.5 py-1.5 text-sm cursor-pointer hover:bg-secondary/40">
+                            <input type="checkbox" checked={on} onChange={() => setForm(f => ({ ...f, productIds: on ? (f.productIds ?? []).filter(id => id !== p.id) : [...(f.productIds ?? []), p.id] }))} className="rounded accent-primary w-4 h-4" />
+                            <span className="truncate">{p.name}</span>
+                          </label>
+                        );
+                      })}
+                      {products.length === 0 && <p className="px-2.5 py-2 text-xs text-muted-foreground">No products yet</p>}
+                    </div>
+                    <p className="text-[11px] text-muted-foreground">{(form.productIds ?? []).length} selected — the discount and the minimum apply to these items only.</p>
+                  </div>
+                )}
+              </fieldset>
               <label className="inline-flex items-center gap-2 text-sm cursor-pointer">
                 <input type="checkbox" checked={form.isActive} onChange={e => setForm(f => ({ ...f, isActive: e.target.checked }))} className="rounded accent-primary w-4 h-4" />
                 Active

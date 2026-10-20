@@ -624,10 +624,34 @@ export async function getTrustBarItems(): Promise<{ icon: string; text: string }
     : [];
 }
 
+/** Raw coupon row as coupons.php lists it (snake_case, numbers as strings). */
+interface RawCoupon {
+  id: string | number; code: string; type?: string; value?: string | number;
+  min_order_amount?: string | number | null; max_discount?: string | number | null;
+  usage_limit?: string | number | null; used_count?: string | number | null;
+  valid_from?: string; valid_to?: string; is_active?: string | number | boolean;
+  productIds?: unknown;
+}
+
 export async function getCoupons(): Promise<Coupon[]> {
   try {
-    const coupons = await apiCall<Coupon[]>('coupons.php');
-    return coupons;
+    const rows = await apiCall<RawCoupon[]>('coupons.php');
+    // The admin page read these rows as if they were already camelCase, so every
+    // coupon showed "Inactive", blank dates and 0 uses regardless of the truth.
+    return (Array.isArray(rows) ? rows : []).map((r) => ({
+      id: String(r.id),
+      code: r.code,
+      type: r.type === 'fixed' ? 'fixed' : 'percentage',
+      value: Number(r.value ?? 0),
+      minOrderAmount: Number(r.min_order_amount ?? 0) || undefined,
+      maxDiscount: Number(r.max_discount ?? 0) || undefined,
+      usageLimit: Number(r.usage_limit ?? 0) || undefined,
+      usedCount: Number(r.used_count ?? 0),
+      validFrom: String(r.valid_from ?? '').slice(0, 10),
+      validTo: String(r.valid_to ?? '').slice(0, 10),
+      isActive: Number(r.is_active ?? 0) === 1 || r.is_active === true,
+      productIds: Array.isArray(r.productIds) ? r.productIds.map(String) : [],
+    }));
   } catch {
     return [];
   }
