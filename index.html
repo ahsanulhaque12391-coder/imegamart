@@ -216,7 +216,7 @@
                   try {
                     var c = document.createElement("canvas");
                     c.width = 10; c.height = 10;
-                    var x = c.getContext("2d");
+                    var x = c.getContext("2d", { willReadFrequently: true });
                     if (!x) return;
                     x.drawImage(im, 0, 0, 10, 10);
                     var col = function (px) {
