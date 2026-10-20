@@ -25,6 +25,7 @@ import { getBkashPaymentType } from '@/services/paymentConfig';
 import { zoneForArea, zoneForDistrict, type Area, type DeliveryZone } from '@/lib/areas';
 import { loadBuyNowItems, addBuyNowItem, clearBuyNowItem } from '@/lib/buyNowItem';
 import { getClickIds } from '@/lib/clickIds';
+import { identifyTikTok } from '@/lib/serverTracking';
 import CouponField from '@/components/checkout/CouponField';
 import { useI18n } from '@/lib/i18n';
 import { useFormat } from '@/lib/format';
@@ -125,6 +126,20 @@ export default function CheckoutPage({ embedded = false, embeddedItem, armed = t
   const phoneBlocksSubmit = serverPhoneError !== ''
     || phoneVerdict.verdict === 'invalid' || phoneVerdict.verdict === 'blocked';
   const trackedCheckout = useRef(false);
+  // Match keys for the checkout events: only a complete, valid phone is ever
+  // sent (the relays hash it); name/district go along when present.
+  const formRef = useRef(form);
+  formRef.current = form;
+  const trackedUser = () => {
+    const f = formRef.current;
+    const phone = normalizeBdPhone(f.phone);
+    if (!BD_MOBILE_RE.test(phone)) return undefined;
+    return { phone, ...(f.name.trim() ? { name: f.name.trim() } : {}), ...(f.district ? { district: f.district } : {}) };
+  };
+  useEffect(() => {
+    const phone = normalizeBdPhone(form.phone);
+    if (BD_MOBILE_RE.test(phone)) void identifyTikTok(phone);
+  }, [form.phone]);
   const formStarted = useRef(false);
   const submittingRef = useRef(false);
   const placedRef = useRef(false);
@@ -154,7 +169,7 @@ export default function CheckoutPage({ embedded = false, embeddedItem, armed = t
     getBkashPaymentType().then((type) => setBkashMerchantMode(type === 'merchant')).catch(() => {});
     if (items.length > 0 && armed && !trackedCheckout.current) {
       const ecomItems = items.map((i) => toGA4Item({ id: i.product.id, name: i.product.name, price: i.product.price, category: i.product.category }, i.quantity));
-      trackInitiateCheckout(subtotal, itemCount, ecomItems);
+      trackInitiateCheckout(subtotal, itemCount, ecomItems, undefined, trackedUser());
       // begin_checkout click is tracked on the cart page button — not here (avoids duplicates).
       trackedCheckout.current = true;
     }
@@ -252,7 +267,7 @@ export default function CheckoutPage({ embedded = false, embeddedItem, armed = t
     setForm((f) => ({ ...f, area: area.id, district: area.districtBn, zone }));
     setErrors((e) => ({ ...e, district: undefined, area: undefined, zone: undefined }));
     setApiError('');
-    trackAddShippingInfo(ecomItems(), subtotal, zone);
+    trackAddShippingInfo(ecomItems(), subtotal, zone, trackedUser());
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [subtotal, items]);
 
@@ -271,14 +286,14 @@ export default function CheckoutPage({ embedded = false, embeddedItem, armed = t
     setForm((f) => ({ ...f, area: text, zone }));
     setErrors((e) => ({ ...e, area: undefined, zone: undefined }));
     setApiError('');
-    trackAddShippingInfo(ecomItems(), subtotal, zone);
+    trackAddShippingInfo(ecomItems(), subtotal, zone, trackedUser());
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [form.district, subtotal, items]);
 
   const handleZoneChange = useCallback((zone: DeliveryZone) => {
     setForm((f) => ({ ...f, zone }));
     setErrors((e) => ({ ...e, zone: undefined }));
-    trackAddShippingInfo(ecomItems(), subtotal, zone);
+    trackAddShippingInfo(ecomItems(), subtotal, zone, trackedUser());
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [subtotal, items]);
 
@@ -387,7 +402,7 @@ export default function CheckoutPage({ embedded = false, embeddedItem, armed = t
       setWalletErrors({});
     }
 
-    trackAddPaymentInfo(orderTotal, payment, ecomItems());
+    trackAddPaymentInfo(orderTotal, payment, ecomItems(), trackedUser());
 
     const f: CheckoutDraft = {
       name: sanitizeHTML(form.name.trim()),

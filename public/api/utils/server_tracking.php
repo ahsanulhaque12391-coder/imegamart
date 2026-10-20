@@ -99,12 +99,11 @@ function buildTrackingPayload($eventName, $eventId, $orderData) {
     $district = trackingCityKey((string) ($orderData['district'] ?? ''));
 
     // A Purchase sent from the admin's confirmation carries the CUSTOMER's
-    // stored browser details; the request's own would be the admin's.
-    $userData = [
-        'client_user_agent' => (string) (($orderData['user_agent'] ?? '') ?: ($_SERVER['HTTP_USER_AGENT'] ?? '')),
-        'client_ip_address' => (string) (($orderData['client_ip'] ?? '') ?: trustedClientIp()),
-        'country' => hash('sha256', 'bd'), // Meta wants it hashed, lowercase ISO code
-    ];
+    // stored browser details. With no stored context the fields are omitted:
+    // the request's own IP/UA would be the admin's, a wrong device signal.
+    $userData = ['country' => hash('sha256', 'bd')]; // Meta wants it hashed, lowercase ISO code
+    if (!empty($orderData['user_agent'])) $userData['client_user_agent'] = (string) $orderData['user_agent'];
+    if (!empty($orderData['client_ip'])) $userData['client_ip_address'] = (string) $orderData['client_ip'];
     // Same visitor id the browser events carry (track/facebook.php), so Meta
     // ties the server Purchase to that visitor's ViewContent/AddToCart.
     $visitor = (string) (($orderData['visitor_id'] ?? '') ?: ($_COOKIE['_imm_uid'] ?? ''));
@@ -269,14 +268,16 @@ function fireToTikTokCAPI($payload, array $orderData = [], ?PDO $pdo = null) {
         ];
 
         $userData = $payload['user_data'];
-        $ttUser = [
-            'ip' => (string) ($userData['client_ip_address'] ?? trustedClientIp()),
-            'user_agent' => $userData['client_user_agent'] ?? '',
-        ];
-        // Opaque click token, sent as-is: hashing it would break attribution.
+        $ttUser = [];
+        if (!empty($userData['client_ip_address'])) $ttUser['ip'] = (string) $userData['client_ip_address'];
+        if (!empty($userData['client_user_agent'])) $ttUser['user_agent'] = (string) $userData['client_user_agent'];
+        // Opaque click/browser tokens, sent as-is: hashing them would break attribution.
         if (!empty($userData['ttclid'])) $ttUser['ttclid'] = $userData['ttclid'];
+        if (!empty($orderData['ttp'])) $ttUser['ttp'] = (string) $orderData['ttp'];
         if (!empty($userData['em'])) $ttUser['email'] = is_array($userData['em']) ? $userData['em'][0] : $userData['em'];
-        if (!empty($userData['ph'])) $ttUser['phone'] = is_array($userData['ph']) ? $userData['ph'][0] : $userData['ph'];
+        // TikTok hashes E.164 WITH the plus sign; the Meta hash in $userData['ph'] is digits only.
+        $ttPhone = normalizePhoneForTracking($orderData['customer_phone'] ?? '');
+        if ($ttPhone !== '') $ttUser['phone'] = hash('sha256', '+' . $ttPhone);
         if (!empty($userData['external_id'])) $ttUser['external_id'] = $userData['external_id'];
 
         $properties = [];
@@ -353,7 +354,10 @@ function fireToGA4MP($payload, array $orderData = [], ?PDO $pdo = null) {
         $cfg = json_decode((string) $stmt->fetchColumn(), true) ?: [];
         $measurementId = trim((string) ($cfg['ga4Id'] ?? ''));
         $secret = trim((string) ($cfg['ga4ApiSecret'] ?? ''));
-        if ($measurementId === '' || $secret === '') return null;
+        if ($measurementId === '' || $secret === '') {
+            serverLog('GA4 purchase skipped for order ' . ($orderData['order_id'] ?? '?') . ': ga4Id or ga4ApiSecret not set in Admin -> Tracking', 'WARN');
+            return null;
+        }
 
         // The checkout browser's GA4 id joins this purchase to its session; an
         // order without one still counts, as a new user.
@@ -450,7 +454,7 @@ function purchaseOnOrderConfirmed(PDO $pdo, string $orderId): string
         'fbclid' => (string) (($context['fbclid'] ?? '') ?: ($order['fbclid'] ?? '')),
         'ttclid' => (string) (($context['ttclid'] ?? '') ?: ($order['ttclid'] ?? '')),
     ];
-    foreach (['fbc', 'fbp', 'client_ip', 'user_agent', 'visitor_id', 'ga_client_id'] as $field) {
+    foreach (['fbc', 'fbp', 'ttp', 'client_ip', 'user_agent', 'visitor_id', 'ga_client_id'] as $field) {
         $data[$field] = (string) ($context[$field] ?? '');
     }
     $payload = buildTrackingPayload('Purchase', $eventId, $data);

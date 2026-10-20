@@ -421,10 +421,12 @@ if ($method === 'POST') {
 
         // Ad click identifiers, captured by the browser on the landing page.
         // Stored for attribution auditing and forwarded to the CAPI events below.
+        // The browser copy expires after 7 days (localStorage); the server
+        // cookies from track/identity.php last 90, so they are the fallback.
         $fbclid = sanitize((string) ($data['fbclid'] ?? ''), 255);
-        $ttclid = sanitize((string) ($data['ttclid'] ?? ''), 255);
-        $fbc = sanitize((string) ($data['fbc'] ?? ''), 255);
-        $fbp = sanitize((string) ($data['fbp'] ?? ''), 255);
+        $ttclid = sanitize((string) (($data['ttclid'] ?? '') ?: ($_COOKIE['_ttclid'] ?? '')), 255);
+        $fbc = sanitize((string) (($data['fbc'] ?? '') ?: ($_COOKIE['_fbc'] ?? '')), 255);
+        $fbp = sanitize((string) (($data['fbp'] ?? '') ?: ($_COOKIE['_fbp'] ?? '')), 255);
         $optionalCols = [
             'delivery_area' => $areaId !== '' ? $areaId : null,
             'delivery_zone' => $deliveryZone,
@@ -632,6 +634,7 @@ if ($method === 'POST') {
         try {
             purchaseSaveContext($pdo, $orderId, [
                 'fbc' => $fbc, 'fbp' => $fbp, 'fbclid' => $fbclid, 'ttclid' => $ttclid,
+                'ttp' => sanitize((string) ($_COOKIE['_ttp'] ?? ''), 255),
                 'client_ip' => trustedClientIp(),
                 'user_agent' => (string) ($_SERVER['HTTP_USER_AGENT'] ?? ''),
                 'visitor_id' => (string) ($_COOKIE['_imm_uid'] ?? ''),

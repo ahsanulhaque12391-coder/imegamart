@@ -24,11 +24,14 @@ if (!$input) {
 // the order (purchaseOnOrderConfirmed). This public relay must never forward one,
 // or anyone could post fake sales and skew ad optimisation.
 $relayName = (string) ($input['event_name'] ?? 'PageView');
-if (!preg_match('/^[A-Za-z]{2,40}$/', $relayName) || in_array(strtolower($relayName), ['purchase', 'completepayment'], true)) {
+$relayAllowed = ['PageView', 'ViewContent', 'ViewItemList', 'Search', 'AddToCart', 'RemoveFromCart', 'ViewCart', 'InitiateCheckout', 'AddShippingInfo', 'AddPaymentInfo'];
+if (!in_array($relayName, $relayAllowed, true)) {
     http_response_code(400);
     echo json_encode(['success' => false, 'error' => 'Event not accepted']);
     exit;
 }
+require_once __DIR__ . '/../middleware/rate_limit.php';
+rateLimit('track_relay', 120, 60); // per IP; a real visitor sends well under this
 
 // ── Load credentials from DB (secure — never from frontend) ──
 require_once __DIR__ . '/../config.php';
@@ -87,8 +90,8 @@ if (!empty($rawUser['ph']) && strlen($rawUser['ph']) === 64) {
     while (strlen($phone) > 11 && substr($phone, 0, 2) === '88') {
         $phone = substr($phone, 2);
     }
-    $phone = '88' . $phone;
-    $userData['phone'] = hash('sha256', $phone);
+    // TikTok hashes E.164 WITH the plus sign; Meta (facebook.php) hashes digits only.
+    $userData['phone'] = hash('sha256', '+88' . $phone);
 }
 
 // Validated against TRUSTED_PROXIES rather than trusting X-Forwarded-For raw.

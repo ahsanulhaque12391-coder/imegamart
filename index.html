@@ -76,6 +76,18 @@
         fbq('track', 'PageView', {}, { eventID: pv });
       })(window, document, "%VITE_META_PIXEL_ID%");
     </script>
+    <!-- TikTok queue stub only (no network): a ViewContent fired before the late
+         library load is queued here and replayed, not dropped. TrackingScripts
+         calls ttq.load()/ttq.page() after the page has settled. -->
+    <script>
+      (function (w, t) {
+        if (w[t]) return;
+        w.TiktokAnalyticsObject = t; var ttq = w[t] = [];
+        ttq.methods = ["page","track","identify","instances","debug","on","off","once","ready","alias","group","enableCookie","disableCookie","holdConsent","revokeConsent","grantConsent"];
+        ttq.setAndDefer = function (o, m) { o[m] = function () { o.push([m].concat(Array.prototype.slice.call(arguments, 0))); }; };
+        for (var i = 0; i < ttq.methods.length; i++) ttq.setAndDefer(ttq, ttq.methods[i]);
+      })(window, "ttq");
+    </script>
     <meta name="theme-color" content="#c41919" />
     <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1" />
     <meta http-equiv="X-Content-Type-Options" content="nosniff" />

@@ -25,6 +25,8 @@ interface ServerEventPayload {
   user_data: {
     em?: string;
     ph?: string;
+    /** TikTok wants sha256("+8801…") while Meta wants sha256("8801…"); both are sent, the TikTok relay gets ph_tt as ph. */
+    ph_tt?: string;
     fn?: string;
     ln?: string;
     ct?: string;
@@ -79,7 +81,7 @@ function getConsistentExternalId(): string {
 // Hashed match keys the visitor typed at checkout, kept so every later event from
 // this browser carries them too (Meta: phone/email lift reported conversions).
 const MATCH_KEY = 'imm_match';
-type MatchKeys = Pick<ServerEventPayload['user_data'], 'em' | 'ph' | 'fn' | 'ln' | 'city'>;
+type MatchKeys = Pick<ServerEventPayload['user_data'], 'em' | 'ph' | 'ph_tt' | 'fn' | 'ln' | 'city'>;
 
 function storedMatch(): MatchKeys {
   try {
@@ -106,7 +108,10 @@ async function buildUserData(userData?: { name?: string; phone?: string; email?:
   }
   if (userData?.phone) {
     const normalized = normalizePhone(userData.phone);
-    if (normalized) result.ph = await sha256(normalized);
+    if (normalized) {
+      result.ph = await sha256(normalized);
+      result.ph_tt = await sha256('+' + normalized);
+    }
   }
   if (userData?.name) {
     const parts = userData.name.trim().split(/\s+/);
@@ -119,7 +124,7 @@ async function buildUserData(userData?: { name?: string; phone?: string; email?:
   }
   result.country = 'BD';
 
-  const typed: MatchKeys = { em: result.em, ph: result.ph, fn: result.fn, ln: result.ln, city: result.city };
+  const typed: MatchKeys = { em: result.em, ph: result.ph, ph_tt: result.ph_tt, fn: result.fn, ln: result.ln, city: result.city };
   if (typed.ph || typed.em) {
     try {
       localStorage.setItem(MATCH_KEY, JSON.stringify({ ...storedMatch(), ...JSON.parse(JSON.stringify(typed)) }));
@@ -227,7 +232,7 @@ export async function sendFacebookCAPI(eventName: string, eventId: string, userD
     event_name: eventName,
     event_id: eventId,
     event_time: Math.floor(Date.now() / 1000),
-    user_data: builtUserData,
+    user_data: { ...builtUserData, ph_tt: undefined },
     custom_data: customData ? { ...customData, currency: customData.currency || 'BDT' } : undefined,
     page_url: typeof window !== 'undefined' ? window.location.href : undefined,
   };
@@ -248,12 +253,27 @@ export async function sendTikTokCAPI(eventName: string, eventId: string, userDat
     event_name: eventName,
     event_id: eventId,
     event_time: Math.floor(Date.now() / 1000),
-    user_data: builtUserData,
+    user_data: { ...builtUserData, ph: builtUserData.ph_tt, ph_tt: undefined },
     custom_data: customData ? { ...customData, currency: customData.currency || 'BDT' } : undefined,
     page_url: typeof window !== 'undefined' ? window.location.href : undefined,
   };
 
   sendServerEvent('tiktok', payload);
+}
+
+let lastIdentified = '';
+/** TikTok advanced matching: a validated phone (E.164 "+8801…") and optional email, hashed, once per value. */
+export async function identifyTikTok(phone: string, email?: string) {
+  const normalized = normalizePhone(phone);
+  if (!normalized || typeof window === 'undefined' || !window.ttq) return;
+  const key = normalized + '|' + (email || '');
+  if (key === lastIdentified) return;
+  lastIdentified = key;
+  const ids: Record<string, string> = { phone_number: await sha256('+' + normalized) };
+  if (email) ids.email = await sha256(email.trim().toLowerCase());
+  const fpc = getFirstPartyCookie();
+  if (fpc) ids.external_id = await sha256(fpc);
+  (window.ttq as unknown as { identify: (v: Record<string, string>) => void }).identify(ids);
 }
 
 /** Fire both CAPI endpoints for a given event */

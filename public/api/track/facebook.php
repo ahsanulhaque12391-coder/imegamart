@@ -24,11 +24,14 @@ if (!$input) {
 // the order (purchaseOnOrderConfirmed). This public relay must never forward one,
 // or anyone could post fake sales and skew ad optimisation.
 $relayName = (string) ($input['event_name'] ?? 'PageView');
-if (!preg_match('/^[A-Za-z]{2,40}$/', $relayName) || in_array(strtolower($relayName), ['purchase', 'completepayment'], true)) {
+$relayAllowed = ['PageView', 'ViewContent', 'ViewItemList', 'Search', 'AddToCart', 'RemoveFromCart', 'ViewCart', 'InitiateCheckout', 'AddShippingInfo', 'AddPaymentInfo'];
+if (!in_array($relayName, $relayAllowed, true)) {
     http_response_code(400);
     echo json_encode(['success' => false, 'error' => 'Event not accepted']);
     exit;
 }
+require_once __DIR__ . '/../middleware/rate_limit.php';
+rateLimit('track_relay', 120, 60); // per IP; a real visitor sends well under this
 
 // ── Load credentials from DB (secure — never from frontend) ──
 require_once __DIR__ . '/../config.php';
@@ -188,12 +191,19 @@ $curlError = curl_error($ch);
 curl_close($ch);
 
 if ($curlError) {
+    serverLog('Meta CAPI relay cURL error for ' . $relayName . ': ' . $curlError, 'ERROR');
     echo json_encode(['success' => false, 'error' => 'cURL error: ' . $curlError]);
     exit;
 }
 
+$decoded = json_decode($response, true);
+// Meta answers 200 with events_received; anything else (or an error body) is a failure.
+$ok = $httpCode >= 200 && $httpCode < 300 && (int) ($decoded['events_received'] ?? 0) >= 1;
+if (!$ok) {
+    serverLog('Meta CAPI relay rejected ' . $relayName . ': HTTP ' . $httpCode . ' ' . substr((string) $response, 0, 300), 'ERROR');
+}
 echo json_encode([
-    'success' => $httpCode >= 200 && $httpCode < 300,
+    'success' => $ok,
     'http_code' => $httpCode,
-    'response' => json_decode($response, true),
+    'response' => $decoded,
 ]);

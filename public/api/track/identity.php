@@ -83,6 +83,41 @@ function identitySetCookie(string $name, string $value, int $days): void
     ]);
 }
 
+/** ".immbd.com" for immbd.com / www.immbd.com; '' on localhost or an IP (host-only then). */
+function identityCookieDomain(): string
+{
+    $host = strtolower((string) preg_replace('/:\d+$/', '', (string) ($_SERVER['HTTP_HOST'] ?? '')));
+    if ($host === '' || $host === 'localhost' || filter_var($host, FILTER_VALIDATE_IP)) {
+        return '';
+    }
+    $labels = explode('.', $host);
+    return count($labels) >= 2 ? '.' . implode('.', array_slice($labels, -2)) : '';
+}
+
+/**
+ * The Meta pixel writes _fbc/_fbp on Domain=.immbd.com while this file used
+ * to write host-only copies, so every request carried two of each and PHP
+ * read whichever the browser listed first. Now the domain cookie is the only
+ * copy: same value re-set there, and the stale host-only one expired.
+ */
+function identitySetSharedCookie(string $name, string $value, int $days): void
+{
+    $domain = identityCookieDomain();
+    if ($domain === '' || headers_sent()) {
+        identitySetCookie($name, $value, $days);
+        return;
+    }
+    setcookie($name, '', ['expires' => time() - 86400, 'path' => '/', 'secure' => identityCookieSecure(), 'httponly' => false, 'samesite' => 'Lax']);
+    setcookie($name, $value, [
+        'expires'  => time() + ($days * 86400),
+        'path'     => '/',
+        'domain'   => $domain,
+        'secure'   => identityCookieSecure(),
+        'httponly' => false,
+        'samesite' => 'Lax',
+    ]);
+}
+
 $input = json_decode(file_get_contents('php://input') ?: '{}', true);
 if (!is_array($input)) {
     $input = [];
@@ -106,10 +141,10 @@ if ($fbclid !== '') {
     // A fresh click always wins: the customer clicked a NEW ad, and attributing
     // the sale to the older one would credit the wrong campaign.
     $fbc = 'fb.1.' . (time() * 1000) . '.' . $fbclid;
-    identitySetCookie('_fbc', $fbc, IDENTITY_CLICK_DAYS);
+    identitySetSharedCookie('_fbc', $fbc, IDENTITY_CLICK_DAYS);
     $out['fbc'] = $fbc;
 } elseif ($existingFbc !== '') {
-    identitySetCookie('_fbc', $existingFbc, IDENTITY_CLICK_DAYS);
+    identitySetSharedCookie('_fbc', $existingFbc, IDENTITY_CLICK_DAYS);
     $out['fbc'] = $existingFbc;
 }
 
@@ -119,7 +154,7 @@ if ($fbp === '' || !preg_match('/^fb\.1\.\d+\.\d+$/', $fbp)) {
     // The shape fbevents.js uses: fb.<subdomainIndex>.<creationMs>.<random>.
     $fbp = 'fb.1.' . (time() * 1000) . '.' . random_int(1000000000, 9999999999);
 }
-identitySetCookie('_fbp', $fbp, IDENTITY_CLICK_DAYS);
+identitySetSharedCookie('_fbp', $fbp, IDENTITY_CLICK_DAYS);
 $out['fbp'] = $fbp;
 
 // ── _ttclid — TikTok click id ────────────────────────────────────────────────

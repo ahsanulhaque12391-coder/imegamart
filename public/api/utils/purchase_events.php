@@ -85,15 +85,30 @@ function purchaseEventsSchema(PDO $pdo): void
         fbp VARCHAR(255) DEFAULT NULL,
         fbclid VARCHAR(255) DEFAULT NULL,
         ttclid VARCHAR(255) DEFAULT NULL,
+        ttp VARCHAR(255) DEFAULT NULL,
         client_ip VARCHAR(64) DEFAULT NULL,
         user_agent VARCHAR(500) DEFAULT NULL,
         visitor_id VARCHAR(100) DEFAULT NULL,
         ga_client_id VARCHAR(100) DEFAULT NULL,
         created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+
+    // Added 2026-10-20: the TikTok pixel's _ttp cookie, so the server Purchase
+    // can be matched to the pixel session. Older installs get the column here.
+    try {
+        $hasTtp = $pdo->query(
+            "SELECT COUNT(*) FROM information_schema.columns
+              WHERE table_schema = DATABASE() AND table_name = 'purchase_context' AND column_name = 'ttp'"
+        )->fetchColumn();
+        if ((int) $hasTtp === 0) {
+            $pdo->exec("ALTER TABLE purchase_context ADD COLUMN ttp VARCHAR(255) DEFAULT NULL AFTER ttclid");
+        }
+    } catch (PDOException $e) {
+        /* a concurrent request may already have added it */
+    }
 }
 
-const PURCHASE_CONTEXT_FIELDS = ['fbc', 'fbp', 'fbclid', 'ttclid', 'client_ip', 'user_agent', 'visitor_id', 'ga_client_id'];
+const PURCHASE_CONTEXT_FIELDS = ['fbc', 'fbp', 'fbclid', 'ttclid', 'ttp', 'client_ip', 'user_agent', 'visitor_id', 'ga_client_id'];
 
 /** Store the checkout browser's identifiers for the Purchase sent at confirmation. */
 function purchaseSaveContext(PDO $pdo, string $orderId, array $context): void

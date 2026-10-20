@@ -116,8 +116,8 @@ export function trackViewItemList(listId: string, listName: string, products: { 
 
   if (config.tiktokPixelEnabled && config.tiktokPixelId) {
     ttq('ViewContent', {
-      content_type: 'product_group',
-      content_id: listId,
+      content_type: 'product',
+      contents: ttContents(ga4Items.slice(0, 10)),
     }, { event_id: eventId });
   }
 
