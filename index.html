@@ -265,9 +265,18 @@
                 }
                 im.onerror = settle;
                 im.onload = function () {
-                  // Decoded, then two frames later it is on screen; only then may React take over.
+                  // Chrome confirms a paint asynchronously and DROPS a candidate whose
+                  // node was removed before that confirmation arrived. On a fast load
+                  // React's commit came first and the hero never counted as the LCP.
+                  // So React takes over only once the LCP API has reported this image
+                  // (browsers without the API: decoded + two frames).
                   var go = function () { requestAnimationFrame(function () { requestAnimationFrame(settle); }); };
-                  if (im.decode) im.decode().then(go, go); else go();
+                  var lcpApi = typeof PerformanceObserver !== "undefined" && (PerformanceObserver.supportedEntryTypes || []).indexOf("largest-contentful-paint") !== -1;
+                  if (lcpApi) {
+                    try {
+                      new PerformanceObserver(function (list) { if (list.getEntries().some(function (e) { return e.element === im; })) settle(); }).observe({ type: "largest-contentful-paint", buffered: true });
+                    } catch (e) { go(); }
+                  } else if (im.decode) im.decode().then(go, go); else go();
                   try {
                     var c = document.createElement("canvas");
                     c.width = 10; c.height = 10;
