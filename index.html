@@ -208,11 +208,11 @@
               }
             }
             if (first) {
-              // Same sizes string the hero <img> uses: the box is the container
-              // minus its 16px padding, so a 2.6x phone needs the full-size file.
+              // Same sizes string the hero <img> uses (60vw: a 2.6x phone gets
+              // the 40 KB w960 file, which lands well inside main.tsx's 2 s wait).
               // The React copy must choose the SAME candidate — a larger pick
               // there would restart the LCP clock at React-commit time.
-              var heroSizes = "(min-width: 1280px) 1248px, calc(100vw - 32px)";
+              var heroSizes = "(min-width: 1024px) 1248px, 60vw";
               var cand = preload(String(first.image), heroSizes, true);
               // Paint the real banner inside the static shell BEFORE React
               // boots: the largest paint then happens at image-load time, not
@@ -228,6 +228,11 @@
                 box.style.position = "relative";
                 var im = new Image();
                 im.alt = "";
+                // Same intrinsic-size attributes as React's <img>: Chrome sizes
+                // the LCP candidate from them, and a mismatch let React's copy
+                // register as "larger" and restart the LCP clock.
+                var dims = /[?&]iw=(\d+)&ih=(\d+)/.exec(String(first.image));
+                if (dims) { im.width = Number(dims[1]); im.height = Number(dims[2]); }
                 im.decoding = "async";
                 im.setAttribute("fetchpriority", "high");
                 if (cand.srcset) { im.srcset = cand.srcset; im.sizes = heroSizes; }

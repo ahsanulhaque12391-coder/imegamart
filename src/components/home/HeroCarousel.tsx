@@ -141,7 +141,7 @@ function HeroSlider({ slides, isLoading }: { slides: HeroSlide[]; isLoading: boo
           aria-label={t('hero.slide', { n: fmt.number(current + 1), total: fmt.number(count) })}>
           {/* 60vw on phones caps the srcset pick at the 960 variant: a full-bleed
               banner needs no 1920px file on a 412px screen (~2.3x density). */}
-          <Banner src={slide.image} alt={slide.title || slide.ctaText || 'Offer banner'} sizes="(min-width: 1280px) 1248px, calc(100vw - 32px)" priority={current === 0} />
+          <Banner src={slide.image} alt={slide.title || slide.ctaText || 'Offer banner'} sizes="(min-width: 1024px) 1248px, 60vw" priority={current === 0} />
         </span>
       </MaybeLink>
 
