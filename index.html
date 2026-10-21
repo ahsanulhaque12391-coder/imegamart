@@ -48,6 +48,17 @@
         var id = Math.floor(Date.now() / 1000).toString(36) + "." + h;
         d.cookie = "_imm_uid=" + id + "; path=/; max-age=31536000; SameSite=Lax" + (location.protocol === "https:" ? "; Secure" : "");
       })(document);
+      // Meta's _fbp (browser id) and _fbc (click id) must exist before the first relay
+      // event too: fbevents.js loads on idle and track/identity.php answers async, so the
+      // server copy of PageView/ViewContent reached Meta without fbp (62% coverage).
+      // Same value format and Domain as the pixel and identity.php; both reuse these.
+      (function (d, l) {
+        var h = l.hostname, dom = /^(localhost|d+.d+.d+.d+)$/.test(h) ? "" : "; domain=." + h.split(".").slice(-2).join(".");
+        var set = function (n, v) { d.cookie = n + "=" + v + "; path=/; max-age=7776000; SameSite=Lax" + dom + (l.protocol === "https:" ? "; Secure" : ""); };
+        if (!/(?:^|; )_fbp=/.test(d.cookie)) set("_fbp", "fb.1." + Date.now() + "." + Math.floor(1e9 + Math.random() * 9e9));
+        var m = l.search.match(/[?&]fbclid=([A-Za-z0-9_-]{10,500})(?:&|$)/);
+        if (m) set("_fbc", "fb.1." + Date.now() + "." + m[1]);
+      })(document, location);
       (function (w, d, id) {
         if (!/^GTM-[A-Z0-9]+$/.test(id)) return;
         d.currentScript.id = "gtm-script"; // TrackingScripts sees this and does not load GTM twice
