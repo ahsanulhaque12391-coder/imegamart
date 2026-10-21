@@ -53,6 +53,46 @@ function getBearerToken(): string {
     return '';
 }
 
+/**
+ * The signed-in admin for a PUBLIC read endpoint, or null for everyone else.
+ * Never exits and never sends a response: a storefront visitor simply gets the
+ * public shape. Uses the same token cache as requireAdminUser().
+ */
+function optionalAdminUser(): ?array {
+    $token = getBearerToken();
+    if ($token === '' || strlen($token) !== 64) {
+        return null;
+    }
+    $cached = cacheGet("auth:token:$token");
+    if ($cached !== null) {
+        return !empty($cached['valid']) && !empty($cached['userId'])
+            ? ['id' => (int) $cached['userId'], 'email' => $cached['email'] ?? '', 'name' => $cached['name'] ?? 'Admin', 'role' => $cached['role'] ?? 'admin']
+            : null;
+    }
+    try {
+        $pdo = getDB();
+        $stmt = $pdo->prepare("SELECT setting_value FROM site_settings WHERE setting_key = ?");
+        $stmt->execute(["auth_token_$token"]);
+        $tokenData = json_decode((string) $stmt->fetchColumn(), true);
+        if (!$tokenData || empty($tokenData['userId']) || strtotime($tokenData['expiry']) < time()) {
+            cacheSet("auth:token:$token", ['valid' => false], 300);
+            return null;
+        }
+        $userStmt = $pdo->prepare("SELECT au.id, au.email, au.name, COALESCE(au.is_active, 1) AS is_active, COALESCE(aur.role, 'admin') AS role
+            FROM admin_users au LEFT JOIN admin_user_roles aur ON aur.user_id = au.id WHERE au.id = ?");
+        $userStmt->execute([(int) $tokenData['userId']]);
+        $user = $userStmt->fetch();
+        if (!$user || (int) $user['is_active'] !== 1) {
+            return null;
+        }
+        cacheSet("auth:token:$token", ['valid' => true, 'userId' => (int) $user['id'], 'role' => $user['role'], 'email' => $user['email'], 'name' => $user['name']],
+            min(82800, max(60, strtotime($tokenData['expiry']) - time())));
+        return ['id' => (int) $user['id'], 'email' => $user['email'], 'name' => $user['name'], 'role' => $user['role']];
+    } catch (PDOException $e) {
+        return null;
+    }
+}
+
 function requireAdmin(array $allowedRoles = ['admin', 'moderator', 'viewer']): int {
     $admin = requireAdminUser($allowedRoles);
     return (int)$admin['id'];

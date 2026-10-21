@@ -223,6 +223,7 @@ interface RawProduct {
   short_description?: string; shortDescription?: string;
   price?: string | number;
   original_price?: string | number; originalPrice?: string | number;
+  cost_price?: string | number | null; costPrice?: string | number | null;
   images?: unknown; media?: unknown;
   category?: string; category_slug?: string; categorySlug?: string;
   stock?: string | number; sku?: string; weight?: string; brand?: string;
@@ -261,13 +262,17 @@ function normalizeFaqs(raw: unknown): ProductFaq[] {
     .filter((f) => f.question !== '' && f.answer !== '');
 }
 
-function mapApiProduct(p: RawProduct): Product {
+export function mapApiProduct(p: RawProduct): Product {
   const images = normalizeStringArray(p.images).map(normalizeImageUrl);
+  // "No cost recorded" (null) must stay undefined: the profit report tells it
+  // apart from a cost of zero, and the admin form must not turn it into "".
+  const rawCost = p.cost_price ?? p.costPrice;
 
   return {
     id: String(p.id || ''), name: p.name || '', slug: p.slug || '', description: p.description || '',
     shortDescription: p.short_description || p.shortDescription || undefined,
     price: Number(p.price) || 0, originalPrice: p.original_price != null ? Number(p.original_price) : (p.originalPrice != null ? Number(p.originalPrice) : undefined),
+    costPrice: rawCost === null || rawCost === undefined || rawCost === '' ? undefined : Number(rawCost),
     images: images.length > 0 ? images : [PRODUCT_PLACEHOLDER_IMAGE], media: Array.isArray(p.media) ? p.media : [],
     category: p.category || '', categorySlug: p.category_slug || p.categorySlug || '',
     stock: Number(p.stock || 0), sku: p.sku || undefined,

@@ -18,6 +18,25 @@ require_once __DIR__ . '/utils/image_variants.php';
  * the entire sale as profit, and it does it silently, on every report, for
  * as long as nobody notices.
  */
+/**
+ * Image URLs come back from the admin form exactly as served, i.e. with the
+ * "?iw=&ih=&v=" descriptors imgDescribeStoredUrl() adds at serve time. Stored
+ * URLs must stay bare: the descriptors are recomputed on every read, and the
+ * variant pipeline locates files by the bare path.
+ */
+function productStoredImages($images): array
+{
+    if (!is_array($images)) {
+        return [];
+    }
+    return array_values(array_map(static function ($u) {
+        if (is_string($u) && strncmp($u, '/uploads/', 9) === 0 && ($q = strpos($u, '?')) !== false) {
+            return substr($u, 0, $q);
+        }
+        return $u;
+    }, $images));
+}
+
 function productCostPrice(array $data): ?float
 {
     $raw = $data['costPrice'] ?? $data['cost_price'] ?? null;
@@ -190,8 +209,11 @@ if ($method === 'GET') {
     $limit = min(100, max(1, intval($_GET['limit'] ?? 50)));
     $offset = ($page - 1) * $limit;
 
+    // Cost price is the shop's margin: only a signed-in admin's request carries
+    // it, and that request has its own cache entry so the two shapes never mix.
+    $viewerIsAdmin = optionalAdminUser() !== null;
     // Build cache key from query params
-    $cacheKey = "products:list:" . md5("$cat|$search|$slug|$page|$limit");
+    $cacheKey = "products:list:" . md5("$cat|$search|$slug|$page|$limit|" . ($viewerIsAdmin ? 'admin' : 'public'));
     $cached = cacheGet($cacheKey);
 
     if ($cached !== null) {
@@ -209,6 +231,9 @@ if ($method === 'GET') {
         $productCols[] = $c['Field'];
     }
     foreach (['cost_price', 'faqs', 'box_contents', 'allow_preorder', 'sold_base', 'show_stock_badge', 'inline_checkout'] as $optional) {
+        if ($optional === 'cost_price' && !$viewerIsAdmin) {
+            continue;
+        }
         if (in_array($optional, $productCols, true)) {
             $selectCols .= ", $optional";
         }
@@ -357,7 +382,7 @@ if ($method === 'POST') {
             // What the shop pays for it. Blank stays NULL rather than 0: an
             // unknown cost must read as unknown, not as free stock.
             'cost_price' => productCostPrice($data),
-            'images' => json_encode($data['images'] ?? [], JSON_UNESCAPED_UNICODE),
+            'images' => json_encode(productStoredImages($data['images'] ?? []), JSON_UNESCAPED_UNICODE),
             'media' => json_encode($mediaResult['items'], JSON_UNESCAPED_UNICODE),
             'category' => $data['category'] ?? '',
             'category_slug' => $data['categorySlug'] ?? $data['category_slug'] ?? '',
@@ -467,6 +492,9 @@ if ($method === 'PUT') {
         $data['box_contents'] = productNormalizeBoxContents($data['box_contents']);
     }
 
+    if (isset($data['images'])) {
+        $data['images'] = productStoredImages($data['images']);
+    }
     $jsonFields = ['images', 'tags', 'variants', 'attributes', 'specifications', 'media', 'faqs', 'box_contents'];
     foreach ($jsonFields as $jf) {
         if (isset($data[$jf]) && in_array($jf, $existingCols)) {

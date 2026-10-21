@@ -19,68 +19,6 @@ import FaqEditor from "./products/FaqEditor";
 import BoxContentsEditor from "./products/BoxContentsEditor";
 import ApiDebugPanel from "./products/ApiDebugPanel";
 
-interface RawProductRow {
-  id?: string | number;
-  name: string; slug: string; description?: string; short_description?: string;
-  price?: string | number; original_price?: string | number; cost_price?: string | number | null;
-  images?: string[]; media?: ProductMedia[];
-  category?: string; category_slug?: string;
-  stock?: string | number; sku?: string; weight?: string; brand?: string;
-  is_featured?: string | number; is_trending?: string | number;
-  is_best_seller?: string | number; is_new_arrival?: string | number; is_flash_sale?: string | number;
-  flash_sale_end_date?: string;
-  rating?: string | number; review_count?: string | number;
-  tags?: string[]; variants?: ProductVariant[]; attributes?: ProductAttribute[];
-  specifications?: { key: string; value: string }[];
-  faqs?: ProductFaq[]; box_contents?: string[]; boxContents?: string[];
-  allow_preorder?: string | number | boolean; allowPreorder?: string | number | boolean;
-  sold_count?: string | number; sold_base?: string | number; show_stock_badge?: string | number; inline_checkout?: string | number;
-  created_at?: string; updated_at?: string;
-}
-
-function mapApiProduct(p: RawProductRow): Product {
-  return {
-    id: String(p.id),
-    name: p.name,
-    slug: p.slug,
-    description: p.description || '',
-    shortDescription: p.short_description || undefined,
-    price: Number(p.price),
-    // Null stays undefined: "no cost recorded" is a real state, distinct from
-    // a cost of zero, and the profit report depends on telling them apart.
-    costPrice: p.cost_price === null || p.cost_price === undefined ? undefined : Number(p.cost_price),
-    originalPrice: p.original_price ? Number(p.original_price) : undefined,
-    images: p.images || [],
-    media: p.media || [],
-    category: p.category || '',
-    categorySlug: p.category_slug || '',
-    stock: Number(p.stock),
-    sku: p.sku || undefined,
-    weight: p.weight || undefined,
-    brand: p.brand || undefined,
-    isFeatured: Number(p.is_featured ?? 0) === 1,
-    isTrending: Number(p.is_trending ?? 0) === 1,
-    isBestSeller: Number(p.is_best_seller ?? 0) === 1,
-    isNewArrival: Number(p.is_new_arrival ?? 0) === 1,
-    isFlashSale: Number(p.is_flash_sale ?? 0) === 1,
-    flashSaleEndDate: p.flash_sale_end_date || undefined,
-    rating: Number(p.rating || 0),
-    reviewCount: Number(p.review_count || 0),
-    tags: p.tags || [],
-    variants: p.variants || undefined,
-    attributes: p.attributes || undefined,
-    specifications: p.specifications || undefined,
-    faqs: p.faqs || [],
-    boxContents: p.boxContents || p.box_contents || [],
-    allowPreorder: Number(p.allow_preorder ?? p.allowPreorder ?? 0) === 1,
-    soldCount: Number(p.sold_count ?? 0), soldBase: Number(p.sold_base ?? 0),
-    showStockBadge: Number(p.show_stock_badge ?? 0) === 1, inlineCheckout: Number(p.inline_checkout ?? 0) === 1,
-    createdAt: p.created_at || '',
-    updatedAt: p.updated_at || '',
-  };
-}
-
-
 export default function AdminProducts() {
   const [search, setSearch] = useState('');
   const [catFilter, setCatFilter] = useState('');
@@ -127,7 +65,10 @@ export default function AdminProducts() {
     setLoading(true);
     try {
       const [prods, cats] = await Promise.all([getProducts(), getCategories()]);
-      setProductList(prods.map(mapApiProduct));
+      // getProducts() already returns camelCase Product rows (services/api.ts).
+      // A second mapper here used to read snake_case keys off them and blanked
+      // cost price, original price, category and the flags before every save.
+      setProductList(prods);
       setCategoryList(cats.map(c => ({ id: c.id, name: c.name, slug: c.slug })));
     } catch (err) {
       if (import.meta.env.DEV) console.error('Failed to load products:', err);
