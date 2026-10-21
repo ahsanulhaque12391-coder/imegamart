@@ -89,10 +89,13 @@ if ($method === 'GET' && ($action === '' || $action === 'list')) {
      *
      * Cancelled and returned orders are excluded — no goods were sold.
      *
-     * An order with ANY line whose cost was never recorded cannot be priced,
-     * and is counted in orders_missing_cost instead of being quietly treated
-     * as free stock. A profit figure that silently assumes zero cost is worse
-     * than no figure.
+     * A line's cost is the snapshot frozen at order time (orders.php); a line
+     * placed before the product had a cost price falls back to the product's
+     * CURRENT cost price, so adding cost prices under Products really does
+     * bring old orders into the figure. An order with ANY line that has
+     * neither is counted in orders_missing_cost instead of being quietly
+     * treated as free stock. A profit figure that silently assumes zero cost
+     * is worse than no figure.
      */
     $profit = ['revenue' => 0.0, 'cost' => 0.0, 'gross' => 0.0, 'orders_costed' => 0, 'orders_missing_cost' => 0];
     try {
@@ -106,8 +109,8 @@ if ($method === 'GET' && ($action === '' || $action === 'list')) {
                 SELECT o.id,
                        MIN(o.discount)                                       AS discount,
                        COALESCE(SUM(oi.price * oi.quantity), 0)              AS goods,
-                       COALESCE(SUM(oi.cost_price * oi.quantity), 0)         AS cost,
-                       SUM(CASE WHEN oi.cost_price IS NULL THEN 1 ELSE 0 END) AS missing
+                       COALESCE(SUM(COALESCE(oi.cost_price, (SELECT p.cost_price FROM products p WHERE p.id = oi.product_id)) * oi.quantity), 0) AS cost,
+                       SUM(CASE WHEN COALESCE(oi.cost_price, (SELECT p.cost_price FROM products p WHERE p.id = oi.product_id)) IS NULL THEN 1 ELSE 0 END) AS missing
                   FROM orders o
                   JOIN order_items oi ON oi.order_id = o.id
                  WHERE $whereSql AND o.status NOT IN ('cancelled','returned')
@@ -247,7 +250,7 @@ if ($method === 'GET' && ($action === '' || $action === 'list')) {
             'ordersMissingCost' => $profit['orders_missing_cost'],
             'definition' => 'grossProfit = (item prices - discount) - item costs, for orders that are '
                 . 'neither cancelled nor returned. Delivery is excluded on BOTH sides: the shop does not '
-                . 'record what the courier charges it. Orders with any item that has no recorded cost are '
+                . 'record what the courier charges it. A line without a cost snapshot uses the current product cost price; orders with any item that has neither are '
                 . 'left out entirely and counted in ordersMissingCost.',
         ],
         'permissions' => [
