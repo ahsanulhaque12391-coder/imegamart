@@ -141,7 +141,7 @@ export function trackViewContent(product: { id: string; name: string; price: num
     fbq('track', 'ViewContent', {
       content_ids: [product.id],
       content_name: product.name,
-      content_type: 'product',
+      content_type: 'product_group',
       content_category: product.category || '',
       value: product.price,
       currency: 'BDT',
@@ -191,7 +191,7 @@ export function trackAddToCart(
     fbq('track', 'AddToCart', {
       content_ids: [product.id],
       content_name: product.name,
-      content_type: 'product',
+      content_type: 'product_group',
       value,
       currency: 'BDT',
       contents: [{ id: product.id, quantity }],
@@ -326,7 +326,7 @@ export function trackInitiateCheckout(
   if (config.fbPixelEnabled && config.fbPixelId) {
     fbq('track', 'InitiateCheckout', {
       content_ids: items.map(i => i.item_id),
-      content_type: 'product',
+      content_type: 'product_group',
       value: totalValue,
       currency: 'BDT',
       num_items: numItems,

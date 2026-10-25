@@ -168,6 +168,10 @@ $event = [
 
 if (!empty($input['custom_data'])) {
     $event['custom_data'] = $input['custom_data'];
+    // catalog ids are item_group_id = product id, so Meta must match on product_group
+    if (!empty($input['custom_data']['content_ids']) && empty($input['custom_data']['content_type'])) {
+        $event['custom_data']['content_type'] = 'product_group';
+    }
 }
 
 // Build Graph API payload

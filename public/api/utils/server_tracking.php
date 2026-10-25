@@ -144,7 +144,7 @@ function buildTrackingPayload($eventName, $eventId, $orderData) {
     $customData = [
         'value' => floatval($orderData['total'] ?? 0),
         'currency' => 'BDT',
-        'content_type' => 'product',
+        'content_type' => 'product_group',
     ];
 
     if (!empty($orderData['order_id'])) {
