@@ -188,8 +188,12 @@ export async function optimizeImage(
   let ext = compressed.type.includes('png') ? 'png' : file.name.split('.').pop()?.toLowerCase() || 'jpg';
 
   if (opts.useWebP && supportsWebP() && !compressed.type.includes('webp')) {
-    finalBlob = await convertToWebP(compressed, opts.quality);
-    ext = 'webp';
+    const webp = await convertToWebP(compressed, opts.quality);
+    // Keep the smaller file: a flat-colour PNG often grows as lossy WebP.
+    if (webp.size < compressed.size) {
+      finalBlob = webp;
+      ext = 'webp';
+    }
   } else if (compressed.type.includes('png')) {
     ext = 'png';
   }

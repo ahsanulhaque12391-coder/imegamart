@@ -13,6 +13,11 @@ ini_set('log_errors', '1');
 
 // Global error handler to return JSON instead of 500 HTML
 set_error_handler(function($errno, $errstr, $errfile, $errline) {
+    // Only real errors become a JSON 500. Deprecations/notices (PHP 8.5 deprecated
+    // finfo_close() and broke every upload this way) just go to the error log.
+    if ($errno & (E_DEPRECATED | E_USER_DEPRECATED | E_NOTICE | E_USER_NOTICE | E_WARNING | E_USER_WARNING)) {
+        return false;
+    }
     http_response_code(500);
     header('Content-Type: application/json');
     echo json_encode([
@@ -110,7 +115,6 @@ $mime = '';
 if (function_exists('finfo_open')) {
     $finfo = finfo_open(FILEINFO_MIME_TYPE);
     $mime = finfo_file($finfo, $file['tmp_name']);
-    finfo_close($finfo);
 } else {
     $mime = $file['type'];
 }

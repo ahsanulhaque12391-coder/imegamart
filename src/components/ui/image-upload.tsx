@@ -91,7 +91,7 @@ export default function ImageUpload({
           <p className="text-[10px] text-muted-foreground flex items-center gap-1">
             <CheckCircle2 className="w-3 h-3 text-green-500" />
             {formatFileSize(stats.original)} → {formatFileSize(stats.optimized)}
-            <span className="text-green-600 font-medium">(-{savedPercent}%)</span>
+            <span className="text-green-600 font-medium">({savedPercent >= 0 ? '-' : '+'}{Math.abs(savedPercent)}%)</span>
           </p>
         )}
         {error && <p className="text-[10px] text-destructive">{error}</p>}
@@ -147,7 +147,7 @@ export default function ImageUpload({
           <span>
             <span className="font-medium">Optimised!</span>{' '}
             {formatFileSize(stats.original)} → {formatFileSize(stats.optimized)}{' '}
-            <span className="text-green-600 dark:text-green-400 font-semibold">({savedPercent}% smaller)</span>
+            <span className="text-green-600 dark:text-green-400 font-semibold">({Math.abs(savedPercent)}% {savedPercent >= 0 ? 'smaller' : 'bigger'})</span>
           </span>
         </div>
       )}
