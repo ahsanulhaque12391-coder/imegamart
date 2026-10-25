@@ -21,10 +21,14 @@ export default function VariantEditor({
   const addVariant = () => {
     onChange([...variants, { id: crypto.randomUUID(), size: '', color: '', colorHex: '#000000', stock: 0, price: undefined, sku: '', image: '', images: [] }]);
   };
-  const updateVariant = (idx: number, field: keyof ProductVariant, value: ProductVariant[keyof ProductVariant]) => {
-    const updated = variants.map((v, i) => i === idx ? { ...v, [field]: value } : v);
-    onChange(updated);
+  // One onChange per edit: two back-to-back calls both map the SAME variants prop,
+  // so the second silently discarded the first (images were lost, only image kept).
+  const patchVariant = (idx: number, patch: Partial<ProductVariant>) => {
+    onChange(variants.map((v, i) => i === idx ? { ...v, ...patch } : v));
   };
+  const updateVariant = (idx: number, field: keyof ProductVariant, value: ProductVariant[keyof ProductVariant]) => patchVariant(idx, { [field]: value });
+  // Rows saved by the old editor have image set and images empty.
+  const imagesOf = (v: ProductVariant) => (v.images && v.images.length > 0 ? v.images : v.image ? [v.image] : []);
   const removeVariant = (idx: number) => onChange(variants.filter((_, i) => i !== idx));
 
   return (
@@ -81,22 +85,21 @@ export default function VariantEditor({
 
           <div className="space-y-2 pt-1 border-t border-border/50">
             <div className="flex items-center justify-between">
-              <span className="text-[10px] text-muted-foreground font-medium">Variant Images ({(v.images || []).length})</span>
+              <span className="text-[10px] text-muted-foreground font-medium">Variant Images ({imagesOf(v).length})</span>
               {uploadingIdx === i && <Loader2 className="w-3.5 h-3.5 animate-spin text-primary" />}
             </div>
 
-            {(v.images && v.images.length > 0) && (
+            {imagesOf(v).length > 0 && (
               <div className="flex flex-wrap gap-1.5">
-                {v.images.map((img, imgIdx) => (
+                {imagesOf(v).map((img, imgIdx) => (
                   <div key={imgIdx} className="relative group w-12 h-14 rounded-lg overflow-hidden border bg-secondary">
                     <img src={img} alt="" className="w-full h-full object-cover" />
                     {imgIdx === 0 && (
                       <span className="absolute top-0 left-0 bg-primary text-primary-foreground text-[6px] font-bold px-0.5 rounded-br">1st</span>
                     )}
                     <button onClick={() => {
-                      const newImages = (v.images || []).filter((_, ii) => ii !== imgIdx);
-                      updateVariant(i, 'images', newImages);
-                      updateVariant(i, 'image', newImages[0] || '');
+                      const newImages = imagesOf(v).filter((_, ii) => ii !== imgIdx);
+                      patchVariant(i, { images: newImages, image: newImages[0] || '' });
                     }}
                       className="absolute top-0 right-0 w-4 h-4 bg-destructive text-destructive-foreground rounded-bl flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
                       <X className="w-2.5 h-2.5" />
@@ -109,22 +112,20 @@ export default function VariantEditor({
             <ImageUpload
               compact
               value=""
-              label={`${(v.images || []).length === 0 ? 'Add image' : 'More images'}`}
+              label={`${imagesOf(v).length === 0 ? 'Add image' : 'More images'}`}
               onUpload={async (result) => {
                 setUploadingIdx(i);
                 try {
                   const url = await serverUploadImage(result.blob, result.fileName);
-                  const currentImages = v.images || [];
-                  const newImages = [...currentImages, url];
-                  updateVariant(i, 'images', newImages);
-                  updateVariant(i, 'image', newImages[0]);
+                  const newImages = [...imagesOf(v), url];
+                  patchVariant(i, { images: newImages, image: newImages[0] });
                 } catch {
                   toast.error('Variant image upload failed');
                 }
                 setUploadingIdx(null);
               }}
               onClear={() => {}}
-              optimizeOptions={{ maxWidth: 800, maxHeight: 1000, targetRatioW: 4, targetRatioH: 5, maxSizeMB: 0.5, quality: 0.85 }}
+              optimizeOptions={{ maxWidth: 800, maxHeight: 1000, fitMode: "contain", maxSizeMB: 0.5, quality: 0.85 }}
             />
           </div>
         </div>
