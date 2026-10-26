@@ -4,6 +4,7 @@ import { useContactInfo } from '@/hooks/useSettings';
 import { resolveWhatsAppNumber, whatsappLink } from '@/lib/whatsapp';
 import { useI18n } from '@/lib/i18n';
 import WhatsAppIcon from '@/components/common/WhatsAppIcon';
+import { trackContact } from '@/lib/pixelEvents';
 
 /** Kept away from purchase controls: not rendered on cart, checkout or payment routes. */
 const HIDDEN_ON = ['/cart', '/checkout', '/order-confirmed', '/bkash'];
@@ -26,6 +27,7 @@ export default function WhatsAppButton() {
       href={whatsappLink(number)}
       target="_blank"
       rel="noopener noreferrer"
+      onClick={() => trackContact()}
       aria-label={t('whatsapp.label')}
       title={t('whatsapp.label')}
       className="fixed bottom-[calc(5rem+env(safe-area-inset-bottom))] left-4 z-30 inline-flex h-12 w-12 items-center justify-center rounded-full bg-success text-success-foreground shadow-raised transition-transform hover:scale-105 md:bottom-6 md:left-6"

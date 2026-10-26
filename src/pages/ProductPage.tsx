@@ -26,7 +26,7 @@ import StatusNotice from '@/components/common/StatusNotice';
 import ProductRow from '@/components/home/ProductRow';
 import { Button } from '@/components/ui/button';
 import { ProductJsonLd, BreadcrumbJsonLd, FaqJsonLd } from '@/components/seo/JsonLd';
-import { trackViewContent, trackAddToCart } from '@/lib/pixelEvents';
+import { trackViewContent, trackAddToCart, trackContact } from '@/lib/pixelEvents';
 import { trackBeginCheckoutClick } from '@/lib/funnelTracking';
 import { flyToCart } from '@/lib/flyToCart';
 import { SITE_ORIGIN } from '@/lib/siteOrigin';
@@ -407,7 +407,7 @@ export default function ProductPage() {
               )}
               {whatsappOrderUrl && (
                 <Button asChild size="lg" variant="outline" className="w-full border-success/40 text-success hover:bg-success/5 hover:text-success">
-                  <a href={whatsappOrderUrl} target="_blank" rel="noopener noreferrer">
+                  <a href={whatsappOrderUrl} target="_blank" rel="noopener noreferrer" onClick={() => trackContact({ id: product.id, name: product.name, price: product.price })}>
                     <MessageCircle aria-hidden="true" />{t('product.orderOnWhatsApp')}
                   </a>
                 </Button>

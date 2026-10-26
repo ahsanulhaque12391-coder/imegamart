@@ -173,6 +173,25 @@ export function trackViewContent(product: { id: string; name: string; price: num
   });
 }
 
+/** 3b. "Order on WhatsApp" click. Meta standard event Contact; product is optional (floating button). */
+export function trackContact(product?: { id: string; name: string; price: number }) {
+  const config = getTrackingConfig();
+  const eventId = generateEventId();
+  logEvent('Contact', product ?? {});
+  const cd = product
+    ? { content_ids: [product.id], content_name: product.name, content_type: 'product_group', value: product.price, currency: 'BDT' }
+    : {};
+
+  withEventId(eventId, () => pushDataLayerEvent('contact_whatsapp', product ? { items: [toGA4Item(product)] } : {}));
+
+  if (config.fbPixelEnabled && config.fbPixelId) fbq('track', 'Contact', cd, getFbTrackOpts(eventId));
+  if (config.ga4Enabled && config.ga4Id) gtag('event', 'contact_whatsapp', product ? { currency: 'BDT', value: product.price, items: [toGA4Item(product)] } : {});
+  if (config.tiktokPixelEnabled && config.tiktokPixelId) {
+    ttq('Contact', product ? { content_id: product.id, content_name: product.name, content_type: 'product', value: product.price, currency: 'BDT' } : {}, { event_id: eventId });
+  }
+  sendServerSideEvent('Contact', eventId, undefined, product ? { content_ids: [product.id], value: product.price, currency: 'BDT' } : undefined);
+}
+
 /** 4. add_to_cart */
 export function trackAddToCart(
   product: { id: string; name: string; price: number; category?: string; originalPrice?: number },

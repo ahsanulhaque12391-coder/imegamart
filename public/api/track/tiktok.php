@@ -24,7 +24,7 @@ if (!$input) {
 // the order (purchaseOnOrderConfirmed). This public relay must never forward one,
 // or anyone could post fake sales and skew ad optimisation.
 $relayName = (string) ($input['event_name'] ?? 'PageView');
-$relayAllowed = ['PageView', 'ViewContent', 'ViewItemList', 'Search', 'AddToCart', 'RemoveFromCart', 'ViewCart', 'InitiateCheckout', 'AddShippingInfo', 'AddPaymentInfo'];
+$relayAllowed = ['PageView', 'ViewContent', 'ViewItemList', 'Search', 'AddToCart', 'RemoveFromCart', 'ViewCart', 'InitiateCheckout', 'AddShippingInfo', 'AddPaymentInfo', 'Contact'];
 if (!in_array($relayName, $relayAllowed, true)) {
     http_response_code(400);
     echo json_encode(['success' => false, 'error' => 'Event not accepted']);
@@ -77,6 +77,7 @@ $eventMap = [
     'AddPaymentInfo' => 'AddPaymentInfo',
     'Purchase' => 'Purchase',
     'Search' => 'Search',
+    'Contact' => 'Contact',
 ];
 
 $rawEventName = $input['event_name'] ?? 'Pageview';
