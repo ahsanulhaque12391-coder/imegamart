@@ -2,14 +2,14 @@ import { useMemo, useState, useEffect, useRef, lazy, Suspense } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import { Helmet } from 'react-helmet-async';
 import { toast } from 'sonner';
-import { ChevronRight, ShoppingCart, Truck, CreditCard, RotateCcw, AlertCircle, Check, MessageCircle, Clock, Eye } from 'lucide-react';
+import { ChevronRight, ShoppingCart, Truck, CreditCard, RotateCcw, AlertCircle, Check, Clock, Eye } from 'lucide-react';
 import { useProduct, useProducts } from '@/hooks/useProducts';
 import { useProductReviews } from '@/hooks/useReviewSummary';
 import { useProductPresence } from '@/hooks/useProductPresence';
 
 // Loaded only for products whose admin ticked 'checkout form on product page'.
 const CheckoutPage = lazy(() => import('@/pages/CheckoutPage'));
-import { useDeliveryCharges, usePaymentGateways, availablePaymentMethods, useContactInfo } from '@/hooks/useSettings';
+import { useDeliveryCharges, usePaymentGateways, availablePaymentMethods } from '@/hooks/useSettings';
 import { useSiteSettings } from '@/lib/siteSettings';
 import { paymentMethodLabel } from '@/lib/paymentMethods';
 import { PaymentMethodName } from '@/components/payment/PaymentLogo';
@@ -26,14 +26,13 @@ import StatusNotice from '@/components/common/StatusNotice';
 import ProductRow from '@/components/home/ProductRow';
 import { Button } from '@/components/ui/button';
 import { ProductJsonLd, BreadcrumbJsonLd, FaqJsonLd } from '@/components/seo/JsonLd';
-import { trackViewContent, trackAddToCart, trackContact } from '@/lib/pixelEvents';
+import { trackViewContent, trackAddToCart } from '@/lib/pixelEvents';
 import { trackBeginCheckoutClick } from '@/lib/funnelTracking';
 import { flyToCart } from '@/lib/flyToCart';
 import { SITE_ORIGIN } from '@/lib/siteOrigin';
 import { useI18n } from '@/lib/i18n';
 import { useFormat } from '@/lib/format';
 import { cn } from '@/lib/utils';
-import { resolveWhatsAppNumber, whatsappLink, productOrderMessage } from '@/lib/whatsapp';
 import { Accordion, AccordionItem, AccordionTrigger, AccordionContent } from '@/components/ui/accordion';
 import type { Review } from '@/types';
 
@@ -70,7 +69,6 @@ export default function ProductPage() {
   const [selectedColor, setSelectedColor] = useState<string>();
   const [optionError, setOptionError] = useState('');
   const navigate = useNavigate();
-  const { data: contactInfo } = useContactInfo();
   const { others: viewersNow, today: viewedToday } = useProductPresence(product?.id);
   // The embedded checkout exists from page load but only counts as 'checkout
   // started' (tracking) once the customer actually pressed Buy Now.
@@ -180,17 +178,6 @@ export default function ProductPage() {
    * The WhatsApp order link. Null when no usable number is configured — a dead
    * "Order on WhatsApp" button is worse than no button.
    */
-  const whatsappNumber = resolveWhatsAppNumber(contactInfo, siteSettings.whatsappUrl);
-  const whatsappOrderUrl = whatsappNumber
-    ? whatsappLink(whatsappNumber, productOrderMessage({
-      name: product.name,
-      sku: product.sku,
-      price: fmt.price(product.price),
-      variant: variantLabel,
-      url: `${SITE_ORIGIN}/product/${product.slug}`,
-    }))
-    : null;
-
   const faqs = product.faqs ?? [];
   const boxContents = product.boxContents ?? [];
 
@@ -404,13 +391,6 @@ export default function ProductPage() {
                   <Clock className="mt-0.5 h-4 w-4 shrink-0 text-warning-foreground" aria-hidden="true" />
                   {t('product.preorderNotice')}
                 </p>
-              )}
-              {whatsappOrderUrl && (
-                <Button asChild size="lg" variant="outline" className="w-full border-success/40 text-success hover:bg-success/5 hover:text-success">
-                  <a href={whatsappOrderUrl} target="_blank" rel="noopener noreferrer" onClick={() => trackContact({ id: product.id, name: product.name, price: product.price })}>
-                    <MessageCircle aria-hidden="true" />{t('product.orderOnWhatsApp')}
-                  </a>
-                </Button>
               )}
             </div>
 
