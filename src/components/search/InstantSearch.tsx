@@ -79,7 +79,7 @@ export default function InstantSearch({ value, onChange, onSubmit, onClose, inpu
       onClick={handleSelect}
       className="flex min-h-14 items-center gap-3 rounded-lg p-2 transition-colors hover:bg-secondary focus-visible:bg-secondary"
     >
-      <OptimizedImage src={p.images[0]} alt="" widths={[96]} sizes="48px" fit="contain" placeholder={false} className="h-12 w-12 shrink-0 rounded-md bg-background" />
+      <OptimizedImage src={p.images[0]} alt="" widths={[96]} sizes="48px" fit="contain" placeholder={false} className="h-12 w-12 shrink-0 rounded-chip bg-photo" />
       <span className="min-w-0 flex-1">
         <span className="line-clamp-1 text-[15px] font-medium text-foreground">{p.name}</span>
         <span className="block text-sm text-muted-foreground">{p.category}</span>
@@ -96,8 +96,7 @@ export default function InstantSearch({ value, onChange, onSubmit, onClose, inpu
     >
       <form onSubmit={handleSubmit} role="search" aria-label={t('search.label')}>
         <label htmlFor={inputId} className="sr-only">{t('search.label')}</label>
-        <div className="relative">
-          <Search className="pointer-events-none absolute left-3.5 top-1/2 h-5 w-5 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
+        <div className="relative flex">
           <input
             id={inputId}
             type="search"
@@ -111,13 +110,20 @@ export default function InstantSearch({ value, onChange, onSubmit, onClose, inpu
             // aria-expanded is not allowed on a searchbox (axe aria-allowed-attr);
             // aria-controls is global and carries the relationship on its own.
             aria-controls={showPanel ? panelId : undefined}
-            className="h-11 w-full rounded-lg border border-input bg-background pl-11 pr-11 text-base text-foreground placeholder:text-muted-foreground focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20 [&::-webkit-search-cancel-button]:hidden"
+            className="h-11 min-w-0 flex-1 rounded-l-lg border border-r-0 border-border bg-background pl-4 pr-11 text-base text-foreground placeholder:text-muted-foreground focus:border-brand-ink focus:outline-none focus:ring-[3px] focus:ring-inset focus:ring-primary/15 md:h-12 [&::-webkit-search-cancel-button]:hidden"
           />
+          <button
+            type="submit"
+            aria-label={t('search.submit')}
+            className="inline-flex h-11 w-12 shrink-0 items-center justify-center rounded-r-lg bg-primary text-primary-foreground transition-colors hover:bg-primary-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 md:h-12 md:w-14"
+          >
+            <Search className="h-5 w-5" strokeWidth={2} aria-hidden="true" />
+          </button>
           {value && (
             <button
               type="button"
               onClick={() => { onChange(''); setOpen(false); }}
-              className="absolute right-1 top-1/2 inline-flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-md text-muted-foreground hover:bg-secondary hover:text-foreground"
+              className="absolute right-[52px] top-1/2 inline-flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-chip text-muted-foreground hover:bg-border hover:text-foreground md:right-[60px]"
               aria-label={t('search.clear')}
             >
               <X className="h-4 w-4" aria-hidden="true" />
@@ -127,7 +133,7 @@ export default function InstantSearch({ value, onChange, onSubmit, onClose, inpu
       </form>
 
       {showPanel && (
-        <div id={panelId} className="absolute left-0 right-0 top-full z-50 mt-2 overflow-hidden rounded-xl border border-border bg-popover shadow-overlay">
+        <div id={panelId} className="absolute left-0 right-0 top-full z-50 mt-2 overflow-hidden rounded-card border border-border bg-popover shadow-overlay">
           {query.length >= 2 ? (
             results.length > 0 ? (
               <div className="max-h-[60vh] overflow-y-auto p-1.5">
@@ -135,7 +141,7 @@ export default function InstantSearch({ value, onChange, onSubmit, onClose, inpu
                 <button
                   type="button"
                   onClick={() => { trackSearch(value.trim()); setOpen(false); onSubmit(); }}
-                  className="mt-1 flex min-h-11 w-full items-center justify-center rounded-lg text-sm font-semibold text-primary hover:bg-secondary"
+                  className="mt-1 flex min-h-11 w-full items-center justify-center rounded-lg text-sm font-semibold text-brand-ink hover:bg-secondary"
                 >
                   {t('search.seeAll', { q: value.trim() })}
                 </button>

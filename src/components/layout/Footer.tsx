@@ -11,8 +11,8 @@ import { Button } from '@/components/ui/button';
 import { PaymentMethodName } from '@/components/payment/PaymentLogo';
 import WhatsAppIcon from '@/components/common/WhatsAppIcon';
 
-const linkClass = 'tap-safe-x inline-flex min-h-11 min-w-6 items-center text-[15px] text-foreground/80 transition-colors hover:text-primary';
-const headingClass = 'mb-3 text-sm font-semibold text-foreground';
+const linkClass = 'tap-safe-x inline-flex min-h-11 min-w-6 items-center text-sm text-background/75 transition-colors hover:text-background';
+const headingClass = 'mb-3 text-[13px] font-semibold text-background/70';
 
 function NewsletterForm() {
   const { t } = useI18n();
@@ -38,7 +38,7 @@ function NewsletterForm() {
   };
 
   if (state === 'done') {
-    return <p role="status" className="text-[15px] font-medium text-success">{t('footer.subscribed')}</p>;
+    return <p role="status" className="text-[15px] font-medium text-background">{t('footer.subscribed')}</p>;
   }
 
   return (
@@ -115,7 +115,7 @@ export default function Footer() {
   // sticky order bar.
   if (MINIMAL_ON.some((path) => location.pathname.startsWith(path))) {
     return (
-      <footer className="border-t border-border bg-secondary/60 pb-44 lg:pb-0">
+      <footer className="border-t border-border bg-card pb-44 lg:pb-0">
         <div className="container flex flex-wrap items-center justify-center gap-x-5 gap-y-2 py-5 text-center text-sm text-muted-foreground">
           <span>© {new Date().getFullYear()} {settings.siteName || 'I Mega Mart'}</span>
           <Link to="/shipping-policy" className="tap-safe underline-offset-4 hover:text-foreground hover:underline">{t('footer.shippingPolicy')}</Link>
@@ -131,19 +131,19 @@ export default function Footer() {
   }
 
   return (
-    <footer className="border-t border-border bg-secondary/60 pb-[calc(5rem+env(safe-area-inset-bottom))] md:pb-0">
-      <div className="container py-10 md:py-12">
+    <footer className="bg-foreground text-background pb-[calc(6.5rem+env(safe-area-inset-bottom))] md:pb-0">
+      <div className="container py-10 md:py-14">
         <div className="grid gap-8 md:grid-cols-[1.3fr_1fr_1fr_1.3fr] md:gap-10">
           <div>
-            <SiteLogo loading="lazy" fetchPriority="low" />
-            <p className="mt-3 max-w-xs text-[15px] text-muted-foreground">{t('footer.tagline')}</p>
+            <SiteLogo loading="lazy" fetchPriority="low" onDark />
+            <p className="mt-4 max-w-xs text-sm leading-relaxed text-background/75">{t('footer.tagline')}</p>
             {socials.length > 0 && (
               <div className="mt-4 flex gap-1">
                 {socials.map((s) => {
                   const Icon = socialIcons[s.platform];
                   return (
                     <a key={s.platform} href={s.url} target="_blank" rel="noopener noreferrer" aria-label={socialLabels[s.platform]}
-                      className="inline-flex h-11 w-11 items-center justify-center rounded-lg text-foreground/80 transition-colors hover:bg-background hover:text-primary">
+                      className="inline-flex h-11 w-11 items-center justify-center rounded-lg text-background/75 transition-colors hover:bg-background/10 hover:text-background">
                       <Icon className="h-5 w-5" aria-hidden="true" />
                     </a>
                   );
@@ -180,25 +180,25 @@ export default function Footer() {
                   <li><a href={`mailto:${contact.email}`} className={`${linkClass} gap-2.5 break-all`}><Mail className="h-4 w-4 shrink-0" aria-hidden="true" />{contact.email}</a></li>
                 )}
                 {contact.address && (
-                  <li className="flex min-h-10 items-start gap-2.5 pt-2 text-[15px] text-foreground/80"><MapPin className="mt-1 h-4 w-4 shrink-0" aria-hidden="true" />{contact.address}</li>
+                  <li className="flex min-h-10 items-start gap-2.5 pt-2 text-sm text-background/75"><MapPin className="mt-1 h-4 w-4 shrink-0" aria-hidden="true" />{contact.address}</li>
                 )}
               </ul>
             ) : (
-              <p className="text-[15px] text-muted-foreground">
+              <p className="text-sm text-background/75">
                 {t('footer.contactUnavailable')}{' '}
-                <Link to="/contact" className="font-medium text-foreground underline underline-offset-4">{t('nav.contact')}</Link>
+                <Link to="/contact" className="font-medium text-background underline underline-offset-4">{t('nav.contact')}</Link>
               </p>
             )}
           </div>
         </div>
 
-        <div className="mt-10 flex flex-col gap-8 border-t border-border pt-8 md:flex-row md:items-end md:justify-between">
+        <div className="mt-10 flex flex-col gap-8 border-t border-white/[.12] pt-8 md:flex-row md:items-end md:justify-between">
           <NewsletterForm />
           <div>
             <h2 className={headingClass}>{t('footer.payment')}</h2>
             <ul className="flex flex-wrap gap-2">
               {methods.map((m) => (
-                <li key={m} className="inline-flex h-11 items-center gap-2 rounded-lg border border-border bg-background px-3 text-sm font-medium">
+                <li key={m} className="inline-flex h-11 items-center gap-2 rounded-lg bg-card px-3 text-sm font-medium text-foreground">
                   {m === 'cod' && <Banknote className="h-4 w-4" aria-hidden="true" />}
                   <PaymentMethodName method={m} codLabel={t('checkout.cod')} />
                 </li>
@@ -207,7 +207,7 @@ export default function Footer() {
           </div>
         </div>
 
-        <p className="mt-8 text-sm text-muted-foreground">© {new Date().getFullYear()} {settings.siteName}. {t('footer.rights')}</p>
+        <p className="mt-8 border-t border-white/[.12] pt-6 text-[13px] text-background/70">© {new Date().getFullYear()} {settings.siteName}. {t('footer.rights')}</p>
       </div>
     </footer>
   );

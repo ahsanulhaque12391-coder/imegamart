@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef, useMemo } from 'react';
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
-import { Search, ShoppingCart, Menu, X, User, ChevronDown } from 'lucide-react';
+import { ShoppingCart, Menu, User, PackageSearch } from 'lucide-react';
 import { useCart } from '@/contexts/CartContext';
 import { useMobileMenu } from '@/contexts/MobileMenuContext';
 import { useCategories } from '@/hooks/useCategories';
@@ -11,15 +11,15 @@ import { useFormat } from '@/lib/format';
 import { useCustomerAuth } from '@/contexts/CustomerAuthContext';
 import InstantSearch from '@/components/search/InstantSearch';
 import SiteLogo from '@/components/layout/SiteLogo';
-import {
-  DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu';
 
-const iconBtn = 'relative inline-flex h-11 w-11 items-center justify-center rounded-lg text-foreground transition-colors hover:bg-secondary';
-const navLink = 'inline-flex h-11 items-center gap-1 rounded-lg px-3 text-[15px] font-medium text-foreground transition-colors hover:bg-secondary';
+/** Icon + 13px label actions on the white main row (reference-desktop.png). */
+const action = 'relative inline-flex h-11 shrink-0 items-center gap-1.5 rounded-lg px-2 text-[13px] font-medium text-foreground transition-colors hover:bg-secondary';
+const iconOnly = 'relative inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-foreground transition-colors hover:bg-secondary';
+/** Category row: 44px, 13–14px 500; the active link gets brand-ink text and a 2px red underline. */
+const catLink = 'relative inline-flex h-11 shrink-0 items-center whitespace-nowrap px-1 text-[14px] font-medium text-foreground transition-colors hover:text-brand-ink after:absolute after:inset-x-0 after:bottom-0 after:h-0.5 after:bg-primary after:opacity-0 aria-[current=page]:text-brand-ink aria-[current=page]:after:opacity-100';
+const utilLink = 'tap-safe inline-flex items-center text-xs text-background/80 transition-colors hover:text-background';
 
 export default function Header() {
-  const [searchOpen, setSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const { itemCount } = useCart();
   const cartLinkRef = useRef<HTMLAnchorElement>(null);
@@ -57,112 +57,127 @@ export default function Header() {
     return () => window.removeEventListener('cart:bump', handler);
   }, []);
 
-  useEffect(() => { closeMenu(); setSearchOpen(false); }, [location.pathname, location.search, closeMenu]);
+  useEffect(() => { closeMenu(); }, [location.pathname, location.search, closeMenu]);
 
   const submitSearch = () => {
     const q = searchQuery.trim();
     if (!q) return;
     navigate(`/shop?search=${encodeURIComponent(q)}`);
     setSearchQuery('');
-    setSearchOpen(false);
   };
 
+  const activeCat = new URLSearchParams(location.search).get('cat');
+  const onShop = location.pathname === '/shop';
   const cartLabel = itemCount > 0 ? t('nav.cartWithCount', { count: fmt.number(itemCount) }) : t('nav.cart');
+  const cartBadge = itemCount > 0 && (
+    <span
+      ref={cartCountRef}
+      aria-hidden="true"
+      className="absolute -right-0.5 -top-0.5 inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-primary px-1 text-[11px] font-bold leading-none text-primary-foreground ring-2 ring-card"
+    >
+      {itemCount > 99 ? '99+' : fmt.number(itemCount)}
+    </span>
+  );
+
   return (
-    <header className="sticky top-0 z-40 border-b border-border bg-background" role="banner">
-      <div className="container flex h-16 items-center gap-2 md:h-[72px] md:gap-4">
-        {/* Tablet menu (phones use the bottom navigation) */}
-        <button type="button" onClick={openMenu} className={`${iconBtn} -ml-2 hidden md:inline-flex lg:hidden`} aria-label={t('menu.open')}>
-          <Menu className="h-5 w-5" aria-hidden="true" />
-        </button>
-
-        <Link to="/" className="flex shrink-0 items-center rounded-lg py-1" aria-label={`${settings.siteName} — ${t('nav.home')}`}>
-          <SiteLogo variant="header" alt={settings.siteName} />
-        </Link>
-
-        <nav className="ml-2 hidden items-center gap-0.5 lg:flex" aria-label={t('nav.main')}>
-          <NavLink to="/shop" end className={({ isActive }) => `${navLink} ${isActive && !location.search ? 'text-primary' : ''}`}>
-            {t('nav.shop')}
-          </NavLink>
-          <DropdownMenu modal={false}>
-            <DropdownMenuTrigger className={`${navLink} data-[state=open]:bg-secondary`}>
-              {t('nav.categories')}
-              <ChevronDown className="h-4 w-4" aria-hidden="true" />
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="start" className="w-64 rounded-xl p-1.5">
-              {menuCategories.map((c) => (
-                <DropdownMenuItem key={c.slug} asChild className="min-h-11 cursor-pointer rounded-lg px-3 text-[15px]">
-                  <Link to={`/shop?cat=${encodeURIComponent(c.slug)}`}>{c.name}</Link>
-                </DropdownMenuItem>
-              ))}
-              <DropdownMenuItem asChild className="min-h-11 cursor-pointer rounded-lg px-3 text-[15px] font-semibold">
-                <Link to="/shop">{t('nav.allCategories')}</Link>
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
-          <NavLink to="/track-order" className={({ isActive }) => `${navLink} ${isActive ? 'text-primary' : ''}`}>
-            {t('nav.trackOrder')}
-          </NavLink>
-        </nav>
-
-        <InstantSearch
-          value={searchQuery}
-          onChange={setSearchQuery}
-          onSubmit={submitSearch}
-          onClose={() => {}}
-          inputId="header-search"
-          placeholder={t('search.placeholder')}
-          className="mx-auto hidden w-full max-w-xl flex-1 md:block"
-        />
-
-        <div className="ml-auto flex items-center gap-0.5 md:ml-0">
-          <button
-            type="button"
-            onClick={() => setSearchOpen((v) => !v)}
-            className={`${iconBtn} md:hidden`}
-            aria-label={searchOpen ? t('search.close') : t('search.open')}
-            aria-expanded={searchOpen}
-            aria-controls="mobile-search-panel"
-          >
-            {searchOpen ? <X className="h-5 w-5" aria-hidden="true" /> : <Search className="h-5 w-5" aria-hidden="true" />}
-          </button>
-          <Link
-            to={customer ? '/profile' : '/login'}
-            className={`${iconBtn} hidden md:inline-flex`}
-            aria-label={customer ? t('nav.profile') : t('nav.login')}
-          >
-            <User className="h-5 w-5" aria-hidden="true" />
-            {customer && <span className="absolute right-2 top-2 h-2 w-2 rounded-full bg-success ring-2 ring-background" aria-hidden="true" />}
-          </Link>
-          <Link ref={cartLinkRef} data-cart-target to="/cart" className={iconBtn} aria-label={cartLabel}>
-            <ShoppingCart className="h-5 w-5" aria-hidden="true" />
-            {itemCount > 0 && (
-              <span
-                ref={cartCountRef}
-                aria-hidden="true"
-                className="absolute right-0.5 top-0.5 inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-primary px-1 text-xs font-bold text-primary-foreground ring-2 ring-background"
-              >
-                {itemCount > 99 ? '99+' : fmt.number(itemCount)}
-              </span>
-            )}
-          </Link>
+    <header className="sticky top-0 z-40 bg-card" role="banner">
+      {/* Ink utility bar — only links that already exist. */}
+      <div className="hidden bg-foreground text-background md:block">
+        <div className="container flex h-8 items-center justify-end gap-5">
+          <Link to="/track-order" className={utilLink}>{t('nav.trackOrder')}</Link>
+          <Link to="/faq" className={utilLink}>{t('nav.faq')}</Link>
+          <Link to="/contact" className={utilLink}>{t('nav.contact')}</Link>
         </div>
       </div>
 
-      {/* Phone search panel */}
-      {searchOpen && (
-        <div id="mobile-search-panel" className="border-t border-border bg-background px-4 pb-3 pt-3 md:hidden">
+      {/* White main row */}
+      <div className="border-b border-border">
+        <div className="container flex h-14 items-center gap-2 md:h-[72px] md:gap-5">
+          <button type="button" onClick={openMenu} className={`${iconOnly} -ml-2 lg:hidden`} aria-label={t('menu.open')}>
+            <Menu className="h-6 w-6" strokeWidth={1.75} aria-hidden="true" />
+          </button>
+
+          <Link to="/" className="flex shrink-0 items-center rounded-lg py-1" aria-label={`${settings.siteName} — ${t('nav.home')}`}>
+            <SiteLogo variant="header" alt={settings.siteName} />
+          </Link>
+
           <InstantSearch
             value={searchQuery}
             onChange={setSearchQuery}
             onSubmit={submitSearch}
-            onClose={() => setSearchOpen(false)}
+            onClose={() => {}}
+            inputId="header-search"
+            placeholder={t('search.placeholder')}
+            className="mx-auto hidden w-full max-w-2xl flex-1 md:block"
+          />
+
+          <div className="ml-auto flex items-center gap-0.5 md:ml-0 md:gap-1">
+            <Link to="/track-order" className={`${action} hidden lg:inline-flex`}>
+              <PackageSearch className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" />
+              {t('nav.trackOrder')}
+            </Link>
+            <Link
+              to={customer ? '/profile' : '/login'}
+              className={`${iconOnly} md:hidden`}
+              aria-label={customer ? t('nav.profile') : t('nav.login')}
+            >
+              <User className="h-6 w-6" strokeWidth={1.75} aria-hidden="true" />
+              {customer && <span className="absolute right-2 top-2 h-2 w-2 rounded-full bg-success ring-2 ring-card" aria-hidden="true" />}
+            </Link>
+            <Link to={customer ? '/profile' : '/login'} className={`${action} hidden md:inline-flex`}>
+              <User className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" />
+              {customer ? t('nav.profile') : t('nav.login')}
+              {customer && <span className="absolute right-1 top-1.5 h-2 w-2 rounded-full bg-success ring-2 ring-card" aria-hidden="true" />}
+            </Link>
+            <Link ref={cartLinkRef} data-cart-target to="/cart" className={`${iconOnly} md:hidden`} aria-label={cartLabel}>
+              <ShoppingCart className="h-6 w-6" strokeWidth={1.75} aria-hidden="true" />
+              {cartBadge}
+            </Link>
+            <Link data-cart-target to="/cart" className={`${action} hidden md:inline-flex`} aria-label={cartLabel}>
+              <span className="relative inline-flex">
+                <ShoppingCart className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" />
+                {itemCount > 0 && (
+                  <span aria-hidden="true" className="absolute -right-2 -top-2 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[10px] font-bold leading-none text-primary-foreground ring-2 ring-card">
+                    {itemCount > 99 ? '99+' : fmt.number(itemCount)}
+                  </span>
+                )}
+              </span>
+              {t('nav.cart')}
+            </Link>
+          </div>
+        </div>
+
+        {/* Phone: full-width search row under the logo row */}
+        <div className="container pb-2.5 md:hidden">
+          <InstantSearch
+            value={searchQuery}
+            onChange={setSearchQuery}
+            onSubmit={submitSearch}
+            onClose={() => {}}
             inputId="mobile-search"
             placeholder={t('search.placeholder')}
-            autoFocus
           />
         </div>
-      )}
+      </div>
+
+      {/* Category row */}
+      <nav className="hidden border-b border-border md:block" aria-label={t('nav.main')}>
+        <div className="container flex h-11 items-center gap-5 overflow-x-auto scrollbar-hide">
+          <NavLink to="/shop" end className={catLink} aria-current={onShop && !activeCat && !location.search ? 'page' : undefined}>
+            {t('nav.shop')}
+          </NavLink>
+          {menuCategories.map((c) => (
+            <Link
+              key={c.slug}
+              to={`/shop?cat=${encodeURIComponent(c.slug)}`}
+              className={catLink}
+              aria-current={onShop && activeCat === c.slug ? 'page' : undefined}
+            >
+              {c.name}
+            </Link>
+          ))}
+        </div>
+      </nav>
     </header>
   );
 }

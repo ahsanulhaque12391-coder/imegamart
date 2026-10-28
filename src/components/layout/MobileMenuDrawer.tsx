@@ -57,7 +57,7 @@ export default function MobileMenuDrawer() {
         aria-modal="true"
         aria-label={t('nav.menu')}
         tabIndex={-1}
-        className={`absolute bottom-0 right-0 top-0 flex w-[min(320px,86vw)] flex-col bg-background shadow-overlay transition-transform duration-200 ease-out ${isOpen ? 'translate-x-0' : 'translate-x-full'}`}
+        className={`absolute bottom-0 right-0 top-0 flex w-[min(320px,86vw)] flex-col bg-card shadow-overlay transition-transform duration-200 ease-out ${isOpen ? 'translate-x-0' : 'translate-x-full'}`}
       >
         <div className="flex h-16 items-center justify-between border-b border-border px-4">
           <SiteLogo loading="lazy" fetchPriority="low" />
@@ -73,7 +73,7 @@ export default function MobileMenuDrawer() {
               to={l.href}
               onClick={close}
               aria-current={location.pathname === l.href ? 'page' : undefined}
-              className={`${rowClass} ${location.pathname === l.href ? 'text-primary' : ''}`}
+              className={`${rowClass} ${location.pathname === l.href ? 'text-brand-ink' : ''}`}
             >
               {t(l.key)}
               <ChevronRight className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
