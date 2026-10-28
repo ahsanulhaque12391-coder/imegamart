@@ -122,7 +122,7 @@ export const defaultHomeSections: HomeSectionConfig[] = [
 const defaults: SiteSettings = {
   siteName: 'I Mega Mart',
   siteTagline: 'I Mega Mart Administration',
-  logoUrl: '/logo.png',
+  logoUrl: '/brand/imm-logo-horizontal.svg',
   faviconUrl: '/favicon.png',
   categoryImages: {},
   payment: {

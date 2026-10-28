@@ -86,7 +86,7 @@ export function OrganizationJsonLd() {
   const settings = useSiteSettings();
   const { data: contact } = useContactInfo();
 
-  let logo = `${SITE_ORIGIN}/logo.png`;
+  let logo = `${SITE_ORIGIN}/brand/icon-512.png`;
   const u = String(settings.logoUrl || '').trim();
   if (u.startsWith('http')) logo = u;
   else if (u.startsWith('/')) logo = `${SITE_ORIGIN}${u}`;

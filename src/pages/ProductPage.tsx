@@ -205,7 +205,7 @@ export default function ProductPage() {
       : { text: t('product.inStock'), cls: 'text-success' };
 
   // Facebook and Google need an absolute image URL; uploads are stored as site paths.
-  const shareImage = product.images[0] ? new URL(product.images[0], SITE_ORIGIN).href : `${SITE_ORIGIN}/logo.png`;
+  const shareImage = product.images[0] ? new URL(product.images[0], SITE_ORIGIN).href : `${SITE_ORIGIN}/brand/og-image.png`;
 
   const optionBtn = 'inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg border px-3.5 text-[15px] font-medium transition-colors disabled:cursor-not-allowed disabled:text-muted-foreground/60 disabled:line-through';
 

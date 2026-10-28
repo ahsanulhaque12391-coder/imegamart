@@ -28,7 +28,10 @@ export default {
         primary: {
           DEFAULT: "hsl(var(--primary))",
           foreground: "hsl(var(--primary-foreground))",
+          hover: "hsl(var(--primary-hover))",
         },
+        "brand-ink": "hsl(var(--brand-ink))",
+        photo: "hsl(var(--photo))",
         secondary: {
           DEFAULT: "hsl(var(--secondary))",
           foreground: "hsl(var(--secondary-foreground))",
@@ -79,6 +82,8 @@ export default {
         sm: "calc(var(--radius) - 4px)",
         "2xl": "1rem",
         "3xl": "1.5rem",
+        card: "20px",
+        chip: "8px",
       },
       boxShadow: {
         overlay: "var(--shadow-lg)",

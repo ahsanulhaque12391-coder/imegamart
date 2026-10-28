@@ -19,6 +19,10 @@ export interface ThemeColors {
   border: string;
   ring: string;
   radius: string;
+  /** Optional brand extras; applyTheme derives them from primary/muted when a preset omits them. */
+  primaryHover?: string;
+  brandInk?: string;
+  photo?: string;
 }
 
 export interface ThemeConfig {
@@ -47,24 +51,27 @@ export const THEME_PRESETS: Record<string, ThemeConfig> = {
     descriptionBn: 'Clean white, soft colours, focus on product photos',
     // Storefront default — mirrors the tokens in src/index.css.
     colors: {
-      background: '0 0% 100%',
-      foreground: '222 24% 12%',
+      background: '220 18% 97%',
+      foreground: '222 36% 11%',
       card: '0 0% 100%',
-      cardForeground: '222 24% 12%',
-      primary: '0 82% 48%',
+      cardForeground: '222 36% 11%',
+      primary: '356 78% 47%',
       primaryForeground: '0 0% 100%',
-      secondary: '220 16% 96%',
-      secondaryForeground: '222 24% 12%',
-      muted: '220 16% 96%',
-      mutedForeground: '220 9% 38%',
-      accent: '40 96% 50%',
-      accentForeground: '222 24% 12%',
-      border: '220 13% 89%',
-      ring: '0 82% 48%',
-      radius: '0.625rem',
+      primaryHover: '356 79% 42%',
+      brandInk: '356 80% 39%',
+      secondary: '220 18% 97%',
+      secondaryForeground: '222 36% 11%',
+      muted: '220 18% 97%',
+      mutedForeground: '220 10% 40%',
+      accent: '356 80% 96%',
+      accentForeground: '356 80% 39%',
+      border: '220 13% 91%',
+      ring: '356 80% 39%',
+      photo: '216 17% 94%',
+      radius: '0.75rem',
     },
-    fontHeading: "'Inter', 'Noto Sans Bengali', system-ui, sans-serif",
-    fontBody: "'Inter', 'Noto Sans Bengali', system-ui, sans-serif",
+    fontHeading: "'Montserrat', 'Hind Siliguri', 'Noto Sans Bengali', system-ui, sans-serif",
+    fontBody: "'Inter', 'Hind Siliguri', 'Noto Sans Bengali', system-ui, sans-serif",
     cardStyle: 'rounded',
     buttonStyle: 'rounded',
     headerStyle: 'standard',
@@ -152,17 +159,20 @@ const COLOR_MAP: Record<keyof ThemeColors, string> = {
   border: '--border',
   ring: '--ring',
   radius: '--radius',
+  primaryHover: '--primary-hover',
+  brandInk: '--brand-ink',
+  photo: '--photo',
 };
 
 // ─── Fonts ───
 
 /** Every stack gets Noto Sans Bengali before its generic family so Bangla never falls back to a system font. */
 function withBangla(stack: string): string {
-  if (stack.includes('Noto Sans Bengali')) return stack;
+  if (stack.includes('Noto Sans Bengali') || stack.includes('Hind Siliguri')) return stack;
   const generic = /,\s*(sans-serif|serif|system-ui)\s*$/;
   return generic.test(stack)
-    ? stack.replace(generic, ", 'Noto Sans Bengali', $1")
-    : `${stack}, 'Noto Sans Bengali', sans-serif`;
+    ? stack.replace(generic, ", 'Hind Siliguri', 'Noto Sans Bengali', $1")
+    : `${stack}, 'Hind Siliguri', 'Noto Sans Bengali', sans-serif`;
 }
 
 /** Fonts not loaded by index.html are fetched only when a preset that uses them is applied. */
@@ -188,7 +198,7 @@ function ensureFontsLoaded(stacks: string[]): void {
 
 /** Form-control borders need more contrast than decorative dividers. */
 const INPUT_BORDER: Record<string, string> = {
-  modern_minimal: '220 9% 62%',
+  modern_minimal: '220 8% 58%',
 };
 
 // ─── Apply theme to DOM ───
@@ -203,10 +213,14 @@ export function applyTheme(theme: ThemeConfig): void {
   }
 
   // Derived variables that mirror primary
-  root.style.setProperty('--popover', theme.colors.background);
-  root.style.setProperty('--popover-foreground', theme.colors.foreground);
+  root.style.setProperty('--popover', theme.colors.card);
+  root.style.setProperty('--popover-foreground', theme.colors.cardForeground);
   root.style.setProperty('--input', INPUT_BORDER[theme.id] ?? theme.colors.border);
-  root.style.setProperty('--destructive', '0 74% 44%');
+  // Presets without the brand extras fall back to their own primary/muted.
+  root.style.setProperty('--primary-hover', theme.colors.primaryHover ?? theme.colors.primary);
+  root.style.setProperty('--brand-ink', theme.colors.brandInk ?? theme.colors.primary);
+  root.style.setProperty('--photo', theme.colors.photo ?? theme.colors.muted);
+  root.style.setProperty('--destructive', theme.id === 'modern_minimal' ? '356 78% 47%' : '0 74% 44%');
   root.style.setProperty('--destructive-foreground', '0 0% 100%');
   root.style.setProperty('--success', '152 62% 30%');
   root.style.setProperty('--success-foreground', '0 0% 100%');

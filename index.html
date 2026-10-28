@@ -131,7 +131,7 @@
         for (var i = 0; i < ttq.methods.length; i++) ttq.setAndDefer(ttq, ttq.methods[i]);
       })(window, "ttq");
     </script>
-    <meta name="theme-color" content="#c41919" />
+    <meta name="theme-color" content="#D71A28" />
     <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1" />
     <meta http-equiv="X-Content-Type-Options" content="nosniff" />
     <!-- X-Frame-Options must be set via HTTP header (.htaccess), NOT meta tag -->
@@ -146,14 +146,17 @@
     <meta property="og:url" data-rh="true" content="__SITE_ORIGIN__" />
     <meta property="og:locale" data-rh="true" content="en_US" />
     <meta property="og:site_name" data-rh="true" content="I Mega Mart" />
-    <meta property="og:image" data-rh="true" content="__SITE_ORIGIN__/logo.png" />
+    <meta property="og:image" data-rh="true" content="__SITE_ORIGIN__/brand/og-image.png" />
     <meta property="og:image:alt" data-rh="true" content="I Mega Mart — Online Shop in Bangladesh" />
     <meta name="twitter:card" data-rh="true" content="summary" />
     <meta name="twitter:title" data-rh="true" content="I Mega Mart — Online Shop in Bangladesh" />
     <meta name="twitter:description" data-rh="true" content="Trusted online shop in Bangladesh. Shop at great prices." />
-    <meta name="twitter:image" data-rh="true" content="__SITE_ORIGIN__/logo.png" />
+    <meta name="twitter:image" data-rh="true" content="__SITE_ORIGIN__/brand/og-image.png" />
     <link rel="canonical" data-rh="true" href="__SITE_ORIGIN__" />
-    <link rel="icon" type="image/png" href="/favicon.png?v=5" />
+    <link rel="icon" href="/brand/favicon.svg" type="image/svg+xml" />
+    <link rel="icon" type="image/png" sizes="32x32" href="/brand/favicon-32.png" />
+    <link rel="icon" type="image/png" sizes="48x48" href="/brand/favicon-48.png" />
+    <link rel="apple-touch-icon" href="/brand/apple-touch-icon.png" />
     <!-- Boot: fetch the public settings AND the product list while the app bundle
          downloads (the app reuses both requests), and on the home page preload the
          largest paint — the first hero image, or with no hero banner the first
@@ -318,9 +321,9 @@
             // identical, equal-sized copy never restarts the LCP clock).
             var box = document.getElementById("boot-hero");
             if (box) {
-              box.style.cssText += ";aspect-ratio:auto;background:#f8fafc;border:1px solid #e5e7eb;padding:32px 20px";
-              box.innerHTML = '<p style="margin:0;font-size:24px;font-weight:700;color:#111">Everyday essentials in one place</p>'
-                + '<p style="margin:8px 0 0;max-width:36rem;font-size:16px;color:#555">Order online and get delivery to any district in Bangladesh.</p>';
+              box.style.cssText += ";aspect-ratio:auto;background:#fff;border:1px solid #E5E7EB;border-radius:20px;padding:32px 24px";
+              box.innerHTML = '<p style="margin:0;font-size:32px;line-height:1.15;font-weight:800;letter-spacing:-0.02em;color:#121826">Everyday essentials in one place</p>'
+                + '<p style="margin:12px 0 0;max-width:36rem;font-size:17px;color:#5B6270">Order online and get delivery to any district in Bangladesh.</p>';
             }
             // ...and the product cards are the largest images — start them early.
             prods.then(function (p) {
@@ -338,9 +341,9 @@
     <link rel="preconnect" href="https://images.unsplash.com" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <!-- Storefront type: Inter (Latin) + Noto Sans Bengali (Bangla). Other theme presets load their own fonts on demand (themeEngine). -->
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+Bengali:wght@400;500;600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'" />
-    <noscript><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+Bengali:wght@400;500;600;700&display=swap" rel="stylesheet" /></noscript>
+    <!-- Storefront type: Montserrat (headings) + Inter (body) + Hind Siliguri (Bangla). Other theme presets load their own fonts on demand (themeEngine). -->
+    <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@700;800&family=Inter:wght@400;500;600;700&family=Hind+Siliguri:wght@400;500;600&display=swap" rel="stylesheet" media="print" onload="this.media='all'" />
+    <noscript><link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@700;800&family=Inter:wght@400;500;600;700&family=Hind+Siliguri:wght@400;500;600&display=swap" rel="stylesheet" /></noscript>
   </head>
   <body>
     <noscript><img height="1" width="1" style="display:none" alt="" src="https://www.facebook.com/tr?id=%VITE_META_PIXEL_ID%&ev=PageView&noscript=1" /></noscript>
@@ -349,16 +352,16 @@
          instead of a white screen until the React bundle finishes executing.
          React's first render replaces the whole #root, and since this shell is
          removed (not moved) that replacement adds nothing to CLS. -->
-    <div id="root"><div aria-hidden="true" style="min-height:100vh;background:#fff">
-      <div style="height:64px;border-bottom:1px solid #e5e7eb"></div>
+    <div id="root"><div aria-hidden="true" style="min-height:100vh;background:#F5F6F8">
+      <div style="height:64px;background:#fff;border-bottom:1px solid #E5E7EB"></div>
       <div style="max-width:1280px;margin:0 auto;padding:16px">
-        <div id="boot-hero" style="aspect-ratio:5/2;border-radius:12px;background:#f1f5f9;overflow:hidden"></div>
-        <div style="margin-top:20px;height:24px;width:176px;border-radius:6px;background:#f1f5f9"></div>
+        <div id="boot-hero" style="aspect-ratio:5/2;border-radius:20px;background:#EEF0F3;overflow:hidden"></div>
+        <div style="margin-top:20px;height:24px;width:176px;border-radius:8px;background:#EEF0F3"></div>
         <div style="margin-top:14px;display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px">
-          <div style="aspect-ratio:3/4;border-radius:12px;background:#f1f5f9"></div>
-          <div style="aspect-ratio:3/4;border-radius:12px;background:#f1f5f9"></div>
-          <div style="aspect-ratio:3/4;border-radius:12px;background:#f1f5f9"></div>
-          <div style="aspect-ratio:3/4;border-radius:12px;background:#f1f5f9"></div>
+          <div style="aspect-ratio:3/4;border-radius:20px;background:#EEF0F3"></div>
+          <div style="aspect-ratio:3/4;border-radius:20px;background:#EEF0F3"></div>
+          <div style="aspect-ratio:3/4;border-radius:20px;background:#EEF0F3"></div>
+          <div style="aspect-ratio:3/4;border-radius:20px;background:#EEF0F3"></div>
         </div>
       </div>
     </div></div>

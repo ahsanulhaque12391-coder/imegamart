@@ -9,41 +9,41 @@ interface SiteLogoProps {
   fetchPriority?: 'high' | 'low' | 'auto';
   /** `header` applies the admin "Header logo" size settings. */
   variant?: 'header' | 'compact';
+  /** Ink/red surfaces (footer, ink bands) get the on-dark lockup. */
+  onDark?: boolean;
 }
 
-/**
- * The bundled /logo.png is a 1920×1920 square with ~20% padding and a tagline,
- * which is illegible at header size. For that default asset we show the same
- * red "M" mark (public/logo-mark.*, cropped from logo.png) beside the site name.
- * Admin-uploaded logos are shown as uploaded, sized by the header-logo settings.
- */
-const BUNDLED_LOGO = '/logo.png';
+/** The brand lockup (public/brand). Old bundled logos count as "not set" so the new lockup shows. */
+export const BRAND_LOGO = '/brand/imm-logo-horizontal.svg';
+export const BRAND_LOGO_ON_DARK = '/brand/imm-logo-horizontal-on-dark.svg';
+const LEGACY_LOGOS = ['/logo.png', '/logo-mark.png', '/logo-mark.webp', BRAND_LOGO, BRAND_LOGO_ON_DARK];
+// imm-logo-horizontal.svg viewBox is 919.16 x 152 (ratio 6.047).
+const LOCKUP_RATIO = 919.16 / 152;
 
-export default function SiteLogo({ alt, className, loading = 'eager', fetchPriority = 'high', variant = 'compact' }: SiteLogoProps) {
+function isBrandDefault(url: string): boolean {
+  const path = url.split('?')[0];
+  return LEGACY_LOGOS.includes(path);
+}
+
+export default function SiteLogo({ alt, className, loading = 'eager', fetchPriority = 'high', variant = 'compact', onDark = false }: SiteLogoProps) {
   const settings = useSiteSettings();
   const logoUrl = settings.logoUrl?.trim();
-  const useLockup = !logoUrl || logoUrl === BUNDLED_LOGO || logoUrl.startsWith(`${BUNDLED_LOGO}?`);
+  const useLockup = !logoUrl || isBrandDefault(logoUrl);
 
   if (useLockup) {
+    const h = variant === 'header' ? 32 : 28;
     return (
-      <span className={cn('flex items-center gap-2', className)}>
-        <picture className="shrink-0">
-          <source srcSet="/logo-mark.webp" type="image/webp" />
-          <img
-            src="/logo-mark.png"
-            alt=""
-            width={242}
-            height={192}
-            loading={loading}
-            // @ts-expect-error — fetchpriority is valid HTML but not yet in React types
-            fetchpriority={fetchPriority}
-            className={cn('block w-auto', variant === 'header' ? 'h-8 md:h-9' : 'h-8')}
-          />
-        </picture>
-        <span className={cn('whitespace-nowrap font-extrabold uppercase leading-none text-foreground', variant === 'header' ? 'text-lg md:text-xl' : 'text-lg')}>
-          {settings.siteName || 'I Mega Mart'}
-        </span>
-      </span>
+      <img
+        src={onDark ? BRAND_LOGO_ON_DARK : BRAND_LOGO}
+        alt={alt ?? settings.siteName ?? 'I Mega Mart'}
+        width={Math.round(h * LOCKUP_RATIO)}
+        height={h}
+        loading={loading}
+        // @ts-expect-error — fetchpriority is valid HTML but not yet in React types
+        fetchpriority={fetchPriority}
+        decoding="async"
+        className={cn('block w-auto', variant === 'header' ? 'h-7 md:h-9' : 'h-7', className)}
+      />
     );
   }
 

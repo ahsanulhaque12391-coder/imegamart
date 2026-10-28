@@ -5,51 +5,56 @@
 /*
  * I Mega Mart design tokens
  * ─────────────────────────
- * Surfaces: white + one subtle neutral. Text: dark ink + one readable secondary.
- * Brand red is reserved for primary actions, prices on sale and focus.
+ * Surfaces: mist page, white cards. Text: ink + stone. Brand red is the ONE accent
+ * (primary buttons, active states, cart badge, sale pills, focus). Red text on white uses --brand-ink.
  * Spacing follows Tailwind's 4px scale (1=4 · 2=8 · 3=12 · 4=16 · 6=24 · 8=32 · 12=48 · 16=64).
- * Radius: 6 / 8 / 10 / 12px. Elevation: border first, one soft shadow for overlays.
+ * Radius: 8 (chips) / 12 (buttons, inputs) / 20 (cards, photos) / 999 (pills). Hairline borders, shadow only on floating things.
  * NOTE: themeEngine.ts re-applies the colour/radius/font variables at runtime
  * (preset "modern_minimal" is the storefront default) — keep both in sync.
  */
 @layer base {
   :root {
-    --background: 0 0% 100%;
-    --foreground: 222 24% 12%;
+    /* Brand tokens (docs/brand/BRAND-UPGRADE-PROMPT.md §3): ink on mist and white, ONE red accent. */
+    --background: 220 18% 97%;      /* mist #F5F6F8 */
+    --foreground: 222 36% 11%;      /* ink #121826 */
     --card: 0 0% 100%;
-    --card-foreground: 222 24% 12%;
+    --card-foreground: 222 36% 11%;
     --popover: 0 0% 100%;
-    --popover-foreground: 222 24% 12%;
-    --primary: 0 82% 48%;
+    --popover-foreground: 222 36% 11%;
+    --primary: 356 78% 47%;         /* red #D71A28 */
     --primary-foreground: 0 0% 100%;
-    --secondary: 220 16% 96%;
-    --secondary-foreground: 222 24% 12%;
-    --muted: 220 16% 96%;
-    --muted-foreground: 220 9% 38%;
-    --accent: 40 96% 50%;
-    --accent-foreground: 222 24% 12%;
-    --destructive: 0 74% 44%;
+    --primary-hover: 356 79% 42%;   /* #BE1622 */
+    --brand-ink: 356 80% 39%;       /* #B3141F: red text/links on white */
+    --secondary: 220 18% 97%;
+    --secondary-foreground: 222 36% 11%;
+    --muted: 220 18% 97%;
+    --muted-foreground: 220 10% 40%; /* stone #5B6270 */
+    --accent: 356 80% 96%;          /* soft #FDEDEE */
+    --accent-foreground: 356 80% 39%;
+    --destructive: 356 78% 47%;
     --destructive-foreground: 0 0% 100%;
     --success: 152 62% 30%;
     --success-foreground: 0 0% 100%;
     --warning: 38 92% 50%;
     --warning-foreground: 28 80% 24%;
-    --border: 220 13% 89%;
-    --input: 220 9% 62%;
-    --ring: 0 82% 48%;
-    --radius: 0.625rem;
+    --border: 220 13% 91%;          /* line #E5E7EB */
+    --input: 220 8% 58%;            /* #8C929E */
+    --ring: 356 80% 39%;
+    --photo: 216 17% 94%;           /* #EEF0F3 placeholders/skeletons */
+    --radius: 0.75rem;
 
     --sidebar-background: 0 0% 98%;
     --sidebar-foreground: 240 5.3% 26.1%;
-    --sidebar-primary: 0 82% 48%;
+    --sidebar-primary: 356 78% 47%;
     --sidebar-primary-foreground: 0 0% 100%;
     --sidebar-accent: 240 4.8% 95.9%;
     --sidebar-accent-foreground: 240 5.9% 10%;
     --sidebar-border: 220 13% 91%;
-    --sidebar-ring: 0 82% 48%;
+    --sidebar-ring: 356 80% 39%;
 
-    --font-body: 'Inter', 'Noto Sans Bengali', system-ui, -apple-system, 'Segoe UI', sans-serif;
-    --font-heading: var(--font-body);
+    /* Montserrat has no Bangla glyphs, so Bangla headings fall through to Hind Siliguri. */
+    --font-body: 'Inter', 'Hind Siliguri', 'Noto Sans Bengali', system-ui, -apple-system, 'Segoe UI', sans-serif;
+    --font-heading: 'Montserrat', 'Hind Siliguri', 'Noto Sans Bengali', system-ui, sans-serif;
 
     /* Type scale (px): 12 · 14 · 16 · 18 · 20 · 24 · 30 */
     --text-xs: 0.75rem;
@@ -107,11 +112,16 @@
   h1, h2, h3, h4, h5, h6 {
     font-family: var(--font-heading);
     font-weight: 700;
-    line-height: 1.35;
-    letter-spacing: normal;
+    line-height: 1.2;
+    letter-spacing: -0.02em;
   }
-  h1 { @apply text-2xl md:text-[1.75rem]; }
-  h2 { @apply text-xl md:text-2xl; }
+  /* Bangla conjuncts clip under negative tracking. */
+  :lang(bn) h1, :lang(bn) h2, :lang(bn) h3, :lang(bn) h4, :lang(bn) h5, :lang(bn) h6 {
+    letter-spacing: 0;
+    line-height: 1.35;
+  }
+  h1 { @apply text-[1.75rem] md:text-[2.25rem]; }
+  h2 { @apply text-[1.375rem] md:text-[1.75rem]; }
   h3 { @apply text-lg font-semibold; }
   h4 { @apply text-base font-semibold; }
 
@@ -271,7 +281,7 @@
   }
 
   .skeleton {
-    @apply animate-pulse rounded-md bg-secondary;
+    @apply animate-pulse rounded-card bg-photo;
   }
 }
 

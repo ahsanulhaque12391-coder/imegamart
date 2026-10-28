@@ -156,7 +156,7 @@ export default function AdminThemes() {
 
   const getEffectiveColor = (key: keyof ThemeColors, themeId: string): string => {
     if (customColors[key]) return customColors[key]!;
-    return THEME_PRESETS[themeId]?.colors[key] || THEME_PRESETS.modern_minimal.colors[key];
+    return THEME_PRESETS[themeId]?.colors[key] || THEME_PRESETS.modern_minimal.colors[key] || '';
   };
 
   return (
