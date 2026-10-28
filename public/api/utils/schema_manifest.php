@@ -2134,6 +2134,40 @@ return array (
         ),
       ),
     ),
+    'product_view_days' => 
+    array (
+      'create' => 'CREATE TABLE IF NOT EXISTS `product_view_days` (
+  `product_id` int(11) NOT NULL,
+  `view_date` date NOT NULL,
+  `session_hash` char(64) NOT NULL,
+  PRIMARY KEY (`product_id`,`view_date`,`session_hash`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4',
+      'columns' => 
+      array (
+        'product_id' => 'int(11) NOT NULL',
+        'view_date' => 'date NOT NULL',
+        'session_hash' => 'char(64) NOT NULL',
+      ),
+      'indexes' => 
+      array (
+        'PRIMARY' => 
+        array (
+          'unique' => true,
+          'columns' => 
+          array (
+            0 => 'product_id',
+            1 => 'view_date',
+            2 => 'session_hash',
+          ),
+          'prefix' => 
+          array (
+            0 => NULL,
+            1 => NULL,
+            2 => NULL,
+          ),
+        ),
+      ),
+    ),
     'purchase_context' => 
     array (
       'create' => 'CREATE TABLE IF NOT EXISTS `purchase_context` (
