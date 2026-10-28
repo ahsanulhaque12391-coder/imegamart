@@ -98,7 +98,8 @@ function ProductMediaGallery({ images, media, productName, eager, variantImages 
   const videoCount = mediaList.filter((m) => m.kind !== 'image').length;
 
   // 4:5 is the shape product photos are shot in here, so they fill the box; any other shape still shows whole.
-  const frame = 'relative aspect-[4/5] w-full overflow-hidden rounded-card border border-border bg-card';
+  // 1:1 full-bleed photo (FIX-01 §5); videos keep the same square frame.
+  const frame = 'relative aspect-square w-full overflow-hidden rounded-card bg-photo';
 
   if (!current) {
     return <OptimizedImage src="" alt={productName} fallbackLabel className={frame} />;
@@ -136,7 +137,7 @@ function ProductMediaGallery({ images, media, productName, eager, variantImages 
             priority={eager && activeIndex === 0}
             widths={[480, 720, 960]}
             sizes="(max-width: 768px) 100vw, 50vw"
-            fit="contain"
+            fit="cover"
             fallbackLabel
             className="absolute inset-0"
           />
@@ -183,9 +184,9 @@ function ProductMediaGallery({ images, media, productName, eager, variantImages 
                   onClick={() => setActiveIndex(i)}
                   aria-label={t('product.viewImage', { n: fmt.number(i + 1) })}
                   aria-current={selected ? 'true' : undefined}
-                  className={`relative h-16 w-16 shrink-0 overflow-hidden rounded-lg border-2 bg-card transition-colors ${ring}`}
+                  className={`relative h-16 w-16 shrink-0 overflow-hidden rounded-[8px] border-2 bg-photo transition-colors ${ring}`}
                 >
-                  <OptimizedImage src={item.url} alt="" widths={[128]} sizes="64px" fit="contain" placeholder={false} className="h-full w-full p-1" />
+                  <OptimizedImage src={item.url} alt="" widths={[128, 256]} sizes="64px" fit="cover" placeholder={false} className="h-full w-full" />
                 </button>
               );
             }
@@ -198,7 +199,7 @@ function ProductMediaGallery({ images, media, productName, eager, variantImages 
                 type="button"
                 onClick={() => setActiveIndex(i)}
                 aria-current={selected ? 'true' : undefined}
-                className={`flex h-16 shrink-0 items-center gap-2 rounded-lg border-2 bg-card py-1 pl-1 pr-3 transition-colors ${ring}`}
+                className={`flex h-16 shrink-0 items-center gap-2 rounded-[8px] border-2 bg-card py-1 pl-1 pr-3 transition-colors ${ring}`}
               >
                 <span className="relative flex h-full w-16 items-center justify-center overflow-hidden rounded-md bg-foreground" aria-hidden="true">
                   {thumb && <img src={thumb} alt="" className="absolute inset-0 h-full w-full object-cover" loading="lazy" decoding="async" />}

@@ -690,7 +690,7 @@ export default function CheckoutPage({ embedded = false, embeddedItem, armed = t
               <ul className="mb-4 max-h-[320px] space-y-3 overflow-y-auto">
                 {items.map((item, idx) => (
                   <li key={`${item.product.id}-${idx}`} className="flex gap-3">
-                    <OptimizedImage src={item.product.images[0]} alt="" widths={[128]} sizes="64px" fit="contain" placeholder={false} className="h-16 w-16 shrink-0 rounded-md border border-border bg-card" />
+                    <OptimizedImage src={item.product.images[0]} alt="" widths={[128]} sizes="64px" fit="cover" placeholder={false} className="aspect-square h-16 w-16 shrink-0 overflow-hidden rounded-[8px] bg-photo" />
                     <div className="min-w-0 flex-1">
                       <p className="line-clamp-2 text-[15px] font-medium leading-snug">{item.product.name}</p>
                       {(item.selectedVariant?.size || item.selectedVariant?.color) && (

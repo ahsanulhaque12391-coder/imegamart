@@ -82,8 +82,9 @@ export default {
         sm: "calc(var(--radius) - 4px)",
         "2xl": "1rem",
         "3xl": "1.5rem",
-        card: "20px",
-        chip: "8px",
+        card: "12px",
+        banner: "16px",
+        chip: "6px",
       },
       boxShadow: {
         overlay: "var(--shadow-lg)",

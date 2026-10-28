@@ -48,7 +48,7 @@ export default function FloatingCart() {
     <Link
       ref={pillRef}
       to="/checkout"
-      className="fixed bottom-6 right-6 z-30 hidden items-center gap-4 rounded-lg border border-border bg-card py-2 pl-4 pr-2 shadow-overlay transition-colors hover:border-foreground/30 md:flex"
+      className="fixed bottom-[88px] right-6 z-30 hidden items-center gap-4 rounded-lg border border-border bg-card py-2 pl-4 pr-2 shadow-overlay transition-colors hover:border-foreground/30 md:flex"
     >
       <span className="flex flex-col leading-tight">
         <span className="text-sm text-muted-foreground">{t('cart.items', { count: fmt.number(itemCount) })}</span>

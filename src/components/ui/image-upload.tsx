@@ -16,6 +16,8 @@ interface ImageUploadProps {
   accept?: string;
   /** Label */
   label?: string;
+  /** Extra guidance line under the format note, e.g. the square-photo rule for products. */
+  hint?: string;
   /** CSS class */
   className?: string;
   /** Compact style */
@@ -29,6 +31,7 @@ export default function ImageUpload({
   optimizeOptions,
   accept = 'image/jpeg,image/png,image/webp',
   label = 'Upload image',
+  hint,
   className,
   compact = false,
 }: ImageUploadProps) {
@@ -137,6 +140,7 @@ export default function ImageUpload({
             <p className="text-[10px] text-muted-foreground">
               JPG, PNG — converted to WebP and compressed automatically
             </p>
+            {hint && <p className="text-[10px] font-medium text-foreground/80">{hint}</p>}
           </div>
         )}
       </div>

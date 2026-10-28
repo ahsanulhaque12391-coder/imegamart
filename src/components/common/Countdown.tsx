@@ -1,5 +1,4 @@
 import { useEffect, useState } from 'react';
-import { Clock } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useFormat } from '@/lib/format';
 import { useI18n } from '@/lib/i18n';
@@ -12,6 +11,7 @@ interface CountdownProps {
   className?: string;
 }
 
+/** Plain inline text with tabular numbers ("Offer ends in 1d 23h 51m") and a small red dot (FIX-01 §3.7). */
 export default function Countdown({ endDate, label, className }: CountdownProps) {
   const fmt = useFormat();
   const { t } = useI18n();
@@ -29,28 +29,16 @@ export default function Countdown({ endDate, label, className }: CountdownProps)
   }, [endDate]);
 
   if (!left) return null;
-  const pad = (n: number) => fmt.number(n).padStart(2, fmt.number(0));
-  const units = [
-    ...(left.days > 0 ? [{ v: fmt.number(left.days), l: t('time.days') }] : []),
-    { v: pad(left.hours), l: t('time.hours') },
-    { v: pad(left.minutes), l: t('time.minutes') },
-    { v: pad(left.seconds), l: t('time.seconds') },
+  const parts = [
+    ...(left.days > 0 ? [`${fmt.number(left.days)}${t('time.d')}`] : []),
+    `${fmt.number(left.hours)}${t('time.h')}`,
+    `${fmt.number(left.minutes)}${t('time.m')}`,
   ];
 
   return (
-    <div className={cn('flex flex-wrap items-center gap-x-3 gap-y-2', className)} role="timer" aria-live="off">
-      <span className="inline-flex items-center gap-1.5 text-sm font-medium text-foreground">
-        <Clock className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
-        {label}
-      </span>
-      <span className="flex items-center gap-1.5">
-        {units.map((u) => (
-          <span key={u.l} className="inline-flex items-baseline gap-1 rounded-chip bg-foreground px-2 py-1 text-sm font-semibold tabular-nums text-background">
-            {u.v}
-            <span className="text-xs font-normal opacity-80">{u.l}</span>
-          </span>
-        ))}
-      </span>
-    </div>
+    <span className={cn('inline-flex items-center gap-2 text-sm text-foreground', className)} role="timer" aria-live="off">
+      <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-primary" aria-hidden="true" />
+      <span>{label} <span className="font-semibold tabular-nums">{parts.join(' ')}</span></span>
+    </span>
   );
 }

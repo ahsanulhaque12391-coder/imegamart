@@ -70,7 +70,7 @@ export default function ContactPage() {
             {channels.map((c) => {
               const body = (
                 <>
-                  <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-secondary text-foreground/80"><c.icon className="h-5 w-5" aria-hidden="true" /></span>
+                  <c.icon className="mt-0.5 h-5 w-5 shrink-0 text-muted-foreground" strokeWidth={1.6} aria-hidden="true" />
                   <span className="min-w-0">
                     <span className="block text-sm text-muted-foreground">{c.label}</span>
                     <span className="block break-words text-[15px] font-medium text-foreground">{c.value}</span>

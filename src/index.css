@@ -8,7 +8,7 @@
  * Surfaces: mist page, white cards. Text: ink + stone. Brand red is the ONE accent
  * (primary buttons, active states, cart badge, sale pills, focus). Red text on white uses --brand-ink.
  * Spacing follows Tailwind's 4px scale (1=4 · 2=8 · 3=12 · 4=16 · 6=24 · 8=32 · 12=48 · 16=64).
- * Radius: 8 (chips) / 12 (buttons, inputs) / 20 (cards, photos) / 999 (pills). Hairline borders, shadow only on floating things.
+ * Radius: 6 (chips/badges) / 10 (buttons, inputs) / 12 (cards, photos) / 16 (banners). Hairline borders, shadow only on floating things.
  * NOTE: themeEngine.ts re-applies the colour/radius/font variables at runtime
  * (preset "modern_minimal" is the storefront default) — keep both in sync.
  */
@@ -41,7 +41,7 @@
     --input: 220 8% 58%;            /* #8C929E */
     --ring: 356 80% 39%;
     --photo: 216 17% 94%;           /* #EEF0F3 placeholders/skeletons */
-    --radius: 0.75rem;
+    --radius: 0.625rem;              /* 10px buttons/inputs; cards 12, banners 16, chips 6 (tailwind) */
 
     --sidebar-background: 0 0% 98%;
     --sidebar-foreground: 240 5.3% 26.1%;
@@ -64,8 +64,8 @@
     --leading-bn: 1.7;
 
     /* Layout rhythm */
-    --section-y: 2rem;
-    --section-y-md: 3rem;
+    --section-y: 1.75rem;
+    --section-y-md: 2.75rem;
     --header-h: 64px;
     --bottom-nav-h: 64px;
 
@@ -283,6 +283,27 @@
 
   .skeleton {
     @apply animate-pulse rounded-card bg-photo;
+  }
+
+  /* Product card action row: icon-only cart button until the card is wide enough for both labels. */
+  .pcard {
+    container-type: inline-size;
+  }
+  .pcard-actions {
+    display: grid;
+    grid-template-columns: 44px 1fr;
+    gap: 8px;
+  }
+  .pcard-actions > * {
+    height: 44px;
+  }
+  .pcard-add-label {
+    display: none;
+  }
+  @container (min-width: 212px) {
+    .pcard-actions { grid-template-columns: 1fr 1fr; }
+    .pcard-actions > * { height: 40px; }
+    .pcard-add-label { display: inline; }
   }
 }
 

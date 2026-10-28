@@ -52,10 +52,10 @@ export function buildGridClass(mobile = 2, tablet = 3, desktop = 4): string {
   const m = MOBILE_COLS[mobile] || 'grid-cols-2';
   const t = TABLET_COLS[tablet] || 'md:grid-cols-3';
   const d = DESKTOP_COLS[desktop] || 'lg:grid-cols-4';
-  return `grid ${m} ${t} ${d} gap-3 sm:gap-4`;
+  return `grid ${m} ${t} ${d} gap-2.5 md:gap-4`;
 }
 
-const DEFAULT_GRID = 'grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5';
+const DEFAULT_GRID = 'grid grid-cols-2 gap-2.5 md:gap-4 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5';
 
 function pageList(current: number, total: number): (number | 'gap')[] {
   if (total <= 7) return Array.from({ length: total }, (_, i) => i + 1);

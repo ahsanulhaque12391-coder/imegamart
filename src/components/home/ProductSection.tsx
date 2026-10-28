@@ -3,7 +3,7 @@ import { useSiteSettings } from '@/lib/siteSettings';
 import ProductCard from '@/components/product/ProductCard';
 import ProductGrid, { buildGridClass, type PaginationStyle } from '@/components/product/ProductGrid';
 import SectionHeader from '@/components/common/SectionHeader';
-import ProductRow from '@/components/home/ProductRow';
+import ProductRow, { RowArrows, type ProductRowHandle } from '@/components/home/ProductRow';
 import type { Product } from '@/types';
 import { trackViewItemList } from '@/lib/pixelEvents';
 import { useI18n } from '@/lib/i18n';
@@ -41,6 +41,7 @@ const ProductSection = forwardRef<HTMLElement, ProductSectionProps>(function Pro
   const { paginationStyle: globalStyle } = useSiteSettings();
   const { t } = useI18n();
   const tracked = useRef(false);
+  const row = useRef<ProductRowHandle>(null);
   // Analytics list id derivation is unchanged so reports stay comparable.
   const listId = title.replace(/[^a-zA-Z0-9]/g, '_').toLowerCase();
   const heading = stripEmoji(title);
@@ -68,9 +69,10 @@ const ProductSection = forwardRef<HTMLElement, ProductSectionProps>(function Pro
         id={headingId}
         title={heading}
         action={viewAllLink && !hideShowAll ? { href: viewAllLink, label: t('common.viewAll') } : undefined}
+        controls={scrollable && limited.length > 1 ? <RowArrows onPrev={() => row.current?.scroll(-1)} onNext={() => row.current?.scroll(1)} /> : undefined}
       />
       {scrollable ? (
-        <ProductRow label={heading}>
+        <ProductRow ref={row} label={heading}>
           {limited.map((p, idx) => <ProductCard key={p.id} product={p} listId={listId} listName={title} index={idx} />)}
         </ProductRow>
       ) : (

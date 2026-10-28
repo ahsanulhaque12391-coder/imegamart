@@ -79,7 +79,7 @@ export default function InstantSearch({ value, onChange, onSubmit, onClose, inpu
       onClick={handleSelect}
       className="flex min-h-14 items-center gap-3 rounded-lg p-2 transition-colors hover:bg-secondary focus-visible:bg-secondary"
     >
-      <OptimizedImage src={p.images[0]} alt="" widths={[96]} sizes="48px" fit="contain" placeholder={false} className="h-12 w-12 shrink-0 rounded-chip bg-photo" />
+      <OptimizedImage src={p.images[0]} alt="" widths={[96]} sizes="48px" fit="cover" placeholder={false} className="aspect-square h-12 w-12 shrink-0 overflow-hidden rounded-[8px] bg-photo" />
       <span className="min-w-0 flex-1">
         <span className="line-clamp-1 text-[15px] font-medium text-foreground">{p.name}</span>
         <span className="block text-sm text-muted-foreground">{p.category}</span>

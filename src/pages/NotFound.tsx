@@ -25,7 +25,7 @@ const NotFound = () => {
         {suggested.length > 0 && (
           <section aria-labelledby="nf-products">
             <h2 id="nf-products" className="mb-4 text-xl font-bold">More products</h2>
-            <div className="grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-4">
+            <div className="grid grid-cols-2 gap-2.5 md:grid-cols-4 md:gap-4">
               {suggested.map((p, i) => <ProductCard key={p.id} product={p} listId="not_found" listName="Not Found" index={i} />)}
             </div>
           </section>

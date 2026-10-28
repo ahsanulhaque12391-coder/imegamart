@@ -906,7 +906,7 @@ export default function AdminProducts() {
                           value=""
                           onUpload={setThumbnail}
                           onClear={() => {}}
-                          optimizeOptions={{ maxWidth: 1200, maxHeight: 1500, fitMode: "contain", maxSizeMB: 1, quality: 0.92 }}
+                          optimizeOptions={{ maxWidth: 1200, maxHeight: 1500, fitMode: "contain", maxSizeMB: 1, quality: 0.92 }} hint="Use square photos (1:1), at least 1080×1080"
                           label={productImages[0] ? 'Replace thumbnail' : 'Upload thumbnail'}
                         />
                         {productImages[0] && (
@@ -951,7 +951,7 @@ export default function AdminProducts() {
                       value=""
                       onUpload={addProductImage}
                       onClear={() => {}}
-                      optimizeOptions={{ maxWidth: 1200, maxHeight: 1500, fitMode: "contain", maxSizeMB: 1, quality: 0.92 }}
+                      optimizeOptions={{ maxWidth: 1200, maxHeight: 1500, fitMode: "contain", maxSizeMB: 1, quality: 0.92 }} hint="Use square photos (1:1), at least 1080×1080"
                       label={productImages[0] ? 'Add gallery image' : 'Add gallery image (upload a thumbnail first)'}
                     />
 

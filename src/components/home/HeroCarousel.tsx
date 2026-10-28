@@ -5,15 +5,11 @@ import { useHeroSlides } from '@/hooks/useSettings';
 import OptimizedImage, { backdropSrc } from '@/components/ui/optimized-image';
 import { useI18n } from '@/lib/i18n';
 import { useFormat } from '@/lib/format';
-import { useSiteSettings } from '@/lib/siteSettings';
-import { Button } from '@/components/ui/button';
 import type { HeroSlide } from '@/types';
 
 const AUTOPLAY_MS = 6000;
-// Image-only slides (text is part of the artwork) stay one 5:2 banner, framed with radius 20. Upload 1000×400 slides.
-const frame = 'group relative aspect-[5/2] w-full overflow-hidden rounded-card bg-photo';
-// Slides with admin-entered copy use the split layout: white copy panel + photo (reference-desktop.png).
-const splitPhoto = 'group relative aspect-[5/4] w-full overflow-hidden rounded-card bg-photo md:aspect-auto md:min-h-[420px]';
+// One full-width 5:2 banner (FIX-01). Text lives in the artwork; upload 1000×400 slides.
+const frame = 'group relative aspect-[5/2] w-full overflow-hidden rounded-[12px] bg-photo md:rounded-banner';
 
 function prefersReducedMotion() {
   return typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
@@ -48,7 +44,7 @@ function edgeFill(img: HTMLImageElement): string | null {
 }
 
 /** Text is part of the artwork, so the slide is just the picture — whole, over a solid edge-colour fill for any leftover band. */
-function Banner({ src, alt, sizes, priority, fit = 'contain' }: { src: string; alt: string; sizes: string; priority?: boolean; fit?: 'contain' | 'cover' }) {
+function Banner({ src, alt, sizes, priority }: { src: string; alt: string; sizes: string; priority?: boolean }) {
   const [fill, setFill] = useState<string | null>(null);
   useEffect(() => {
     setFill(null);
@@ -60,7 +56,7 @@ function Banner({ src, alt, sizes, priority, fit = 'contain' }: { src: string; a
   return (
     <>
       <div aria-hidden="true" className="absolute inset-0" style={fill ? { background: fill } : undefined} />
-      <OptimizedImage src={src} alt={alt} widths={[640, 960, 1280, 1920]} sizes={sizes} priority={priority} placeholder={false} fit={fit} className="absolute inset-0" />
+      <OptimizedImage src={src} alt={alt} widths={[640, 960, 1280, 1920]} sizes={sizes} priority={priority} placeholder={false} fit="contain" className="absolute inset-0" />
     </>
   );
 }
@@ -72,44 +68,10 @@ function MaybeLink({ to, className, children }: { to?: string; className: string
     : <Link to={to} className={className}>{children}</Link>;
 }
 
-/** Red slanted square before an eyebrow — the brand "point". */
-function Point() {
-  return <span aria-hidden="true" className="inline-block h-2.5 w-3 -skew-x-[22deg] rounded-[1px] bg-primary" />;
-}
-
-/** White copy panel: eyebrow, display headline, lead, primary + outline buttons. */
-function CopyPanel({ eyebrow, title, lead, cta }: { eyebrow: string; title: string; lead?: string; cta?: { text: string; to: string } }) {
-  const { t } = useI18n();
-  const external = cta && /^https?:\/\//.test(cta.to);
-  return (
-    <div className="flex flex-col justify-center rounded-card border border-border bg-card px-5 py-7 md:px-10 md:py-12">
-      <p className="flex items-center gap-2 text-[13px] font-medium text-brand-ink"><Point />{eyebrow}</p>
-      <p className="mt-3 font-heading text-[2rem] font-extrabold leading-[1.1] text-foreground md:text-[3.25rem] lg:text-[3.5rem]">{title}</p>
-      {lead && <p className="mt-4 max-w-xl text-[17px] leading-relaxed text-muted-foreground">{lead}</p>}
-      <div className="mt-6 flex flex-col gap-3 sm:flex-row">
-        {cta ? (
-          <Button asChild size="lg" className="w-full sm:w-auto">
-            {external ? <a href={cta.to} target="_blank" rel="noopener noreferrer">{cta.text}</a> : <Link to={cta.to}>{cta.text}</Link>}
-          </Button>
-        ) : (
-          <Button asChild size="lg" className="w-full sm:w-auto"><Link to="/shop">{t('home.shopAll')}</Link></Button>
-        )}
-        <Button asChild variant="outline" size="lg" className="w-full sm:w-auto"><Link to="/shop">{t('nav.allCategories')}</Link></Button>
-      </div>
-    </div>
-  );
-}
-
-/** Shown when no slide is configured (or settings are unavailable) — no promotional claims. */
-function FallbackHero() {
-  const { t } = useI18n();
-  const settings = useSiteSettings();
-  return <CopyPanel eyebrow={settings.siteName || 'I Mega Mart'} title={t('home.heroFallbackTitle')} lead={t('home.heroFallbackText')} />;
-}
-
 export default function HeroCarousel() {
   const { data, isLoading } = useHeroSlides();
   const active = (data ?? []).filter((s: HeroSlide) => s.isActive && s.image);
+  if (!isLoading && active.length === 0) return null;
   return (
     <section className="container pt-4 md:pt-6">
       <HeroSlider slides={active} isLoading={isLoading} />
@@ -120,7 +82,6 @@ export default function HeroCarousel() {
 function HeroSlider({ slides, isLoading }: { slides: HeroSlide[]; isLoading: boolean }) {
   const { t } = useI18n();
   const fmt = useFormat();
-  const settings = useSiteSettings();
   const [current, setCurrent] = useState(0);
   const [userPaused, setUserPaused] = useState(false);
   const [hoverPaused, setHoverPaused] = useState(false);
@@ -141,84 +102,72 @@ function HeroSlider({ slides, isLoading }: { slides: HeroSlide[]; isLoading: boo
   }, [autoplay, userPaused, hoverPaused, go]);
 
   if (isLoading) return <div className={`${frame} animate-pulse`} />;
-  if (count === 0) return <FallbackHero />;
+  if (count === 0) return null;
 
   const slide = slides[Math.min(current, count - 1)];
-  // Admin-entered copy means the design is not in the artwork: use the split layout.
-  const withCopy = Boolean(slide.title?.trim());
-  const arrow = 'absolute top-1/2 hidden h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full border border-border bg-card text-foreground opacity-0 shadow-overlay transition-opacity hover:bg-secondary focus-visible:opacity-100 group-hover:opacity-100 md:inline-flex';
+  // Desktop hover only: 36px white circles, no shadow. Touch users swipe.
+  const arrow = 'absolute top-1/2 hidden h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full bg-card text-foreground opacity-0 transition-opacity hover:bg-secondary focus-visible:opacity-100 group-hover:opacity-100 md:inline-flex';
 
-  const photo = (
-    <div
-      className={`min-w-0 ${withCopy ? splitPhoto : frame}`}
-      aria-roledescription="carousel"
-      aria-label={t('hero.label')}
-      onMouseEnter={() => setHoverPaused(true)}
-      onMouseLeave={() => setHoverPaused(false)}
-      onFocusCapture={() => setHoverPaused(true)}
-      onBlurCapture={() => setHoverPaused(false)}
-      onTouchStart={(e) => { touchX.current = e.touches[0].clientX; }}
-      onTouchEnd={(e) => {
-        if (touchX.current === null) return;
-        const dx = e.changedTouches[0].clientX - touchX.current;
-        if (Math.abs(dx) > 40) { go(dx < 0 ? 1 : -1); setUserPaused(true); }
-        touchX.current = null;
-      }}
-    >
-      <MaybeLink key={slide.id ?? current} to={slide.ctaLink} className="absolute inset-0 block animate-in fade-in duration-300">
-        <span role="group" aria-roledescription="slide"
-          aria-label={t('hero.slide', { n: fmt.number(current + 1), total: fmt.number(count) })}>
-          {/* 60vw on phones caps the srcset pick at the 960 variant: a full-bleed
-              banner needs no 1920px file on a 412px screen (~2.3x density). */}
-          <Banner
-            src={slide.image}
-            alt={withCopy ? '' : (slide.title || slide.ctaText || 'Offer banner')}
-            sizes={withCopy ? '(min-width: 1024px) 680px, 100vw' : '(min-width: 1024px) 1248px, 60vw'}
-            priority={current === 0}
-            fit={withCopy ? 'cover' : 'contain'}
-          />
-        </span>
-      </MaybeLink>
+  return (
+    <div>
+      <div
+        className={frame}
+        aria-roledescription="carousel"
+        aria-label={t('hero.label')}
+        onMouseEnter={() => setHoverPaused(true)}
+        onMouseLeave={() => setHoverPaused(false)}
+        onFocusCapture={() => setHoverPaused(true)}
+        onBlurCapture={() => setHoverPaused(false)}
+        onTouchStart={(e) => { touchX.current = e.touches[0].clientX; }}
+        onTouchEnd={(e) => {
+          if (touchX.current === null) return;
+          const dx = e.changedTouches[0].clientX - touchX.current;
+          if (Math.abs(dx) > 40) { go(dx < 0 ? 1 : -1); setUserPaused(true); }
+          touchX.current = null;
+        }}
+      >
+        <MaybeLink key={slide.id ?? current} to={slide.ctaLink} className="absolute inset-0 block animate-in fade-in duration-300">
+          <span role="group" aria-roledescription="slide"
+            aria-label={t('hero.slide', { n: fmt.number(current + 1), total: fmt.number(count) })}>
+            {/* 60vw on phones caps the srcset pick at the 960 variant: a full-bleed
+                banner needs no 1920px file on a 412px screen (~2.3x density). */}
+            <Banner src={slide.image} alt={slide.title || slide.subtitle || slide.ctaText || 'Offer banner'} sizes="(min-width: 1024px) 1248px, 60vw" priority={current === 0} />
+          </span>
+        </MaybeLink>
 
+        {count > 1 && (
+          <>
+            <button type="button" onClick={() => { go(-1); setUserPaused(true); }} aria-label={t('hero.prev')} className={`${arrow} left-3`}>
+              <ChevronLeft className="h-5 w-5" aria-hidden="true" />
+            </button>
+            <button type="button" onClick={() => { go(1); setUserPaused(true); }} aria-label={t('hero.next')} className={`${arrow} right-3`}>
+              <ChevronRight className="h-5 w-5" aria-hidden="true" />
+            </button>
+          </>
+        )}
+      </div>
+
+      {/* Slim indicators below the banner: 3px dashes, active 28px red, others 14px line-grey, each with a 44px tap area. */}
       {count > 1 && (
-        <>
-          <button type="button" onClick={() => { go(-1); setUserPaused(true); }} aria-label={t('hero.prev')} className={`${arrow} left-3`}>
-            <ChevronLeft className="h-5 w-5" aria-hidden="true" />
-          </button>
-          <button type="button" onClick={() => { go(1); setUserPaused(true); }} aria-label={t('hero.next')} className={`${arrow} right-3`}>
-            <ChevronRight className="h-5 w-5" aria-hidden="true" />
-          </button>
-          <div className="absolute bottom-2 left-3 flex items-center rounded-full bg-card/90 px-1">
+        <div className="mt-3 flex items-center justify-between">
+          <div className="-ml-2.5 flex items-center">
             {slides.map((s, i) => (
               <button key={s.id ?? i} type="button" onClick={() => { setCurrent(i); setUserPaused(true); }}
                 aria-label={t('hero.goTo', { n: fmt.number(i + 1) })} aria-current={i === current ? 'true' : undefined}
-                className="inline-flex h-11 w-11 items-center justify-center">
-                <span className={`block h-1.5 rounded-full transition-[width] ${i === current ? 'w-5 bg-primary' : 'w-1.5 bg-border'}`} />
+                className="inline-flex h-11 min-w-11 items-center justify-center px-1.5">
+                <span className={`block h-[3px] rounded-full transition-[width,background-color] ${i === current ? 'w-7 bg-primary' : 'w-3.5 bg-border'}`} />
               </button>
             ))}
-            {autoplay && (
-              <button type="button" onClick={() => setUserPaused((p) => !p)} aria-label={userPaused ? t('hero.play') : t('hero.pause')}
-                className="inline-flex h-11 w-11 items-center justify-center rounded-full text-foreground hover:bg-secondary">
-                {userPaused ? <Play className="h-3.5 w-3.5" aria-hidden="true" /> : <Pause className="h-3.5 w-3.5" aria-hidden="true" />}
-              </button>
-            )}
           </div>
-        </>
+          {autoplay && (
+            <button type="button" onClick={() => setUserPaused((p) => !p)} aria-label={userPaused ? t('hero.play') : t('hero.pause')} aria-pressed={userPaused}
+              className="tap-safe inline-flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground">
+              {userPaused ? <Play className="h-3 w-3" aria-hidden="true" /> : <Pause className="h-3 w-3" aria-hidden="true" />}
+              {userPaused ? t('hero.playShort') : t('hero.pauseShort')}
+            </button>
+          )}
+        </div>
       )}
-    </div>
-  );
-
-  if (!withCopy) return photo;
-
-  return (
-    <div className="grid gap-4 md:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)] md:gap-5">
-      <CopyPanel
-        eyebrow={settings.siteName || 'I Mega Mart'}
-        title={slide.title!.trim()}
-        lead={slide.subtitle?.trim() || undefined}
-        cta={slide.ctaText?.trim() ? { text: slide.ctaText.trim(), to: slide.ctaLink?.trim() || '/shop' } : undefined}
-      />
-      {photo}
     </div>
   );
 }

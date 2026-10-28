@@ -86,7 +86,7 @@ export default function CartPage() {
                 return (
                   <li key={`${item.product.id}-${item.selectedVariant?.size || ''}-${item.selectedVariant?.color || ''}-${idx}`} className="flex gap-3 py-4 sm:gap-4 md:py-5">
                     <Link to={`/product/${item.product.slug}`} className="shrink-0" tabIndex={-1} aria-hidden="true">
-                      <OptimizedImage src={item.product.images[0]} alt="" widths={[160, 240]} sizes="(min-width: 768px) 96px, 80px" fit="contain" placeholder={false} className="h-20 w-20 overflow-hidden rounded-card bg-secondary sm:h-24 sm:w-24" />
+                      <OptimizedImage src={item.product.images[0]} alt="" widths={[160, 240]} sizes="(min-width: 768px) 96px, 80px" fit="cover" placeholder={false} className="aspect-square h-20 w-20 overflow-hidden rounded-[8px] bg-photo sm:h-24 sm:w-24" />
                     </Link>
                     <div className="flex min-w-0 flex-1 flex-col gap-1">
                       <div className="flex items-start justify-between gap-3">

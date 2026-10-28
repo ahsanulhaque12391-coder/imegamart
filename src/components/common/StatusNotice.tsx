@@ -19,9 +19,7 @@ export default function StatusNotice({ title, description, action, tone = 'neutr
       className={cn('mx-auto flex max-w-md flex-col items-center px-4 py-12 text-center md:py-16', className)}
     >
       {tone === 'error' ? (
-        <span className="mb-4 inline-flex h-12 w-12 items-center justify-center rounded-full bg-accent text-accent-foreground">
-          <Icon className="h-6 w-6" aria-hidden="true" />
-        </span>
+        <Icon className="mb-3 h-7 w-7 text-brand-ink" aria-hidden="true" />
       ) : (
         <img src="/brand/imm-logo-stacked.svg" alt="" width={96} height={40} loading="lazy" className="mb-4 h-10 w-auto opacity-40" />
       )}

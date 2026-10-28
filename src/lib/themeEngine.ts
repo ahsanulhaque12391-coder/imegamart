@@ -68,7 +68,7 @@ export const THEME_PRESETS: Record<string, ThemeConfig> = {
       border: '220 13% 91%',
       ring: '356 80% 39%',
       photo: '216 17% 94%',
-      radius: '0.75rem',
+      radius: '0.625rem',
     },
     fontHeading: "'Montserrat', 'Hind Siliguri', 'Noto Sans Bengali', system-ui, sans-serif",
     fontBody: "'Inter', 'Hind Siliguri', 'Noto Sans Bengali', system-ui, sans-serif",
