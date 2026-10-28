@@ -46,6 +46,15 @@ interface TrackedOrder {
   items: { product_name: string; variant: string | null; quantity: number; price: number; total: number }[];
 }
 
+/** The phone-only lookup returns only this much; details need the order ID too. */
+interface TrackedOrderSummary {
+  orderId: string;
+  status: string;
+  total: number;
+  createdAt: string;
+  itemCount: number;
+}
+
 const STATUS_TONE: Record<string, string> = {
   delivered: 'border-success/40 bg-success/5 text-success',
   cancelled: 'border-destructive/40 bg-destructive/5 text-destructive',
@@ -66,28 +75,42 @@ export default function TrackOrderPage() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [order, setOrder] = useState<TrackedOrder | null>(null);
-  const [orders, setOrders] = useState<TrackedOrder[]>([]);
+  const [orders, setOrders] = useState<TrackedOrderSummary[]>([]);
 
-  // Server rules are unchanged: track-order.php validates the number and matches orders by phone.
-  const handleTrack = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (loading) return;
-    const clean = normalizeBdPhone(phone);
-    if (!clean) { setError(t('track.phoneRequired')); return; }
-    setLoading(true); setError(''); setOrder(null); setOrders([]);
+  // Server rules: track-order.php validates the number; phone alone gives a summary
+  // list, order ID + phone gives the full order.
+  const lookup = async (clean: string, oid: string, keepList = false) => {
+    setLoading(true); setError(''); setOrder(null);
+    if (!keepList) setOrders([]);
     try {
       const params = new URLSearchParams({ phone: clean });
-      if (orderId.trim()) params.set('order_id', orderId.trim());
+      if (oid) params.set('order_id', oid);
       const res = await fetch(`/api/track-order.php?${params}`);
       const data = await res.json().catch(() => ({}));
       if (!res.ok || !data.success) setError(data.error || t('track.notFound'));
-      else if (data.order) setOrder(data.order);
+      else if (data.order) { setOrder(data.order); setOrders([]); }
       else if (data.orders) setOrders(data.orders);
     } catch {
       setError(t('track.serverError'));
     } finally {
       setLoading(false);
     }
+  };
+
+  const handleTrack = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (loading) return;
+    const clean = normalizeBdPhone(phone);
+    if (!clean) { setError(t('track.phoneRequired')); return; }
+    await lookup(clean, orderId.trim());
+  };
+
+  // A row in the summary list: fetch that order's details with its ID + the same phone.
+  const openOrder = (oid: string) => {
+    const clean = normalizeBdPhone(phone);
+    if (!clean || loading) return;
+    setOrderId(oid);
+    void lookup(clean, oid, true);
   };
 
   const currentStep = order ? (STATUS_STEPS[order.status] ?? 0) : 0;
@@ -228,11 +251,11 @@ export default function TrackOrderPage() {
             <ul className="space-y-2">
               {orders.map((o) => (
                 <li key={o.orderId}>
-                  <button type="button" onClick={() => { setOrder(o); setOrders([]); setOrderId(o.orderId); }}
-                    className="surface flex min-h-16 w-full items-center justify-between gap-3 p-4 text-left transition-colors hover:border-foreground/30">
+                  <button type="button" onClick={() => openOrder(o.orderId)} disabled={loading}
+                    className="surface flex min-h-16 w-full items-center justify-between gap-3 p-4 text-left transition-colors hover:border-foreground/30 disabled:opacity-60">
                     <span>
                       <span className="block font-mono font-bold">#{o.orderId}</span>
-                      <span className="block text-sm text-muted-foreground">{new Date(o.createdAt).toLocaleDateString(dateLang)} — {fmt.price(o.total)}</span>
+                      <span className="block text-sm text-muted-foreground">{new Date(o.createdAt).toLocaleDateString(dateLang)} — {fmt.price(o.total)}{o.itemCount > 0 && ` · ${t('track.qty')}: ${fmt.number(o.itemCount)}`}</span>
                     </span>
                     <span className="flex items-center gap-2">
                       <span className={cn('rounded-md border px-2 py-1 text-sm font-medium', STATUS_TONE[o.status] || NEUTRAL_TONE)}>{t(`track.${o.status}`)}</span>

@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback } from 'react';
 import { getErrorMessage } from "@/lib/errors";
+import { authFetch } from '@/lib/apiFetch';
 import { Helmet } from 'react-helmet-async';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -29,7 +30,7 @@ export default function AdminSystemMonitor() {
   const fetchHealth = useCallback(async () => {
     try {
       setLoading(true);
-      const res = await fetch('/api/health.php');
+      const res = await authFetch('/api/health.php');
       const ct = res.headers.get('content-type') || '';
       if (!ct.includes('application/json')) throw new Error('Backend not available');
       const json = await res.json();

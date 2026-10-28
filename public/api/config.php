@@ -27,17 +27,28 @@ header('Referrer-Policy: strict-origin-when-cross-origin');
 header('Permissions-Policy: camera=(), microphone=(), geolocation=()');
 header('Cache-Control: no-store, no-cache, must-revalidate');
 
-// CORS Headers — dynamic origin detection
+// CORS — the site's own origin, plus the Vite dev ports only when the API
+// itself runs on localhost. Never `*` (it would pair with credentials), and no
+// Allow-Origin header at all for an origin that is not on the list.
 $origin = $_SERVER['HTTP_ORIGIN'] ?? '';
-$allowedOrigins = ['*'];
+$requestHost = (string) ($_SERVER['HTTP_HOST'] ?? '');
+$scheme = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') ? 'https' : 'http';
+$allowedOrigins = [$scheme . '://' . $requestHost];
 if (defined('SITE_DOMAIN') && SITE_DOMAIN !== '*') {
-    $allowedOrigins = [rtrim(SITE_DOMAIN, '/'), 'http://localhost:5173', 'http://localhost:8080', 'http://localhost:3000'];
+    $allowedOrigins[] = rtrim(SITE_DOMAIN, '/');
 }
-$allowedOrigin = in_array($origin, $allowedOrigins, true) ? $origin : ($allowedOrigins[0] ?? '*');
-header("Access-Control-Allow-Origin: $allowedOrigin");
+if (preg_match('/^(localhost|127\.0\.0\.1)(:\d+)?$/', $requestHost)) {
+    foreach (['5173', '8080', '3000', '4180'] as $devPort) {
+        $allowedOrigins[] = "http://localhost:$devPort";
+        $allowedOrigins[] = "http://127.0.0.1:$devPort";
+    }
+}
+if ($origin !== '' && in_array($origin, $allowedOrigins, true)) {
+    header("Access-Control-Allow-Origin: $origin");
+    header('Access-Control-Allow-Credentials: true');
+}
 header('Access-Control-Allow-Methods: GET, POST, PUT, DELETE, OPTIONS');
 header('Access-Control-Allow-Headers: Content-Type, Authorization, X-CSRF-Token');
-header('Access-Control-Allow-Credentials: true');
 header('Vary: Origin');
 header('Content-Type: application/json; charset=utf-8');
 

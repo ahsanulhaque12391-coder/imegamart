@@ -1,36 +1,20 @@
 <?php
 /**
- * bKash Token Grant API
- * POST: Generates id_token using bKash grant token API
- * Uses cached token from DB when available
+ * bKash token helpers (grantBkashToken, bkashCurlPost) for create/execute/callback.
+ * Not an endpoint. Uses the cached token from the DB when available
  * PHP 7.4 compatible
  */
 require_once __DIR__ . '/config.php';
 
-// Act as an endpoint only when this file is the script that was requested.
-// create.php, execute.php and callback.php include it for grantBkashToken()
-// and bkashCurlPost(); this block used to run on every include, answering a
-// POST with the token and a GET (the bKash callback redirect) with 405 — so
-// no payment could ever be created or completed through /api/bkash/.
+// Library only. create.php, execute.php and callback.php include this file for
+// grantBkashToken() and bkashCurlPost(). It used to answer a direct anonymous
+// POST with the live merchant id_token (AUDIT-2026-10-28 §1), so a direct
+// request is now refused outright.
 if (realpath((string) ($_SERVER['SCRIPT_FILENAME'] ?? '')) === __FILE__) {
-    if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
-        bkashJsonResponse(array('success' => false, 'error' => 'Method not allowed'), 405);
-    }
-
-    $credentials = getBkashCredentials();
-    if (!$credentials) {
-        bkashJsonResponse(array('success' => false, 'error' => 'bKash is not configured.'), 400);
-    }
-
-    try {
-        $token = grantBkashToken($credentials);
-        bkashJsonResponse(array('success' => true, 'id_token' => $token));
-    } catch (Exception $e) {
-        if (function_exists('serverLog')) {
-            serverLog('bKash token grant failed: ' . $e->getMessage(), 'ERROR');
-        }
-        bkashJsonResponse(array('success' => false, 'error' => $e->getMessage()), 500);
-    }
+    http_response_code(404);
+    header('Content-Type: application/json; charset=utf-8');
+    echo json_encode(['success' => false, 'error' => 'Not found']);
+    exit;
 }
 
 /**

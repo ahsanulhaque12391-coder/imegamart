@@ -105,17 +105,15 @@ function mapApiToConfig(data: unknown): CourierConfig {
 }
 
 /**
- * Synchronous getter — returns cached config or localStorage fallback.
+ * Synchronous getter — the in-memory cache or the defaults. Credentials are
+ * never written to localStorage (an older build did; the key is removed here).
  * Use fetchCourierConfig() to get fresh data from the API.
  */
 export function getCourierConfig(): CourierConfig {
+  try { localStorage.removeItem(COURIER_CONFIG_KEY); } catch { /* storage blocked */ }
   if (_cachedConfig && (Date.now() - _cacheTime < COURIER_CACHE_TTL)) {
     return _cachedConfig;
   }
-  try {
-    const data = localStorage.getItem(COURIER_CONFIG_KEY);
-    if (data) return JSON.parse(data);
-  } catch (e) { console.error('[App] Error:', e); }
   return defaults;
 }
 
@@ -132,12 +130,10 @@ export async function fetchCourierConfig(): Promise<CourierConfig> {
       const config = mapApiToConfig(json.data);
       _cachedConfig = config;
       _cacheTime = Date.now();
-      // Also save to localStorage as fallback
-      localStorage.setItem(COURIER_CONFIG_KEY, JSON.stringify(config));
       return config;
     }
   } catch {
-    // Fallback to localStorage
+    // Fall back to the in-memory cache or the defaults
   }
   return getCourierConfig();
 }
@@ -149,7 +145,6 @@ export async function fetchCourierConfig(): Promise<CourierConfig> {
 export function saveCourierConfig(config: CourierConfig) {
   _cachedConfig = config;
   _cacheTime = Date.now();
-  localStorage.setItem(COURIER_CONFIG_KEY, JSON.stringify(config));
 }
 
 /**

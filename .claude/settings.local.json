@@ -1,8 +1,0 @@
-{
-  "permissions": {
-    "allow": [
-      "Bash(grep -rin \"lovable\" src index.html vite.config.ts package.json README.md components.json eslint.config.js tsconfig*.json)",
-      "Bash(grep -l \"lovable-tagger\" bun.lock package-lock.json)"
-    ]
-  }
-}

@@ -1,12 +1,15 @@
 <?php
 /**
  * Settings API
- * GET: public keys only (allowlist, cached 5 min); any other key needs admin
- * POST: Admin only — with cache invalidation
+ * GET: public keys only (allowlist, cached 5 min, secrets stripped); `&admin=1`
+ *      returns the stored value to a signed-in admin (secrets only for the
+ *      admin role); any other key needs the admin role
+ * POST: admin role only — with cache invalidation
  */
 require_once __DIR__ . '/config.php';
 require_once __DIR__ . '/middleware/auth.php';
 require_once __DIR__ . '/middleware/cache.php';
+require_once __DIR__ . '/utils/public_settings.php';
 
 /**
  * The ONLY settings the storefront may read without authentication.
@@ -25,45 +28,48 @@ function settingsPublicKeys(): array
     ];
 }
 
+// Cache keys carry a version so entries written before secrets were stripped are never served again.
+define('SETTINGS_CACHE_PREFIX', 'settings:v2:');
+
 $pdo = getDB();
 $method = $_SERVER['REQUEST_METHOD'];
 
-// ─── GET: Public (cached) ───
+// ─── GET ───
 if ($method === 'GET') {
     $key = sanitize($_GET['key'] ?? '', 100);
-    
+    $isPublicKey = in_array($key, settingsPublicKeys(), true);
+    // Admin forms read the stored value (with secrets) through this flag; it is never cached.
+    $adminRead = !empty($_GET['admin']);
+
     if ($key) {
-        // SECURITY: the allowlist below guards the "all settings" branch, but
-        // this single-key branch used to return ANY row to anyone. That is the
-        // same hole the comment further down describes — it was only ever fixed
-        // for the listing. site_settings holds live gateway tokens
-        // (`bkash_token`, `pathao_token`), customer session payloads
-        // (`customer_token_<token>`) and mail settings, so an unauthenticated
-        // ?key= read was an exfiltration path. Anything not explicitly public
-        // now requires an admin session.
-        if (!in_array($key, settingsPublicKeys(), true)) {
-            requireAdmin();
+        $role = '';
+        if ($adminRead || !$isPublicKey) {
+            // Non-public rows hold gateway tokens, session payloads and mail
+            // settings: admin role only. A public row read with admin=1 is
+            // open to every admin role, but secrets come back only for admins.
+            $admin = requireAdminUser($isPublicKey ? ['admin', 'moderator', 'viewer'] : ['admin']);
+            $role = (string) $admin['role'];
         }
-        $cacheKey = "settings:key:$key";
-        $cached = in_array($key, settingsPublicKeys(), true) ? cacheGet($cacheKey) : null;
+
+        $cacheKey = SETTINGS_CACHE_PREFIX . "key:$key";
+        $cached = ($isPublicKey && !$adminRead) ? cacheGet($cacheKey) : null;
         if ($cached !== null) {
             header('X-Cache: HIT');
             header('Cache-Control: public, max-age=300');
             jsonResponse(['value' => $cached]);
         }
-        
+
         $stmt = $pdo->prepare("SELECT setting_value FROM site_settings WHERE setting_key = ?");
         $stmt->execute([$key]);
         $row = $stmt->fetch();
         $value = $row ? json_decode($row['setting_value'], true) : null;
         if ($value === null && $row) $value = $row['setting_value'];
-        
-        // Strip sensitive tokens from tracking_config in public response
-        if ($key === 'tracking_config' && is_array($value)) {
-            unset($value['fbAccessToken'], $value['tiktokAccessToken']);
+
+        if ($role !== 'admin') {
+            $value = publicSettingValue($key, $value);
         }
-        
-        if (in_array($key, settingsPublicKeys(), true)) {
+
+        if ($isPublicKey && !$adminRead) {
             cacheSet($cacheKey, $value, 300);
             header('X-Cache: MISS');
             header('Cache-Control: public, max-age=300');
@@ -74,8 +80,8 @@ if ($method === 'GET') {
         jsonResponse(['value' => $value]);
     }
 
-    // Return all non-auth settings (cached)
-    $cacheKey = 'settings:all';
+    // Return all public settings (cached)
+    $cacheKey = SETTINGS_CACHE_PREFIX . 'all';
     $cached = cacheGet($cacheKey);
     if ($cached !== null) {
         header('X-Cache: HIT');
@@ -104,34 +110,18 @@ if ($method === 'GET') {
     foreach ($stmt->fetchAll() as $row) {
         $decoded = json_decode($row['setting_value'], true);
         $val = $decoded !== null ? $decoded : $row['setting_value'];
-        
-        // Strip server-side tracking secrets; public Pixel/GTM/GA4 IDs stay,
-        // since they necessarily appear in browser requests anyway.
-        if ($row['setting_key'] === 'tracking_config' && is_array($val)) {
-            unset(
-                $val['fbAccessToken'], $val['tiktokAccessToken'],
-                $val['ga4ApiSecret'], $val['metaTestEventCode'], $val['tiktokTestEventCode']
-            );
-        }
-
-        // The admin entry path now lives in the private .env. Older saved
-        // branding rows may still contain it — never republish it.
-        if ($row['setting_key'] === 'site_branding' && is_array($val)) {
-            unset($val['adminPath']);
-        }
-        
-        $settings[$row['setting_key']] = $val;
+        $settings[$row['setting_key']] = publicSettingValue($row['setting_key'], $val);
     }
-    
+
     cacheSet($cacheKey, $settings, 300);
     header('X-Cache: MISS');
     header('Cache-Control: public, max-age=300');
     jsonResponse($settings);
 }
 
-// ─── POST: Save setting (Admin only) ───
+// ─── POST: Save setting (admin role only) ───
 if ($method === 'POST') {
-    requireAdmin();
+    requireAdmin(['admin']);
     $data = getInput();
     $key = sanitize($data['key'] ?? '', 100);
     $value = $data['value'] ?? null;
@@ -142,8 +132,8 @@ if ($method === 'POST') {
         logAndError('Cannot modify auth settings via this endpoint', 403);
     }
 
-    // GET never returns these secrets, so the admin form always posts them
-    // empty: an empty one means "unchanged", or every save would wipe them.
+    // GET never returns these secrets to a form that did not ask with admin=1,
+    // so an empty one means "unchanged", or a save would wipe it.
     if ($key === 'tracking_config' && is_array($value)) {
         // ga4Id is published to every visitor, so a secret pasted into it by
         // mistake would leak. Only a real Measurement ID is accepted.
@@ -151,10 +141,12 @@ if ($method === 'POST') {
         if ($ga4Id !== '' && !preg_match('/^G-[A-Z0-9]{4,20}$/', $ga4Id)) {
             logAndError('A GA4 Measurement ID starts with "G-" (e.g. G-8FT8N01G1W). The API secret does not go here; put it in the "Measurement Protocol API Secret" field below.', 422);
         }
-        $stmt = $pdo->prepare("SELECT setting_value FROM site_settings WHERE setting_key = 'tracking_config'");
-        $stmt->execute();
+    }
+    if (isset(settingsSecretFields()[$key]) && is_array($value)) {
+        $stmt = $pdo->prepare("SELECT setting_value FROM site_settings WHERE setting_key = ?");
+        $stmt->execute([$key]);
         $saved = json_decode((string) $stmt->fetchColumn(), true) ?: [];
-        foreach (['fbAccessToken', 'tiktokAccessToken', 'ga4ApiSecret'] as $secret) {
+        foreach (settingsSecretFields()[$key] as $secret) {
             if (trim((string) ($value[$secret] ?? '')) === '' && !empty($saved[$secret])) {
                 $value[$secret] = $saved[$secret];
             }
@@ -164,10 +156,10 @@ if ($method === 'POST') {
     $encoded = is_string($value) ? $value : json_encode($value, JSON_UNESCAPED_UNICODE);
     $stmt = $pdo->prepare("INSERT INTO site_settings (setting_key, setting_value) VALUES (?, ?) ON DUPLICATE KEY UPDATE setting_value = ?");
     $stmt->execute([$key, $encoded, $encoded]);
-    
+
     // Invalidate all settings caches
     cacheInvalidate('settings:');
-    
+
     serverLog("Setting saved: $key");
     jsonResponse(['success' => true]);
 }

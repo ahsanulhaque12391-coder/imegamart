@@ -54,10 +54,11 @@ if (!empty($settings['steadfast']['enabled']) && !empty($settings['steadfast']['
             'flagged' => $flagged,
         ];
     } catch (Exception $e) {
+        if (function_exists('serverLog')) serverLog('Steadfast fraud check failed: ' . $e->getMessage(), 'ERROR');
         $results[] = [
             'source' => 'steadfast',
             'available' => false,
-            'error' => $e->getMessage(),
+            'error' => 'Courier check unavailable',
         ];
     }
 }

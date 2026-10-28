@@ -32,3 +32,17 @@ e2e/playwright-report
 private/.env
 private/.env.*
 !private/.env.example
+
+# graphify generated knowledge graph
+graphify-out
+
+# Root dotenv files (public IDs only live in .env.production / .env.example)
+.env
+.env.*
+!.env.example
+!.env.production
+
+# Legacy credential file and per-machine tool config
+public/api/config.local*.php
+.mcp.json
+.claude/settings.local.json

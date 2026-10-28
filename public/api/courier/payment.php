@@ -22,7 +22,7 @@ try {
     ensurePaymentSettingsSchema($pdo);
 } catch (PDOException $e) {
     serverLog('payment_settings schema sync failed: ' . $e->getMessage(), 'ERROR');
-    jsonResponse(['success' => false, 'error' => 'Could not create/update the payment_settings table: ' . $e->getMessage()], 500);
+    jsonResponse(['success' => false, 'error' => 'Could not create/update the payment_settings table.'], 500);
 }
 
 try {
@@ -82,8 +82,12 @@ if ($method === 'GET') {
             }
 
             $creds = extractStoredCredentials($row);
+            // Secrets are always masked; the app_key and username only reach the admin role.
+            $isAdminRole = ((optionalAdminUser()['role'] ?? '') === 'admin');
             foreach ($creds as $k => $v) {
-                if (in_array($k, ['app_secret', 'password'], true)) {
+                $hidden = in_array($k, ['app_secret', 'password'], true)
+                    || (!$isAdminRole && in_array($k, ['app_key', 'username'], true));
+                if ($hidden) {
                     $creds[$k] = $v ? str_repeat('•', 8) : '';
                 }
             }
@@ -230,7 +234,7 @@ if ($method === 'POST') {
                 jsonResponse(['success' => true, 'data' => $result]);
             } catch (Exception $e) {
                 serverLog('bKash createPayment exception: ' . $e->getMessage(), 'ERROR');
-                jsonResponse(['success' => false, 'error' => 'Could not create the bKash payment: ' . $e->getMessage()], 400);
+                jsonResponse(['success' => false, 'error' => 'Could not create the bKash payment. Please try again.'], 400);
             }
             break;
 
@@ -274,7 +278,8 @@ if ($method === 'POST') {
 
                 jsonResponse(['success' => false, 'error' => $result['statusMessage'] ?? 'Payment failed', 'data' => $result], 400);
             } catch (Exception $e) {
-                jsonResponse(['success' => false, 'error' => $e->getMessage()], 400);
+                serverLog('bKash executePayment exception: ' . $e->getMessage(), 'ERROR');
+                jsonResponse(['success' => false, 'error' => 'The payment could not be completed. Please try again.'], 400);
             }
             break;
 
@@ -290,7 +295,8 @@ if ($method === 'POST') {
                 $result = $bkash->queryPayment($paymentID);
                 jsonResponse(['success' => true, 'data' => $result]);
             } catch (Exception $e) {
-                jsonResponse(['success' => false, 'error' => $e->getMessage()], 400);
+                serverLog('bKash queryPayment exception: ' . $e->getMessage(), 'ERROR');
+                jsonResponse(['success' => false, 'error' => 'Could not query the payment. Please try again.'], 400);
             }
             break;
 

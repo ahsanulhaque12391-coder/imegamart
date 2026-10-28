@@ -7,6 +7,7 @@ import { getSiteSettings, saveSiteSettings, persistSiteSettings, loadSiteSetting
 import { useToast } from '@/hooks/use-toast';
 import ImageUpload from '@/components/ui/image-upload';
 import { getAdminSession, hasAdminRole } from '@/lib/adminAuth';
+import { authFetch } from '@/lib/apiFetch';
 import { createAdminUser, getAdminUsers, updateAdminUser, deleteAdminUser, type AdminUser, type AdminRole, changePassword } from '@/services/api';
 import BrandingTab from "./settings/BrandingTab";
 import PaymentTab from "./settings/PaymentTab";
@@ -390,46 +391,20 @@ export default function AdminSettings() {
               </Button>
 
               <Button size="sm" variant="outline" onClick={async () => {
-                const webhookUrl = branding.googleSheetWebhookUrl?.trim();
-                if (!webhookUrl) {
-                  toast({ title: '❌ Error', description: 'Set the webhook URL first.', variant: 'destructive' });
-                  return;
-                }
+                // The export runs on the server (api/admin/sheet-sync.php): the
+                // Apps Script URL is read from the saved setting there and is
+                // never sent to the browser.
                 setSyncingSheets(true);
                 try {
-                  const { getOrders } = await import('@/services/api');
-                  const orders = await getOrders();
-                  const payload = orders.map((o) => ({
-                    order_id: o.order_id,
-                    customer_name: o.customer_name,
-                    customer_phone: o.customer_phone,
-                    district: o.district,
-                    address: o.address,
-                    products: o.items?.map((i) => `${i.product_name} (x${i.quantity})`).join(', ') || '',
-                    subtotal: o.subtotal,
-                    delivery: o.delivery,
-                    discount: o.discount || 0,
-                    total: o.total,
-                    payment: o.payment,
-                    payment_phone: o.payment_phone || '',
-                    payment_txn_id: o.payment_txn_id || '',
-                    status: o.status,
-                    courier_name: o.courier_name || '',
-                    tracking_number: o.tracking_number || '',
-                    date: o.created_at,
-                  }));
-                  await fetch(webhookUrl, {
-                    method: 'POST',
-                    mode: 'no-cors',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ orders: payload }),
-                  });
-                  toast({ title: '✅ Synced!', description: `${orders.length} orders sent to Google Sheets. Check the sheet.` });
+                  const res = await authFetch('/api/admin/sheet-sync.php', { method: 'POST' });
+                  const json = await res.json().catch(() => ({}));
+                  if (!res.ok || !json.success) throw new Error(json.error || `HTTP ${res.status}`);
+                  toast({ title: '✅ Synced!', description: `${json.count} orders sent to Google Sheets. Check the sheet.` });
                 } catch (err) {
                   toast({ title: '❌ Sync failed', description: getErrorMessage(err), variant: 'destructive' });
                 }
                 setSyncingSheets(false);
-              }} disabled={syncingSheets || !branding.googleSheetWebhookUrl?.trim()}>
+              }} disabled={syncingSheets}>
                 {syncingSheets ? <Loader2 className="w-3.5 h-3.5 mr-1 animate-spin" /> : <RefreshCw className="w-3.5 h-3.5 mr-1" />}
                 {syncingSheets ? 'Syncing...' : 'Sync now'}
               </Button>

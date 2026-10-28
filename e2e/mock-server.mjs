@@ -317,7 +317,9 @@ async function handleApi(req, res, url) {
       return send(res, 200, { success: true, order: shape(o) });
     }
     if (!mine.length) return send(res, 404, { error: 'No orders found for this phone number.' });
-    return send(res, 200, { success: true, orders: mine.map(shape) });
+    // Mirrors track-order.php: a phone alone gets a summary, never name/address/payment.
+    const summary = (o) => ({ orderId: o.orderId, status: o.status, total: o.total, createdAt: o.createdAt, itemCount: (o.items || []).reduce((n, i) => n + Number(i.quantity || 1), 0) });
+    return send(res, 200, { success: true, orders: mine.map(summary) });
   }
 
   if (route === 'fraud-check.php') {

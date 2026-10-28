@@ -29,7 +29,7 @@ if ($method === 'GET') {
         $creds = $config['credentials'] ?? [];
         $maskedCreds = [];
         foreach ($creds as $key => $value) {
-            if (in_array($key, ['client_secret', 'password', 'secret_key', 'app_secret'])) {
+            if (in_array($key, ['client_secret', 'password', 'secret_key', 'app_secret', 'api_token', 'api_key', 'client_id'], true)) {
                 $maskedCreds[$key] = $value ? str_repeat('•', 8) : '';
             } else {
                 $maskedCreds[$key] = $value;

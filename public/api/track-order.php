@@ -112,8 +112,11 @@ if ($orderId) {
     jsonResponse(['success' => true, 'order' => trackOrderDetail($order, $items)]);
 }
 
-// Phone only — return list of orders
-$stmt = $pdo->prepare('SELECT ' . TRACK_ORDER_COLUMNS . ' FROM orders WHERE customer_phone = ? ORDER BY created_at DESC LIMIT 20');
+// Phone only — a SUMMARY list. A phone number alone is not proof of identity
+// (anyone can type a number), so this never returns a name, address, email or
+// payment details: only the order number, date, status and total. Full details
+// come from the branch above, which needs the order ID as well.
+$stmt = $pdo->prepare('SELECT id, order_id, status, total, created_at FROM orders WHERE customer_phone = ? ORDER BY created_at DESC LIMIT 20');
 $stmt->execute([$phone]);
 $rows = $stmt->fetchAll();
 
@@ -121,14 +124,17 @@ if (!$rows) {
     jsonResponse(['error' => 'No orders found for this phone number.'], 404);
 }
 
+$countStmt = $pdo->prepare("SELECT COALESCE(SUM(quantity), 0) FROM order_items WHERE order_id = ?");
 $orders = [];
 foreach ($rows as $order) {
-    $itemStmt = $pdo->prepare("SELECT product_name, variant, quantity, price, total FROM order_items WHERE order_id = ?");
-    $itemStmt->execute([$order['id']]);
-    $items = $itemStmt->fetchAll();
-
-    // Same shape as the single-order branch, so the page renders one component.
-    $orders[] = trackOrderDetail($order, $items);
+    $countStmt->execute([$order['id']]);
+    $orders[] = [
+        'orderId' => $order['order_id'],
+        'status' => $order['status'],
+        'total' => floatval($order['total']),
+        'createdAt' => $order['created_at'],
+        'itemCount' => (int) $countStmt->fetchColumn(),
+    ];
 }
 
 jsonResponse([

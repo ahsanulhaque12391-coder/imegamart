@@ -203,7 +203,8 @@ $curlError = curl_error($ch);
 curl_close($ch);
 
 if ($curlError) {
-    echo json_encode(['success' => false, 'error' => 'cURL error: ' . $curlError]);
+    if (function_exists('serverLog')) serverLog('TikTok Events API cURL error for ' . $relayName . ': ' . $curlError, 'ERROR');
+    echo json_encode(['success' => false, 'error' => 'Relay unavailable']);
     exit;
 }
 
@@ -214,8 +215,5 @@ $ok = $httpCode >= 200 && $httpCode < 300 && (int) ($decoded['code'] ?? 0) === 0
 if (!$ok && function_exists('serverLog')) {
     serverLog('TikTok Events API rejected ' . $eventName . ': HTTP ' . $httpCode . ' ' . substr((string) $response, 0, 300), 'ERROR');
 }
-echo json_encode([
-    'success' => $ok,
-    'http_code' => $httpCode,
-    'response' => $decoded,
-]);
+// Upstream error bodies stay in the server log; the browser learns only success or not.
+echo json_encode($ok ? ['success' => true] : ['success' => false, 'error' => 'Event not accepted']);

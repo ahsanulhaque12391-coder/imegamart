@@ -1,10 +1,20 @@
 <?php
 /**
- * Health Check & Performance Monitor — Enhanced
- * GET: Returns system status, cache info, DB stats, orders today
+ * Health Check & Performance Monitor
+ * GET: public callers get {"status":"ok"} only. Order counts, revenue, PHP/server
+ *      versions, disk usage and file-layout details are for the admin role
+ *      (Admin → System monitor), never for the internet.
  */
 require_once __DIR__ . '/config.php';
+require_once __DIR__ . '/middleware/auth.php';
 require_once __DIR__ . '/middleware/cache.php';
+
+header('Cache-Control: no-cache, no-store');
+
+$admin = optionalAdminUser();
+if (!$admin || ($admin['role'] ?? '') !== 'admin') {
+    jsonResponse(['status' => 'ok']);
+}
 
 $status = ['status' => 'ok', 'timestamp' => date('c')];
 
@@ -15,7 +25,7 @@ try {
     $pdo->query("SELECT 1");
     $dbTime = round((microtime(true) - $start) * 1000, 2);
     $status['database'] = ['status' => 'connected', 'ping_ms' => $dbTime];
-    
+
     // Table row counts
     $tables = ['products', 'orders', 'order_items', 'customers', 'categories', 'coupons'];
     $counts = [];
@@ -27,7 +37,7 @@ try {
         }
     }
     $status['database']['tables'] = $counts;
-    
+
     // Orders today
     try {
         $todayStmt = $pdo->query("SELECT COUNT(*) as order_count, COALESCE(SUM(total), 0) as revenue FROM orders WHERE DATE(created_at) = CURDATE()");
@@ -39,7 +49,7 @@ try {
     } catch (\Exception $e) {
         $status['orders_today'] = ['count' => 0, 'revenue' => 0];
     }
-    
+
 } catch (\Exception $e) {
     $status['database'] = ['status' => 'error', 'error' => 'Connection failed'];
     $status['status'] = 'degraded';
@@ -52,7 +62,7 @@ try {
         'driver' => $cache->getDriver(),
         'stats' => $cache->getStats(),
     ];
-    
+
     $start = microtime(true);
     $cache->set('_health_test', 'ok', 10);
     $cache->get('_health_test');
@@ -115,10 +125,9 @@ $status['server'] = [
 $status['security'] = [
     'https' => !empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off',
     'htaccess_exists' => file_exists(__DIR__ . '/../.htaccess'),
-    'config_local_protected' => file_exists(__DIR__ . '/config.local.php'),
+    'config_local_present' => file_exists(__DIR__ . '/config.local.php'),
     'logs_protected' => file_exists(__DIR__ . '/../../logs/.htaccess'),
     'uploads_protected' => file_exists($uploadDir . '.htaccess'),
 ];
 
-header('Cache-Control: no-cache, no-store');
 jsonResponse($status);

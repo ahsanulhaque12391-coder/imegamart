@@ -38,7 +38,7 @@ adSpendSchema($pdo);
 $method = $_SERVER['REQUEST_METHOD'];
 
 if ($method === 'GET') {
-    requireAdmin();
+    requireAdmin(['admin']);
     $from = adSpendDate($_GET['from'] ?? null);
     $to = adSpendDate($_GET['to'] ?? null);
     if ($from === false || $to === false) logAndError('Dates must be YYYY-MM-DD', 400);

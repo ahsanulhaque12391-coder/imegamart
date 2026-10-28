@@ -546,7 +546,7 @@ export async function saveSetting(key: string, value: unknown): Promise<ApiMutat
  * list, so it has to be asked for by key with the admin session attached.
  */
 export async function getAdminSetting<T>(key: string): Promise<T | null> {
-  const res = await apiCall<{ value?: T | null }>(`settings.php?key=${encodeURIComponent(key)}&_t=${Date.now()}`);
+  const res = await apiCall<{ value?: T | null }>(`settings.php?key=${encodeURIComponent(key)}&admin=1&_t=${Date.now()}`);
   return (res?.value ?? null) as T | null;
 }
 
