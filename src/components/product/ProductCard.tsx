@@ -148,7 +148,7 @@ const ProductCard = forwardRef<HTMLElement, ProductCardProps>(function ProductCa
               </Link>
             ) : (
               <div className="pcard-actions">
-                <button type="button" onClick={handleAdd} aria-label={t('card.addToCartAria', { name: product.name })} className={outlineBtn}>
+                <button type="button" onClick={handleAdd} aria-label={t('card.addToCartAria', { name: product.name })} className={`${outlineBtn} px-2`}>
                   <ShoppingCart className="h-[18px] w-[18px] shrink-0" strokeWidth={1.75} aria-hidden="true" />
                   <span className="pcard-add-label whitespace-nowrap">{t('product.addToCart')}</span>
                 </button>

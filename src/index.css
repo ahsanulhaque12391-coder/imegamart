@@ -296,11 +296,14 @@
   }
   .pcard-actions > * {
     height: 44px;
+    min-width: 0; /* a column can never push its sibling out of the card */
+    overflow: hidden;
   }
   .pcard-add-label {
     display: none;
   }
-  @container (min-width: 212px) {
+  /* "Add to Cart" + icon needs ~117px per column; below that the cart icon stands alone. */
+  @container (min-width: 272px) {
     .pcard-actions { grid-template-columns: 1fr 1fr; }
     .pcard-actions > * { height: 40px; }
     .pcard-add-label { display: inline; }
