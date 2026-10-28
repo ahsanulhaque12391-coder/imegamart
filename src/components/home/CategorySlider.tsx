@@ -11,6 +11,11 @@ import SectionHeader from '@/components/common/SectionHeader';
 
 const iconMap: Record<string, React.FC<{ className?: string }>> = { Smartphone, Shirt, Home, Sparkles, Dumbbell, BookOpen, ShoppingBasket, Baby };
 
+// 4:5 photo tiles, radius 20; 7-up on desktop, snap-scroll on phones (reference-desktop.png).
+const listClass = '-mx-4 flex snap-x gap-3 overflow-x-auto scroll-px-4 px-4 pb-1 scrollbar-hide md:mx-0 md:grid md:grid-cols-4 md:overflow-visible md:px-0 lg:grid-cols-5 xl:grid-cols-7';
+const itemClass = 'w-[132px] shrink-0 snap-start md:w-auto';
+const tileClass = 'relative block aspect-[4/5] overflow-hidden rounded-card bg-photo';
+
 /**
  * Category counts are computed from the same product list the shop uses, so
  * the numbers here always match /shop. Empty categories are not shown.
@@ -33,20 +38,14 @@ export default function CategorySlider() {
   }, [categories, products, categoryImages]);
 
   if (catLoading || prodLoading) {
-    // Same frame, paddings and grid as the loaded cards: the swap must not
+    // Same frame, paddings and grid as the loaded tiles: the swap must not
     // change the section's height, or everything below it shifts (CLS).
     return (
       <section className="container section" aria-hidden="true">
         <div className="skeleton mb-5 h-7 w-48" />
-        <ul className="-mx-4 flex gap-3 overflow-hidden px-4 pb-1 md:mx-0 md:grid md:grid-cols-[repeat(auto-fill,minmax(150px,1fr))] md:px-0">
+        <ul className={listClass}>
           {[0, 1, 2, 3, 4].map((i) => (
-            <li key={i} className="w-[104px] shrink-0 md:w-auto">
-              <div className="flex h-full flex-col items-center gap-2 rounded-xl border border-border bg-card px-2 py-3">
-                <div className="skeleton h-14 w-14 rounded-lg" />
-                <div className="skeleton h-4 w-16 rounded" />
-                <div className="skeleton h-3 w-10 rounded" />
-              </div>
-            </li>
+            <li key={i} className={itemClass}><div className={`skeleton ${tileClass}`} /></li>
           ))}
         </ul>
       </section>
@@ -57,24 +56,26 @@ export default function CategorySlider() {
   return (
     <section className="container section" aria-labelledby="home-categories">
       <SectionHeader id="home-categories" title={t('home.categories')} action={{ href: '/shop', label: t('common.viewAll') }} />
-      <ul className="-mx-4 flex gap-3 overflow-x-auto px-4 pb-1 scrollbar-hide md:mx-0 md:grid md:grid-cols-[repeat(auto-fill,minmax(150px,1fr))] md:overflow-visible md:px-0">
+      <ul className={listClass}>
         {visible.map((c) => {
           const Icon = iconMap[c.icon] || ShoppingBasket;
           return (
-            <li key={c.slug} className="w-[104px] shrink-0 md:w-auto">
+            <li key={c.slug} className={itemClass}>
               <Link
                 to={`/shop?cat=${encodeURIComponent(c.slug)}`}
-                className="flex h-full flex-col items-center gap-2 rounded-xl border border-border bg-card px-2 py-3 text-center transition-colors hover:border-foreground/30"
+                className={`${tileClass} group transition-[box-shadow] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2`}
+                aria-label={`${c.name}, ${t('home.productCount', { count: fmt.number(c.count) })}`}
               >
                 {c.image ? (
-                  <OptimizedImage src={c.image} alt="" widths={[112, 224]} sizes="56px" placeholder={false} className="h-14 w-14 rounded-lg" />
+                  <OptimizedImage src={c.image} alt="" widths={[264, 528]} sizes="(max-width: 768px) 132px, 180px" placeholder={false} className="absolute inset-0 transition-transform duration-[400ms] ease-out group-hover:scale-[1.03]" />
                 ) : (
-                  <span className="inline-flex h-14 w-14 items-center justify-center rounded-lg bg-secondary text-foreground/75">
-                    <Icon className="h-6 w-6" aria-hidden="true" />
+                  <span className="absolute inset-0 flex items-center justify-center text-muted-foreground">
+                    <Icon className="h-8 w-8" aria-hidden="true" />
                   </span>
                 )}
-                <span className="line-clamp-2 text-sm font-medium leading-snug text-foreground">{c.name}</span>
-                <span className="text-xs text-muted-foreground">{t('home.productCount', { count: fmt.number(c.count) })}</span>
+                <span className="absolute inset-x-2.5 bottom-2.5 inline-flex min-h-9 items-center justify-center rounded-full bg-card/90 px-2 text-center text-[13px] font-medium leading-tight text-foreground backdrop-blur-[2px]">
+                  <span className="line-clamp-2">{c.name}</span>
+                </span>
               </Link>
             </li>
           );

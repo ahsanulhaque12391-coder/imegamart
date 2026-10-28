@@ -19,11 +19,11 @@ export default function ProductRow({ children, label }: { children: ReactNode; l
         ))}
       </ul>
       <button type="button" onClick={() => scroll(-1)} aria-label={t('common.previous')}
-        className="absolute -left-4 top-[35%] hidden h-11 w-11 items-center justify-center rounded-lg border border-border bg-background shadow-raised hover:bg-secondary lg:inline-flex">
+        className="absolute -left-4 top-[35%] hidden h-11 w-11 items-center justify-center rounded-full border border-border bg-card shadow-overlay hover:bg-secondary lg:inline-flex">
         <ChevronLeft className="h-5 w-5" aria-hidden="true" />
       </button>
       <button type="button" onClick={() => scroll(1)} aria-label={t('common.next')}
-        className="absolute -right-4 top-[35%] hidden h-11 w-11 items-center justify-center rounded-lg border border-border bg-background shadow-raised hover:bg-secondary lg:inline-flex">
+        className="absolute -right-4 top-[35%] hidden h-11 w-11 items-center justify-center rounded-full border border-border bg-card shadow-overlay hover:bg-secondary lg:inline-flex">
         <ChevronRight className="h-5 w-5" aria-hidden="true" />
       </button>
     </div>

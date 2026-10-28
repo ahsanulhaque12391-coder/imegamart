@@ -94,7 +94,7 @@ export default function HomePage() {
               work". Say why it is empty and where to fix it. */}
           {isAdmin && list.length === 0 && (
             <div className="container pt-2">
-              <p className="rounded-xl border border-dashed border-amber-400/60 bg-amber-50/50 px-4 py-5 text-sm text-muted-foreground">
+              <p className="rounded-xl border border-dashed border-warning/60 bg-warning/10 px-4 py-5 text-sm text-muted-foreground">
                 <strong>“{section.title}”</strong> is empty — no product matches{' '}
                 {section.categorySlug ? <>category <strong>{section.categorySlug}</strong></> : <>the <strong>{section.filter}</strong> tick</>}.
                 Tick it on products in Admin → Products. Shoppers don’t see empty sections.
@@ -165,7 +165,7 @@ export default function HomePage() {
               to the owner; say what happened, admin-only. */}
           {isAdmin && !isLoading && !flashPending && !flashLive && products.some(p => p.isFlashSale) && (
             <div className="container pt-4">
-              <p className="rounded-xl border border-dashed border-amber-400/60 bg-amber-50/50 px-4 py-4 text-sm text-muted-foreground">
+              <p className="rounded-xl border border-dashed border-warning/60 bg-warning/10 px-4 py-4 text-sm text-muted-foreground">
                 The <strong>Flash Sale block</strong> is hidden: its end date has passed (or it is switched off).
                 Your Flash Sale–ticked products are unaffected — set a new end date in Admin → Content → Flash Sale to bring the block back.
               </p>

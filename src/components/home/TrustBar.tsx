@@ -19,8 +19,11 @@ interface Item { icon: FC<LucideProps>; text: string; href?: string }
  * Compact delivery/payment facts under the hero. Uses the admin's trust-bar
  * items when configured; otherwise derives items only from verified settings
  * (delivery charges that orders.php applies, enabled payment methods).
+ *
+ * White strip, hairline top and bottom, icon in a 40px soft-red tile beside a
+ * 15px label; 2-up on phones, 4-up on desktop (reference-desktop.png).
  */
-const stripClass = 'flex min-h-[50px] items-center gap-x-6 overflow-x-auto rounded-xl border border-border px-4 py-3 scrollbar-hide xl:justify-center';
+const stripClass = 'grid grid-cols-2 gap-x-4 gap-y-3 rounded-card border border-border bg-card px-4 py-3 md:grid-cols-4 md:px-5';
 
 export default function TrustBar() {
   const { data: adminItems = [], isLoading: trustLoading } = useTrustBar();
@@ -30,9 +33,9 @@ export default function TrustBar() {
   const fmt = useFormat();
   const settings = useSiteSettings();
 
-  // Hold the strip's one-line height while its sources load, so nothing below shifts when it fills in.
+  // Hold the strip's height while its sources load, so nothing below shifts when it fills in.
   if (trustLoading || deliveryLoading || gatewaysLoading) {
-    return <div className="container pt-3" aria-hidden="true"><div className={`${stripClass} animate-pulse bg-secondary/60`} /></div>;
+    return <div className="container pt-3" aria-hidden="true"><div className={`${stripClass} min-h-[66px] animate-pulse`} /></div>;
   }
 
   let items: Item[];
@@ -59,9 +62,11 @@ export default function TrustBar() {
     <section className="container pt-3" aria-label={t('checkout.stepDetails')}>
       <ul className={stripClass}>
         {items.map(({ icon: Icon, text, href }) => (
-          <li key={text} className="flex shrink-0 items-center gap-2 text-sm font-medium text-foreground">
-            <Icon className="h-[18px] w-[18px] shrink-0 text-muted-foreground" aria-hidden="true" />
-            {href ? <Link to={href} className="tap-safe inline-flex min-h-6 items-center underline-offset-4 hover:underline">{text}</Link> : text}
+          <li key={text} className="flex min-w-0 items-center gap-3 text-[15px] font-medium text-foreground">
+            <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-accent text-accent-foreground">
+              <Icon className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" />
+            </span>
+            {href ? <Link to={href} className="tap-safe inline-flex min-h-6 items-center underline-offset-4 hover:underline">{text}</Link> : <span className="min-w-0">{text}</span>}
           </li>
         ))}
       </ul>

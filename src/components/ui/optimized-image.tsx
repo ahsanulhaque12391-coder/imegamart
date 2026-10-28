@@ -174,7 +174,7 @@ const OptimizedImage = forwardRef<HTMLDivElement, OptimizedImageProps>(({
         ref={ref}
         role="img"
         aria-label={alt}
-        className={cn('relative flex flex-col items-center justify-center gap-1.5 overflow-hidden bg-secondary text-muted-foreground', aspectRatio, className)}
+        className={cn('relative flex flex-col items-center justify-center gap-1.5 overflow-hidden bg-photo text-muted-foreground', aspectRatio, className)}
       >
         <ImageOff className="h-6 w-6 opacity-70" aria-hidden="true" />
         {fallbackLabel && <span className="px-2 text-center text-xs font-medium">{noImageText}</span>}
@@ -190,7 +190,7 @@ const OptimizedImage = forwardRef<HTMLDivElement, OptimizedImageProps>(({
   return (
     <div ref={ref} className={cn('relative overflow-hidden', aspectRatio, className)}>
       {placeholder && !loaded && !priority && (
-        <div className="absolute inset-0 bg-secondary animate-pulse" aria-hidden="true" />
+        <div className="absolute inset-0 bg-photo animate-pulse" aria-hidden="true" />
       )}
       <img
         ref={imgRef}

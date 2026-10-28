@@ -26,6 +26,12 @@ interface ProductCardProps {
   index?: number;
 }
 
+/**
+ * Quick-add pill at the bottom right of the photo: visible on hover on desktop,
+ * always visible on touch (no hover there — see @media (hover:none) below).
+ */
+const quickAdd = 'absolute bottom-3 right-3 inline-flex h-10 items-center gap-1.5 rounded-full border border-border bg-card px-3.5 text-[13px] font-semibold text-foreground shadow-overlay transition-[opacity,transform] active:scale-[.98] md:h-11 md:opacity-0 md:focus-visible:opacity-100 md:group-hover:opacity-100 [@media(hover:none)]:opacity-100';
+
 const ProductCard = forwardRef<HTMLElement, ProductCardProps>(function ProductCard({ product, listId, listName, index }, ref) {
   const { addToCart } = useCart();
   const navigate = useNavigate();
@@ -66,103 +72,98 @@ const ProductCard = forwardRef<HTMLElement, ProductCardProps>(function ProductCa
     toast.success(t('toast.added'), { action: { label: t('toast.viewCart'), onClick: () => navigate('/cart') } });
   };
 
+  const hasMeta = (product.soldCount ?? 0) > 0 || (product.showStockBadge && !outOfStock);
+
   return (
     <>
       <article
         ref={ref}
-        className="group relative flex h-full flex-col overflow-hidden rounded-xl border border-border bg-card transition-colors hover:border-foreground/25"
+        className="group relative flex h-full flex-col overflow-hidden rounded-card border border-border bg-card transition-colors duration-300 hover:border-primary"
       >
-        <Link to={href} onClick={handleSelectItem} tabIndex={-1} aria-hidden="true" className="relative m-2 mb-0 block aspect-square overflow-hidden rounded-lg bg-secondary">
-          <OptimizedImage
-            src={product.images[0]}
-            alt=""
-            widths={[320, 480]}
-            sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 300px"
-            fit="contain"
-            fallbackLabel
-            className="absolute inset-3"
-          />
-          {secondImage && !outOfStock && (
+        <div className="relative aspect-[1/1.05] overflow-hidden bg-photo">
+          <Link to={href} onClick={handleSelectItem} tabIndex={-1} aria-hidden="true" className="absolute inset-0 block">
             <OptimizedImage
-              src={secondImage}
+              src={product.images[0]}
               alt=""
               widths={[320, 480]}
               sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 300px"
               fit="contain"
-              placeholder={false}
-              className="absolute inset-0 hidden bg-secondary p-3 opacity-0 transition-opacity duration-200 group-hover:opacity-100 md:block"
+              fallbackLabel
+              className="absolute inset-3 transition-transform duration-[400ms] ease-out group-hover:scale-[1.03]"
             />
-          )}
+            {secondImage && !outOfStock && (
+              <OptimizedImage
+                src={secondImage}
+                alt=""
+                widths={[320, 480]}
+                sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 300px"
+                fit="contain"
+                placeholder={false}
+                className="absolute inset-0 hidden bg-photo p-3 opacity-0 transition-opacity duration-300 group-hover:opacity-100 md:block"
+              />
+            )}
+          </Link>
           {outOfStock ? (
-            <span className="absolute left-2 top-2 rounded-md bg-foreground/85 px-2 py-1 text-xs font-semibold text-background">
+            <span className="absolute left-3 top-3 rounded-full bg-foreground/85 px-2.5 py-1 text-xs font-semibold text-background">
               {t('card.outOfStock')}
             </span>
           ) : discount > 0 ? (
-            <span className="absolute left-2 top-2 rounded-md bg-primary px-2 py-1 text-xs font-semibold text-primary-foreground">
+            <span className="absolute left-3 top-3 rounded-full bg-primary px-2.5 py-1 text-xs font-semibold text-primary-foreground">
               {t('price.off', { pct: fmt.number(discount) })}
             </span>
           ) : null}
-        </Link>
 
-        {!outOfStock && !needsOptions && (
-          <button
-            type="button"
-            onClick={() => setQuickViewOpen(true)}
-            aria-label={t('card.quickView', { name: product.name })}
-            className="absolute right-2 top-2 hidden h-10 w-10 items-center justify-center rounded-lg border border-border bg-background text-foreground opacity-0 transition-opacity hover:border-foreground/30 focus-visible:opacity-100 group-hover:opacity-100 md:inline-flex"
-          >
-            <Eye className="h-4 w-4" aria-hidden="true" />
-          </button>
-        )}
+          {!outOfStock && !needsOptions && (
+            <button
+              type="button"
+              onClick={() => setQuickViewOpen(true)}
+              aria-label={t('card.quickView', { name: product.name })}
+              className="absolute right-3 top-3 hidden h-10 w-10 items-center justify-center rounded-full border border-border bg-card text-foreground opacity-0 shadow-overlay transition-opacity hover:bg-secondary focus-visible:opacity-100 group-hover:opacity-100 md:inline-flex"
+            >
+              <Eye className="h-4 w-4" aria-hidden="true" />
+            </button>
+          )}
 
-        <div className="flex flex-1 flex-col gap-1.5 p-3 md:p-4">
-          <h3 className="text-[15px] font-medium leading-[1.45] text-foreground md:text-base">
-            <Link to={href} onClick={handleSelectItem} className="line-clamp-2 min-h-[2.9em] hover:text-primary">
+          {!outOfStock && (needsOptions ? (
+            <Link to={href} onClick={handleSelectItem} className={quickAdd}>
+              {t('card.chooseOptions')}
+            </Link>
+          ) : (
+            <button type="button" onClick={handleAdd} aria-label={t('card.addToCartAria', { name: product.name })} className={quickAdd}>
+              <ShoppingCart className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+              {t('product.addToCart')}
+            </button>
+          ))}
+        </div>
+
+        <div className="flex flex-1 flex-col gap-1.5 p-3.5 md:p-4">
+          <h3 className="font-body text-[15px] font-medium leading-[1.45] tracking-normal text-foreground">
+            <Link to={href} onClick={handleSelectItem} className="line-clamp-2 min-h-[2.9em] hover:text-brand-ink">
               {product.name}
             </Link>
           </h3>
-          {summary && <RatingInline average={summary.average} count={summary.count} />}
-          {((product.soldCount ?? 0) > 0 || (product.showStockBadge && !outOfStock)) && (
-            <p className="flex flex-wrap gap-x-2 gap-y-0.5 text-xs text-muted-foreground">
-              {(product.soldCount ?? 0) > 0 && <span className="font-medium text-foreground/80">{t('product.soldCount', { count: fmt.number(product.soldCount ?? 0) })}</span>}
-              {product.showStockBadge && !outOfStock && <span className="text-success">{t('product.inStockPcs', { count: fmt.number(product.stock) })}</span>}
+          <Price price={product.price} originalPrice={product.originalPrice} size="sm" showDiscount={false} />
+          {summary && <RatingInline average={summary.average} count={summary.count} className="text-xs" />}
+          {hasMeta && (
+            <p className="flex flex-wrap gap-x-2 gap-y-0.5 text-[13px] text-muted-foreground">
+              {(product.soldCount ?? 0) > 0 && <span>{t('product.soldCount', { count: fmt.number(product.soldCount ?? 0) })}</span>}
+              {product.showStockBadge && !outOfStock && <span>{t('product.inStockPcs', { count: fmt.number(product.stock) })}</span>}
             </p>
           )}
 
-          <div className="mt-auto flex flex-col gap-3 pt-1">
-            <Price price={product.price} originalPrice={product.originalPrice} size="sm" showDiscount={false} className="md:[&>span:first-child]:text-lg" />
-
-            {needsOptions && !outOfStock ? (
-              <Link
-                to={href}
-                onClick={handleSelectItem}
-                className="inline-flex h-11 items-center justify-center rounded-lg border border-primary px-3 text-sm font-semibold text-primary transition-colors hover:bg-primary/5"
+          {!needsOptions && (
+            <div className="mt-auto pt-2">
+              <button
+                type="button"
+                disabled={outOfStock}
+                onClick={handleBuyNow}
+                aria-label={t('card.buyNowAria', { name: product.name })}
+                className="inline-flex h-11 w-full items-center justify-center rounded-lg bg-primary px-3 text-sm font-semibold text-primary-foreground transition-[background-color,transform] hover:bg-primary-hover active:scale-[.98] disabled:bg-secondary disabled:text-muted-foreground disabled:active:scale-100"
               >
-                {t('card.chooseOptions')}
-              </Link>
-            ) : (
-              <div className="flex gap-2">
-                <button
-                  type="button"
-                  disabled={outOfStock}
-                  onClick={handleBuyNow}
-                  aria-label={t('card.buyNowAria', { name: product.name })}
-                  className="inline-flex h-11 min-w-0 flex-1 items-center justify-center rounded-lg bg-primary px-3 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary/90 disabled:bg-secondary disabled:text-muted-foreground"
-                >
-                  {outOfStock ? t('card.outOfStock') : t('card.buy')}
-                </button>
-                <button
-                  type="button"
-                  disabled={outOfStock}
-                  onClick={handleAdd}
-                  aria-label={t('card.addToCartAria', { name: product.name })}
-                  className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-input text-foreground transition-colors hover:border-foreground/40 hover:bg-secondary disabled:cursor-not-allowed disabled:text-muted-foreground/50"
-                >
-                  <ShoppingCart className="h-[18px] w-[18px]" aria-hidden="true" />
-                </button>
-              </div>
-            )}
-          </div>
+                {outOfStock ? t('card.outOfStock') : t('card.buy')}
+              </button>
+            </div>
+          )}
         </div>
       </article>
 

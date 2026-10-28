@@ -21,10 +21,10 @@ export default function FlashSale({ config, products }: FlashSaleProps) {
   const title = stripEmoji(config.title) || t('home.offerEnds');
 
   return (
-    <section className="section bg-secondary/60" aria-labelledby="home-offer">
+    <section className="section" aria-labelledby="home-offer">
       <div className="container">
         <div className="mb-4 flex flex-col gap-3 md:mb-6 md:flex-row md:items-end md:justify-between">
-          <h2 id="home-offer" className="text-xl font-bold md:text-2xl">{title}</h2>
+          <h2 id="home-offer" className="text-[1.375rem] md:text-[1.75rem]">{title}</h2>
           <Countdown endDate={config.endDate} label={t('home.offerEnds')} />
         </div>
         <ProductRow label={title}>

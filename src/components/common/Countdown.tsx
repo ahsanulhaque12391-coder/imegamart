@@ -40,12 +40,12 @@ export default function Countdown({ endDate, label, className }: CountdownProps)
   return (
     <div className={cn('flex flex-wrap items-center gap-x-3 gap-y-2', className)} role="timer" aria-live="off">
       <span className="inline-flex items-center gap-1.5 text-sm font-medium text-foreground">
-        <Clock className="h-4 w-4 text-primary" aria-hidden="true" />
+        <Clock className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
         {label}
       </span>
       <span className="flex items-center gap-1.5">
         {units.map((u) => (
-          <span key={u.l} className="inline-flex items-baseline gap-1 rounded-md bg-foreground px-2 py-1 text-sm font-semibold tabular-nums text-background">
+          <span key={u.l} className="inline-flex items-baseline gap-1 rounded-chip bg-foreground px-2 py-1 text-sm font-semibold tabular-nums text-background">
             {u.v}
             <span className="text-xs font-normal opacity-80">{u.l}</span>
           </span>

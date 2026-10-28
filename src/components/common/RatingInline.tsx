@@ -25,11 +25,11 @@ export default function RatingInline({ average, count, variant = 'compact', clas
       {variant === 'full' ? (
         <span className="flex items-center gap-0.5" aria-hidden="true">
           {[1, 2, 3, 4, 5].map((i) => (
-            <Star key={i} className={cn('h-4 w-4', i <= filled ? 'fill-accent text-accent' : 'fill-secondary text-border')} />
+            <Star key={i} className={cn('h-4 w-4', i <= filled ? 'fill-warning text-warning' : 'fill-photo text-border')} />
           ))}
         </span>
       ) : (
-        <Star className="h-4 w-4 shrink-0 fill-accent text-accent" aria-hidden="true" />
+        <Star className="h-4 w-4 shrink-0 fill-warning text-warning" aria-hidden="true" />
       )}
       <span aria-hidden="true" className="font-semibold text-foreground">{fmt.number(average, 1)}</span>
       <span aria-hidden="true" className="text-muted-foreground">({t('rating.count', { count: fmt.number(count) })})</span>
