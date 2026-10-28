@@ -401,6 +401,8 @@ export interface OrderData {
   paymentMode?: 'gateway';
   /** Optional: this browser session's opt-in checkout-assistance draft. */
   checkoutAttemptRef?: string;
+  /** Same key on every retry of the same order: orders.php replays instead of creating a duplicate. */
+  idempotencyKey?: string;
   couponCode?: string;
   status: string;
   createdAt: string;

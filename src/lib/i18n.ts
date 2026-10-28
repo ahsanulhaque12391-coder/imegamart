@@ -374,6 +374,8 @@ export const translations: Record<string, Record<Lang, string>> = {
   'error.addressRequired': { bn: 'সম্পূর্ণ ঠিকানা লিখুন', en: 'Please enter your full address' },
   'error.orderFailed': { bn: 'অর্ডার পাঠানো যায়নি। আপনার তথ্য রাখা আছে — আবার চেষ্টা করুন।', en: "We couldn't place the order. Your details are kept — please try again." },
   'error.fixFields': { bn: 'লাল চিহ্নিত ঘরগুলো ঠিক করুন।', en: 'Please fix the highlighted fields.' },
+  'error.orderMaybeReceived': { bn: 'আপনার অর্ডারটি আমরা পেয়ে থাকতে পারি। আবার অর্ডার করার আগে অর্ডার ট্র্যাক পেজে দেখে নিন।', en: 'We may have received your order. Please check Track order before ordering again.' },
+  'error.checkTrackOrder': { bn: 'অর্ডার ট্র্যাক করুন', en: 'Check Track order' },
   'error.correctNumber': { bn: 'সঠিক মোবাইল নম্বর দিন', en: 'Enter a valid mobile number' },
   'error.txnRequired': { bn: 'ট্রানজেকশন আইডি দিন', en: 'Transaction ID is required' },
   'error.txnInvalid': { bn: 'ট্রানজেকশন আইডি সঠিক নয় — মেসেজে পাওয়া আইডিটি হুবহু লিখুন', en: 'That transaction ID does not look right — copy it exactly from your confirmation message' },

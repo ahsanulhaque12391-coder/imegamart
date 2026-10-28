@@ -5,6 +5,7 @@ import { Helmet } from 'react-helmet-async';
 import { toast } from 'sonner';
 import { ChevronRight, AlertTriangle, Loader2 } from 'lucide-react';
 import { createOrder as createOrderApi, ApiError } from '@/services/api';
+import { createIdempotencyKeeper, orderSignature } from '@/lib/idempotency';
 import { useCart, getAvailableStock, computeCouponDiscount, couponEligibleSubtotal } from '@/contexts/CartContext';
 import { useProducts } from '@/hooks/useProducts';
 import { useDeliveryCharges, usePaymentGateways, type PaymentMethodId } from '@/hooks/useSettings';
@@ -40,6 +41,16 @@ interface CheckoutPageProps {
   embeddedItem?: { productId: string; quantity: number; size?: string; color?: string };
   /** Embedded only: the customer pressed Buy Now, so begin-checkout tracking may fire. */
   armed?: boolean;
+}
+
+/**
+ * True for failures where the request may have reached the server anyway: a
+ * dropped connection or timeout (no HTTP status) or a 5xx/gateway error. A 4xx
+ * is a definite rejection and is shown as such.
+ */
+function isMaybeReceived(err: unknown): boolean {
+  if (err instanceof ApiError) return err.status >= 500;
+  return err instanceof TypeError || (err instanceof Error && (err.name === 'AbortError' || err.name === 'TimeoutError'));
 }
 
 export default function CheckoutPage({ embedded = false, embeddedItem, armed = true }: CheckoutPageProps = {}) {
@@ -143,6 +154,16 @@ export default function CheckoutPage({ embedded = false, embeddedItem, armed = t
   const formStarted = useRef(false);
   const submittingRef = useRef(false);
   const placedRef = useRef(false);
+  // One idempotency key per "same order" (items, phone, district/area, payment,
+  // coupon): a retry after a timeout replays the original order server-side
+  // instead of creating a second one.
+  const idemRef = useRef(createIdempotencyKeeper());
+  // bKash: the order created on a previous attempt, so a failed payment-create
+  // retries only the payment step for that same order.
+  const bkashOrderRef = useRef<{ signature: string; orderId: string; total: number; delivery: number; discount: number } | null>(null);
+  // Set when the submit failed for a reason that may still have created the
+  // order (network drop, timeout, 5xx): the customer is told to check first.
+  const [maybeReceived, setMaybeReceived] = useState(false);
   const errorSummaryRef = useRef<HTMLDivElement>(null);
 
   // Automatic draft capture: only name, phone and product/option/quantity leave the browser.
@@ -228,6 +249,7 @@ export default function CheckoutPage({ embedded = false, embeddedItem, armed = t
     // the same before and after an edit.
     if (field !== 'phone') setErrors((e) => ({ ...e, [field]: undefined }));
     setApiError('');
+    setMaybeReceived(false);
     if (field === 'phone') {
       setPhoneTouched(false);     // stop judging until they finish or leave the field
       setServerPhoneError('');    // a changed number deserves a fresh verdict
@@ -237,7 +259,10 @@ export default function CheckoutPage({ embedded = false, embeddedItem, armed = t
         setCodBlocked(shouldBlockCOD(clean));
         fetch('/api/fraud-check.php', {
           method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ phone: clean }),
-        }).then((res) => (res.ok ? res.json() : null)).then((json) => { if (json?.codBlocked) setCodBlocked(true); }).catch(() => {});
+        }).then((res) => (res.ok ? res.json() : null)).then((json) => {
+          // A late answer for a number the customer has since changed must not block the new one.
+          if (json?.codBlocked && normalizeBdPhone(formRef.current.phone) === clean) setCodBlocked(true);
+        }).catch(() => {});
       } else {
         setFraudRecord(null);
         setCodBlocked(false);
@@ -421,11 +446,17 @@ export default function CheckoutPage({ embedded = false, embeddedItem, armed = t
       price: i.product.price,
       variant: i.selectedVariant ? [i.selectedVariant.size, i.selectedVariant.color].filter(Boolean).join(' / ') : undefined,
     }));
+    const signature = orderSignature({
+      items: lineItems.map((l) => ({ productId: l.productId, quantity: l.quantity, variant: l.variant })),
+      phone: f.phone, district: f.district, area: f.area, payment, couponCode: appliedCoupon?.code,
+    });
+    const idempotencyKey = idemRef.current.keyFor(signature);
     const orderData = {
       orderId: clientRef, customerName: f.name, customerPhone: f.phone,
       district: f.district, area: f.area, address: f.address,
       items: lineItems, subtotal, delivery: delivery ?? 0, discount: couponDiscount, total: orderTotal, payment,
       couponCode: appliedCoupon?.code, status: 'pending', createdAt: new Date().toISOString(),
+      idempotencyKey,
       // Attribution for the server-side Purchase event. Absent keys are simply
       // not sent — an order with no ad click carries nothing.
       ...getClickIds(),
@@ -440,24 +471,33 @@ export default function CheckoutPage({ embedded = false, embeddedItem, armed = t
       // Order first, then a bKash session for exactly that order's server total.
       setBkashLoading(true);
       setApiError('');
+      setMaybeReceived(false);
+      let orderStage = true; // false once the order exists and only the payment step can fail
       try {
-        const created = await createOrderApi({ ...orderData, paymentMode: 'gateway' });
-        if (!created || created.success === false || !created.orderId) {
-          setApiError(String((created as Record<string, unknown> | undefined)?.error ?? '') || t('error.orderFailed'));
-          setBkashLoading(false);
-          return;
-        }
-        const serverOrderId = String(created.orderId);
-        lead.finish(); // the order exists now; this draft is complete
-        const result = await createBkashPayment(serverOrderId);
-        if (result.data?.bkashURL) {
-          storePendingOrder({
-            ...orderData,
-            orderId: serverOrderId,
+        let existing = bkashOrderRef.current;
+        if (!existing || existing.signature !== signature) {
+          const created = await createOrderApi({ ...orderData, paymentMode: 'gateway' });
+          if (!created || created.success === false || !created.orderId) {
+            setApiError(String((created as Record<string, unknown> | undefined)?.error ?? '') || t('error.orderFailed'));
+            setBkashLoading(false);
+            return;
+          }
+          existing = {
+            signature,
+            orderId: String(created.orderId),
             total: Number(created.total ?? orderTotal),
             delivery: Number(created.delivery ?? delivery ?? 0),
             discount: Number(created.discount ?? couponDiscount),
-          });
+          };
+          bkashOrderRef.current = existing;
+          try { lead.finish(); } catch { /* best effort */ } // the order exists now; this draft is complete
+        }
+        orderStage = false;
+        const result = await createBkashPayment(existing.orderId);
+        if (result.data?.bkashURL) {
+          try {
+            storePendingOrder({ ...orderData, orderId: existing.orderId, total: existing.total, delivery: existing.delivery, discount: existing.discount });
+          } catch { /* sessionStorage blocked: the callback page falls back to the server's order */ }
           window.location.href = result.data.bkashURL;
           return;
         }
@@ -465,6 +505,9 @@ export default function CheckoutPage({ embedded = false, embeddedItem, armed = t
       } catch (err) {
         if (err instanceof ApiError && err.field === 'phone') {
           setServerPhoneError(err.message);
+        } else if (orderStage && isMaybeReceived(err)) {
+          setApiError(t('error.orderMaybeReceived'));
+          setMaybeReceived(true);
         } else {
           setApiError(friendlyOrderError(getErrorMessage(err), t));
         }
@@ -477,6 +520,7 @@ export default function CheckoutPage({ embedded = false, embeddedItem, armed = t
     submittingRef.current = true;
     setLoading(true);
     setApiError('');
+    setMaybeReceived(false);
     try {
       const apiResult = await createOrderApi(orderData);
 
@@ -512,18 +556,20 @@ export default function CheckoutPage({ embedded = false, embeddedItem, armed = t
         lead.finish(); // the order exists; this draft is complete
         // Carried across the redirect in sessionStorage, so the address and
         // phone never travel through the payment page's URL or referrer.
-        storePayPulsePending({
-          orderId: confirmedOrderId,
-          customerName: f.name, customerPhone: f.phone,
-          district: f.district, area: f.area, address: f.address,
-          items: summaryItems,
-          subtotal: confirmedTotal - confirmedDelivery + confirmedDiscount,
-          delivery: confirmedDelivery, discount: confirmedDiscount, total: confirmedTotal, payment,
-          couponCode: appliedCoupon?.code,
-          buyNow: buyNowMode,
-          eventId: typeof apiResult?.eventId === 'string' ? apiResult.eventId : undefined,
-          itemsValue: typeof apiResult?.itemsValue === 'number' ? apiResult.itemsValue : undefined,
-        });
+        try {
+          storePayPulsePending({
+            orderId: confirmedOrderId,
+            customerName: f.name, customerPhone: f.phone,
+            district: f.district, area: f.area, address: f.address,
+            items: summaryItems,
+            subtotal: confirmedTotal - confirmedDelivery + confirmedDiscount,
+            delivery: confirmedDelivery, discount: confirmedDiscount, total: confirmedTotal, payment,
+            couponCode: appliedCoupon?.code,
+            buyNow: buyNowMode,
+            eventId: typeof apiResult?.eventId === 'string' ? apiResult.eventId : undefined,
+            itemsValue: typeof apiResult?.itemsValue === 'number' ? apiResult.itemsValue : undefined,
+          });
+        } catch { /* sessionStorage blocked: the confirmation page falls back to the server's order */ }
         // The cart is NOT emptied here — the same rule bKash already follows.
         // Payment can still be cancelled or fail, and a customer sent back to
         // an empty cart has lost their basket for nothing. The confirmation
@@ -532,17 +578,27 @@ export default function CheckoutPage({ embedded = false, embeddedItem, armed = t
         return;
       }
 
-      recordOrder(f.phone, confirmedTotal);
-      // Not a Purchase yet: the server sends that when an admin confirms the order.
-      trackOrderPlaced(
-        confirmedOrderId, confirmedTotal,
-        items.map((i) => ({ id: i.product.id, quantity: i.quantity, name: i.product.name, price: i.product.price })),
-      );
-
+      // The order is placed. Nothing below may turn that into an error screen:
+      // storage, analytics and cleanup are best effort.
       placedRef.current = true;
-      lead.finish(); // before clearCart(), so an empty cart is not read as "discard"
-      if (buyNowMode) clearBuyNowItem(); else clearCart();
-      clearCheckoutDraft();
+      idemRef.current.reset(); // an identical later order is a new order, not a replay
+      try {
+        recordOrder(f.phone, confirmedTotal);
+        // Not a Purchase yet: the server sends that when an admin confirms the order.
+        trackOrderPlaced(
+          confirmedOrderId, confirmedTotal,
+          items.map((i) => ({ id: i.product.id, quantity: i.quantity, name: i.product.name, price: i.product.price })),
+        );
+      } catch (sideEffectErr) {
+        console.error('[Checkout] post-order side effect failed:', sideEffectErr);
+      }
+      try {
+        lead.finish(); // before clearCart(), so an empty cart is not read as "discard"
+        if (buyNowMode) clearBuyNowItem(); else clearCart();
+        clearCheckoutDraft();
+      } catch (cleanupErr) {
+        console.error('[Checkout] cleanup failed:', cleanupErr);
+      }
       navigate('/order-confirmed', {
         state: {
           orderId: confirmedOrderId, customerName: f.name, customerPhone: f.phone,
@@ -563,7 +619,14 @@ export default function CheckoutPage({ embedded = false, embeddedItem, armed = t
         focusPhone();
         return;
       }
-      setApiError(friendlyOrderError(getErrorMessage(err), t));
+      if (isMaybeReceived(err)) {
+        // The request may have reached the server (network drop, timeout, 5xx).
+        // The idempotency key makes a retry safe, but the honest message is to check first.
+        setApiError(t('error.orderMaybeReceived'));
+        setMaybeReceived(true);
+      } else {
+        setApiError(friendlyOrderError(getErrorMessage(err), t));
+      }
       trackCheckoutError('api', getErrorMessage(err) || 'Order creation failed', orderTotal);
       window.requestAnimationFrame(() => errorSummaryRef.current?.focus());
     } finally {
@@ -622,7 +685,12 @@ export default function CheckoutPage({ embedded = false, embeddedItem, armed = t
               {(apiError || hasFieldErrors) && (
                 <div role="alert" className="flex gap-2 rounded-lg border border-destructive/40 bg-destructive/5 p-3 text-[15px] text-destructive">
                   <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0" aria-hidden="true" />
-                  {apiError || t('error.fixFields')}
+                  <span>
+                    {apiError || t('error.fixFields')}
+                    {maybeReceived && (
+                      <> <Link to="/track-order" className="font-semibold underline underline-offset-4">{t('error.checkTrackOrder')}</Link></>
+                    )}
+                  </span>
                 </div>
               )}
             </div>
