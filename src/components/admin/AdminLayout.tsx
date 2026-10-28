@@ -12,7 +12,8 @@ import {
   Activity, HardDrive, CreditCard, ScrollText, Palette, MessageSquare, Mail,
   ChevronLeft, ShieldCheck, Inbox, Database, Wallet,
 } from 'lucide-react';
-import adminLogo from '@/assets/admin-logo.png';
+// Brand tile mark (public/brand) replaces the old bundled admin-logo.png.
+const adminLogo = '/brand/imm-app-icon.svg';
 
 function useAdminRoutes() {
   const adminPath = useSiteSettingsStore((s) => s.settings.adminPath);

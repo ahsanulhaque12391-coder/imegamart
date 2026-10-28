@@ -6,7 +6,8 @@ import { adminRoutes } from '@/lib/adminPath';
 import { Button } from '@/components/ui/button';
 import { Eye, EyeOff } from 'lucide-react';
 import { getSiteSettings } from '@/lib/siteSettings';
-import adminLogo from '@/assets/admin-logo.png';
+// Brand tile mark (public/brand) replaces the old bundled admin-logo.png.
+const adminLogo = '/brand/imm-app-icon.svg';
 
 export default function AdminLogin() {
   const navigate = useNavigate();
