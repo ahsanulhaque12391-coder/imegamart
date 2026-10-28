@@ -32,7 +32,7 @@ export default function PromoBannerManager() {
     setSaving(true);
     try {
       await saveSetting('promo_banners', JSON.stringify(banners));
-    } catch (e) { if (import.meta.env.DEV) console.error('[Content] Save promo_banners failed:', e); toast.error('Could not save banners'); }
+    } catch (e) { if (import.meta.env.DEV) console.error('[Content] Save promo_banners failed:', e); setSaving(false); toast.error('Could not save banners. Check your connection or sign in again.'); return; }
     invalidateSettingsCache();
     queryClient.invalidateQueries({ queryKey: ['promoBanners'] });
     queryClient.invalidateQueries({ queryKey: ['settings'] });

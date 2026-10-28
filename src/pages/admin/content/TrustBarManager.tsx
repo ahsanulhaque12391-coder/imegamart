@@ -38,7 +38,7 @@ export default function TrustBarManager() {
 
   const handleSave = async () => {
     setSaving(true);
-    try { await saveSetting('trust_bar', JSON.stringify(items)); } catch (e) { if (import.meta.env.DEV) console.error('[Content] API save error:', e); }
+    try { await saveSetting('trust_bar', JSON.stringify(items)); } catch (e) { if (import.meta.env.DEV) console.error('[Content] API save error:', e); setSaving(false); toast.error('Could not save. Check your connection or sign in again.'); return; }
     localStorage.setItem('imegamart_trust_bar', JSON.stringify(items));
     invalidateSettingsCache();
     queryClient.invalidateQueries({ queryKey: ['trustBar'] });

@@ -41,11 +41,12 @@ export default function AdminReviews() {
   const updateStatus = async (id: number, status: 'approved' | 'rejected') => {
     setActionLoading(id);
     try {
-      await authFetch(`${API_BASE}/reviews.php`, {
+      const res = await authFetch(`${API_BASE}/reviews.php`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ id, status }),
       });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
       setReviews(prev => prev.map(r => r.id === id ? { ...r, status } : r));
       toast.success(status === 'approved' ? 'Review approved' : 'Review rejected');
     } catch {
@@ -59,9 +60,10 @@ export default function AdminReviews() {
     if (!confirm('Delete this review?')) return;
     setActionLoading(id);
     try {
-      await authFetch(`${API_BASE}/reviews.php?id=${id}`, {
+      const res = await authFetch(`${API_BASE}/reviews.php?id=${id}`, {
         method: 'DELETE',
       });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
       setReviews(prev => prev.filter(r => r.id !== id));
       toast.success('Review deleted');
     } catch {

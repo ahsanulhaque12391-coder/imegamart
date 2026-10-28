@@ -82,9 +82,14 @@ export default function SectionsManager() {
   const handleSave = async () => {
     setSaving(true);
     const sorted = items.map((s, i) => ({ ...s, sortOrder: i + 1 }));
-    await persistSiteSettings({ ...settings, homeSections: sorted });
-    setSaving(false);
-    toast.success('Section settings saved');
+    try {
+      await persistSiteSettings({ ...settings, homeSections: sorted });
+      toast.success('Section settings saved');
+    } catch {
+      toast.error('Could not save the sections. Check your connection or sign in again.');
+    } finally {
+      setSaving(false);
+    }
   };
 
   const duplicateSection = (section: HomeSectionConfig) => {

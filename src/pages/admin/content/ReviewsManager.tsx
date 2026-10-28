@@ -41,7 +41,7 @@ export default function ReviewsManager() {
 
   const saveReviews = async (updated: Review[]) => {
     setSaving(true);
-    try { await saveSetting('customer_reviews', JSON.stringify(updated)); } catch (e) { if (import.meta.env.DEV) console.error('[Content] API save error:', e); }
+    try { await saveSetting('customer_reviews', JSON.stringify(updated)); } catch (e) { if (import.meta.env.DEV) console.error('[Content] API save error:', e); setSaving(false); toast.error('Could not save. Check your connection or sign in again.'); return; }
     localStorage.setItem('imegamart_reviews', JSON.stringify(updated));
     invalidateSettingsCache();
     setReviewsList(updated);

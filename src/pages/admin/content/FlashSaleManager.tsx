@@ -30,7 +30,7 @@ export default function FlashSaleManager() {
 
   const handleSave = async () => {
     setSaving(true);
-    try { await saveSetting('flash_sale', JSON.stringify(flash)); } catch (e) { if (import.meta.env.DEV) console.error('[Content] API save error:', e); }
+    try { await saveSetting('flash_sale', JSON.stringify(flash)); } catch (e) { if (import.meta.env.DEV) console.error('[Content] API save error:', e); setSaving(false); toast.error('Could not save. Check your connection or sign in again.'); return; }
     localStorage.setItem('imegamart_flash_sale', JSON.stringify(flash));
     invalidateSettingsCache();
     queryClient.invalidateQueries({ queryKey: ['flashSale'] });

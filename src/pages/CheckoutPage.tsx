@@ -815,7 +815,7 @@ export default function CheckoutPage({ embedded = false, embeddedItem, armed = t
 
       {/* Phone/tablet action bar (the tab bar is hidden on this route). Embedded in a
           product page it sits in normal flow under the form instead. */}
-      <div className={embedded ? 'mt-4 rounded-card border border-border bg-card p-4 lg:hidden' : 'fixed inset-x-0 bottom-0 z-40 border-t border-border bg-card px-4 pt-3 pb-[max(env(safe-area-inset-bottom),12px)] shadow-overlay lg:hidden'}>
+      <div data-sticky-bar className={embedded ? 'mt-4 rounded-card border border-border bg-card p-4 lg:hidden' : 'fixed inset-x-0 bottom-0 z-40 border-t border-border bg-card px-4 pt-3 pb-[max(env(safe-area-inset-bottom),12px)] shadow-overlay lg:hidden'}>
         <div className="mx-auto max-w-2xl">
           <div className="mb-2 flex items-baseline justify-between gap-3">
             <span className="text-sm text-muted-foreground">{includesDelivery ? t('checkout.total') : t('checkout.totalExclDelivery')}</span>

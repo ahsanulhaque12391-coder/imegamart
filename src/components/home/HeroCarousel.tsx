@@ -161,7 +161,7 @@ function HeroSlider({ slides, isLoading }: { slides: HeroSlide[]; isLoading: boo
           </div>
           {autoplay && (
             <button type="button" onClick={() => setUserPaused((p) => !p)} aria-label={userPaused ? t('hero.play') : t('hero.pause')} aria-pressed={userPaused}
-              className="tap-safe inline-flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground">
+              className="inline-flex min-h-11 items-center gap-1.5 px-2 text-xs text-muted-foreground hover:text-foreground">
               {userPaused ? <Play className="h-3 w-3" aria-hidden="true" /> : <Pause className="h-3 w-3" aria-hidden="true" />}
               {userPaused ? t('hero.playShort') : t('hero.pauseShort')}
             </button>

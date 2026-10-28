@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { ArrowRight } from 'lucide-react';
 import { useCart } from '@/contexts/CartContext';
+import { useFloatingAvoid } from '@/hooks/useFloatingAvoid';
 import { useI18n } from '@/lib/i18n';
 import { useFormat } from '@/lib/format';
 
@@ -20,6 +21,7 @@ export default function FloatingCart() {
   const pillRef = useRef<HTMLAnchorElement>(null);
   const [footerVisible, setFooterVisible] = useState(false);
   const onBrowsingPage = SHOWN_ON.includes(location.pathname);
+  const covering = useFloatingAvoid(pillRef, itemCount > 0 && onBrowsingPage);
 
   useEffect(() => {
     const handler = () => {
@@ -48,7 +50,9 @@ export default function FloatingCart() {
     <Link
       ref={pillRef}
       to="/checkout"
-      className="fixed bottom-[88px] right-6 z-30 hidden items-center gap-4 rounded-lg border border-border bg-card py-2 pl-4 pr-2 shadow-overlay transition-colors hover:border-foreground/30 md:flex"
+      aria-hidden={covering || undefined}
+      tabIndex={covering ? -1 : undefined}
+      className={`fixed bottom-[88px] right-6 z-30 hidden items-center gap-4 rounded-lg border border-border bg-card py-2 pl-4 pr-2 shadow-overlay transition-[opacity,border-color] duration-200 hover:border-foreground/30 md:flex ${covering ? 'pointer-events-none opacity-0' : ''}`
     >
       <span className="flex flex-col leading-tight">
         <span className="text-sm text-muted-foreground">{t('cart.items', { count: fmt.number(itemCount) })}</span>

@@ -186,7 +186,14 @@ export function useSectionManager() {
   /** Always read the freshest store snapshot so quick sequential edits don't clobber each other. */
   const persistWithSections = async (newSections: HomeSectionConfig[]) => {
     const latest = getSiteSettings();
-    await persistSiteSettings({ ...latest, homeSections: newSections });
+    try {
+      await persistSiteSettings({ ...latest, homeSections: newSections });
+      return true;
+    } catch {
+      // persistSiteSettings already rolled the store back.
+      toast.error('Could not save the layout. Check your connection or sign in again.');
+      return false;
+    }
   };
 
   const updateSection = async (updated: HomeSectionConfig) => {
@@ -199,8 +206,7 @@ export function useSectionManager() {
   const deleteSection = async (id: string) => {
     const latest = getSiteSettings();
     const base = latest.homeSections?.length ? latest.homeSections : sections;
-    await persistWithSections(base.filter(s => s.id !== id));
-    toast.success('Section deleted');
+    if (await persistWithSections(base.filter(s => s.id !== id))) toast.success('Section deleted');
   };
 
   const duplicateSection = async (id: string) => {
@@ -217,8 +223,7 @@ export function useSectionManager() {
     const idx = base.findIndex(s => s.id === id);
     const next = [...base.slice(0, idx + 1), clone, ...base.slice(idx + 1)]
       .map((s, i) => ({ ...s, sortOrder: i + 1 }));
-    await persistWithSections(next);
-    toast.success('Section duplicated');
+    if (await persistWithSections(next)) toast.success('Section duplicated');
   };
 
   const addSection = async () => {
@@ -242,8 +247,7 @@ export function useSectionManager() {
       paginationMode: 'loadmore',
       showAllButton: true,
     };
-    await persistWithSections([...base, newSection]);
-    toast.success('New section added');
+    if (await persistWithSections([...base, newSection])) toast.success('New section added');
   };
 
   /** Persist a brand-new ordered list (used by drag-and-drop) */

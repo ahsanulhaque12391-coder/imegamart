@@ -28,7 +28,8 @@ export default ProductRow;
 /** 34px white circles with a hairline — placed in the section header, out of the card area (FIX-01 §3.6). */
 export function RowArrows({ onPrev, onNext }: { onPrev: () => void; onNext: () => void }) {
   const { t } = useI18n();
-  const cls = 'hidden h-[34px] w-[34px] items-center justify-center rounded-full border border-border bg-card text-foreground transition-colors hover:bg-secondary md:inline-flex';
+  // 34px circle, 44px hit area (the ::before pad is invisible).
+  const cls = "relative hidden h-[34px] w-[34px] items-center justify-center rounded-full border border-border bg-card text-foreground transition-colors before:absolute before:-inset-[5px] before:content-[''] hover:bg-secondary md:inline-flex";
   return (
     <>
       <button type="button" onClick={onPrev} aria-label={t('common.previous')} className={cls}>

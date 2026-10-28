@@ -255,8 +255,16 @@ export async function loadSiteSettingsFromApi(): Promise<SiteSettings> {
 
 /** Persist settings to both store and backend API */
 export async function persistSiteSettings(settings: SiteSettings): Promise<void> {
+  // Optimistic for a snappy admin UI, but rolled back when the API refuses
+  // (expired session, network): the layout must not LOOK saved when it is not.
+  const previous = useSiteSettingsStore.getState().settings;
   useSiteSettingsStore.getState().setSettings(settings);
-  await saveSetting('site_branding', settings);
+  try {
+    await saveSetting('site_branding', settings);
+  } catch (err) {
+    useSiteSettingsStore.getState().setSettings(previous);
+    throw err;
+  }
 }
 
 function getFaviconType(url: string) {

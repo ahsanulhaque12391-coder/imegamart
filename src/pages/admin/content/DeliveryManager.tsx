@@ -29,7 +29,7 @@ export default function DeliveryManager() {
 
   const handleSave = async () => {
     setSaving(true);
-    try { await saveSetting('delivery_charges', JSON.stringify(charges)); } catch (e) { if (import.meta.env.DEV) console.error('[Content] API save error:', e); }
+    try { await saveSetting('delivery_charges', JSON.stringify(charges)); } catch (e) { if (import.meta.env.DEV) console.error('[Content] API save error:', e); setSaving(false); toast.error('Could not save. Check your connection or sign in again.'); return; }
     localStorage.setItem('imegamart_delivery_charges', JSON.stringify(charges));
     invalidateSettingsCache();
     setSaving(false);

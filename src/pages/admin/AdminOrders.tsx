@@ -42,6 +42,9 @@ const QUICK_RANGES = ['all', 'today', 'yesterday', 'last7', 'last30', 'this_mont
 const PAYMENT_METHODS: [string, string][] = [['cod', 'Cash on delivery'], ['bkash', 'bKash'], ['nagad', 'Nagad'], ['rocket', 'Rocket'], ['upay', 'upay']];
 const field = 'rounded-lg border bg-background px-3 py-2 text-sm';
 
+/** orderId → consignment booked whose order save failed (module-level: survives a re-render, not a reload). */
+const bookedConsignments = new Map<string, { courier: string; trackingId: string }>();
+
 export default function AdminOrders() {
   const [params, setParams] = useSearchParams();
   const [data, setData] = useState<OrderList | null>(null);
@@ -221,6 +224,9 @@ export default function AdminOrders() {
   };
 
   const handleSendToCourier = async (order: OrderDetail, courier: 'pathao' | 'steadfast' | 'redx') => {
+    // A booking that succeeded but whose order save failed is remembered here,
+    // so a retry saves the existing tracking number instead of booking again.
+    const booked = bookedConsignments.get(order.orderId);
     const codAmount = order.payment === 'cod' && order.paymentStatus !== 'paid' ? order.total : 0;
     const orderData: Record<string, unknown> = {
       recipient_name: order.customerName,
@@ -241,12 +247,25 @@ export default function AdminOrders() {
       item_description: `Order ${order.orderId}`,
     };
     const label = courier === 'pathao' ? 'Pathao' : courier === 'steadfast' ? 'Steadfast' : 'RedX';
+    let trackingId: string;
     try {
-      const result = await sendToCourierApi(courier, order.orderId, orderData);
-      const trackingId = result?.consignment_id || result?.tracking_code || result?.tracking_id;
-      // Never invent a tracking number: without one the booking is not confirmed.
-      if (!trackingId) throw new Error('The courier returned no tracking number — check the courier panel.');
-      await updateOrder(order.orderId, { trackingNumber: String(trackingId), courierName: label });
+      if (booked && booked.courier === courier) {
+        trackingId = booked.trackingId;
+      } else {
+        const result = await sendToCourierApi(courier, order.orderId, orderData);
+        const id = result?.consignment_id || result?.tracking_code || result?.tracking_id;
+        // Never invent a tracking number: without one the booking is not confirmed.
+        if (!id) throw new Error('The courier returned no tracking number — check the courier panel.');
+        trackingId = String(id);
+        bookedConsignments.set(order.orderId, { courier, trackingId });
+      }
+    } catch (err) {
+      toast.error(`Courier: ${getErrorMessage(err)}`);
+      return;
+    }
+    try {
+      await updateOrder(order.orderId, { trackingNumber: trackingId, courierName: label });
+      bookedConsignments.delete(order.orderId);
       if (order.nextFulfilment.includes('dispatched')) {
         await updateOrderState({ orderId: order.orderId, dimension: 'fulfilment', to: 'dispatched', reason: `${label}: ${trackingId}` });
       } else {
@@ -255,7 +274,8 @@ export default function AdminOrders() {
       toast.success(`${label} — ${order.orderId} — tracking: ${trackingId}`);
       setReload((n) => n + 1);
     } catch (err) {
-      toast.error(`Courier: ${getErrorMessage(err)}`);
+      // The consignment EXISTS. Say so with its number; the retry button will only save it.
+      toast.error(`${label} booked (tracking ${trackingId}) but the order could not be saved: ${getErrorMessage(err)}. Press the courier button again to save it.`, { duration: 12000 });
     }
   };
 

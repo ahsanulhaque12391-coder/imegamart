@@ -17,7 +17,8 @@ const action = 'relative inline-flex h-11 shrink-0 items-center gap-1.5 rounded-
 const iconOnly = 'relative inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-foreground transition-colors hover:bg-secondary';
 /** Category row: 44px, 13–14px 500; the active link gets brand-ink text and a 2px red underline. */
 const catLink = 'relative inline-flex h-11 shrink-0 items-center whitespace-nowrap px-1 text-[14px] font-medium text-foreground transition-colors hover:text-brand-ink after:absolute after:inset-x-0 after:bottom-0 after:h-0.5 after:bg-primary after:opacity-0 aria-[current=page]:text-brand-ink aria-[current=page]:after:opacity-100';
-const utilLink = 'tap-safe inline-flex items-center text-xs text-background/80 transition-colors hover:text-background';
+// 44px hit area inside the 32px bar: the extra height is invisible (no background).
+const utilLink = '-my-1.5 inline-flex min-h-11 items-center px-1 text-xs text-background/80 transition-colors hover:text-background';
 
 export default function Header() {
   const [searchQuery, setSearchQuery] = useState('');

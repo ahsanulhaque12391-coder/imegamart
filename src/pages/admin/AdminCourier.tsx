@@ -128,36 +128,51 @@ export default function AdminCourier() {
 
   const saveCourierSettings = async (name: string, credentials: object, enabled: boolean, isDefault: boolean) => {
     setSaving(true);
-    const res = await courierApi({ action: 'save_settings', courier_name: name, credentials, enabled, is_default: isDefault });
-    setSaving(false);
-    if (res.success) {
-      invalidateCourierCache();
-      toast({ title: '✅ Saved', description: `${name} Settings updated.` });
-    } else {
-      toast({ title: '❌ Error', description: res.error, variant: 'destructive' });
+    try {
+      const res = await courierApi({ action: 'save_settings', courier_name: name, credentials, enabled, is_default: isDefault });
+      if (res.success) {
+        invalidateCourierCache();
+        toast({ title: '✅ Saved', description: `${name} Settings updated.` });
+      } else {
+        toast({ title: '❌ Error', description: res.error, variant: 'destructive' });
+      }
+    } catch (err) {
+      toast({ title: '❌ Could not reach the server', description: getErrorMessage(err), variant: 'destructive' });
+    } finally {
+      setSaving(false);
     }
   };
 
   const savePaymentSettings = async (name: string, credentials: object, enabled: boolean, mode: string, paymentType?: string) => {
     setSaving(true);
-    const res = await paymentApi({ action: 'save_settings', gateway_name: name, credentials, enabled, mode, payment_type: paymentType });
-    setSaving(false);
-    if (res.success) {
-      await loadSettings();
-      toast({ title: '✅ Saved', description: `${name} Payment settings updated.` });
-    } else {
-      toast({ title: '❌ Error', description: res.error, variant: 'destructive' });
+    try {
+      const res = await paymentApi({ action: 'save_settings', gateway_name: name, credentials, enabled, mode, payment_type: paymentType });
+      if (res.success) {
+        await loadSettings();
+        toast({ title: '✅ Saved', description: `${name} Payment settings updated.` });
+      } else {
+        toast({ title: '❌ Error', description: res.error, variant: 'destructive' });
+      }
+    } catch (err) {
+      toast({ title: '❌ Could not reach the server', description: getErrorMessage(err), variant: 'destructive' });
+    } finally {
+      setSaving(false);
     }
   };
 
   const testConnection = async (name: string) => {
     setTesting(name);
-    const res = await courierApi({ action: 'test_connection', courier_name: name });
-    setTesting('');
-    if (res.success) {
-      toast({ title: `✅ ${name} Connected!`, description: res.message || 'Connection successful' });
-    } else {
-      toast({ title: `❌ ${name} Connection failed`, description: res.error, variant: 'destructive' });
+    try {
+      const res = await courierApi({ action: 'test_connection', courier_name: name });
+      if (res.success) {
+        toast({ title: `✅ ${name} Connected!`, description: res.message || 'Connection successful' });
+      } else {
+        toast({ title: `❌ ${name} Connection failed`, description: res.error, variant: 'destructive' });
+      }
+    } catch (err) {
+      toast({ title: `❌ ${name} Connection failed`, description: getErrorMessage(err), variant: 'destructive' });
+    } finally {
+      setTesting('');
     }
   };
 

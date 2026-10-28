@@ -17,6 +17,7 @@ export const translations: Record<string, Record<Lang, string>> = {
   'nav.allCategories': { bn: 'সব ক্যাটাগরি', en: 'All categories' },
   'nav.cart': { bn: 'কার্ট', en: 'Cart' },
   'nav.cartWithCount': { bn: 'কার্ট, {{count}}টি পণ্য', en: 'Cart, {{count}} items' },
+  'nav.cartWithCount_one': { bn: 'কার্ট, {{count}}টি পণ্য', en: 'Cart, {{count}} item' },
   'nav.menu': { bn: 'মেনু', en: 'Menu' },
   'nav.faq': { bn: 'সাধারণ প্রশ্ন', en: 'FAQ' },
   'nav.trackOrder': { bn: 'অর্ডার ট্র্যাক', en: 'Track order' },
@@ -217,6 +218,7 @@ export const translations: Record<string, Record<Lang, string>> = {
   'cart.emptyDesc': { bn: 'পছন্দের পণ্য কার্টে যোগ করে অর্ডার করুন।', en: 'Add products to your cart to place an order.' },
   'cart.startShopping': { bn: 'শপিং শুরু করুন', en: 'Start shopping' },
   'cart.items': { bn: '{{count}}টি পণ্য', en: '{{count}} items' },
+  'cart.items_one': { bn: '{{count}}টি পণ্য', en: '{{count}} item' },
   'cart.size': { bn: 'সাইজ', en: 'Size' },
   'cart.color': { bn: 'রং', en: 'Colour' },
   'cart.each': { bn: 'প্রতিটি', en: 'each' },
@@ -495,7 +497,10 @@ export const useI18n = create<I18nStore>((set, get) => ({
   },
   t: (key: string, vars?: Record<string, string | number>) => {
     const { lang } = get();
-    let text = translations[key]?.[lang] || key;
+    // English singular: `key_one` when count is exactly 1 (Bangla keeps one form, "১টি পণ্য").
+    const count = vars?.count;
+    const singular = lang === 'en' && count !== undefined && Number(count) === 1 ? translations[`${key}_one`]?.[lang] : undefined;
+    let text = singular || translations[key]?.[lang] || key;
     if (vars) {
       Object.entries(vars).forEach(([k, v]) => {
         text = text.split(`{{${k}}}`).join(String(v));

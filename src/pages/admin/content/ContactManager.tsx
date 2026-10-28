@@ -29,7 +29,7 @@ export default function ContactManager() {
 
   const handleSave = async () => {
     setSaving(true);
-    try { await saveSetting('contact_info', JSON.stringify(info)); } catch (e) { if (import.meta.env.DEV) console.error('[Content] API save error:', e); }
+    try { await saveSetting('contact_info', JSON.stringify(info)); } catch (e) { if (import.meta.env.DEV) console.error('[Content] API save error:', e); setSaving(false); toast.error('Could not save. Check your connection or sign in again.'); return; }
     localStorage.setItem('imegamart_contact_info', JSON.stringify(info));
     invalidateSettingsCache();
     setSaving(false);

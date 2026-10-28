@@ -110,7 +110,12 @@ export default function HeroManager() {
     }
     try {
       await saveSetting('hero_slides', JSON.stringify(migrated));
-    } catch (e) { if (import.meta.env.DEV) console.error('[Content] API save error:', e); }
+    } catch (e) {
+      if (import.meta.env.DEV) console.error('[Content] API save error:', e);
+      setSaving(false);
+      toast.error('Could not save. Check your connection or sign in again.');
+      return;
+    }
     localStorage.setItem('imegamart_hero_slides', JSON.stringify(migrated));
     invalidateSettingsCache();
     queryClient.invalidateQueries({ queryKey: ['heroSlides'] });

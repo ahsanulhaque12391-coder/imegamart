@@ -7,6 +7,11 @@ import { useProducts } from '@/hooks/useProducts';
 import { useModalA11y } from '@/hooks/useModalA11y';
 import { useI18n } from '@/lib/i18n';
 import SiteLogo from '@/components/layout/SiteLogo';
+import WhatsAppIcon from '@/components/common/WhatsAppIcon';
+import { useContactInfo } from '@/hooks/useSettings';
+import { useSiteSettings } from '@/lib/siteSettings';
+import { resolveWhatsAppNumber, whatsappLink } from '@/lib/whatsapp';
+import { trackContact } from '@/lib/pixelEvents';
 
 const NAV_KEYS = [
   { key: 'nav.shop', href: '/shop' },
@@ -25,6 +30,10 @@ export default function MobileMenuDrawer() {
   const { data: products } = useProducts();
   const panelRef = useRef<HTMLDivElement>(null);
   const [mounted, setMounted] = useState(false);
+  // The floating WhatsApp button is desktop-only (the dock owns the phone's bottom edge), so the menu carries it here.
+  const settings = useSiteSettings();
+  const { data: contact } = useContactInfo();
+  const whatsappNumber = settings.whatsappEnabled === false ? '' : resolveWhatsAppNumber(contact, settings.whatsappUrl);
 
   // Keep the node mounted briefly after closing so the slide-out can finish.
   useEffect(() => {
@@ -79,6 +88,13 @@ export default function MobileMenuDrawer() {
               <ChevronRight className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
             </Link>
           ))}
+
+          {whatsappNumber && (
+            <a href={whatsappLink(whatsappNumber)} target="_blank" rel="noopener noreferrer" onClick={() => trackContact()} className={`${rowClass} md:hidden`}>
+              <span className="inline-flex items-center gap-2.5"><WhatsAppIcon className="h-5 w-5 text-success" />{t('whatsapp.label')}</span>
+              <ChevronRight className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
+            </a>
+          )}
 
           {menuCategories.length > 0 && (
             <div className="mt-3 border-t border-border pt-3">
