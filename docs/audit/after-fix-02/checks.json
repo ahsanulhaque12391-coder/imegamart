@@ -1,0 +1,154 @@
+{
+  "home@360": {
+    "scrollWidth": 360,
+    "clientWidth": 360,
+    "h1": "I Mega Mart — online shop",
+    "shell": false
+  },
+  "product@360": {
+    "scrollWidth": 360,
+    "clientWidth": 360,
+    "h1": "ওয়্যারলেস ইয়ারবাডস (চার্জিং কেসসহ)",
+    "shell": false
+  },
+  "checkout-buynow@360": {
+    "scrollWidth": 360,
+    "clientWidth": 360,
+    "h1": "Checkout",
+    "shell": false
+  },
+  "cart@360": {
+    "scrollWidth": 360,
+    "clientWidth": 360,
+    "h1": "Cart (1 item)",
+    "shell": false
+  },
+  "checkout@360": {
+    "scrollWidth": 360,
+    "clientWidth": 360,
+    "h1": "Checkout",
+    "shell": false
+  },
+  "track-order@360": {
+    "scrollWidth": 360,
+    "clientWidth": 360,
+    "h1": "Track your order",
+    "shell": false
+  },
+  "home@390": {
+    "scrollWidth": 390,
+    "clientWidth": 390,
+    "h1": "I Mega Mart — online shop",
+    "shell": false
+  },
+  "product@390": {
+    "scrollWidth": 390,
+    "clientWidth": 390,
+    "h1": "ওয়্যারলেস ইয়ারবাডস (চার্জিং কেসসহ)",
+    "shell": false
+  },
+  "checkout-buynow@390": {
+    "scrollWidth": 390,
+    "clientWidth": 390,
+    "h1": "Checkout",
+    "shell": false
+  },
+  "cart@390": {
+    "scrollWidth": 390,
+    "clientWidth": 390,
+    "h1": "Cart (1 item)",
+    "shell": false
+  },
+  "checkout@390": {
+    "scrollWidth": 390,
+    "clientWidth": 390,
+    "h1": "Checkout",
+    "shell": false
+  },
+  "track-order@390": {
+    "scrollWidth": 390,
+    "clientWidth": 390,
+    "h1": "Track your order",
+    "shell": false
+  },
+  "home@768": {
+    "scrollWidth": 768,
+    "clientWidth": 768,
+    "h1": "I Mega Mart — online shop",
+    "shell": false
+  },
+  "product@768": {
+    "scrollWidth": 768,
+    "clientWidth": 768,
+    "h1": "ওয়্যারলেস ইয়ারবাডস (চার্জিং কেসসহ)",
+    "shell": false
+  },
+  "checkout-buynow@768": {
+    "scrollWidth": 768,
+    "clientWidth": 768,
+    "h1": "Checkout",
+    "shell": false
+  },
+  "cart@768": {
+    "scrollWidth": 768,
+    "clientWidth": 768,
+    "h1": "Cart (1 item)",
+    "shell": false
+  },
+  "checkout@768": {
+    "scrollWidth": 768,
+    "clientWidth": 768,
+    "h1": "Checkout",
+    "shell": false
+  },
+  "track-order@768": {
+    "scrollWidth": 768,
+    "clientWidth": 768,
+    "h1": "Track your order",
+    "shell": false
+  },
+  "home@1280": {
+    "scrollWidth": 1280,
+    "clientWidth": 1280,
+    "h1": "I Mega Mart — online shop",
+    "shell": false
+  },
+  "product@1280": {
+    "scrollWidth": 1280,
+    "clientWidth": 1280,
+    "h1": "ওয়্যারলেস ইয়ারবাডস (চার্জিং কেসসহ)",
+    "shell": false
+  },
+  "checkout-buynow@1280": {
+    "scrollWidth": 1280,
+    "clientWidth": 1280,
+    "h1": "Checkout",
+    "shell": false
+  },
+  "cart@1280": {
+    "scrollWidth": 1280,
+    "clientWidth": 1280,
+    "h1": "Cart (1 item)",
+    "shell": false
+  },
+  "checkout@1280": {
+    "scrollWidth": 1280,
+    "clientWidth": 1280,
+    "h1": "Checkout",
+    "shell": false
+  },
+  "track-order@1280": {
+    "scrollWidth": 1280,
+    "clientWidth": 1280,
+    "h1": "Track your order",
+    "shell": false
+  },
+  "productRenderMs": 229,
+  "down": {
+    "orderPosts": 0,
+    "alert": "Please fix the highlighted fields.",
+    "stillBusy": 0,
+    "submitDisabled": true,
+    "orderPostsAfterRetry": 0
+  }
+}
