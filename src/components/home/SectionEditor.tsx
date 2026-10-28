@@ -56,7 +56,7 @@ function SectionHeaderEditor({ section, onUpdate, onDelete, onDuplicate }: Secti
 
   if (editing) {
     return (
-      <div className="mb-4 p-3 bg-primary/5 border border-primary/20 rounded-xl space-y-3">
+      <div className="mb-4 p-3 bg-primary/5 border border-primary/20 rounded-card space-y-3">
         {/* Row 1 — title + filter + category */}
         <div className="flex flex-wrap items-center gap-2">
           <input
@@ -151,13 +151,13 @@ function SectionHeaderEditor({ section, onUpdate, onDelete, onDuplicate }: Secti
   }
 
   return (
-    <div className="inline-flex items-center gap-1 ml-2 px-1.5 py-1 rounded-full bg-card/95 backdrop-blur-md border border-border/40 shadow-sm">
-      <button onClick={() => setEditing(true)} className="p-1.5 text-muted-foreground hover:text-primary hover:bg-primary/10 rounded-full" title="Settings">
+    <div className="inline-flex items-center gap-1 ml-2 px-1.5 py-1 rounded-full bg-card/95 backdrop-blur-md border border-border/40">
+      <button onClick={() => setEditing(true)} className="p-1.5 text-muted-foreground hover:text-brand-ink hover:bg-primary/10 rounded-full" title="Settings">
         <Settings2 className="w-3.5 h-3.5" />
       </button>
       <button
         onClick={() => onUpdate({ ...section, visible: !section.visible })}
-        className="p-1.5 text-muted-foreground hover:text-primary hover:bg-primary/10 rounded-full"
+        className="p-1.5 text-muted-foreground hover:text-brand-ink hover:bg-primary/10 rounded-full"
         title={section.visible ? 'Hide' : 'Show'}
       >
         {section.visible ? <Eye className="w-3.5 h-3.5" /> : <EyeOff className="w-3.5 h-3.5" />}
@@ -165,7 +165,7 @@ function SectionHeaderEditor({ section, onUpdate, onDelete, onDuplicate }: Secti
       {onDuplicate && (
         <button
           onClick={() => onDuplicate(section.id)}
-          className="p-1.5 text-muted-foreground hover:text-primary hover:bg-primary/10 rounded-full"
+          className="p-1.5 text-muted-foreground hover:text-brand-ink hover:bg-primary/10 rounded-full"
           title="Duplicate"
         >
           <Copy className="w-3.5 h-3.5" />
@@ -276,7 +276,7 @@ export function AddSectionButton({ onAdd }: { onAdd: () => void }) {
     <div className="container py-6">
       <button
         onClick={onAdd}
-        className="w-full py-3 border-2 border-dashed border-primary/30 rounded-xl text-sm font-medium text-primary hover:bg-primary/5 hover:border-primary/50 transition-all flex items-center justify-center gap-2"
+        className="w-full py-3 border-2 border-dashed border-primary/30 rounded-card text-sm font-medium text-brand-ink hover:bg-primary/5 hover:border-primary/50 transition-all flex items-center justify-center gap-2"
       >
         <Plus className="w-4 h-4" />
         Add a new section

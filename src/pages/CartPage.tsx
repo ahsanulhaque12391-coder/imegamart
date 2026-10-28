@@ -86,11 +86,11 @@ export default function CartPage() {
                 return (
                   <li key={`${item.product.id}-${item.selectedVariant?.size || ''}-${item.selectedVariant?.color || ''}-${idx}`} className="flex gap-3 py-4 sm:gap-4 md:py-5">
                     <Link to={`/product/${item.product.slug}`} className="shrink-0" tabIndex={-1} aria-hidden="true">
-                      <OptimizedImage src={item.product.images[0]} alt="" widths={[160, 240]} sizes="(min-width: 768px) 96px, 80px" fit="contain" placeholder={false} className="h-20 w-20 overflow-hidden rounded-2xl bg-secondary/60 sm:h-24 sm:w-24" />
+                      <OptimizedImage src={item.product.images[0]} alt="" widths={[160, 240]} sizes="(min-width: 768px) 96px, 80px" fit="contain" placeholder={false} className="h-20 w-20 overflow-hidden rounded-card bg-secondary sm:h-24 sm:w-24" />
                     </Link>
                     <div className="flex min-w-0 flex-1 flex-col gap-1">
                       <div className="flex items-start justify-between gap-3">
-                        <Link to={`/product/${item.product.slug}`} className="line-clamp-2 min-h-6 text-[15px] leading-snug hover:text-primary md:text-base">{item.product.name}</Link>
+                        <Link to={`/product/${item.product.slug}`} className="line-clamp-2 min-h-6 text-[15px] leading-snug hover:text-brand-ink md:text-base">{item.product.name}</Link>
                         <span className="hidden shrink-0 text-base font-semibold tabular-nums sm:block">{fmt.price(item.product.price * item.quantity)}</span>
                       </div>
                       {variantText && <p className="text-sm text-muted-foreground">{variantText}</p>}
@@ -118,13 +118,13 @@ export default function CartPage() {
                 );
               })}
             </ul>
-            <Link to="/shop" className="mt-4 inline-flex min-h-11 items-center text-[15px] font-medium text-foreground underline underline-offset-4 hover:text-primary">
+            <Link to="/shop" className="mt-4 inline-flex min-h-11 items-center text-[15px] font-medium text-foreground underline underline-offset-4 hover:text-brand-ink">
               {t('cart.continueShopping')}
             </Link>
           </section>
 
           <aside className="lg:sticky lg:top-24 lg:self-start" aria-labelledby="cart-summary">
-            <div className="rounded-2xl border border-border bg-card p-5 shadow-sm md:p-6">
+            <div className="rounded-card border border-border bg-card p-5 md:p-6">
               <h2 id="cart-summary" className="mb-4 text-lg font-semibold">{t('cart.orderSummary')}</h2>
 
               {appliedCoupon ? (

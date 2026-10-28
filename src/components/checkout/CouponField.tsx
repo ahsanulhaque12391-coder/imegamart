@@ -40,7 +40,7 @@ export default function CouponField({ idPrefix }: { idPrefix: string }) {
 
   if (appliedCoupon) {
     return (
-      <div className="flex items-center justify-between gap-3 rounded-xl border border-success/40 bg-success/5 p-3.5">
+      <div className="flex items-center justify-between gap-3 rounded-card border border-success/40 bg-success/5 p-3.5">
         <p className="min-w-0 text-[15px]">
           <span className="font-semibold text-success">{appliedCoupon.code}</span>
           {couponDiscount > 0 && (
@@ -64,7 +64,7 @@ export default function CouponField({ idPrefix }: { idPrefix: string }) {
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className="flex w-full items-center justify-center gap-2 rounded-xl border border-dashed border-border p-3.5 text-[15px] font-medium text-foreground transition-colors hover:bg-accent/30"
+        className="flex w-full items-center justify-center gap-2 rounded-card border border-dashed border-border p-3.5 text-[15px] font-medium text-foreground transition-colors hover:bg-accent/30"
       >
         <Tag className="h-4 w-4" aria-hidden="true" />
         {t('checkout.couponPrompt')}
@@ -73,7 +73,7 @@ export default function CouponField({ idPrefix }: { idPrefix: string }) {
   }
 
   return (
-    <div className="rounded-xl border border-border p-3.5">
+    <div className="rounded-card border border-border p-3.5">
       <label htmlFor={inputId} className="field-label">{t('checkout.couponPrompt')}</label>
       <div className="mt-1.5 flex gap-2">
         <input

@@ -411,7 +411,7 @@ export function WalletPaymentPanel({
           </div>
           <div>
             <dt className="text-sm text-muted-foreground">{t('checkout.sendAmount')}</dt>
-            <dd className="font-bold tabular-nums text-primary">{fmt.price(sendAmount)}</dd>
+            <dd className="font-bold tabular-nums text-brand-ink">{fmt.price(sendAmount)}</dd>
           </div>
         </dl>
         <p className="mt-3 text-sm text-muted-foreground">{t('checkout.walletSteps', { label })}</p>

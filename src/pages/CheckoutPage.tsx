@@ -685,12 +685,12 @@ export default function CheckoutPage({ embedded = false, embeddedItem, armed = t
           <aside className="lg:sticky lg:top-24 lg:self-start" aria-labelledby="co-summary">
             {/* The summary is the one thing that is not the form, so it is set
                 apart by its ground rather than by a border. */}
-            <div className="rounded-xl bg-secondary/60 p-4 md:p-6">
+            <div className="rounded-card bg-secondary p-4 md:p-6">
               <h2 id="co-summary" className="mb-4 text-lg font-semibold">{t('checkout.summary')} ({t('cart.items', { count: fmt.number(itemCount) })})</h2>
               <ul className="mb-4 max-h-[320px] space-y-3 overflow-y-auto">
                 {items.map((item, idx) => (
                   <li key={`${item.product.id}-${idx}`} className="flex gap-3">
-                    <OptimizedImage src={item.product.images[0]} alt="" widths={[128]} sizes="64px" fit="contain" placeholder={false} className="h-16 w-16 shrink-0 rounded-md border border-border bg-white" />
+                    <OptimizedImage src={item.product.images[0]} alt="" widths={[128]} sizes="64px" fit="contain" placeholder={false} className="h-16 w-16 shrink-0 rounded-md border border-border bg-card" />
                     <div className="min-w-0 flex-1">
                       <p className="line-clamp-2 text-[15px] font-medium leading-snug">{item.product.name}</p>
                       {(item.selectedVariant?.size || item.selectedVariant?.color) && (
@@ -724,7 +724,7 @@ export default function CheckoutPage({ embedded = false, embeddedItem, armed = t
 
       {/* Phone/tablet action bar (the tab bar is hidden on this route). Embedded in a
           product page it sits in normal flow under the form instead. */}
-      <div className={embedded ? 'mt-4 rounded-xl border border-border bg-background p-4 lg:hidden' : 'fixed inset-x-0 bottom-0 z-40 border-t border-border bg-background px-4 pt-3 pb-[max(env(safe-area-inset-bottom),12px)] shadow-overlay lg:hidden'}>
+      <div className={embedded ? 'mt-4 rounded-card border border-border bg-card p-4 lg:hidden' : 'fixed inset-x-0 bottom-0 z-40 border-t border-border bg-card px-4 pt-3 pb-[max(env(safe-area-inset-bottom),12px)] shadow-overlay lg:hidden'}>
         <div className="mx-auto max-w-2xl">
           <div className="mb-2 flex items-baseline justify-between gap-3">
             <span className="text-sm text-muted-foreground">{includesDelivery ? t('checkout.total') : t('checkout.totalExclDelivery')}</span>

@@ -224,7 +224,7 @@ export default function ShopPage() {
                 {c.label}<X className="h-4 w-4" aria-hidden="true" />
               </button>
             ))}
-            <button type="button" onClick={clearAll} className="inline-flex min-h-10 items-center px-2 text-sm font-semibold text-foreground underline underline-offset-4 hover:text-primary">
+            <button type="button" onClick={clearAll} className="inline-flex min-h-10 items-center px-2 text-sm font-semibold text-foreground underline underline-offset-4 hover:text-brand-ink">
               {t('shop.clearFilters')}
             </button>
           </div>
@@ -264,7 +264,7 @@ export default function ShopPage() {
                 action={<Button onClick={() => void refetch()}>{t('common.retry')}</Button>} />
             ) : isLoading ? (
               <div className="grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3 xl:grid-cols-4" aria-hidden="true">
-                {Array.from({ length: 8 }).map((_, i) => <div key={i} className="skeleton aspect-[3/4] rounded-xl" />)}
+                {Array.from({ length: 8 }).map((_, i) => <div key={i} className="skeleton aspect-[3/4] rounded-card" />)}
               </div>
             ) : (
               <ProductGrid

@@ -42,11 +42,11 @@ export default function ReviewForm({ productId, onSubmitted }: ReviewFormProps) 
   };
 
   if (status === 'done') {
-    return <p role="status" className="mt-4 rounded-xl border border-success/40 bg-success/5 p-4 text-[15px] font-medium text-success">{t('review.success')}</p>;
+    return <p role="status" className="mt-4 rounded-card border border-success/40 bg-success/5 p-4 text-[15px] font-medium text-success">{t('review.success')}</p>;
   }
 
   return (
-    <form onSubmit={handleSubmit} className="mt-4 space-y-4 rounded-xl border border-border p-4 md:p-5" noValidate>
+    <form onSubmit={handleSubmit} className="mt-4 space-y-4 rounded-card border border-border p-4 md:p-5" noValidate>
       <div>
         <h3 className="text-base font-semibold">{t('review.formTitle')}</h3>
         <p className="mt-0.5 text-sm text-muted-foreground">{t('review.moderation')}</p>

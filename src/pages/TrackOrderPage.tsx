@@ -127,7 +127,7 @@ export default function TrackOrderPage() {
 
         {order && (
           <section className="space-y-4" aria-label={`${t('track.orderHash')}${order.orderId}`}>
-            <div className={cn('flex items-center gap-3 rounded-xl border p-4', STATUS_TONE[order.status] || NEUTRAL_TONE)}>
+            <div className={cn('flex items-center gap-3 rounded-card border p-4', STATUS_TONE[order.status] || NEUTRAL_TONE)}>
               {isCancelled ? <XCircle className="h-6 w-6 shrink-0" aria-hidden="true" /> : <Package className="h-6 w-6 shrink-0" aria-hidden="true" />}
               <div>
                 <p className="font-mono text-base font-bold">{t('track.orderHash')}{order.orderId}</p>

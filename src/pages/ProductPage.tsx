@@ -40,7 +40,7 @@ function ProductSkeleton() {
   return (
     <div className="container py-6 md:py-8" aria-hidden="true">
       <div className="grid gap-6 md:grid-cols-2 md:gap-10">
-        <div className="skeleton aspect-[4/5] rounded-xl" />
+        <div className="skeleton aspect-[4/5] rounded-card" />
         <div className="space-y-4">
           <div className="skeleton h-5 w-28" />
           <div className="skeleton h-8 w-4/5" />
@@ -276,7 +276,7 @@ export default function ProductPage() {
 
           <div className="flex min-w-0 flex-col gap-5">
             <div className="space-y-2">
-              <h1 className="text-2xl leading-snug md:text-[1.75rem]">{product.name}</h1>
+              <h1 className="text-2xl leading-tight md:text-[1.875rem]">{product.name}</h1>
               {(product.brand || product.sku) && (
                 <p className="text-[15px] text-muted-foreground">
                   {product.brand && <><span>{t('product.brand')}: </span><span className="font-medium text-foreground">{product.brand}</span></>}
@@ -382,7 +382,7 @@ export default function ProductPage() {
                 <Button size="lg" onClick={handleBuyNow} disabled={outOfStock}>
                   {outOfStock ? t('product.outOfStock') : preorder ? t('product.preorderNow') : t('product.buyNow')}
                 </Button>
-                <Button size="lg" variant="primaryOutline" onClick={handleAddToCart} disabled={outOfStock}>
+                <Button size="lg" variant="outline" onClick={handleAddToCart} disabled={outOfStock}>
                   <ShoppingCart aria-hidden="true" />{t('product.addToCart')}
                 </Button>
               </div>
@@ -394,7 +394,7 @@ export default function ProductPage() {
               )}
             </div>
 
-            <dl className="divide-y divide-border rounded-xl border border-border text-[15px]">
+            <dl className="divide-y divide-border rounded-card border border-border text-[15px]">
               <div className="flex gap-3 p-4">
                 <Truck className="mt-0.5 h-5 w-5 shrink-0 text-muted-foreground" aria-hidden="true" />
                 <div className="min-w-0 flex-1">
@@ -425,7 +425,7 @@ export default function ProductPage() {
                   <dt className="font-semibold">{t('product.returnsTitle')}</dt>
                   <dd className="mt-1 text-foreground/85">
                     {t('product.returnsText')}{' '}
-                    <Link to="/return-policy" className="tap-safe inline-flex min-h-6 items-center font-medium text-foreground underline underline-offset-4 hover:text-primary">{t('product.returnPolicyLink')}</Link>
+                    <Link to="/return-policy" className="tap-safe inline-flex min-h-6 items-center font-medium text-foreground underline underline-offset-4 hover:text-brand-ink">{t('product.returnPolicyLink')}</Link>
                   </dd>
                 </div>
               </div>
@@ -438,7 +438,7 @@ export default function ProductPage() {
             {boxContents.length > 0 && (
               <section aria-labelledby="pdp-box">
                 <h2 id="pdp-box" className="mb-3 text-xl font-bold">{t('product.boxContents')}</h2>
-                <ul className="space-y-2 rounded-xl border border-border p-4 text-[15px]">
+                <ul className="space-y-2 rounded-card border border-border p-4 text-[15px]">
                   {boxContents.map((line, i) => (
                     <li key={i} className="flex gap-2.5">
                       <Check className="mt-0.5 h-5 w-5 shrink-0 text-success" aria-hidden="true" />
@@ -452,7 +452,7 @@ export default function ProductPage() {
             {specRows.length > 0 && (
               <section aria-labelledby="pdp-specs">
                 <h2 id="pdp-specs" className="mb-3 text-xl font-bold">{t('product.specifications')}</h2>
-                <dl className="divide-y divide-border rounded-xl border border-border">
+                <dl className="divide-y divide-border rounded-card border border-border">
                   {specRows.map((r) => (
                     <div key={r.k} className="grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-3 px-4 py-3 text-[15px]">
                       <dt className="text-muted-foreground">{r.k}</dt>
@@ -474,7 +474,7 @@ export default function ProductPage() {
             {faqs.length > 0 && (
               <section aria-labelledby="pdp-faq">
                 <h2 id="pdp-faq" className="mb-3 text-xl font-bold">{t('product.faqTitle')}</h2>
-                <Accordion type="single" collapsible className="rounded-xl border border-border px-4">
+                <Accordion type="single" collapsible className="rounded-card border border-border px-4">
                   {faqs.map((faq, i) => (
                     <AccordionItem key={i} value={`faq-${i}`} className="last:border-b-0">
                       <AccordionTrigger className="text-left text-[15px] font-semibold">{faq.question}</AccordionTrigger>
@@ -494,7 +494,7 @@ export default function ProductPage() {
             {reviews.length > 0 ? (
               <ul className="space-y-3">
                 {reviews.map((r: Review) => (
-                  <li key={r.id} className="rounded-xl border border-border p-4">
+                  <li key={r.id} className="rounded-card border border-border p-4">
                     <div className="mb-1.5 flex flex-wrap items-center gap-x-3 gap-y-1">
                       <span className="font-semibold">{r.customerName}</span>
                       <RatingInline average={r.rating} count={1} variant="full" className="[&>span:nth-child(n+2)]:hidden" />
@@ -505,16 +505,16 @@ export default function ProductPage() {
                 ))}
               </ul>
             ) : (
-              <p className="rounded-xl border border-dashed border-border p-4 text-[15px] text-muted-foreground">{t('product.noReviews')}</p>
+              <p className="rounded-card border border-dashed border-border p-4 text-[15px] text-muted-foreground">{t('product.noReviews')}</p>
             )}
             <ReviewForm productId={product.id} />
           </section>
         </div>
 
         {product.inlineCheckout && !outOfStock && (
-          <section id="pdp-checkout" className="mt-12 scroll-mt-20 rounded-2xl border border-border bg-card p-4 md:p-6" aria-labelledby="pdp-checkout-title">
+          <section id="pdp-checkout" className="mt-12 scroll-mt-20 rounded-card border border-border bg-card p-4 md:p-6" aria-labelledby="pdp-checkout-title">
             <h2 id="pdp-checkout-title" className="mb-4 text-xl font-bold md:text-2xl">{t('product.orderHere')}</h2>
-            <Suspense fallback={<div className="skeleton h-64 rounded-xl" />}>
+            <Suspense fallback={<div className="skeleton h-64 rounded-card" />}>
               <CheckoutPage embedded armed={checkoutArmed} embeddedItem={{ productId: product.id, quantity, size: selectedSize, color: selectedColor }} />
             </Suspense>
           </section>

@@ -48,7 +48,7 @@ function SortableSection({ id, children }: { id: string; children: ReactNode }) 
         {...attributes}
         {...listeners}
         aria-label="Drag to reorder section"
-        className="absolute left-2 top-6 z-20 p-2 rounded-full bg-card/80 backdrop-blur-md border border-border/40 shadow-sm text-muted-foreground hover:text-primary hover:border-primary/40 opacity-0 hover:opacity-100 group-hover/sortable:opacity-100 transition-all duration-300 cursor-grab active:cursor-grabbing touch-none"
+        className="absolute left-2 top-6 z-20 p-2 rounded-full bg-card/80 backdrop-blur-md border border-border/40 text-muted-foreground hover:text-brand-ink hover:border-primary/40 opacity-0 hover:opacity-100 group-hover/sortable:opacity-100 transition-all duration-300 cursor-grab active:cursor-grabbing touch-none"
       >
         <GripVertical className="w-4 h-4" />
       </button>

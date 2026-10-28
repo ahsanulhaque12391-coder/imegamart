@@ -114,7 +114,7 @@ export default function YouTubeVideo({ video, title }: YouTubeVideoProps) {
           >
             <img src={youtubeThumbnailUrl(video.id)} alt="" className="absolute inset-0 h-full w-full object-cover" decoding="async" />
             <span className="absolute inset-0 bg-black/45" aria-hidden="true" />
-            <span className="relative inline-flex h-16 w-16 items-center justify-center rounded-full bg-white text-neutral-900 shadow-lg transition-transform group-hover:scale-105" aria-hidden="true">
+            <span className="relative inline-flex h-16 w-16 items-center justify-center rounded-full bg-card text-foreground shadow-lg transition-transform group-hover:scale-105" aria-hidden="true">
               {phase === 'loading'
                 ? <Loader2 className="h-7 w-7 animate-spin" />
                 : <Play className="ml-1 h-7 w-7" fill="currentColor" />}
@@ -125,12 +125,12 @@ export default function YouTubeVideo({ video, title }: YouTubeVideoProps) {
         )}
 
         {phase === 'error' && error && (
-          <div role="alert" className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-neutral-900 p-4 text-center text-white">
+          <div role="alert" className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-foreground p-4 text-center text-white">
             <AlertCircle className="h-7 w-7 shrink-0" aria-hidden="true" />
             <p className="max-w-sm text-[15px] leading-relaxed">{t(error.messageKey)}</p>
             <div className="flex flex-wrap justify-center gap-2">
               {error.retry && (
-                <button type="button" onClick={() => void start()} className="inline-flex min-h-11 items-center rounded-lg bg-white px-4 text-sm font-semibold text-neutral-900">
+                <button type="button" onClick={() => void start()} className="inline-flex min-h-11 items-center rounded-lg bg-card px-4 text-sm font-semibold text-foreground">
                   {t('video.retry')}
                 </button>
               )}

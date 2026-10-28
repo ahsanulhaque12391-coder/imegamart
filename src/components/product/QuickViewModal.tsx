@@ -55,7 +55,7 @@ export default function QuickViewModal({ product, open, onClose, onBuyNow, listI
 
   return (
     <Dialog open={open} onOpenChange={(v) => !v && onClose()}>
-      <DialogContent closeLabel={t('common.close')} className="max-h-[92dvh] max-w-4xl gap-0 overflow-y-auto rounded-xl p-0">
+      <DialogContent closeLabel={t('common.close')} className="max-h-[92dvh] max-w-4xl gap-0 overflow-y-auto rounded-card p-0">
         <div className="grid md:grid-cols-2">
           <div className="border-b border-border p-4 md:border-b-0 md:border-r md:p-6">
             <ProductMediaGallery images={product.images} media={product.media} productName={product.name} />
@@ -95,7 +95,7 @@ export default function QuickViewModal({ product, open, onClose, onBuyNow, listI
             <Link
               to={`/product/${product.slug}`}
               onClick={() => { trackSelect(); onClose(); }}
-              className="inline-flex min-h-11 items-center justify-center text-[15px] font-medium text-foreground underline underline-offset-4 hover:text-primary"
+              className="inline-flex min-h-11 items-center justify-center text-[15px] font-medium text-foreground underline underline-offset-4 hover:text-brand-ink"
             >
               {t('product.detailsLink')}
             </Link>

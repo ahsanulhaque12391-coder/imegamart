@@ -207,7 +207,7 @@ export default function AreaCombobox({
           // announcing themselves as "Thana / area" is ambiguous to a screen
           // reader (and to getByLabel) in exactly the same way.
           aria-label={t('checkout.areaListLabel')}
-          className="absolute z-50 mt-1 max-h-64 w-full overflow-y-auto rounded-xl border border-border bg-popover py-1 shadow-overlay"
+          className="absolute z-50 mt-1 max-h-64 w-full overflow-y-auto rounded-card border border-border bg-popover py-1 shadow-overlay"
         >
           {results.map((area, i) => (
             <li

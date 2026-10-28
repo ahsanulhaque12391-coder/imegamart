@@ -49,7 +49,7 @@ export default function FAQPage() {
         })}</script>
       </Helmet>
       <PolicyLayout title="FAQ">
-        <div className="divide-y divide-border rounded-xl border border-border">
+        <div className="divide-y divide-border rounded-card border border-border">
           {faqs.map((faq, i) => {
             const open = openIdx === i;
             return (
@@ -61,7 +61,7 @@ export default function FAQPage() {
                     aria-expanded={open}
                     aria-controls={`faq-a-${i}`}
                     onClick={() => setOpenIdx(open ? null : i)}
-                    className="flex min-h-14 w-full items-center justify-between gap-4 px-4 py-3 text-left font-semibold text-foreground hover:bg-secondary/60"
+                    className="flex min-h-14 w-full items-center justify-between gap-4 px-4 py-3 text-left font-semibold text-foreground hover:bg-secondary"
                   >
                     {faq.q}
                     <ChevronDown className={`h-5 w-5 shrink-0 transition-transform ${open ? 'rotate-180' : ''}`} aria-hidden="true" />

@@ -94,7 +94,7 @@ export default function HomePage() {
               work". Say why it is empty and where to fix it. */}
           {isAdmin && list.length === 0 && (
             <div className="container pt-2">
-              <p className="rounded-xl border border-dashed border-warning/60 bg-warning/10 px-4 py-5 text-sm text-muted-foreground">
+              <p className="rounded-card border border-dashed border-warning/60 bg-warning/10 px-4 py-5 text-sm text-muted-foreground">
                 <strong>“{section.title}”</strong> is empty — no product matches{' '}
                 {section.categorySlug ? <>category <strong>{section.categorySlug}</strong></> : <>the <strong>{section.filter}</strong> tick</>}.
                 Tick it on products in Admin → Products. Shoppers don’t see empty sections.
@@ -165,7 +165,7 @@ export default function HomePage() {
               to the owner; say what happened, admin-only. */}
           {isAdmin && !isLoading && !flashPending && !flashLive && products.some(p => p.isFlashSale) && (
             <div className="container pt-4">
-              <p className="rounded-xl border border-dashed border-warning/60 bg-warning/10 px-4 py-4 text-sm text-muted-foreground">
+              <p className="rounded-card border border-dashed border-warning/60 bg-warning/10 px-4 py-4 text-sm text-muted-foreground">
                 The <strong>Flash Sale block</strong> is hidden: its end date has passed (or it is switched off).
                 Your Flash Sale–ticked products are unaffected — set a new end date in Admin → Content → Flash Sale to bring the block back.
               </p>
@@ -176,7 +176,7 @@ export default function HomePage() {
             <div className="container section" aria-hidden="true">
               <div className="skeleton mb-5 h-7 w-44" />
               <div className="grid grid-cols-2 gap-3 md:grid-cols-4 lg:grid-cols-5">
-                {[0, 1, 2, 3, 4].map(i => <div key={i} className="skeleton aspect-[3/4] rounded-xl" />)}
+                {[0, 1, 2, 3, 4].map(i => <div key={i} className="skeleton aspect-[3/4] rounded-card" />)}
               </div>
             </div>
           ) : isAdmin ? (

@@ -62,9 +62,9 @@ export default function ContactPage() {
       </Helmet>
       <PolicyLayout title="Contact us">
         {isLoading ? (
-          <div className="grid gap-3 sm:grid-cols-2" aria-hidden="true">{[0, 1, 2].map((i) => <div key={i} className="skeleton h-20 rounded-xl" />)}</div>
+          <div className="grid gap-3 sm:grid-cols-2" aria-hidden="true">{[0, 1, 2].map((i) => <div key={i} className="skeleton h-20 rounded-card" />)}</div>
         ) : channels.length === 0 ? (
-          <p className="rounded-xl border border-border p-4 text-[15px] text-muted-foreground">Contact details could not be loaded right now. Please try again shortly.</p>
+          <p className="rounded-card border border-border p-4 text-[15px] text-muted-foreground">Contact details could not be loaded right now. Please try again shortly.</p>
         ) : (
           <ul className="grid gap-3 sm:grid-cols-2">
             {channels.map((c) => {

@@ -229,7 +229,7 @@ export default function OrderConfirmation() {
           <ul className="divide-y divide-border">
             {order.items.map((item, i) => (
               <li key={i} className="flex items-center gap-3 p-4">
-                <OptimizedImage src={item.image} alt="" widths={[128]} sizes="64px" fit="contain" placeholder={false} className="h-16 w-16 shrink-0 rounded-md border border-border bg-white" />
+                <OptimizedImage src={item.image} alt="" widths={[128]} sizes="64px" fit="contain" placeholder={false} className="h-16 w-16 shrink-0 rounded-md border border-border bg-card" />
                 <div className="min-w-0 flex-1 text-[15px]">
                   <p className="line-clamp-2 font-medium">{item.productName}</p>
                   {item.variant && <p className="text-sm text-muted-foreground">{item.variant}</p>}

@@ -72,10 +72,10 @@ function FileVideo({ url, thumbnail, title }: { url: string; thumbnail?: string;
       <video ref={videoRef} src={url} poster={thumbnail} muted={muted} loop playsInline preload="none"
         className="h-full w-full object-contain" onEnded={() => setPlaying(false)} aria-label={title} />
       <div className="absolute bottom-3 left-3 flex gap-2">
-        <button type="button" onClick={togglePlay} className="inline-flex h-11 w-11 items-center justify-center rounded-lg bg-background/95 text-foreground shadow-raised" aria-label={playing ? 'Pause' : 'Play'}>
+        <button type="button" onClick={togglePlay} className="inline-flex h-11 w-11 items-center justify-center rounded-lg bg-background/95 text-foreground shadow-overlay" aria-label={playing ? 'Pause' : 'Play'}>
           {playing ? <Pause className="h-4 w-4" aria-hidden="true" /> : <Play className="h-4 w-4" aria-hidden="true" />}
         </button>
-        <button type="button" onClick={() => setMuted((m) => !m)} className="inline-flex h-11 w-11 items-center justify-center rounded-lg bg-background/95 text-foreground shadow-raised" aria-label={muted ? 'Unmute' : 'Mute'}>
+        <button type="button" onClick={() => setMuted((m) => !m)} className="inline-flex h-11 w-11 items-center justify-center rounded-lg bg-background/95 text-foreground shadow-overlay" aria-label={muted ? 'Unmute' : 'Mute'}>
           {muted ? <VolumeX className="h-4 w-4" aria-hidden="true" /> : <Volume2 className="h-4 w-4" aria-hidden="true" />}
         </button>
       </div>
@@ -98,7 +98,7 @@ function ProductMediaGallery({ images, media, productName, eager, variantImages 
   const videoCount = mediaList.filter((m) => m.kind !== 'image').length;
 
   // 4:5 is the shape product photos are shot in here, so they fill the box; any other shape still shows whole.
-  const frame = 'relative aspect-[4/5] w-full overflow-hidden rounded-xl border border-border bg-white';
+  const frame = 'relative aspect-[4/5] w-full overflow-hidden rounded-card border border-border bg-card';
 
   if (!current) {
     return <OptimizedImage src="" alt={productName} fallbackLabel className={frame} />;
@@ -174,7 +174,7 @@ function ProductMediaGallery({ images, media, productName, eager, variantImages 
         <div className="mt-3 flex gap-2 overflow-x-auto pb-1 scrollbar-hide">
           {mediaList.map((item, i) => {
             const selected = i === activeIndex;
-            const ring = selected ? 'border-foreground' : 'border-border hover:border-foreground/40';
+            const ring = selected ? 'border-primary' : 'border-border hover:border-foreground/40';
             if (item.kind === 'image') {
               return (
                 <button
@@ -183,7 +183,7 @@ function ProductMediaGallery({ images, media, productName, eager, variantImages 
                   onClick={() => setActiveIndex(i)}
                   aria-label={t('product.viewImage', { n: fmt.number(i + 1) })}
                   aria-current={selected ? 'true' : undefined}
-                  className={`relative h-16 w-16 shrink-0 overflow-hidden rounded-lg border-2 bg-white transition-colors ${ring}`}
+                  className={`relative h-16 w-16 shrink-0 overflow-hidden rounded-lg border-2 bg-card transition-colors ${ring}`}
                 >
                   <OptimizedImage src={item.url} alt="" widths={[128]} sizes="64px" fit="contain" placeholder={false} className="h-full w-full p-1" />
                 </button>
@@ -198,12 +198,12 @@ function ProductMediaGallery({ images, media, productName, eager, variantImages 
                 type="button"
                 onClick={() => setActiveIndex(i)}
                 aria-current={selected ? 'true' : undefined}
-                className={`flex h-16 shrink-0 items-center gap-2 rounded-lg border-2 bg-white py-1 pl-1 pr-3 transition-colors ${ring}`}
+                className={`flex h-16 shrink-0 items-center gap-2 rounded-lg border-2 bg-card py-1 pl-1 pr-3 transition-colors ${ring}`}
               >
-                <span className="relative flex h-full w-16 items-center justify-center overflow-hidden rounded-md bg-neutral-900" aria-hidden="true">
+                <span className="relative flex h-full w-16 items-center justify-center overflow-hidden rounded-md bg-foreground" aria-hidden="true">
                   {thumb && <img src={thumb} alt="" className="absolute inset-0 h-full w-full object-cover" loading="lazy" decoding="async" />}
-                  <span className="relative inline-flex h-7 w-7 items-center justify-center rounded-full bg-white/95">
-                    <Play className="ml-0.5 h-3.5 w-3.5 text-neutral-900" fill="currentColor" />
+                  <span className="relative inline-flex h-7 w-7 items-center justify-center rounded-full bg-card/95">
+                    <Play className="ml-0.5 h-3.5 w-3.5 text-foreground" fill="currentColor" />
                   </span>
                 </span>
                 <span className="whitespace-nowrap text-sm font-semibold text-foreground">{videoLabel(item)}</span>
