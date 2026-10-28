@@ -188,17 +188,17 @@ function HeroSlider({ slides, isLoading }: { slides: HeroSlide[]; isLoading: boo
           <button type="button" onClick={() => { go(1); setUserPaused(true); }} aria-label={t('hero.next')} className={`${arrow} right-3`}>
             <ChevronRight className="h-5 w-5" aria-hidden="true" />
           </button>
-          <div className="absolute bottom-2 left-3 flex items-center rounded-full bg-card/90 px-1.5">
+          <div className="absolute bottom-2 left-3 flex items-center rounded-full bg-card/90 px-1">
             {slides.map((s, i) => (
               <button key={s.id ?? i} type="button" onClick={() => { setCurrent(i); setUserPaused(true); }}
                 aria-label={t('hero.goTo', { n: fmt.number(i + 1) })} aria-current={i === current ? 'true' : undefined}
-                className="inline-flex h-8 w-6 items-center justify-center">
+                className="inline-flex h-11 w-11 items-center justify-center">
                 <span className={`block h-1.5 rounded-full transition-[width] ${i === current ? 'w-5 bg-primary' : 'w-1.5 bg-border'}`} />
               </button>
             ))}
             {autoplay && (
               <button type="button" onClick={() => setUserPaused((p) => !p)} aria-label={userPaused ? t('hero.play') : t('hero.pause')}
-                className="ml-1 inline-flex h-8 w-8 items-center justify-center rounded-full text-foreground hover:bg-secondary">
+                className="inline-flex h-11 w-11 items-center justify-center rounded-full text-foreground hover:bg-secondary">
                 {userPaused ? <Play className="h-3.5 w-3.5" aria-hidden="true" /> : <Pause className="h-3.5 w-3.5" aria-hidden="true" />}
               </button>
             )}

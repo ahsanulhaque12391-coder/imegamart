@@ -108,10 +108,10 @@ export default function Header() {
             onClose={() => {}}
             inputId="header-search"
             placeholder={t('search.placeholder')}
-            className="mx-auto hidden w-full max-w-2xl flex-1 md:block"
+            className="mx-auto hidden min-w-0 max-w-2xl flex-1 md:block"
           />
 
-          <div className="ml-auto flex items-center gap-0.5 md:ml-0 md:gap-1">
+          <div className="ml-auto flex shrink-0 items-center gap-0.5 md:ml-0 md:gap-1">
             <Link to="/track-order" className={`${action} hidden lg:inline-flex`}>
               <PackageSearch className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" />
               {t('nav.trackOrder')}
