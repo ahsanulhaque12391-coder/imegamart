@@ -1,6 +1,8 @@
 import { Helmet } from 'react-helmet-async';
 import { useState } from 'react';
+import { friendlyErrorMessage } from '@/lib/friendlyError';
 import { getErrorMessage } from '@/lib/errors';
+import { useI18n } from '@/lib/i18n';
 import { useNavigate } from 'react-router-dom';
 import { useCustomerAuth } from '@/contexts/CustomerAuthContext';
 import { toast } from 'sonner';
@@ -34,6 +36,7 @@ function PasswordField({ id, label, value, onChange, autoComplete, minLength }: 
 
 /** Authentication flows and endpoints are unchanged (httpOnly cookie session). */
 export default function CustomerLoginPage() {
+  const { t } = useI18n();
   const [view, setView] = useState<View>('login');
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
@@ -65,7 +68,7 @@ export default function CustomerLoginPage() {
       }
       navigate('/');
     } catch (err) {
-      toast.error(getErrorMessage(err) || 'Something went wrong');
+      toast.error(friendlyErrorMessage(err, t));
     }
     setLoading(false);
   };

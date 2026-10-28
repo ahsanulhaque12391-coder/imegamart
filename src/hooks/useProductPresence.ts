@@ -33,6 +33,9 @@ export function useProductPresence(productId: string | undefined): { others: num
   const [today, setToday] = useState(0);
   // Kept in a ref so the polling effect never restarts on a count change.
   const cancelled = useRef(false);
+  // Only the latest heartbeat may update the counts: a slow earlier response
+  // must not overwrite a newer one.
+  const seq = useRef(0);
 
   useEffect(() => {
     if (!productId) return;
@@ -42,6 +45,7 @@ export function useProductPresence(productId: string | undefined): { others: num
     cancelled.current = false;
 
     const beat = async () => {
+      const mine = ++seq.current;
       try {
         const res = await fetch('/api/product-presence.php', {
           method: 'POST',
@@ -50,7 +54,7 @@ export function useProductPresence(productId: string | undefined): { others: num
         });
         if (!res.ok) return;
         const json = await res.json() as { others?: number; today?: number };
-        if (!cancelled.current) {
+        if (!cancelled.current && mine === seq.current) {
           setOthers(Math.max(0, Number(json.others) || 0));
           setToday(Math.max(0, Number(json.today) || 0));
         }

@@ -24,6 +24,8 @@ export default class ErrorBoundary extends Component<Props, State> {
 
   componentDidCatch(error: Error, info: React.ErrorInfo) {
     console.error('ErrorBoundary caught:', error, info.componentStack);
+    // TODO: there is no client-error logging endpoint yet (api/ has none). When
+    // one exists, POST { message, stack, componentStack, url } here, fire-and-forget.
   }
 
   private reloadPage = () => {

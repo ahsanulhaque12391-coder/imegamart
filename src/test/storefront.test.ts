@@ -142,7 +142,9 @@ describe('checkout input handling', () => {
     const t = (k: string) => k;
     expect(friendlyOrderError('We could not place your order. Please try again.', t)).toBe('We could not place your order. Please try again.');
     expect(friendlyOrderError('Missing required field: phone', t)).toBe('error.orderFailed');
-    expect(friendlyOrderError('Failed to fetch', t)).toBe('error.orderFailed');
+    // Transport failures are a connection problem, not an order rejection (FIX-02 §3.9).
+    expect(friendlyOrderError('Failed to fetch', t)).toBe('error.network');
+    expect(friendlyOrderError("Unexpected token '<', \"<!DOCTYPE\" is not valid JSON", t)).toBe('error.network');
   });
 });
 

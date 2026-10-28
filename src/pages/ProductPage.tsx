@@ -55,9 +55,9 @@ function ProductSkeleton() {
 
 export default function ProductPage() {
   const { slug } = useParams<{ slug: string }>();
-  const { data: product, isLoading, isError, refetch } = useProduct(slug || '');
+  const { data: product, isPending, isError, refetch, fetchStatus } = useProduct(slug || '');
   const { data: allProducts = [] } = useProducts();
-  const { reviews, summary, isLoading: reviewsLoading } = useProductReviews(product?.id);
+  const { reviews, summary, isLoading: reviewsLoading, isError: reviewsError } = useProductReviews(product?.id);
   const { data: delivery } = useDeliveryCharges();
   const { data: gateways, isSuccess: gatewaysLoaded } = usePaymentGateways();
   const siteSettings = useSiteSettings();
@@ -120,7 +120,18 @@ export default function ProductPage() {
     setQuantity((q) => (preorder ? Math.max(1, q) : Math.min(Math.max(1, q), Math.max(1, availableStock))));
   }, [availableStock]);
 
-  if (isLoading) return <ProductSkeleton />;
+  if (isPending) {
+    // Offline: React Query pauses the fetch. Say so instead of "not found".
+    if (fetchStatus === 'paused') {
+      return (
+        <div className="container">
+          <StatusNotice title={t('status.offlineTitle')} description={t('status.offlineDesc')}
+            action={<Button onClick={() => void refetch()}>{t('common.retry')}</Button>} />
+        </div>
+      );
+    }
+    return <ProductSkeleton />;
+  }
 
   if (isError) {
     return (
@@ -504,6 +515,10 @@ export default function ProductPage() {
                   </li>
                 ))}
               </ul>
+            ) : reviewsLoading ? (
+              <div className="skeleton h-16 w-full" aria-hidden="true" />
+            ) : reviewsError ? (
+              <p role="status" className="rounded-card border border-dashed border-border p-4 text-[15px] text-muted-foreground">{t('product.reviewsError')}</p>
             ) : (
               <p className="rounded-card border border-dashed border-border p-4 text-[15px] text-muted-foreground">{t('product.noReviews')}</p>
             )}

@@ -10,6 +10,7 @@
  * server from the order.
  */
 
+import { fetchWithTimeout } from '@/lib/apiFetch';
 import type { OrderData } from '@/services/api';
 
 const API_BASE = '/api/bkash';
@@ -62,7 +63,7 @@ async function safeJsonParse(res: Response): Promise<unknown> {
  * The server charges that order's own total.
  */
 export async function createBkashPayment(orderId: string): Promise<BkashCreateResponse> {
-  const res = await fetch(`${API_BASE}/create.php`, {
+  const res = await fetchWithTimeout(`${API_BASE}/create.php`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ order_id: orderId }),

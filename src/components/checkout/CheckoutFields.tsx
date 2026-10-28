@@ -50,7 +50,10 @@ export function validateDelivery(form: CheckoutDraft, t: (k: string) => string):
  * technical ones ("Failed to fetch", "Missing required field: x") are not, and get a friendly message.
  */
 export function friendlyOrderError(message: string | undefined, t: (k: string) => string): string {
-  return message && /[.!]$/.test(message.trim()) ? message : t('error.orderFailed');
+  if (message && /failed to fetch|networkerror|load failed|network request failed|unexpected token|invalid json|non-json|empty response|timed out|aborted/i.test(message)) {
+    return t('error.network');
+  }
+  return message && /[.!।]$/.test(message.trim()) ? message : t('error.orderFailed');
 }
 
 export function FieldError({ id, message }: { id: string; message?: string }) {

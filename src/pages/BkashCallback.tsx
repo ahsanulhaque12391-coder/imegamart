@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button';
 import { trackOrderPlaced } from '@/lib/pixelEvents';
 import { recordOrder } from '@/lib/fraudChecker';
 import { clearCheckoutDraft } from '@/lib/checkoutDraft';
+import { clearBuyNowItem } from '@/lib/buyNowItem';
 import { useCart } from '@/contexts/CartContext';
 
 type Status = 'processing' | 'success' | 'failed' | 'cancelled';
@@ -31,6 +32,8 @@ export default function BkashCallback() {
   const [message, setMessage] = useState('Verifying payment…');
   const [orderId, setOrderId] = useState('');
   const [trxId, setTrxId] = useState('');
+  // A Buy Now order never touched the cart, so neither success nor retry may.
+  const [wasBuyNow, setWasBuyNow] = useState(false);
 
   useEffect(() => {
     const bkashStatus = searchParams.get('status');
@@ -38,6 +41,8 @@ export default function BkashCallback() {
     const trxIDParam = (searchParams.get('trxID') || '').replace(/[^A-Za-z0-9]/g, '');
     const errorCode = searchParams.get('error') || '';
     const pending = getPendingOrder();
+    const buyNow = Boolean(pending?.buyNow);
+    setWasBuyNow(buyNow);
 
     if (bkashStatus === 'cancel') {
       setStatus('cancelled');
@@ -59,7 +64,7 @@ export default function BkashCallback() {
       }
       clearPendingOrder();
       clearCheckoutDraft();
-      clearCart();
+      if (buyNow) clearBuyNowItem(); else clearCart();
       setStatus('success');
       setMessage('Payment successful');
       return;
@@ -101,7 +106,7 @@ export default function BkashCallback() {
             {orderId && status === 'failed' && <p className="text-[15px] text-muted-foreground">Order ID: <span className="font-mono font-bold text-foreground">{orderId}</span></p>}
             <div className="grid gap-2 sm:grid-cols-2">
               <Button variant="outline" onClick={() => navigate('/')}>Go home</Button>
-              <Button onClick={() => navigate('/cart')}>Try again</Button>
+              <Button onClick={() => navigate(wasBuyNow ? '/checkout?mode=buynow' : '/cart')}>Try again</Button>
             </div>
           </>
         )}

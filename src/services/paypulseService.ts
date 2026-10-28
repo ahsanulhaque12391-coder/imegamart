@@ -1,3 +1,4 @@
+import { fetchWithTimeout } from '@/lib/apiFetch';
 /**
  * PayPulse — browser side.
  *
@@ -121,7 +122,7 @@ export async function fetchPaymentStatus(orderId: string, phone: string): Promis
 
   try {
     const params = new URLSearchParams({ order: cleanOrder, phone: cleanPhone });
-    const res = await fetch(`/api/paypulse/status.php?${params}`, { headers: { Accept: 'application/json' } });
+    const res = await fetchWithTimeout(`/api/paypulse/status.php?${params}`, { headers: { Accept: 'application/json' } });
     if (!res.ok) return null;
     const data = (await res.json()) as PaymentStatus & { success?: boolean };
     return data?.success ? data : null;

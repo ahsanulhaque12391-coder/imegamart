@@ -20,7 +20,7 @@ interface InstantSearchProps {
 }
 
 export default function InstantSearch({ value, onChange, onSubmit, onClose, inputId, placeholder, autoFocus, className }: InstantSearchProps) {
-  const { data: allProducts = [] } = useProducts();
+  const { data: allProducts = [], isPending: productsPending, isError: productsError } = useProducts();
   const [open, setOpen] = useState(false);
   const wrapperRef = useRef<HTMLDivElement>(null);
   const panelId = useId();
@@ -135,7 +135,11 @@ export default function InstantSearch({ value, onChange, onSubmit, onClose, inpu
       {showPanel && (
         <div id={panelId} className="absolute left-0 right-0 top-full z-50 mt-2 overflow-hidden rounded-card border border-border bg-popover shadow-overlay">
           {query.length >= 2 ? (
-            results.length > 0 ? (
+            productsPending ? (
+              <p className="p-5 text-center text-[15px] text-muted-foreground" role="status" aria-busy="true">{t('search.loading')}</p>
+            ) : productsError ? (
+              <p className="p-5 text-center text-[15px] text-muted-foreground" role="status">{t('search.error')}</p>
+            ) : results.length > 0 ? (
               <div className="max-h-[60vh] overflow-y-auto p-1.5">
                 {results.map(row)}
                 <button

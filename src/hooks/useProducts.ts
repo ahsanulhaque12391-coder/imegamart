@@ -5,7 +5,7 @@ import type { Product } from '@/types';
 export function useProducts(opts?: { category?: string; search?: string }) {
   return useQuery<Product[]>({
     queryKey: ['products', opts?.category, opts?.search],
-    queryFn: () => getProducts(opts),
+    queryFn: ({ signal }) => getProducts(opts, signal),
     staleTime: 60_000,
   });
 }
@@ -13,7 +13,7 @@ export function useProducts(opts?: { category?: string; search?: string }) {
 export function useProduct(slug: string) {
   return useQuery<Product | null>({
     queryKey: ['product', slug],
-    queryFn: () => getProductBySlug(slug),
+    queryFn: ({ signal }) => getProductBySlug(slug, signal),
     enabled: !!slug,
     staleTime: 60_000,
   });

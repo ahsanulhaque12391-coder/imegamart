@@ -10,6 +10,7 @@ import { useCart, getAvailableStock, computeCouponDiscount, couponEligibleSubtot
 import { useProducts } from '@/hooks/useProducts';
 import { useDeliveryCharges, usePaymentGateways, type PaymentMethodId } from '@/hooks/useSettings';
 import { Button } from '@/components/ui/button';
+import StatusNotice from '@/components/common/StatusNotice';
 import OptimizedImage from '@/components/ui/optimized-image';
 import CheckoutUpsell from '@/components/conversion/CheckoutUpsell';
 import { DeliveryFields, PaymentMethodPicker, OrderTotals, WalletPaymentPanel, FIELD_ORDER, validateDelivery, validateWalletPayment, friendlyOrderError, payableAmount, type FieldErrors, type WalletPaymentValues, type WalletFieldErrors } from '@/components/checkout/CheckoutFields';
@@ -58,7 +59,7 @@ export default function CheckoutPage({ embedded = false, embeddedItem, armed = t
     items: cartItems, subtotal: cartSubtotal, couponDiscount: cartCouponDiscount,
     clearCart, appliedCoupon, addToCart,
   } = useCart();
-  const { data: allProducts = [] } = useProducts();
+  const { data: allProducts = [], isPending: catalogPending, isError: catalogError, refetch: refetchCatalog } = useProducts();
   const [searchParams] = useSearchParams();
   // Buy Now is this same page priced for one line instead of the cart, so the
   // form, validation, fraud checks and payment handling stay in one place.
@@ -496,7 +497,7 @@ export default function CheckoutPage({ embedded = false, embeddedItem, armed = t
         const result = await createBkashPayment(existing.orderId);
         if (result.data?.bkashURL) {
           try {
-            storePendingOrder({ ...orderData, orderId: existing.orderId, total: existing.total, delivery: existing.delivery, discount: existing.discount });
+            storePendingOrder({ ...orderData, orderId: existing.orderId, total: existing.total, delivery: existing.delivery, discount: existing.discount, buyNow: buyNowMode });
           } catch { /* sessionStorage blocked: the callback page falls back to the server's order */ }
           window.location.href = result.data.bkashURL;
           return;
@@ -635,7 +636,29 @@ export default function CheckoutPage({ embedded = false, embeddedItem, armed = t
     }
   };
 
-  if (items.length === 0) return null;
+  if (items.length === 0) {
+    // Buy Now: the product is resolved from the catalogue. Say so while it
+    // loads, and offer a retry when it fails — never a blank page.
+    if (buyNowMode && catalogPending) {
+      return (
+        <div className={embedded ? 'space-y-3' : 'container py-8'} aria-busy="true" aria-live="polite">
+          <div className="skeleton h-7 w-40" />
+          <div className="skeleton h-12 w-full" />
+          <div className="skeleton h-12 w-full" />
+          <div className="skeleton h-24 w-full" />
+        </div>
+      );
+    }
+    if (buyNowMode && catalogError) {
+      return (
+        <div className={embedded ? '' : 'container py-8'}>
+          <StatusNotice tone="error" title={t('checkout.productLoadFailed')} description={t('status.catalogDesc')}
+            action={<Button onClick={() => void refetchCatalog()}>{t('common.retry')}</Button>} />
+        </div>
+      );
+    }
+    return null;
+  }
 
   const busy = loading || bkashLoading || redirecting;
   // Submission stays disabled while the phone field is known-bad; the rest of

@@ -55,8 +55,8 @@ export function CustomerAuthProvider({ children }: { children: ReactNode }) {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ action: 'login', email, password }),
     });
-    const json = await res.json();
-    if (!res.ok) throw new Error(json.error || 'Login failed');
+    const json = await res.json().catch(() => ({})) as { error?: string; customer?: Customer };
+    if (!res.ok || !json.customer) throw new Error(json.error || 'Login failed. Please check your email and password.');
     setCustomer(json.customer);
   };
 

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { Suspense, useEffect, useRef, useState, type ReactNode } from 'react';
 
 interface LazyLoadProps {
   children: ReactNode;
@@ -13,6 +13,10 @@ interface LazyLoadProps {
 /**
  * Renders children only when the container is near the viewport.
  * Reduces initial page load by deferring below-fold content.
+ *
+ * The children get their own Suspense boundary: a lazy section whose chunk is
+ * still loading must not suspend the whole page (that replaced the home page
+ * with its skeleton and jumped the scroll).
  */
 export default function LazySection({ children, rootMargin = '200px', minHeight = '200px', className }: LazyLoadProps) {
   const [visible, setVisible] = useState(false);
@@ -38,7 +42,9 @@ export default function LazySection({ children, rootMargin = '200px', minHeight 
   return (
     <div ref={ref} className={className}>
       {visible ? (
-        <div className="animate-fade-in">{children}</div>
+        <Suspense fallback={<div style={{ minHeight }} aria-hidden="true" />}>
+          <div className="animate-fade-in">{children}</div>
+        </Suspense>
       ) : (
         <div style={{ minHeight }} />
       )}

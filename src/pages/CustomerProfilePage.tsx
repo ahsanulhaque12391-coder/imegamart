@@ -56,7 +56,17 @@ export default function CustomerProfilePage() {
       .catch(() => setOrdersState('error'));
   }, [customer]);
 
-  if (authLoading || !customer) return null;
+  if (authLoading) {
+    return (
+      <div className="container py-8" aria-busy="true" aria-live="polite">
+        <div className="skeleton mb-4 h-8 w-48" />
+        <div className="skeleton mb-3 h-12 w-full max-w-md" />
+        <div className="skeleton mb-3 h-12 w-full max-w-md" />
+        <div className="skeleton h-12 w-full max-w-md" />
+      </div>
+    );
+  }
+  if (!customer) return null;
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();

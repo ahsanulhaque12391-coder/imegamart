@@ -168,17 +168,25 @@
           var opts = { credentials: "include", headers: { "Content-Type": "application/json" } };
           var asJson = function (r) { return r.ok ? r.json() : null; };
           var none = function () { return null; };
-          var boot = fetch("/api/settings.php", opts).then(asJson).catch(none);
+          // 8 s cap: a stalled boot request resolves null and the app simply fetches again itself.
+          var bootFetch = function (url) {
+            var o = { credentials: opts.credentials, headers: opts.headers };
+            try { if (window.AbortSignal && AbortSignal.timeout) o.signal = AbortSignal.timeout(8000); } catch (e) { /* no timeout support */ }
+            return fetch(url, o).then(asJson).catch(none);
+          };
+          var boot = bootFetch("/api/settings.php");
           window.__imBootSettings = boot;
           // main.tsx waits for this before React's first commit (2 s cap): the
           // shell's hero <img> must have painted, or React's equal-sized copy
           // becomes the LCP at commit time — 1-2 s later on a phone.
           window.__immHeroPaint = new Promise(function (res) { window.__immHeroPainted = res; setTimeout(res, 2000); });
           var settle = function () { if (window.__immHeroPainted) window.__immHeroPainted(); };
-          var prods = fetch("/api/products.php", opts).then(asJson).catch(none);
+          var prods = bootFetch("/api/products.php");
           window.__imBootProducts = prods;
-          window.__imBootCategories = fetch("/api/categories.php", opts).then(asJson).catch(none);
-          if (location.pathname !== "/") return;
+          window.__imBootCategories = bootFetch("/api/categories.php");
+          // Only the home page has a shell hero to wait for. Every other path
+          // (product pages from ads!) used to sit on the 2 s cap before React rendered.
+          if (location.pathname !== "/") { settle(); return; }
           var preload = function (src, sizes, alsoSmallest) {
             if (typeof src !== "string" || !src || src.indexOf("data:") === 0) return null;
             var link = document.createElement("link");

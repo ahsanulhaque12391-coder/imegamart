@@ -1,3 +1,4 @@
+import { fetchWithTimeout } from '@/lib/apiFetch';
 import React, { createContext, useContext, useState, useCallback, useEffect, useRef } from 'react';
 import type { CartItem, Product, Coupon } from '@/types';
 import { useDeliveryCharges } from '@/hooks/useSettings';
@@ -82,6 +83,26 @@ export function computeCouponDiscount(coupon: Coupon | null, subtotal: number): 
     : Math.min(coupon.value, subtotal);
 }
 
+/**
+ * The saved cart, dropping anything that is not a usable line. A malformed
+ * entry (an old shape, a manual edit) used to crash every page at the root.
+ */
+function readStoredCart(): CartItem[] {
+  try {
+    const saved = localStorage.getItem(CART_KEY);
+    const parsed: unknown = saved ? JSON.parse(saved) : [];
+    if (!Array.isArray(parsed)) return [];
+    return parsed.filter((i): i is CartItem => {
+      const line = i as Partial<CartItem> | null;
+      const p = line?.product as Partial<Product> | undefined;
+      return Boolean(p && typeof p.id === 'string' && typeof p.name === 'string' && typeof p.price === 'number'
+        && Array.isArray(p.images) && Number.isFinite(line?.quantity) && (line?.quantity ?? 0) > 0);
+    });
+  } catch {
+    return [];
+  }
+}
+
 function couponMessage(error: unknown): string {
   const t = useI18n.getState().t;
   const msg = typeof error === 'string' ? error : '';
@@ -91,9 +112,7 @@ function couponMessage(error: unknown): string {
 }
 
 export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [items, setItems] = useState<CartItem[]>(() => {
-    try { const saved = localStorage.getItem(CART_KEY); return saved ? JSON.parse(saved) : []; } catch { return []; }
-  });
+  const [items, setItems] = useState<CartItem[]>(readStoredCart);
   const itemsRef = useRef(items);
   itemsRef.current = items;
   const [appliedCoupon, setAppliedCoupon] = useState<Coupon | null>(null);
@@ -141,7 +160,7 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const applyCoupon = useCallback(async (code: string): Promise<string | null> => {
     const t = useI18n.getState().t;
     try {
-      const res = await fetch(`/api/coupons.php?code=${encodeURIComponent(code.trim())}`);
+      const res = await fetchWithTimeout(`/api/coupons.php?code=${encodeURIComponent(code.trim())}`);
       const data = await res.json();
       if (!data.valid) return couponMessage(data.error);
       const coupon = data.coupon;

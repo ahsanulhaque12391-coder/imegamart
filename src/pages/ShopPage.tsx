@@ -82,7 +82,7 @@ export default function ShopPage() {
   useEffect(() => { setDraft({ min: minPrice?.toString() ?? '', max: maxPrice?.toString() ?? '' }); }, [minPrice, maxPrice]);
   useModalA11y(sheetOpen, sheetRef, () => setSheetOpen(false));
 
-  const { data: products = [], isLoading, isError, refetch } = useProducts();
+  const { data: products = [], isPending: isLoading, isError, refetch, fetchStatus } = useProducts();
   const { data: categories = [] } = useCategories();
   const summaries = useReviewSummaries();
 
@@ -261,6 +261,9 @@ export default function ShopPage() {
           <div className="min-w-0">
             {isError ? (
               <StatusNotice tone="error" title={t('status.catalogTitle')} description={t('status.catalogDesc')}
+                action={<Button onClick={() => void refetch()}>{t('common.retry')}</Button>} />
+            ) : isLoading && fetchStatus === 'paused' ? (
+              <StatusNotice title={t('status.offlineTitle')} description={t('status.offlineDesc')}
                 action={<Button onClick={() => void refetch()}>{t('common.retry')}</Button>} />
             ) : isLoading ? (
               <div className="grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3 xl:grid-cols-4" aria-hidden="true">

@@ -10,7 +10,7 @@
 
 import type { Product, ProductFaq, Category, Coupon, Review, HeroSlide, HeroSideBanner, DeliveryCharges, ContactInfo, PromoBanner } from '@/types';
 import { parseConfiguredPromoBanners } from '@/lib/promoBanners';
-import { authFetch } from '@/lib/apiFetch';
+import { authFetch, isNetworkError, NetworkError, REQUEST_TIMEOUT_MS } from '@/lib/apiFetch';
 
 const API_BASE = '/api';
 
@@ -100,8 +100,12 @@ export class ApiError extends Error {
   }
 }
 
-async function apiCall<T>(endpoint: string, options?: RequestInit): Promise<T> {
+/** Order creation may wait on SMS/mail providers before the server answers; the idempotency key makes a late retry safe. */
+const ORDER_TIMEOUT_MS = 25_000;
+
+async function apiCall<T>(endpoint: string, options?: RequestInit & { timeoutMs?: number }): Promise<T> {
   const url = `${API_BASE}/${endpoint}`;
+  const { timeoutMs, ...init } = options ?? {};
   const startTime = Date.now();
   const entryId = `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
 
@@ -115,12 +119,12 @@ async function apiCall<T>(endpoint: string, options?: RequestInit): Promise<T> {
 
   try {
     const res = await authFetch(url, {
-      ...options,
+      ...init,
       headers: {
         'Content-Type': 'application/json',
-        ...options?.headers,
+        ...init.headers,
       },
-    });
+    }, timeoutMs ?? REQUEST_TIMEOUT_MS);
 
     status = res.status;
     const contentType = res.headers.get('content-type') || '';
@@ -162,9 +166,10 @@ async function apiCall<T>(endpoint: string, options?: RequestInit): Promise<T> {
     return body as T;
   } catch (err) {
     if (!status) {
-      // Network error — fetch itself failed
+      // Network error — fetch itself failed, or the request timed out
       const message = err instanceof Error ? err.message : 'Network error';
       addDebugEntry({ id: entryId, timestamp: new Date().toISOString(), method: options?.method || 'GET', url, requestBody: requestBodyParsed, status: null, error: message, duration: Date.now() - startTime });
+      if (isNetworkError(err)) throw err instanceof NetworkError ? err : new NetworkError(message, err);
     }
     throw err;
   }
@@ -313,7 +318,7 @@ function mapApiCategory(c: RawCategory): Category {
 // as getSettings and __imBootSettings above).
 let _productsBootUsed = false;
 
-export async function getProducts(opts?: { category?: string; search?: string; slug?: string }): Promise<Product[]> {
+export async function getProducts(opts?: { category?: string; search?: string; slug?: string }, signal?: AbortSignal): Promise<Product[]> {
   const params = new URLSearchParams();
   if (opts?.category) params.set('category', opts.category);
   if (opts?.search) params.set('search', opts.search);
@@ -328,12 +333,12 @@ export async function getProducts(opts?: { category?: string; search?: string; s
       }
     }
   }
-  const res = await apiCall<unknown>(`products.php?${params}`);
+  const res = await apiCall<unknown>(`products.php?${params}`, { signal });
   return extractList(res).map((item) => mapApiProduct(item as RawProduct));
 }
 
-export async function getProductBySlug(slug: string): Promise<Product | null> {
-  const products = await getProducts({ slug });
+export async function getProductBySlug(slug: string, signal?: AbortSignal): Promise<Product | null> {
+  const products = await getProducts({ slug }, signal);
   return products[0] || null;
 }
 
@@ -403,6 +408,8 @@ export interface OrderData {
   checkoutAttemptRef?: string;
   /** Same key on every retry of the same order: orders.php replays instead of creating a duplicate. */
   idempotencyKey?: string;
+  /** Browser-only: a Buy Now order, so a bKash result must not clear the cart. */
+  buyNow?: boolean;
   couponCode?: string;
   status: string;
   createdAt: string;
@@ -485,7 +492,7 @@ export async function getOrders(status?: string, search?: string): Promise<ApiOr
 }
 
 export async function createOrder(data: OrderData): Promise<ApiMutationResult> {
-  return apiCall('orders.php', { method: 'POST', body: JSON.stringify(data) });
+  return apiCall('orders.php', { method: 'POST', body: JSON.stringify(data), timeoutMs: ORDER_TIMEOUT_MS });
 }
 
 export async function updateOrder(orderId: string, updates: Record<string, unknown>): Promise<ApiMutationResult> {

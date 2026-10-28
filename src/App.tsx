@@ -186,13 +186,18 @@ function useLoadSettings() {
 }
 
 function PublicLayout({ children }: { children: React.ReactNode }) {
+  const { pathname } = useLocation();
   return (
     <div className="flex min-h-screen flex-col overflow-x-clip">
       <TrackingScripts />
       <Header />
       {/* Full-viewport minimum keeps the footer below the fold while a page loads (no layout shift). */}
       <main id="main-content" tabIndex={-1} className="min-h-[100dvh] flex-1 outline-none">
-        <Suspense fallback={<PageLoader />}>{children}</Suspense>
+        {/* One boundary per route: a crash in a page keeps the header, footer and
+            navigation alive, and moving to another route resets it. */}
+        <ErrorBoundary key={pathname}>
+          <Suspense fallback={<PageLoader />}>{children}</Suspense>
+        </ErrorBoundary>
       </main>
       <Footer />
       <MobileBottomNav />
@@ -216,7 +221,7 @@ function PublicLayout({ children }: { children: React.ReactNode }) {
 const PUBLIC_PATH_PREFIXES = [
   '/shop', '/product/', '/cart', '/checkout', '/track-order', '/contact', '/faq',
   '/order-confirmed', '/shipping-policy', '/return-policy', '/refund-policy', '/privacy-policy',
-  '/login', '/profile', '/bkash-callback', '/api/',
+  '/login', '/profile', '/bkash/callback', '/api/',
 ];
 
 function isKnownPublicPath(pathname: string): boolean {

@@ -4,10 +4,18 @@ import "./index.css";
 
 function setupChunkLoadRecovery() {
   const RECOVERY_KEY = "imegamart_chunk_recovery_ts";
+  const ATTEMPTS_KEY = "imegamart_chunk_recovery_n";
+  const MAX_ATTEMPTS = 2; // then stop: a server that keeps serving stale chunks must not reload forever
 
   const recover = () => {
     try {
       const now = Date.now();
+      const attempts = Number(sessionStorage.getItem(ATTEMPTS_KEY) || 0);
+      if (attempts >= MAX_ATTEMPTS) {
+        console.error("[App] chunk load failed repeatedly; not reloading again");
+        return;
+      }
+      sessionStorage.setItem(ATTEMPTS_KEY, String(attempts + 1));
       const lastRecovery = Number(sessionStorage.getItem(RECOVERY_KEY) || 0);
       const recoveredRecently = now - lastRecovery < 15000;
 
