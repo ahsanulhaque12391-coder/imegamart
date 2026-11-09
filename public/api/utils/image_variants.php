@@ -4,10 +4,11 @@
  * the upload endpoint (new images) and bin/convert_images.php (existing ones).
  *
  * Rules (the store's requirements, not GD defaults):
- * - LOSSLESS only: imagewebp(..., IMG_WEBP_LOSSLESS). No lossy quality is ever
- *   used, and a full-size file is kept only after its decoded pixels match the
- *   decoded source exactly. (JPEG → lossless WebP preserves the decoded JPEG; it
- *   cannot restore detail the JPEG already lost.)
+ * - Full size: LOSSLESS only (imagewebp(..., IMG_WEBP_LOSSLESS)), kept only after
+ *   its decoded pixels match the decoded source exactly. (JPEG → lossless WebP
+ *   preserves the decoded JPEG; it cannot restore detail the JPEG already lost.)
+ * - Derivatives (.w320/.w480/.w960.webp): lossy at IMG_LOSSY_QUALITY, no
+ *   metadata (GD writes none), kept only where smaller than the full-size file.
  * - JPEG EXIF orientation is applied first, so the WebP looks exactly like the
  *   JPEG did in a browser. Transparency is preserved.
  * - Left untouched and reported (never flattened, recoloured or rasterised):
@@ -23,7 +24,8 @@
  *   plain old URL keeps working (the query is ignored by the web server).
  */
 
-const IMG_DERIVATIVE_WIDTHS = [480, 960];
+const IMG_DERIVATIVE_WIDTHS = [320, 480, 960];
+const IMG_LOSSY_QUALITY = 78; // 75–80 band: a 320px card photo lands near 15–25 KB
 const IMG_MAX_PIXELS = 24000000; // ~96 MB of decoded truecolor; keeps shared hosting safe
 
 function imgLosslessSupported(): bool
@@ -196,7 +198,7 @@ function imgWriteLossless($img, string $dest): bool
  * all — the original full-size file was then served into 150px product cards.
  * The original is never touched; only the .wNNN.webp thumbnails are lossy.
  */
-function imgWriteLossy($img, string $dest, int $quality = 92): bool
+function imgWriteLossy($img, string $dest, int $quality = IMG_LOSSY_QUALITY): bool
 {
     $tmp = $dest . '.tmp' . bin2hex(random_bytes(3));
     if (!@imagewebp($img, $tmp, $quality)) {
@@ -319,7 +321,7 @@ function imgBuildVariants(string $path): array
         }
         $dPath = "$dir/$stem.w$width.webp";
         $resized = imgResize($img, $width);
-        $ok = imgWriteLossless($resized, $dPath);
+        $ok = imgWriteLossy($resized, $dPath);
         imagedestroy($resized);
         clearstatcache(true, $dPath);
         $bytes = $ok ? (int) filesize($dPath) : 0;
@@ -347,15 +349,17 @@ function imgBuildVariants(string $path): array
  */
 function imgDescribeStoredUrl($url)
 {
-    if (!is_string($url) || $url === '' || strpos($url, '?') !== false
-        || strncmp($url, '/uploads/', 9) !== 0 || strpos($url, '..') !== false) {
+    if (!is_string($url) || $url === '' || strncmp($url, '/uploads/', 9) !== 0 || strpos($url, '..') !== false) {
         return $url;
     }
     static $cache = [];
     if (array_key_exists($url, $cache)) {
         return $cache[$url];
     }
-    $path = dirname(__DIR__, 2) . $url; // utils/ -> api/ -> public web root
+    // A descriptor stored at upload time is rebuilt from the files on disk, so
+    // a width added later (w320) reaches the storefront without a DB change.
+    $plain = (string) strtok($url, '?');
+    $path = dirname(__DIR__, 2) . $plain; // utils/ -> api/ -> public web root
     $dir = dirname($path);
     $stem = imgStem(basename($path));
     $widths = [];
@@ -371,7 +375,70 @@ function imgDescribeStoredUrl($url)
     if ($info === false) {
         return $cache[$url] = $url;
     }
-    return $cache[$url] = $url . '?iw=' . (int) $info[0] . '&ih=' . (int) $info[1] . '&v=' . implode(',', $widths);
+    return $cache[$url] = $plain . '?iw=' . (int) $info[0] . '&ih=' . (int) $info[1] . '&v=' . implode(',', $widths);
+}
+
+/**
+ * Create only the derivative widths that are missing next to $path (one-time
+ * backfill, bin/add_image_sizes.php). Existing files are never rewritten —
+ * their names are cached as immutable — and the original is never modified.
+ *
+ * @return array{created: array<int,int>, skipped: string[]}
+ */
+function imgAddMissingDerivatives(string $path): array
+{
+    $out = ['created' => [], 'skipped' => []];
+    if (!imgLosslessSupported() || imgIsGenerated(basename($path))) {
+        $out['skipped'][] = 'not_a_source';
+        return $out;
+    }
+    $inspect = imgInspect($path);
+    if (!$inspect['ok']) {
+        $out['skipped'][] = $inspect['reason'];
+        return $out;
+    }
+    $dir = dirname($path);
+    $stem = imgStem(basename($path));
+    // The full-size file actually served: the lossless copy when it is smaller.
+    $servedBytes = (int) filesize($path);
+    $ll = "$dir/$stem.ll.webp";
+    if (is_file($ll) && (int) filesize($ll) < $servedBytes) {
+        $servedBytes = (int) filesize($ll);
+    }
+    $img = null;
+    foreach (IMG_DERIVATIVE_WIDTHS as $width) {
+        $dPath = "$dir/$stem.w$width.webp";
+        if (is_file($dPath)) {
+            $out['skipped'][] = "w{$width}_exists";
+            continue;
+        }
+        if ($width >= $inspect['w'] * 0.9) {
+            $out['skipped'][] = "w{$width}_upscale";
+            continue;
+        }
+        if (!$img) {
+            $img = imgLoad($path, $inspect['type'], $inspect['orientation']);
+            if (!$img) {
+                $out['skipped'][] = 'decode_failed';
+                break;
+            }
+        }
+        $resized = imgResize($img, $width);
+        $ok = imgWriteLossy($resized, $dPath);
+        imagedestroy($resized);
+        clearstatcache(true, $dPath);
+        $bytes = $ok ? (int) filesize($dPath) : 0;
+        if ($ok && $bytes < $servedBytes) {
+            $out['created'][$width] = $bytes;
+        } else {
+            @unlink($dPath);
+            $out['skipped'][] = "w{$width}_not_smaller";
+        }
+    }
+    if ($img) {
+        imagedestroy($img);
+    }
+    return $out;
 }
 
 /** The self-describing delivery URL for a result, given the directory's public URL. */

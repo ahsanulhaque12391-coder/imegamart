@@ -186,8 +186,30 @@
           window.__imBootCategories = bootFetch("/api/categories.php");
           // Only the home page has a shell hero to wait for. Every other path
           // (product pages from ads!) used to sit on the 2 s cap before React rendered.
-          if (location.pathname !== "/") { settle(); return; }
-          var preload = function (src, sizes, alsoSmallest) {
+          if (location.pathname !== "/") {
+            settle();
+            // Product pages (ads land here): the photo is the LCP. Start it when the
+            // product list arrives, before the app bundle has parsed. Same srcset/sizes
+            // as the gallery <img>, so the browser reuses the download.
+            var pm = location.pathname.match(/^\/product\/([^/?#]+)/);
+            if (pm) {
+              var slug = null;
+              try { slug = decodeURIComponent(pm[1]); } catch (e) { slug = null; }
+              if (slug) prods.then(function (d) {
+                var list = d && d.data;
+                if (!Array.isArray(list)) return;
+                for (var i = 0; i < list.length; i++) {
+                  var it = list[i];
+                  if (it && it.slug === slug && it.images && it.images[0]) {
+                    preload(String(it.images[0]), "(max-width: 768px) 100vw, 50vw", false);
+                    break;
+                  }
+                }
+              }).catch(none);
+            }
+            return;
+          }
+          function preload(src, sizes, alsoSmallest) {
             if (typeof src !== "string" || !src || src.indexOf("data:") === 0) return null;
             var link = document.createElement("link");
             link.rel = "preload";
@@ -214,6 +236,7 @@
             } else {
               link.href = src;
             }
+            link.setAttribute("data-key", (m && iw > 0 && widths.length) ? link.getAttribute("imagesrcset") : src);
             document.head.appendChild(link);
             // The hero's blurred backdrop paints first (it is the LCP): start
             // its smallest variant alongside the sharp image.
@@ -228,7 +251,7 @@
               document.head.appendChild(l2);
             }
             return { srcset: link.getAttribute("imagesrcset") || "", href: link.href || src.split("?")[0], smallest: smallest };
-          };
+          }
           // boot.php inlines the active slide into the HTML for "/" (plus its
           // <link rel=preload>), so the hero paints without waiting for settings.
           var injected = window.__imBootHero;

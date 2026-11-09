@@ -81,9 +81,21 @@ AddType font/woff2 .woff2
     Header set Cache-Control "public, max-age=31536000, immutable"
   </If>
   
-  # Product images — long cache with stale-while-revalidate
-  <If "%{REQUEST_URI} =~ m#^/uploads/#">
+  # Product photos — names are unique (date_hash[.wNNN].webp) and a name never
+  # changes content, so a year, immutable (same as the hashed assets).
+  <If "%{REQUEST_URI} =~ m#^/uploads/products/#">
+    Header set Cache-Control "public, max-age=31536000, immutable"
+  </If>
+
+  # Other uploads may be replaced under the same name — 30 days, revalidate
+  <If "%{REQUEST_URI} =~ m#^/uploads/(?!products/)#">
     Header set Cache-Control "public, max-age=2592000, stale-while-revalidate=86400"
+  </If>
+
+  # Static images outside /assets/ (brand, favicons, placeholder) can be
+  # replaced under the same name — 30 days
+  <If "%{REQUEST_URI} =~ m#^/(brand/|[^/]+\.(png|jpe?g|gif|webp|svg|ico)$)#">
+    Header set Cache-Control "public, max-age=2592000"
   </If>
   
   # index.html — always revalidate

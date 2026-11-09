@@ -49,6 +49,11 @@ describe('self-describing image URLs (lossless WebP pipeline)', () => {
     });
   });
 
+  it('lists the 320 width first so product cards pick the lightest file', () => {
+    expect(describedVariants('/uploads/products/a.webp?iw=1200&ih=1500&v=480,960,320').srcSet)
+      .toBe('/uploads/products/a.w320.webp 320w, /uploads/products/a.w480.webp 480w, /uploads/products/a.w960.webp 960w, /uploads/products/a.webp 1200w');
+  });
+
   it('uses the stem without the .ll marker when the lossless file is served', () => {
     expect(describedVariants('/images/banner.ll.webp?iw=1584&ih=672&v=960,480').srcSet)
       .toBe('/images/banner.w480.webp 480w, /images/banner.w960.webp 960w, /images/banner.ll.webp 1584w');
