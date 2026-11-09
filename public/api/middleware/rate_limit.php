@@ -13,8 +13,14 @@ function rateLimitStorageDir(): string {
     return $dir;
 }
 
+require_once __DIR__ . '/../utils/client_ip.php';
+
 function rateLimitKey($action = 'default', ?string $identifier = null): string {
-    $ip = isset($_SERVER['REMOTE_ADDR']) ? (string) $_SERVER['REMOTE_ADDR'] : 'unknown';
+    // Behind Cloudflare REMOTE_ADDR is the edge, so every visitor would share one bucket.
+    $ip = trustedClientIp();
+    if ($ip === '') {
+        $ip = 'unknown';
+    }
     $parts = [trim((string) $action), trim($ip)];
     $normalizedIdentifier = $identifier !== null ? strtolower(trim($identifier)) : '';
 
