@@ -15,7 +15,7 @@ export default function RefundPolicy() {
         <meta property="og:url" content={`${SITE_ORIGIN}/refund-policy`} />
         <meta property="og:description" content="I Mega Mart refund policy: refund timelines and methods." />
         <meta property="og:image" content={shareImage} />
-        <meta name="twitter:card" content="summary" />
+        <meta name="twitter:card" content="summary_large_image" />
       </Helmet>
       <PolicyLayout title="Refund Policy">
         <p>We process refunds for products whose return has been approved.</p>

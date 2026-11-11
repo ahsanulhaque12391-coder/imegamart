@@ -16,7 +16,7 @@ export default function ReturnPolicy() {
         <meta property="og:url" content={`${SITE_ORIGIN}/return-policy`} />
         <meta property="og:description" content="I Mega Mart return policy: 7-day returns, conditions and process." />
         <meta property="og:image" content={shareImage} />
-        <meta name="twitter:card" content="summary" />
+        <meta name="twitter:card" content="summary_large_image" />
       </Helmet>
       <PolicyLayout title="Return Policy">
         <p>We offer a 7-day return policy. You can return a product within 7 days of receiving it.</p>

@@ -3,22 +3,60 @@
  * Home page entry. Serves index.html with the active hero banner's <link rel=preload>
  * and slide data inlined, so a phone starts downloading the Largest Contentful
  * Paint image while it is still parsing the HTML — not after the settings
- * request has come back (~1 s on 4G). .htaccess routes "/" here; every other
- * route still gets the static index.html.
+ * request has come back (~1 s on 4G). .htaccess routes every SPA path here.
  *
- * Fails safe: any error serves the plain index.html.
+ * The shell is one file for every route, so this also tells crawlers what the
+ * file cannot: a real 404 status for a path the app will show "not found" for,
+ * and a canonical that points at the page itself rather than the home page.
+ *
+ * Fails safe: any error serves the plain index.html, and a product page whose
+ * slug could not be checked is served as a page, never as a 404.
  */
 $html = @file_get_contents(__DIR__ . '/index.html');
 if ($html === false) {
     http_response_code(500);
     exit;
 }
+// Lower case: the app's router matches paths case-insensitively.
+$route = strtolower(rtrim((string) strtok($_SERVER['REQUEST_URI'] ?? '/', '?'), '/')) ?: '/';
+$known = in_array($route, ['/', '/shop', '/cart', '/checkout', '/track-order', '/contact', '/faq', '/login', '/profile',
+    '/order-confirmed', '/shipping-policy', '/return-policy', '/refund-policy', '/privacy-policy', '/bkash/callback'], true);
+$siteUrl = 'https://immbd.com';
 $inject = '';
+// getDB() ends the request itself with a JSON 503 when the database is down, which no
+// catch can stop. A visitor still gets the page: those lookups are only made for "/" and
+// for a product, so the plain shell with a 200 is the answer in both cases.
+$plain = $html;
+$served = false;
+ob_start();
+register_shutdown_function(function () use (&$served, $plain) {
+    if ($served) {
+        return;
+    }
+    ob_end_clean();
+    http_response_code(200);
+    header('Content-Type: text/html; charset=utf-8');
+    header('Cache-Control: no-cache');
+    echo $plain;
+});
 try {
     require_once __DIR__ . '/api/config.php';
     require_once __DIR__ . '/api/middleware/cache.php';
-    $slides = cacheGet('boot:hero_slides');
-    if (!is_array($slides)) {
+    if (defined('SITE_DOMAIN') && SITE_DOMAIN !== '*') {
+        $siteUrl = rtrim(SITE_DOMAIN, '/');
+    }
+    if (!$known && preg_match('#^/product/([^/]+)$#', $route, $m)) {
+        // The lookup is case-insensitive; the canonical is the lower-case form.
+        $stmt = getDB()->prepare('SELECT slug FROM products WHERE slug = ? LIMIT 1');
+        $stmt->execute([rawurldecode($m[1])]);
+        $slug = $stmt->fetchColumn();
+        if ($slug !== false) {
+            $known = true;
+            $route = '/product/' . rawurlencode(strtolower((string) $slug));
+        }
+    }
+    $slides = $route === '/' ? cacheGet('boot:hero_slides') : [];
+    if ($route === '/' && !is_array($slides)) {
         $stmt = getDB()->prepare("SELECT setting_value FROM site_settings WHERE setting_key = 'hero_slides'");
         $stmt->execute();
         $slides = json_decode((string) $stmt->fetchColumn(), true);
@@ -63,18 +101,29 @@ try {
             : (preg_match('#^(/|https://)#', $img) ? 'src="' . htmlspecialchars($img, ENT_QUOTES) . '"' : '');
         if ($attrs !== '') {
             $shellImg = '<img ' . $attrs . ' alt="" fetchpriority="high" decoding="async" style="position:absolute;inset:0;width:100%;height:100%;object-fit:contain">';
-            $html = str_replace('<div id="boot-hero" style="aspect-ratio:5/2;border-radius:12px;background:#f1f5f9;overflow:hidden"></div>',
-                '<div id="boot-hero" style="aspect-ratio:5/2;border-radius:12px;background:#f1f5f9;overflow:hidden;position:relative">' . $shellImg . '</div>', $html);
+            // Matched by id: an exact copy of the box's style stopped matching when the shell was restyled.
+            $html = preg_replace_callback('#(<div id="boot-hero" style="[^"]*)"></div>#',
+                fn ($m) => $m[1] . ';position:relative">' . $shellImg . '</div>', $html, 1) ?? $html;
         }
     }
 } catch (Throwable $e) {
     $inject = '';
+    // Database down: a product slug that could not be checked is a page, not a 404.
+    $known = $known || preg_match('#^/product/[^/]+$#', $route) === 1;
 }
 
 // After config.php, which sets JSON/API headers on include.
 header('Content-Type: text/html; charset=utf-8');
 header('Cache-Control: no-cache');
+if (!$known) {
+    http_response_code(404); // the app renders its own "not found" page; crawlers now get the status too
+} elseif ($route !== '/') {
+    $canon = htmlspecialchars($siteUrl . $route, ENT_QUOTES);
+    $html = preg_replace_callback('#(<link rel="canonical" data-rh="true" href="|<meta property="og:url" data-rh="true" content=")[^"]*#',
+        fn ($m) => $m[1] . $canon, $html, 2) ?? $html;
+}
 if ($inject !== '') {
     $html = preg_replace('#<meta name="viewport"[^>]*>#', '$0' . $inject, $html, 1);
 }
+$served = true;
 echo $html;

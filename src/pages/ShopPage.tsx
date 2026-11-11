@@ -175,7 +175,7 @@ export default function ShopPage() {
         <meta property="og:url" content={canonical} />
         <meta property="og:image" content={shareImage} />
         <meta property="og:type" content="website" />
-        <meta name="twitter:card" content="summary" />
+        <meta name="twitter:card" content="summary_large_image" />
       </Helmet>
 
       <div className="container py-4 md:py-6">

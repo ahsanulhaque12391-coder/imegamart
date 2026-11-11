@@ -310,6 +310,24 @@ if ($method === 'GET') {
         $p['boxContents'] = json_decode($p['box_contents'] ?? '[]', true) ?: [];
         $p['allowPreorder'] = (bool) ($p['allow_preorder'] ?? 0);
         $p['sold_count'] = (int) ($p['sold_base'] ?? 0) + ($soldByProduct[(string) $p['id']] ?? 0);
+        // Lower-case slugs: the lookup is case-insensitive, so old mixed-case
+        // links keep working while every canonical/sitemap URL is the same.
+        $p['slug'] = strtolower((string) $p['slug']);
+        if (!$viewerIsAdmin) {
+            // The public gets the sum above, never the padding. Stock is the
+            // cart's quantity limit, so it cannot be hidden outright: it is
+            // capped unless the shop chose to show the exact number.
+            unset($p['sold_base']);
+            if (empty($p['show_stock_badge'])) {
+                // shortcut: 100 = ORDER_MAX_QTY_PER_LINE (utils/order_lines.php), the most one cart line may hold; change both together
+                $p['stock'] = min((int) $p['stock'], 100);
+                foreach (is_array($p['variants']) ? $p['variants'] : [] as $i => $v) {
+                    if (is_array($v) && isset($v['stock'])) {
+                        $p['variants'][$i]['stock'] = min((int) $v['stock'], 100);
+                    }
+                }
+            }
+        }
         $p['showStockBadge'] = (bool) ($p['show_stock_badge'] ?? 0);
         $p['inlineCheckout'] = (bool) ($p['inline_checkout'] ?? 0);
         // Only validated, canonical media ever leaves the server — a legacy or

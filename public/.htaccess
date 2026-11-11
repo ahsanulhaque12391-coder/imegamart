@@ -10,7 +10,11 @@ RewriteRule .* - [E=HTTP_AUTHORIZATION:%1]
   SetEnvIfNoCase Authorization "^(.*)$" HTTP_AUTHORIZATION=$1
 </IfModule>
 
-# API & uploads — pass through to PHP/files directly
+# API, uploads & static files — pass through to PHP/files directly (helper files are
+# include-only). A missing static file gets the server's own 404, not the app shell:
+# that would go out with the long cache lifetime these paths get below, for a CDN to keep
+RewriteRule ^api/(utils|middleware)/ - [F]
+RewriteRule ^(assets/|brand/|[^/]+\.(png|jpe?g|gif|webp|svg|ico)$) - [L,NC]
 RewriteRule ^api/ - [L]
 RewriteRule ^uploads/ - [L]
 
@@ -30,14 +34,15 @@ RewriteCond %{REQUEST_URI} !^/uploads/ [NC]
 RewriteCond %{REQUEST_FILENAME} !-f
 RewriteRule ^(.*)$ /prerender.php [L,QSA]
 
-# Home page through boot.php: index.html with the hero banner preload inlined (LCP)
+# Every SPA route through boot.php: index.html plus a real 404 status for unknown
+# paths, a per-page canonical, and on "/" the hero banner preload inlined (LCP)
 RewriteRule ^$ /boot.php [L]
 
 # SPA fallback (humans only — bots handled above)
 RewriteRule ^index\.html$ - [L]
 RewriteCond %{REQUEST_FILENAME} !-f
 RewriteCond %{REQUEST_FILENAME} !-d
-RewriteRule . /index.html [L]
+RewriteRule . /boot.php [L]
 
 # ── MIME Types ──
 AddType text/javascript .js
@@ -111,6 +116,8 @@ AddType font/woff2 .woff2
   # `setifempty` only fills in a default when PHP sent nothing.
   <If "%{REQUEST_URI} =~ m#^/api/#">
     Header setifempty Cache-Control "no-store, no-cache, must-revalidate"
+    # Crawlers may read the JSON the pages need, but never list it as a page
+    Header set X-Robots-Tag "noindex"
   </If>
   
   # Vary header for CDN

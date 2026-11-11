@@ -455,7 +455,7 @@ export const translations: Record<string, Record<Lang, string>> = {
   'track.coupon': { bn: 'কুপন', en: 'Coupon' },
   'track.senderNumber': { bn: 'প্রেরকের নম্বর', en: 'Sent from' },
   'track.txnId': { bn: 'ট্রানজেকশন আইডি', en: 'Transaction ID' },
-  'track.ordersFound': { bn: '{{count}}টি অর্ডার পাওয়া গেছে — বিস্তারিত দেখতে একটি বেছে নিন:', en: '{{count}} orders found — choose one to see details:' },
+  'track.ordersFound': { bn: '{{count}}টি অর্ডার পাওয়া গেছে। বিস্তারিত দেখতে SMS-এ পাওয়া পুরো অর্ডার আইডি উপরে লিখুন।', en: '{{count}} orders found. To see one in detail, enter its full order ID from your SMS above.' },
   'track.breadcrumb': { bn: 'অর্ডার ট্র্যাক', en: 'Track order' },
   'track.pending': { bn: 'অপেক্ষমাণ', en: 'Pending' },
   'track.confirmed': { bn: 'নিশ্চিত', en: 'Confirmed' },

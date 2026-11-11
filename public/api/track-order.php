@@ -114,9 +114,11 @@ if ($orderId) {
 
 // Phone only — a SUMMARY list. A phone number alone is not proof of identity
 // (anyone can type a number), so this never returns a name, address, email or
-// payment details: only the order number, date, status and total. Full details
-// come from the branch above, which needs the order ID as well.
-$stmt = $pdo->prepare('SELECT id, order_id, status, total, created_at FROM orders WHERE customer_phone = ? ORDER BY created_at DESC LIMIT 20');
+// payment details, and no order number either: only date, status, total and
+// item count. Full details come from the branch above, which needs the order
+// ID from the customer's SMS. Not even a masked ID goes out — the ID has six
+// random characters, and whatever a mask shows is taken off the guessing.
+$stmt = $pdo->prepare('SELECT id, status, total, created_at FROM orders WHERE customer_phone = ? ORDER BY created_at DESC LIMIT 20');
 $stmt->execute([$phone]);
 $rows = $stmt->fetchAll();
 
@@ -129,7 +131,6 @@ $orders = [];
 foreach ($rows as $order) {
     $countStmt->execute([$order['id']]);
     $orders[] = [
-        'orderId' => $order['order_id'],
         'status' => $order['status'],
         'total' => floatval($order['total']),
         'createdAt' => $order['created_at'],

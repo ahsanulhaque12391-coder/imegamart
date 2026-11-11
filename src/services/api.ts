@@ -315,15 +315,17 @@ function mapApiCategory(c: RawCategory): Category {
 
 // The first plain list request of a page load reuses the one index.html's boot
 // script already started while the bundle was still downloading (same pattern
-// as getSettings and __imBootSettings above).
+// as getSettings and __imBootSettings above). Admin screens pass `fresh`: the
+// boot request may predate sign-in, and its public shape (capped stock, no sold
+// base) must never fill a form that is saved back.
 let _productsBootUsed = false;
 
-export async function getProducts(opts?: { category?: string; search?: string; slug?: string }, signal?: AbortSignal): Promise<Product[]> {
+export async function getProducts(opts?: { category?: string; search?: string; slug?: string; fresh?: boolean }, signal?: AbortSignal): Promise<Product[]> {
   const params = new URLSearchParams();
   if (opts?.category) params.set('category', opts.category);
   if (opts?.search) params.set('search', opts.search);
   if (opts?.slug) params.set('slug', opts.slug);
-  if (!opts?.category && !opts?.search && !opts?.slug && !_productsBootUsed && typeof window !== 'undefined') {
+  if (!opts?.fresh && !opts?.category && !opts?.search && !opts?.slug && !_productsBootUsed && typeof window !== 'undefined') {
     _productsBootUsed = true;
     const boot = (window as unknown as { __imBootProducts?: Promise<unknown | null> }).__imBootProducts;
     if (boot) {

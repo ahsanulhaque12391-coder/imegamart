@@ -42,7 +42,7 @@ export default function FAQPage() {
         <meta property="og:description" content="FAQ: ordering, delivery, returns" />
         <meta property="og:url" content={`${SITE_ORIGIN}/faq`} />
         <meta property="og:image" content={shareImage} />
-        <meta name="twitter:card" content="summary" />
+        <meta name="twitter:card" content="summary_large_image" />
         <script type="application/ld+json">{JSON.stringify({
           '@context': 'https://schema.org', '@type': 'FAQPage',
           mainEntity: faqs.map((f) => ({ '@type': 'Question', name: f.q, acceptedAnswer: { '@type': 'Answer', text: f.a } })),

@@ -71,7 +71,7 @@ if ($isProduct && !empty($productMatch[1])) {
             $meta['title'] = $p['name'] . ' | ' . $siteName;
             $meta['description'] = $desc ?: $p['name'];
             $meta['image'] = !empty($images[0]) ? resolveUrl($images[0], $siteUrl) : $siteLogo;
-            $meta['url'] = $siteUrl . '/product/' . rawurlencode($p['slug']);
+            $meta['url'] = $siteUrl . '/product/' . rawurlencode(strtolower($p['slug']));
             $meta['type'] = 'product';
 
             // Product-specific OG tags

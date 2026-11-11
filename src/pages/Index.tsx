@@ -137,7 +137,7 @@ export default function HomePage() {
         <meta property="og:site_name" content="I Mega Mart" />
         <meta property="og:image" content={shareImage} />
         <meta property="og:image:alt" content="I Mega Mart online shop" />
-        <meta name="twitter:card" content="summary" />
+        <meta name="twitter:card" content="summary_large_image" />
         <meta name="twitter:title" content="I Mega Mart — Online Shop in Bangladesh" />
         <meta name="twitter:description" content="Trusted online shop in Bangladesh. Shop at great prices." />
         <meta name="twitter:image" content={shareImage} />

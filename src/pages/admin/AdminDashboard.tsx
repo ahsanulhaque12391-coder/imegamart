@@ -30,7 +30,7 @@ export default function AdminDashboard() {
   const loadData = async () => {
     setLoading(true);
     try {
-      const [ordersData, productsData] = await Promise.all([getOrders(), getProducts()]);
+      const [ordersData, productsData] = await Promise.all([getOrders(), getProducts({ fresh: true })]);
       setOrders(ordersData);
       setAllProducts(productsData);
     } catch {

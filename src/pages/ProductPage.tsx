@@ -477,7 +477,7 @@ export default function ProductPage() {
             {product.description && (
               <section aria-labelledby="pdp-desc">
                 <h2 id="pdp-desc" className="mb-3 text-xl font-bold">{t('product.description')}</h2>
-                <p className="max-w-prose whitespace-pre-line text-base leading-[1.8] text-foreground/90">{product.description}</p>
+                <p lang={/[ঀ-৿]/.test(product.description) ? 'bn' : undefined} className="max-w-prose whitespace-pre-line text-base leading-[1.8] text-foreground/90">{product.description}</p>
               </section>
             )}
 

@@ -574,17 +574,21 @@ test.describe('shopping flows', () => {
     await expect(sheet).toHaveCount(0);
   });
 
-  test('order tracking finds an order by phone number', async ({ page, request }) => {
-    await request.post('/api/orders.php', {
+  test('order tracking: a phone number lists orders without their IDs, the ID opens the details', async ({ page, request }) => {
+    const placed = await request.post('/api/orders.php', {
       data: {
         customerName: 'টেস্ট গ্রাহক', customerPhone: '01712845630', district: 'ঢাকা', address: 'বাসা ১',
         items: [{ productId: '103', productName: 'x', quantity: 1, price: 1 }], payment: 'cod',
       },
     });
+    const { orderId } = await placed.json();
     await page.goto('/track-order');
     await page.getByLabel('Mobile number').fill('+880 1712-845630');
     await page.getByRole('button', { name: 'Find order' }).click();
-    await page.getByRole('button', { name: /#IM/ }).first().click();
+    await expect(page.getByText(/orders found/)).toBeVisible();
+    await expect(page.getByText(orderId)).toHaveCount(0);
+    await page.getByLabel(/Order ID/).fill(orderId);
+    await page.getByRole('button', { name: 'Find order' }).click();
     await expect(page.getByText('Status: Pending')).toBeVisible();
     await expect(page.getByText(price(2490 + 70)).first()).toBeVisible();
   });

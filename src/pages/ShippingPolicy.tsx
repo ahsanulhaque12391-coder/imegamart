@@ -21,7 +21,7 @@ export default function ShippingPolicy() {
         <meta property="og:url" content={`${SITE_ORIGIN}/shipping-policy`} />
         <meta property="og:description" content="I Mega Mart shipping policy: delivery times, charges and process." />
         <meta property="og:image" content={shareImage} />
-        <meta name="twitter:card" content="summary" />
+        <meta name="twitter:card" content="summary_large_image" />
       </Helmet>
       <PolicyLayout title="Shipping Policy">
         <section>

@@ -11,7 +11,7 @@ import { useFormat } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { normalizeBdPhone, BD_MOBILE_RE } from '@/lib/checkoutDraft';
 
-interface ProfileOrder { orderId: string; status: string; total: number; createdAt: string }
+interface ProfileOrder { status: string; total: number; createdAt: string }
 
 const STATUS_TONE: Record<string, string> = {
   delivered: 'border-success/40 bg-success/5 text-success',
@@ -131,12 +131,13 @@ export default function CustomerProfilePage() {
           <p className="text-[15px] text-muted-foreground">No orders found.</p>
         ) : (
           <ul className="space-y-2">
-            {orders.map((o) => (
-              <li key={o.orderId}>
-                <Link to={`/track-order?oid=${encodeURIComponent(o.orderId)}`} className="flex min-h-16 items-center justify-between gap-3 rounded-lg border border-border p-3 transition-colors hover:border-foreground/30">
+            {orders.map((o, i) => (
+              <li key={i}>
+                {/* The summary carries no order id (a phone number is not proof of identity): the tracking page asks for it. */}
+                <Link to="/track-order" className="flex min-h-16 items-center justify-between gap-3 rounded-lg border border-border p-3 transition-colors hover:border-foreground/30">
                   <span>
-                    <span className="block font-mono font-semibold">{o.orderId}</span>
-                    <span className="block text-sm text-muted-foreground">{new Date(o.createdAt).toLocaleDateString('bn-BD')} — {fmt.price(Number(o.total))}</span>
+                    <span className="block font-semibold">{new Date(o.createdAt).toLocaleDateString('bn-BD')}</span>
+                    <span className="block text-sm text-muted-foreground">{fmt.price(Number(o.total))}</span>
                   </span>
                   <span className="flex items-center gap-2">
                     <span className={cn('rounded-md border px-2 py-1 text-sm font-medium', STATUS_TONE[o.status] || 'border-border bg-secondary text-foreground')}>{t(`track.${o.status}`)}</span>

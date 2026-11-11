@@ -3,7 +3,7 @@ import { paymentMethodLabel } from '@/lib/paymentMethods';
 import { PaymentMethodName } from '@/components/payment/PaymentLogo';
 import { Helmet } from 'react-helmet-async';
 import { useSearchParams } from 'react-router-dom';
-import { Search, Package, Truck, CheckCircle, Clock, XCircle, MapPin, CreditCard, ChevronRight, Loader2 } from 'lucide-react';
+import { Search, Package, Truck, CheckCircle, Clock, XCircle, MapPin, CreditCard, Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { FieldError } from '@/components/checkout/CheckoutFields';
 import PolicyLayout from '@/components/common/PolicyLayout';
@@ -48,7 +48,6 @@ interface TrackedOrder {
 
 /** The phone-only lookup returns only this much; details need the order ID too. */
 interface TrackedOrderSummary {
-  orderId: string;
   status: string;
   total: number;
   createdAt: string;
@@ -103,14 +102,6 @@ export default function TrackOrderPage() {
     const clean = normalizeBdPhone(phone);
     if (!clean) { setError(t('track.phoneRequired')); return; }
     await lookup(clean, orderId.trim());
-  };
-
-  // A row in the summary list: fetch that order's details with its ID + the same phone.
-  const openOrder = (oid: string) => {
-    const clean = normalizeBdPhone(phone);
-    if (!clean || loading) return;
-    setOrderId(oid);
-    void lookup(clean, oid, true);
   };
 
   const currentStep = order ? (STATUS_STEPS[order.status] ?? 0) : 0;
@@ -249,19 +240,16 @@ export default function TrackOrderPage() {
           <section className="space-y-3">
             <h2 className="!text-base">{t('track.ordersFound', { count: fmt.number(orders.length) })}</h2>
             <ul className="space-y-2">
-              {orders.map((o) => (
-                <li key={o.orderId}>
-                  <button type="button" onClick={() => openOrder(o.orderId)} disabled={loading}
-                    className="surface flex min-h-16 w-full items-center justify-between gap-3 p-4 text-left transition-colors hover:border-foreground/30 disabled:opacity-60">
+              {orders.map((o, i) => (
+                <li key={i}>
+                  {/* The server sends no order id here: details need the id from the customer's own SMS. */}
+                  <div className="surface flex min-h-16 w-full items-center justify-between gap-3 p-4 text-left">
                     <span>
-                      <span className="block font-mono font-bold">#{o.orderId}</span>
-                      <span className="block text-sm text-muted-foreground">{new Date(o.createdAt).toLocaleDateString(dateLang)} — {fmt.price(o.total)}{o.itemCount > 0 && ` · ${t('track.qty')}: ${fmt.number(o.itemCount)}`}</span>
+                      <span className="block font-bold">{new Date(o.createdAt).toLocaleDateString(dateLang, { year: 'numeric', month: 'long', day: 'numeric' })}</span>
+                      <span className="block text-sm text-muted-foreground">{fmt.price(o.total)}{o.itemCount > 0 && ` · ${t('track.qty')}: ${fmt.number(o.itemCount)}`}</span>
                     </span>
-                    <span className="flex items-center gap-2">
-                      <span className={cn('rounded-md border px-2 py-1 text-sm font-medium', STATUS_TONE[o.status] || NEUTRAL_TONE)}>{t(`track.${o.status}`)}</span>
-                      <ChevronRight className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
-                    </span>
-                  </button>
+                    <span className={cn('rounded-md border px-2 py-1 text-sm font-medium', STATUS_TONE[o.status] || NEUTRAL_TONE)}>{t(`track.${o.status}`)}</span>
+                  </div>
                 </li>
               ))}
             </ul>

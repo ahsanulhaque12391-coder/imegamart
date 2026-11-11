@@ -103,11 +103,11 @@ const ProductCard = forwardRef<HTMLElement, ProductCardProps>(function ProductCa
             />
           )}
           {outOfStock ? (
-            <span className="absolute left-2.5 top-2.5 rounded-chip bg-foreground/85 px-2 py-0.5 text-[11.5px] font-semibold text-background">
+            <span className="absolute left-2.5 top-2.5 rounded-chip bg-foreground/85 px-2 py-0.5 text-xs font-semibold text-background">
               {t('card.outOfStock')}
             </span>
           ) : discount > 0 ? (
-            <span className="absolute left-2.5 top-2.5 rounded-chip bg-accent px-2 py-0.5 text-[11.5px] font-semibold text-accent-foreground">
+            <span className="absolute left-2.5 top-2.5 rounded-chip bg-accent px-2 py-0.5 text-xs font-semibold text-accent-foreground">
               {t('price.off', { pct: fmt.number(discount) })}
             </span>
           ) : null}

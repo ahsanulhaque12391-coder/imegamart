@@ -2,7 +2,7 @@ import { Suspense, useEffect, useRef, useState, type ReactNode } from 'react';
 
 interface LazyLoadProps {
   children: ReactNode;
-  /** Root margin for intersection observer (default: '200px') */
+  /** Root margin for intersection observer (default: '600px', about one screen, so a fast scroll never meets the placeholder) */
   rootMargin?: string;
   /** Minimum height placeholder (default: '200px') */
   minHeight?: string;
@@ -18,7 +18,7 @@ interface LazyLoadProps {
  * still loading must not suspend the whole page (that replaced the home page
  * with its skeleton and jumped the scroll).
  */
-export default function LazySection({ children, rootMargin = '200px', minHeight = '200px', className }: LazyLoadProps) {
+export default function LazySection({ children, rootMargin = '600px', minHeight = '200px', className }: LazyLoadProps) {
   const [visible, setVisible] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
 

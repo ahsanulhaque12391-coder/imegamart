@@ -18,7 +18,7 @@ export default function PrivacyPolicy() {
         <meta property="og:url" content={`${SITE_ORIGIN}/privacy-policy`} />
         <meta property="og:description" content={description} />
         <meta property="og:image" content={shareImage} />
-        <meta name="twitter:card" content="summary" />
+        <meta name="twitter:card" content="summary_large_image" />
       </Helmet>
       <PolicyLayout title="Privacy Policy">
         <section>

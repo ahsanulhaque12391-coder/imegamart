@@ -58,7 +58,7 @@ export default function ContactPage() {
         <meta property="og:description" content="Contact I Mega Mart by phone, email or WhatsApp." />
         <meta property="og:url" content={`${SITE_ORIGIN}/contact`} />
         <meta property="og:image" content={shareImage} />
-        <meta name="twitter:card" content="summary" />
+        <meta name="twitter:card" content="summary_large_image" />
       </Helmet>
       <PolicyLayout title="Contact us">
         {isLoading ? (

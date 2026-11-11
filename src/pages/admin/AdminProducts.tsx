@@ -64,7 +64,7 @@ export default function AdminProducts() {
   const loadData = useCallback(async () => {
     setLoading(true);
     try {
-      const [prods, cats] = await Promise.all([getProducts(), getCategories()]);
+      const [prods, cats] = await Promise.all([getProducts({ fresh: true }), getCategories()]);
       // getProducts() already returns camelCase Product rows (services/api.ts).
       // A second mapper here used to read snake_case keys off them and blanked
       // cost price, original price, category and the flags before every save.

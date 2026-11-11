@@ -26,7 +26,7 @@ export default function AdminCoupons() {
   const [productSearch, setProductSearch] = useState('');
 
   useEffect(() => {
-    getProducts().then((list) => setProducts(list.map((p) => ({ id: String(p.id), name: p.name })))).catch(() => setProducts([]));
+    getProducts({ fresh: true }).then((list) => setProducts(list.map((p) => ({ id: String(p.id), name: p.name })))).catch(() => setProducts([]));
   }, []);
 
   const sortedCoupons = [...coupons].sort((a, b) => {
