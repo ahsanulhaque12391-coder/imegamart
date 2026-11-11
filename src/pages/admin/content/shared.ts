@@ -10,7 +10,7 @@ export const defaultTrustItems = [
   { icon: 'Shield', text: '100% original' },
   { icon: 'Clock', text: '24/7 support' },
 ];
-export const defaultContact = { phone: '', email: '', address: '', whatsapp: '', facebook: '', instagram: '' };
+export const defaultContact = { phone: '', email: '', address: '', whatsapp: '', facebook: '', instagram: '', tradeLicense: '', dbid: '', bin: '', complaintContact: '' };
 export const defaultDelivery = { insideDhaka: 80, outsideDhaka: 150, freeDeliveryMinAmount: undefined as number | undefined };
 export const defaultFlash = { title: '', endDate: '', isActive: false };
 

@@ -115,6 +115,7 @@ export default function CheckoutPage({ embedded = false, embeddedItem, armed = t
   const fmt = useFormat();
   const [form, setForm] = useState<CheckoutDraft>(loadCheckoutDraft);
   const [honeypot, setHoneypot] = useState('');
+  const [note, setNote] = useState('');
   const [payment, setPayment] = useState<PaymentMethodId>('cod');
   const [errors, setErrors] = useState<FieldErrors>({});
   const [loading, setLoading] = useState(false);
@@ -458,6 +459,7 @@ export default function CheckoutPage({ embedded = false, embeddedItem, armed = t
       items: lineItems, subtotal, delivery: delivery ?? 0, discount: couponDiscount, total: orderTotal, payment,
       couponCode: appliedCoupon?.code, status: 'pending', createdAt: new Date().toISOString(),
       idempotencyKey,
+      ...(note.trim() ? { note: sanitizeHTML(note.trim()) } : {}),
       // Attribution for the server-side Purchase event. Absent keys are simply
       // not sent — an order with no ad click carries nothing.
       ...getClickIds(),
@@ -738,6 +740,11 @@ export default function CheckoutPage({ embedded = false, embeddedItem, armed = t
                     onZoneChange={handleZoneChange} deliveryCharges={zonePrices}
                   />
                 </div>
+                <div className="mfield mfield--tall mt-4">
+                  <textarea id="co-note" name="order-note" rows={2} maxLength={500} placeholder=" "
+                    value={note} onChange={(e) => setNote(e.target.value)} className="mfield-control resize-y" />
+                  <label htmlFor="co-note" className="mfield-label">{t('checkout.note')}</label>
+                </div>
               </section>
 
               <section className="border-t border-border pt-6">
@@ -796,6 +803,9 @@ export default function CheckoutPage({ embedded = false, embeddedItem, armed = t
               {appliedCoupon && <p className="mb-2 text-sm font-medium text-success">{t('cart.couponApplied', { code: appliedCoupon.code })}</p>}
               <OrderTotals subtotal={subtotal} discount={couponDiscount} delivery={delivery} zone={form.zone} deliveryKnown={deliveryKnown} className="border-t border-border pt-4" />
               <p className="mt-3 text-sm text-muted-foreground">{t('checkout.serverConfirm')}</p>
+              <p className="mt-2 text-sm text-muted-foreground">
+                {t('checkout.agreePrefix')} <Link to="/terms" className="tap-safe font-medium text-foreground underline underline-offset-4">{t('footer.terms')}</Link> {t('checkout.agreeAnd')} <Link to="/return-policy" className="tap-safe font-medium text-foreground underline underline-offset-4">{t('footer.returnPolicy')}</Link>{t('checkout.agreeSuffix')}
+              </p>
               <Button type="submit" form="checkout-form" size="lg" className="mt-5 hidden w-full lg:inline-flex" disabled={submitDisabled} aria-busy={busy || undefined}>
                 {busy && <Loader2 className="animate-spin" aria-hidden="true" />}{ctaLabel}
               </Button>

@@ -16,6 +16,7 @@ import { trackContact } from '@/lib/pixelEvents';
 const NAV_KEYS = [
   { key: 'nav.shop', href: '/shop' },
   { key: 'nav.trackOrder', href: '/track-order' },
+  { key: 'nav.wishlist', href: '/wishlist' },
   { key: 'nav.contact', href: '/contact' },
   { key: 'nav.faq', href: '/faq' },
 ];

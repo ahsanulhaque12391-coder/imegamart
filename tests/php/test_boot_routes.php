@@ -90,6 +90,10 @@ T::ok(strpos($html, 'window.__imBootHero=') === false, 'only home carries the he
 T::same([200, 'https://shop.test/product/music-bouncer'], [$code, $canon], 'a product is found in any case and canonicalised to lower case');
 [$code, $canon] = $brGet('/product/no-such-product');
 T::same([404, $brHome], [$code, $canon], 'an unknown product is a 404');
+foreach (['/terms', '/about', '/wishlist', '/compare'] as $brPage) {
+    [$code, $canon] = $brGet($brPage);
+    T::same([200, 'https://shop.test' . $brPage], [$code, $canon], $brPage . ' is a page');
+}
 [$code] = $brGet('/no/such/page');
 T::same(404, $code, 'an unknown path is a 404');
 

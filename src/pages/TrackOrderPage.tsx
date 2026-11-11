@@ -3,7 +3,7 @@ import { paymentMethodLabel } from '@/lib/paymentMethods';
 import { PaymentMethodName } from '@/components/payment/PaymentLogo';
 import { Helmet } from 'react-helmet-async';
 import { useSearchParams } from 'react-router-dom';
-import { Search, Package, Truck, CheckCircle, Clock, XCircle, MapPin, CreditCard, Loader2 } from 'lucide-react';
+import { Search, Package, Truck, CheckCircle, Clock, XCircle, MapPin, CreditCard, Loader2, Printer } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { FieldError } from '@/components/checkout/CheckoutFields';
 import PolicyLayout from '@/components/common/PolicyLayout';
@@ -117,7 +117,7 @@ export default function TrackOrderPage() {
         <link rel="canonical" href={`${SITE_ORIGIN}/track-order`} />
       </Helmet>
       <PolicyLayout title={t('track.title')}>
-        <form onSubmit={handleTrack} noValidate className="surface space-y-4 p-4 md:p-6">
+        <form onSubmit={handleTrack} noValidate className="surface space-y-4 p-4 md:p-6 print:hidden">
           <p className="text-[15px] text-muted-foreground">{t('track.subtitle')}</p>
           <div className="grid gap-4 sm:grid-cols-2">
             <div>
@@ -141,6 +141,7 @@ export default function TrackOrderPage() {
 
         {order && (
           <section className="space-y-4" aria-label={`${t('track.orderHash')}${order.orderId}`}>
+            <p className="hidden text-lg font-bold print:block">I Mega Mart — {t('track.invoice')}</p>
             <div className={cn('flex items-center gap-3 rounded-card border p-4', STATUS_TONE[order.status] || NEUTRAL_TONE)}>
               {isCancelled ? <XCircle className="h-6 w-6 shrink-0" aria-hidden="true" /> : <Package className="h-6 w-6 shrink-0" aria-hidden="true" />}
               <div>
@@ -233,6 +234,7 @@ export default function TrackOrderPage() {
                 <p className="mt-1 text-sm text-muted-foreground">{t('track.orderDate')}: {new Date(order.createdAt).toLocaleDateString(dateLang, { year: 'numeric', month: 'long', day: 'numeric' })}</p>
               </div>
             </div>
+            <Button variant="outline" className="print:hidden" onClick={() => window.print()}><Printer aria-hidden="true" />{t('track.printInvoice')}</Button>
           </section>
         )}
 

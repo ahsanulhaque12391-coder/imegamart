@@ -20,7 +20,7 @@ if ($html === false) {
 // Lower case: the app's router matches paths case-insensitively.
 $route = strtolower(rtrim((string) strtok($_SERVER['REQUEST_URI'] ?? '/', '?'), '/')) ?: '/';
 $known = in_array($route, ['/', '/shop', '/cart', '/checkout', '/track-order', '/contact', '/faq', '/login', '/profile',
-    '/order-confirmed', '/shipping-policy', '/return-policy', '/refund-policy', '/privacy-policy', '/bkash/callback'], true);
+    '/order-confirmed', '/shipping-policy', '/return-policy', '/refund-policy', '/privacy-policy', '/terms', '/about', '/wishlist', '/compare', '/bkash/callback'], true);
 $siteUrl = 'https://immbd.com';
 $inject = '';
 // getDB() ends the request itself with a JSON 503 when the database is down, which no

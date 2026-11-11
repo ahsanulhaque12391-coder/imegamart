@@ -11,6 +11,8 @@ Disallow: /checkout
 Disallow: /order-confirmed
 Disallow: /login
 Disallow: /profile
+Disallow: /wishlist
+Disallow: /compare
 Disallow: /manage-*
 
 User-agent: Bingbot
@@ -26,6 +28,8 @@ Disallow: /checkout
 Disallow: /order-confirmed
 Disallow: /login
 Disallow: /profile
+Disallow: /wishlist
+Disallow: /compare
 Disallow: /manage-*
 
 User-agent: Twitterbot
@@ -47,6 +51,8 @@ Disallow: /checkout
 Disallow: /order-confirmed
 Disallow: /login
 Disallow: /profile
+Disallow: /wishlist
+Disallow: /compare
 Disallow: /manage-*
 Disallow: /bkash/
 

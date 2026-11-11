@@ -787,6 +787,9 @@ function orderPlacedMessage(PDO $pdo, array $order, array $reasons): string
         'মোবাইল: ' . preg_replace('/\D/', '', (string) $order['customer_phone']),
         'ঠিকানা: ' . telegramNeutralize(html_entity_decode(trim($order['address'] . ', ' . $order['district'], ', '), ENT_QUOTES | ENT_HTML5, 'UTF-8'), 160),
     ];
+    if (!empty($order['notes'])) {
+        $parts[] = 'নোট: ' . telegramNeutralize(html_entity_decode((string) $order['notes'], ENT_QUOTES | ENT_HTML5, 'UTF-8'), 200);
+    }
     if ($reasons) {
         $parts[] = 'কারণ:';
         $parts[] = '• ' . implode("\n• ", $reasons);

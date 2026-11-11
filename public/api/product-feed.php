@@ -25,12 +25,12 @@ try {
 } catch (Exception $e) {}
 
 // Fetch site name
-$siteName = 'Store';
+$siteName = 'I Mega Mart';
 try {
-    $stmt = $pdo->prepare("SELECT value FROM settings WHERE `key` = 'siteName' LIMIT 1");
-    $stmt->execute();
-    $row = $stmt->fetch();
-    if ($row) $siteName = $row['value'] ?: 'Store';
+    // The shop's name lives in the site_branding JSON; there is no flat "settings" table.
+    $stmt = $pdo->query("SELECT setting_value FROM site_settings WHERE setting_key = 'site_branding'");
+    $branding = json_decode((string) $stmt->fetchColumn(), true);
+    if (!empty($branding['siteName'])) $siteName = (string) $branding['siteName'];
 } catch (Exception $e) {}
 
 // Fetch all active products

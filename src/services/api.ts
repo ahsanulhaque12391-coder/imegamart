@@ -404,6 +404,8 @@ export interface OrderData {
   payment: string;
   paymentPhone?: string;
   paymentTxnId?: string;
+  /** The customer's own delivery note; stored in orders.notes. */
+  note?: string;
   /** 'gateway': bKash is paid on bKash's own page after the order exists. */
   paymentMode?: 'gateway';
   /** Optional: this browser session's opt-in checkout-assistance draft. */
@@ -618,6 +620,10 @@ export async function getContactInfo(): Promise<ContactInfo | null> {
     facebook: parsed.facebook ? String(parsed.facebook).trim() : undefined,
     instagram: parsed.instagram ? String(parsed.instagram).trim() : undefined,
     youtube: parsed.youtube ? String(parsed.youtube).trim() : undefined,
+    tradeLicense: parsed.tradeLicense ? String(parsed.tradeLicense).trim() : undefined,
+    dbid: parsed.dbid ? String(parsed.dbid).trim() : undefined,
+    bin: parsed.bin ? String(parsed.bin).trim() : undefined,
+    complaintContact: parsed.complaintContact ? String(parsed.complaintContact).trim() : undefined,
   };
   return info.phone || info.email || info.whatsapp || info.address ? info : null;
 }

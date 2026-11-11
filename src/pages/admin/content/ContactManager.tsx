@@ -21,7 +21,7 @@ export default function ContactManager() {
         const s = await loadSettings();
         if (s.contact_info) {
           const parsed = typeof s.contact_info === 'string' ? JSON.parse(s.contact_info) : s.contact_info;
-          if (parsed && parsed.phone) setInfo(parsed);
+          if (parsed && parsed.phone) setInfo({ ...defaultContact, ...parsed });
         }
       } catch (e) { if (import.meta.env.DEV) console.error('[Content] API save error:', e); }
     })();
@@ -44,6 +44,11 @@ export default function ContactManager() {
       <div><label className="text-sm font-medium mb-1 block">WhatsApp</label><input aria-label="WhatsApp" value={info.whatsapp} onChange={e => setInfo(p => ({ ...p, whatsapp: e.target.value }))} className="w-full px-3 py-2 text-sm border rounded-lg" /></div>
       <div><label className="text-sm font-medium mb-1 block">Facebook</label><input aria-label="Facebook" value={info.facebook || ''} onChange={e => setInfo(p => ({ ...p, facebook: e.target.value }))} className="w-full px-3 py-2 text-sm border rounded-lg" /></div>
       <div><label className="text-sm font-medium mb-1 block">Instagram</label><input aria-label="Instagram" value={info.instagram || ''} onChange={e => setInfo(p => ({ ...p, instagram: e.target.value }))} className="w-full px-3 py-2 text-sm border rounded-lg" /></div>
+      <p className="pt-2 text-sm text-muted-foreground">Business details — shown on the About page; leave empty to hide.</p>
+      <div><label className="text-sm font-medium mb-1 block">Trade licence no.</label><input aria-label="Trade licence no." value={info.tradeLicense || ''} onChange={e => setInfo(p => ({ ...p, tradeLicense: e.target.value }))} className="w-full px-3 py-2 text-sm border rounded-lg" /></div>
+      <div><label className="text-sm font-medium mb-1 block">DBID</label><input aria-label="DBID" value={info.dbid || ''} onChange={e => setInfo(p => ({ ...p, dbid: e.target.value }))} className="w-full px-3 py-2 text-sm border rounded-lg" /></div>
+      <div><label className="text-sm font-medium mb-1 block">BIN</label><input aria-label="BIN" value={info.bin || ''} onChange={e => setInfo(p => ({ ...p, bin: e.target.value }))} className="w-full px-3 py-2 text-sm border rounded-lg" /></div>
+      <div><label className="text-sm font-medium mb-1 block">Complaint contact (name, phone or email)</label><input aria-label="Complaint contact (name, phone or email)" value={info.complaintContact || ''} onChange={e => setInfo(p => ({ ...p, complaintContact: e.target.value }))} className="w-full px-3 py-2 text-sm border rounded-lg" /></div>
       <Button size="sm" onClick={handleSave} disabled={saving}>
         {saving && <Loader2 className="w-4 h-4 mr-1 animate-spin" />}
         <Save className="w-4 h-4 mr-1" /> Save

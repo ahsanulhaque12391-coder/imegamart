@@ -25,6 +25,8 @@ $staticPages = [
     ['loc' => '/return-policy', 'priority' => '0.3', 'changefreq' => 'monthly'],
     ['loc' => '/refund-policy', 'priority' => '0.3', 'changefreq' => 'monthly'],
     ['loc' => '/privacy-policy', 'priority' => '0.3', 'changefreq' => 'monthly'],
+    ['loc' => '/terms', 'priority' => '0.3', 'changefreq' => 'monthly'],
+    ['loc' => '/about', 'priority' => '0.3', 'changefreq' => 'monthly'],
 ];
 
 foreach ($staticPages as $page) {

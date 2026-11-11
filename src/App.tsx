@@ -34,6 +34,10 @@ const ShippingPolicy = lazy(() => import('./pages/ShippingPolicy'));
 const ReturnPolicy = lazy(() => import('./pages/ReturnPolicy'));
 const RefundPolicy = lazy(() => import('./pages/RefundPolicy'));
 const PrivacyPolicy = lazy(() => import('./pages/PrivacyPolicy'));
+const TermsPage = lazy(() => import('./pages/TermsPage'));
+const AboutPage = lazy(() => import('./pages/AboutPage'));
+const WishlistPage = lazy(() => import('./pages/WishlistPage'));
+const ComparePage = lazy(() => import('./pages/ComparePage'));
 const NotFound = lazy(() => import('./pages/NotFound'));
 const BkashCallback = lazy(() => import('./pages/BkashCallback'));
 const CustomerLoginPage = lazy(() => import('./pages/CustomerLoginPage'));
@@ -190,7 +194,8 @@ function PublicLayout({ children }: { children: React.ReactNode }) {
   return (
     <div className="flex min-h-screen flex-col overflow-x-clip">
       <TrackingScripts />
-      <Header />
+      {/* A printed page (the invoice on Track order) carries the page only, not the shop chrome. */}
+      <div className="contents print:hidden"><Header /></div>
       {/* Full-viewport minimum keeps the footer below the fold while a page loads (no layout shift). */}
       <main id="main-content" tabIndex={-1} className="min-h-[100dvh] flex-1 outline-none">
         {/* One boundary per route: a crash in a page keeps the header, footer and
@@ -199,11 +204,13 @@ function PublicLayout({ children }: { children: React.ReactNode }) {
           <Suspense fallback={<PageLoader />}>{children}</Suspense>
         </ErrorBoundary>
       </main>
-      <Footer />
-      <MobileBottomNav />
-      <MobileMenuDrawer />
-      <FloatingCart />
-      <WhatsAppButton />
+      <div className="contents print:hidden">
+        <Footer />
+        <MobileBottomNav />
+        <MobileMenuDrawer />
+        <FloatingCart />
+        <WhatsAppButton />
+      </div>
     </div>
   );
 }
@@ -221,7 +228,7 @@ function PublicLayout({ children }: { children: React.ReactNode }) {
 const PUBLIC_PATH_PREFIXES = [
   '/shop', '/product/', '/cart', '/checkout', '/track-order', '/contact', '/faq',
   '/order-confirmed', '/shipping-policy', '/return-policy', '/refund-policy', '/privacy-policy',
-  '/login', '/profile', '/bkash/callback', '/api/',
+  '/login', '/profile', '/bkash/callback', '/terms', '/about', '/wishlist', '/compare', '/api/',
 ];
 
 function isKnownPublicPath(pathname: string): boolean {
@@ -269,6 +276,10 @@ function AppRoutes() {
       <Route path="/return-policy" element={<PublicLayout><ReturnPolicy /></PublicLayout>} />
       <Route path="/refund-policy" element={<PublicLayout><RefundPolicy /></PublicLayout>} />
       <Route path="/privacy-policy" element={<PublicLayout><PrivacyPolicy /></PublicLayout>} />
+      <Route path="/terms" element={<PublicLayout><TermsPage /></PublicLayout>} />
+      <Route path="/about" element={<PublicLayout><AboutPage /></PublicLayout>} />
+      <Route path="/wishlist" element={<PublicLayout><WishlistPage /></PublicLayout>} />
+      <Route path="/compare" element={<PublicLayout><ComparePage /></PublicLayout>} />
       <Route path="/bkash/callback" element={<PublicLayout><BkashCallback /></PublicLayout>} />
       <Route path="/order-confirmed" element={<PublicLayout><OrderConfirmation /></PublicLayout>} />
       <Route path="/track-order" element={<PublicLayout><TrackOrderPage /></PublicLayout>} />

@@ -96,14 +96,17 @@ export default function Footer() {
   const shopping = [
     { label: t('nav.shop'), href: '/shop' },
     { label: t('nav.trackOrder'), href: '/track-order' },
+    { label: t('nav.wishlist'), href: '/wishlist' },
     { label: t('nav.faq'), href: '/faq' },
     { label: t('nav.contact'), href: '/contact' },
+    { label: t('footer.about'), href: '/about' },
   ];
   const policies = [
     { label: t('footer.shippingPolicy'), href: '/shipping-policy' },
     { label: t('footer.returnPolicy'), href: '/return-policy' },
     { label: t('footer.refundPolicy'), href: '/refund-policy' },
     { label: t('footer.privacyPolicy'), href: '/privacy-policy' },
+    { label: t('footer.terms'), href: '/terms' },
   ];
 
   const socialIcons = { facebook: Facebook, instagram: Instagram, youtube: Youtube } as const;

@@ -183,6 +183,9 @@ if ($method === 'POST') {
     $phone = $gate['phone'];
     $phoneMsisdn = $gate['msisdn'];
 
+    // Optional delivery note. Stored in orders.notes, which the admin order panel already shows.
+    $customerNote = is_string($data['note'] ?? null) ? sanitize($data['note'], 500) : '';
+
     // ── Optional checkout email ───────────────────────────────────────────
     // Blank is fine and must never block a valid phone/COD order or create an
     // account. A non-blank but malformed address gets an inline correction.
@@ -314,6 +317,7 @@ if ($method === 'POST') {
                 'customerPhone' => $phone,
                 'district' => sanitize((string) $data['district'], 100),
                 'address' => sanitize((string) $data['address'], 1000),
+                'note' => $customerNote,
                 // Normalized lines only: approval re-prices them from the catalogue.
                 'items' => $lines,
                 'couponCode' => $data['couponCode'] ?? null,
@@ -433,6 +437,7 @@ if ($method === 'POST') {
             'fbclid' => $fbclid ?: null,
             'ttclid' => $ttclid ?: null,
             'payment_verification_method' => $verificationMethod,
+            'notes' => $customerNote !== '' ? 'Customer note: ' . $customerNote : null,
         ];
         foreach ($optionalCols as $col => $val) {
             if (in_array($col, $orderTableCols, true)) {

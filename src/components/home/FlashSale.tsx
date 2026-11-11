@@ -29,6 +29,7 @@ export default function FlashSale({ config, products }: FlashSaleProps) {
         id="home-offer"
         title={title}
         aside={<Countdown endDate={config.endDate} label={t('home.offerEnds')} />}
+        action={{ href: '/shop?offer=1', label: t('common.viewAll') }}
         controls={products.length > 1 ? <RowArrows onPrev={() => row.current?.scroll(-1)} onNext={() => row.current?.scroll(1)} /> : undefined}
       />
       <ProductRow ref={row} label={title}>

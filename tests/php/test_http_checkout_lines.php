@@ -85,10 +85,10 @@ T::group('http/checkout: a valid product with a forged price, name and total is 
 $phone = $freshPhone();
 $res = $clPost("$clBase/api/orders.php", $body($phone, [[
     'productId' => 102, 'quantity' => 2, 'price' => 1, 'productName' => 'FORGED iPhone 15',
-]], ['subtotal' => 2, 'total' => 2, 'delivery' => 0, 'discount' => 5000]));
+]], ['subtotal' => 2, 'total' => 2, 'delivery' => 0, 'discount' => 5000, 'note' => 'Call at the gate <script>x</script>']));
 T::same(201, $res['code'], 'the order is accepted');
 if (isset($res['body']['orderId'])) {
-    $row = $clDb->prepare('SELECT o.subtotal, o.discount, o.total, oi.price, oi.quantity, oi.product_name
+    $row = $clDb->prepare('SELECT o.subtotal, o.discount, o.total, o.notes, oi.price, oi.quantity, oi.product_name
                              FROM orders o JOIN order_items oi ON oi.order_id = o.id WHERE o.order_id = ?');
     $row->execute([$res['body']['orderId']]);
     $line = $row->fetch();
@@ -98,6 +98,7 @@ if (isset($res['body']['orderId'])) {
     T::same(true, (float) $line['total'] > 2, 'the total is the server total, not the client\'s ৳2');
     T::same(false, strpos((string) $line['product_name'], 'FORGED') !== false, 'the forged name is not stored');
     T::same((float) $res['body']['total'], (float) $line['total'], 'the response reports the stored total');
+    T::same('Customer note: Call at the gate x', $line['notes'], 'the customer note is stored for the admin, without markup');
 }
 
 T::group('http/checkout: bKash gateway mode exists only when the gateway is really enabled');

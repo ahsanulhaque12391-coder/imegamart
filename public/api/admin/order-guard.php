@@ -174,8 +174,8 @@ if ($action === 'approve_review') {
         $pdo->prepare(
             "INSERT INTO orders (order_id, customer_name, customer_phone, district, address, subtotal,
                                  delivery, discount, total, payment, payment_phone, payment_txn_id,
-                                 coupon_code, status)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending')"
+                                 coupon_code, notes, status)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending')"
         )->execute([
             $orderId,
             (string) ($payload['customerName'] ?? ''),
@@ -187,6 +187,7 @@ if ($action === 'approve_review') {
             $payload['paymentPhone'] ?? null,
             $payload['paymentTxnId'] ?? null,
             !empty($payload['couponCode']) ? strtoupper(trim((string) $payload['couponCode'])) : null,
+            !empty($payload['note']) ? 'Customer note: ' . $payload['note'] : null,
         ]);
         $dbOrderId = (int) $pdo->lastInsertId();
 

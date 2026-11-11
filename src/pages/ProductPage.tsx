@@ -2,14 +2,17 @@ import { useMemo, useState, useEffect, useRef, lazy, Suspense } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import { Helmet } from 'react-helmet-async';
 import { toast } from 'sonner';
-import { ChevronRight, ShoppingCart, Truck, CreditCard, RotateCcw, AlertCircle, Check, Clock, Eye } from 'lucide-react';
+import { ChevronRight, ShoppingCart, Truck, CreditCard, RotateCcw, AlertCircle, Check, Clock, Eye, Heart, Scale } from 'lucide-react';
 import { useProduct, useProducts } from '@/hooks/useProducts';
 import { useProductReviews } from '@/hooks/useReviewSummary';
 import { useProductPresence } from '@/hooks/useProductPresence';
 
 // Loaded only for products whose admin ticked 'checkout form on product page'.
 const CheckoutPage = lazy(() => import('@/pages/CheckoutPage'));
-import { useDeliveryCharges, usePaymentGateways, availablePaymentMethods } from '@/hooks/useSettings';
+import { useDeliveryCharges, usePaymentGateways, availablePaymentMethods, useContactInfo } from '@/hooks/useSettings';
+import { useProductList, toggleListed, pushRecent, LIST_LIMIT, type ProductListName } from '@/lib/productLists';
+import { resolveWhatsAppNumber, whatsappLink } from '@/lib/whatsapp';
+import WhatsAppIcon from '@/components/common/WhatsAppIcon';
 import { useSiteSettings } from '@/lib/siteSettings';
 import { paymentMethodLabel } from '@/lib/paymentMethods';
 import { PaymentMethodName } from '@/components/payment/PaymentLogo';
@@ -26,7 +29,7 @@ import StatusNotice from '@/components/common/StatusNotice';
 import ProductRow from '@/components/home/ProductRow';
 import { Button } from '@/components/ui/button';
 import { ProductJsonLd, BreadcrumbJsonLd, FaqJsonLd } from '@/components/seo/JsonLd';
-import { trackViewContent, trackAddToCart } from '@/lib/pixelEvents';
+import { trackViewContent, trackAddToCart, trackContact } from '@/lib/pixelEvents';
 import { trackBeginCheckoutClick } from '@/lib/funnelTracking';
 import { flyToCart } from '@/lib/flyToCart';
 import { SITE_ORIGIN } from '@/lib/siteOrigin';
@@ -61,6 +64,10 @@ export default function ProductPage() {
   const { data: delivery } = useDeliveryCharges();
   const { data: gateways, isSuccess: gatewaysLoaded } = usePaymentGateways();
   const siteSettings = useSiteSettings();
+  const { data: contact } = useContactInfo();
+  const wishlistIds = useProductList('wishlist');
+  const compareIds = useProductList('compare');
+  const recentIds = useProductList('recent');
   const { addToCart } = useCart();
   const { t } = useI18n();
   const fmt = useFormat();
@@ -82,6 +89,10 @@ export default function ProductPage() {
   useEffect(() => {
     if (product) trackViewContent({ id: product.id, name: product.name, price: product.price, category: product.category });
   }, [product]);
+
+  useEffect(() => {
+    if (product) pushRecent(product.id);
+  }, [product?.id]);
 
   const variants = useMemo(() => product?.variants ?? [], [product]);
   const sizes = useMemo(() => [...new Set(variants.map((v) => v.size).filter(Boolean) as string[])], [variants]);
@@ -105,6 +116,11 @@ export default function ProductPage() {
   const related = useMemo(
     () => (product ? allProducts.filter((p) => p.categorySlug === product.categorySlug && p.id !== product.id).slice(0, 8) : []),
     [product, allProducts],
+  );
+
+  const recent = useMemo(
+    () => recentIds.filter((id) => id !== product?.id).map((id) => allProducts.find((p) => p.id === id)).filter((p): p is NonNullable<typeof p> => Boolean(p)).slice(0, 8),
+    [recentIds, product?.id, allProducts],
   );
 
   const selectedVariant = variants.find((v) => (!selectedSize || v.size === selectedSize) && (!selectedColor || v.color === selectedColor));
@@ -170,6 +186,13 @@ export default function ProductPage() {
     setOptionError(t('product.chooseOptions', { options: missing.join(' and ') }));
     optionsRef.current?.querySelector<HTMLElement>('button:not([disabled])')?.focus();
     return false;
+  };
+
+  const whatsappNumber = siteSettings.whatsappEnabled === false ? null : resolveWhatsAppNumber(contact, siteSettings.whatsappUrl);
+  const toggleList = (name: ProductListName) => {
+    const result = toggleListed(name, product.id);
+    if (result === 'full') toast.error(t('compare.full', { count: fmt.number(LIST_LIMIT[name]) }));
+    else toast.success(t(result === 'removed' ? 'wishlist.removed' : name === 'compare' ? 'compare.added' : 'wishlist.added'));
   };
 
   const handleAddToCart = (e: React.MouseEvent<HTMLButtonElement>) => {
@@ -397,6 +420,25 @@ export default function ProductPage() {
                   <ShoppingCart aria-hidden="true" />{t('product.addToCart')}
                 </Button>
               </div>
+              <div className="flex flex-wrap items-center gap-x-1">
+                <Button variant="ghost" size="sm" className="min-h-11" aria-pressed={wishlistIds.includes(product.id)} onClick={() => toggleList('wishlist')}>
+                  <Heart className={cn(wishlistIds.includes(product.id) && 'fill-current text-brand-ink')} aria-hidden="true" />{t('wishlist.add')}
+                </Button>
+                <Button variant="ghost" size="sm" className="min-h-11" aria-pressed={compareIds.includes(product.id)} onClick={() => toggleList('compare')}>
+                  <Scale className={cn(compareIds.includes(product.id) && 'text-brand-ink')} aria-hidden="true" />{t('compare.add')}
+                </Button>
+                {compareIds.length > 0 && (
+                  <Link to="/compare" className="tap-safe inline-flex min-h-11 items-center px-2 text-sm font-medium underline underline-offset-4">{t('compare.view')} ({fmt.number(compareIds.length)})</Link>
+                )}
+              </div>
+              {whatsappNumber && (
+                // shortcut: back-in-stock and product questions go to the shop's WhatsApp, nothing is stored; build a request inbox if these need tracking.
+                <a href={whatsappLink(whatsappNumber, `${outOfStock ? 'Please tell me when this is back in stock' : 'I have a question about this product'}: ${product.name} ${SITE_ORIGIN}/product/${product.slug}`)}
+                  target="_blank" rel="noopener noreferrer" onClick={() => trackContact(product)}
+                  className="tap-safe inline-flex min-h-11 items-center gap-2 text-sm font-medium underline underline-offset-4">
+                  <WhatsAppIcon className="h-4 w-4" />{outOfStock ? t('product.notifyMe') : t('product.askQuestion')}
+                </a>
+              )}
               {preorder && (
                 <p className="flex gap-2 rounded-lg border border-warning/40 bg-warning/5 p-3 text-sm text-foreground/85">
                   <Clock className="mt-0.5 h-4 w-4 shrink-0 text-warning-foreground" aria-hidden="true" />
@@ -540,6 +582,15 @@ export default function ProductPage() {
             <h2 id="pdp-related" className="mb-4 text-xl font-bold md:text-2xl">{t('product.related')}</h2>
             <ProductRow label={t('product.related')}>
               {related.map((p, i) => <ProductCard key={p.id} product={p} listId="related_products" listName="Related Products" index={i} />)}
+            </ProductRow>
+          </section>
+        )}
+
+        {recent.length > 0 && (
+          <section className="mt-12" aria-labelledby="pdp-recent">
+            <h2 id="pdp-recent" className="mb-4 text-xl font-bold md:text-2xl">{t('product.recentlyViewed')}</h2>
+            <ProductRow label={t('product.recentlyViewed')}>
+              {recent.map((p, i) => <ProductCard key={p.id} product={p} listId="recently_viewed" listName="Recently viewed" index={i} />)}
             </ProductRow>
           </section>
         )}

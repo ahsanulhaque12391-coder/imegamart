@@ -15,14 +15,13 @@ $siteUrl = defined('SITE_DOMAIN') && SITE_DOMAIN !== '*' ? rtrim(SITE_DOMAIN, '/
 
 // Fetch settings
 $currency = 'BDT';
-$siteName = 'Store';
+$siteName = 'I Mega Mart';
 $country = 'BD';
 try {
     $stmt = $pdo->query("SELECT `key`, `value` FROM settings WHERE `key` IN ('currency','siteName','country','shippingCost','freeShippingMin')");
     $settings = [];
     while ($row = $stmt->fetch()) $settings[$row['key']] = $row['value'];
     $currency = $settings['currency'] ?? 'BDT';
-    $siteName = $settings['siteName'] ?? 'Store';
     $country = $settings['country'] ?? 'BD';
     $shippingCost = (float)($settings['shippingCost'] ?? 0);
     $freeShippingMin = (float)($settings['freeShippingMin'] ?? 0);
@@ -30,6 +29,13 @@ try {
     $shippingCost = 0;
     $freeShippingMin = 0;
 }
+
+try {
+    // The shop's name lives in the site_branding JSON; there is no flat "settings" table.
+    $stmt = $pdo->query("SELECT setting_value FROM site_settings WHERE setting_key = 'site_branding'");
+    $branding = json_decode((string) $stmt->fetchColumn(), true);
+    if (!empty($branding['siteName'])) $siteName = (string) $branding['siteName'];
+} catch (Exception $e) {}
 
 // Fetch products
 $stmt = $pdo->query("SELECT id, name, slug, short_description, description, price, original_price, images, category, category_slug, stock, sku, brand, weight, is_flash_sale, flash_sale_end_date, variants, specifications, attributes, created_at FROM products ORDER BY created_at DESC");

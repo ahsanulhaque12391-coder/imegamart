@@ -5,6 +5,8 @@ import { SlidersHorizontal, X, ChevronRight } from 'lucide-react';
 import { useSiteSettings } from '@/lib/siteSettings';
 import { useProducts } from '@/hooks/useProducts';
 import { useCategories } from '@/hooks/useCategories';
+import { useFlashSaleConfig } from '@/hooks/useSettings';
+import { isFlashSaleLive, liveFlashProducts } from '@/lib/offers';
 import { useReviewSummaries } from '@/hooks/useReviewSummary';
 import { useModalA11y } from '@/hooks/useModalA11y';
 import ProductGrid from '@/components/product/ProductGrid';
@@ -72,6 +74,9 @@ export default function ShopPage() {
   const sortParam = params.get('sort') as SortOption;
   const sortBy: SortOption = SORTS.includes(sortParam) ? sortParam : 'default';
   const inStockOnly = params.get('stock') === '1';
+  const offerOnly = params.get('offer') === '1';
+  const { data: flash } = useFlashSaleConfig();
+  const flashLive = isFlashSaleLive(flash);
   const minPrice = toNum(params.get('min'));
   const maxPrice = toNum(params.get('max'));
   const page = Math.max(1, Number(params.get('page')) || 1);
@@ -117,6 +122,7 @@ export default function ShopPage() {
       result = result.filter((p) => (p.name || '').toLowerCase().includes(q) || (p.tags || []).some((tag) => (tag || '').toLowerCase().includes(q)) || (p.category || '').toLowerCase().includes(q));
     }
     if (inStockOnly) result = result.filter((p) => p.stock > 0);
+    if (offerOnly) result = flashLive ? liveFlashProducts(result) : [];
     if (minPrice !== null) result = result.filter((p) => p.price >= minPrice);
     if (maxPrice !== null) result = result.filter((p) => p.price <= maxPrice);
     switch (sortBy) {
@@ -125,7 +131,7 @@ export default function ShopPage() {
       case 'popular': result.sort((a, b) => (summaries.get(b.id)?.count ?? 0) - (summaries.get(a.id)?.count ?? 0)); break;
     }
     return result;
-  }, [products, selectedCat, searchQuery, sortBy, inStockOnly, minPrice, maxPrice, summaries]);
+  }, [products, selectedCat, searchQuery, sortBy, inStockOnly, offerOnly, flashLive, minPrice, maxPrice, summaries]);
 
   const catName = categories.find((c) => c.slug === selectedCat)?.name;
   const listId = selectedCat || 'all_products';
@@ -142,6 +148,7 @@ export default function ShopPage() {
   if (searchQuery) chips.push({ key: 'search', label: `“${searchQuery}”`, clear: { search: null } });
   if (catName) chips.push({ key: 'cat', label: catName, clear: { cat: null } });
   if (inStockOnly) chips.push({ key: 'stock', label: t('shop.inStockOnly'), clear: { stock: null } });
+  if (offerOnly) chips.push({ key: 'offer', label: t('shop.offerOnly'), clear: { offer: null } });
   if (minPrice !== null || maxPrice !== null) {
     chips.push({ key: 'price', label: t('shop.priceChip', { min: fmt.price(minPrice ?? 0), max: maxPrice !== null ? fmt.price(maxPrice) : '∞' }), clear: { min: null, max: null } });
   }
@@ -170,7 +177,7 @@ export default function ShopPage() {
         <title>{catName ? `${catName} | I Mega Mart` : 'All products | I Mega Mart'}</title>
         <meta name="description" content={catName ? `Shop ${catName} at I Mega Mart. Cash on delivery, nationwide delivery.` : 'Shop all products at I Mega Mart. Cash on delivery.'} />
         <link rel="canonical" href={canonical} />
-        {(searchQuery || inStockOnly || minPrice !== null || maxPrice !== null || page > 1 || sortBy !== 'default') && <meta name="robots" content="noindex, follow" />}
+        {(searchQuery || inStockOnly || offerOnly || minPrice !== null || maxPrice !== null || page > 1 || sortBy !== 'default') && <meta name="robots" content="noindex, follow" />}
         <meta property="og:title" content={catName ? `${catName} | I Mega Mart` : 'All products | I Mega Mart'} />
         <meta property="og:url" content={canonical} />
         <meta property="og:image" content={shareImage} />

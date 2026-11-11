@@ -206,6 +206,11 @@ export interface ContactInfo {
   facebook?: string;
   instagram?: string;
   youtube?: string;
+  /** Business identity shown on the About page; each one only when filled in. */
+  tradeLicense?: string;
+  dbid?: string;
+  bin?: string;
+  complaintContact?: string;
 }
 
 export interface DeliveryCharges {
