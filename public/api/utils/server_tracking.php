@@ -374,7 +374,7 @@ function fireToGA4MP($payload, array $orderData = [], ?PDO $pdo = null) {
                 'quantity' => (int) ($item['quantity'] ?? 1),
             ];
         }
-        $body = json_encode(['client_id' => $clientId, 'events' => [[
+        $body = ['client_id' => $clientId, 'events' => [[
             'name' => 'purchase',
             'params' => [
                 'transaction_id' => (string) ($orderData['order_id'] ?? ''),
@@ -385,7 +385,17 @@ function fireToGA4MP($payload, array $orderData = [], ?PDO $pdo = null) {
                 'items' => $items,
                 'engagement_time_msec' => 1,
             ],
-        ]]]);
+        ]]];
+        // session_id + the checkout time put the purchase in the buyer's own
+        // session (source/medium). GA4 accepts a past time up to 72 hours back.
+        if (preg_match('/^\d{9,12}$/', (string) ($orderData['ga_session_id'] ?? ''))) {
+            $body['events'][0]['params']['session_id'] = (string) $orderData['ga_session_id'];
+            $age = time() - (int) ($orderData['created_ts'] ?? 0);
+            if ($age >= 0 && $age < 71 * 3600) {
+                $body['timestamp_micros'] = (int) $orderData['created_ts'] * 1000000;
+            }
+        }
+        $body = json_encode($body);
         $ch = curl_init('https://www.google-analytics.com/mp/collect?measurement_id=' . rawurlencode($measurementId)
             . '&api_secret=' . rawurlencode($secret));
         curl_setopt_array($ch, [
@@ -454,7 +464,7 @@ function purchaseOnOrderConfirmed(PDO $pdo, string $orderId): string
         'fbclid' => (string) (($context['fbclid'] ?? '') ?: ($order['fbclid'] ?? '')),
         'ttclid' => (string) (($context['ttclid'] ?? '') ?: ($order['ttclid'] ?? '')),
     ];
-    foreach (['fbc', 'fbp', 'ttp', 'client_ip', 'user_agent', 'visitor_id', 'ga_client_id'] as $field) {
+    foreach (['fbc', 'fbp', 'ttp', 'client_ip', 'user_agent', 'visitor_id', 'ga_client_id', 'ga_session_id', 'created_ts'] as $field) {
         $data[$field] = (string) ($context[$field] ?? '');
     }
     $payload = buildTrackingPayload('Purchase', $eventId, $data);

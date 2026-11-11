@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { Fragment, useEffect, useMemo, useState } from 'react';
 import { Link, useLocation, Outlet, useNavigate } from 'react-router-dom';
 import { Helmet } from 'react-helmet-async';
 import { getAdminRoutes } from '@/lib/adminPath';
@@ -31,26 +31,26 @@ export default function AdminLayout() {
   const routes = useAdminRoutes();
 
   const navItems = useMemo(() => [
-    { label: 'Dashboard', icon: LayoutDashboard, href: routes.dashboard },
-    { label: 'Products', icon: Package, href: routes.products },
-    { label: 'Orders', icon: ShoppingCart, href: routes.orders },
-    { label: 'Money', icon: Wallet, href: routes.money },
-    { label: 'Leads', icon: Inbox, href: routes.leads },
-    { label: 'Categories', icon: FolderOpen, href: routes.categories },
-    { label: 'Coupons', icon: Ticket, href: routes.coupons },
-    { label: 'Courier & Payment', icon: Truck, href: routes.courier },
-    { label: 'Transactions', icon: CreditCard, href: routes.payments },
-    { label: 'Fraud Checker', icon: ShieldAlert, href: routes.fraud },
-    { label: 'Order Guard & SMS', icon: ShieldCheck, href: routes.orderGuard },
-    { label: 'Content', icon: FileText, href: routes.content },
-    { label: 'Reviews', icon: MessageSquare, href: routes.reviews },
-    { label: 'Subscribers', icon: Mail, href: routes.subscribers },
-    { label: 'System Monitor', icon: Activity, href: routes.systemMonitor },
-    { label: 'Database', icon: Database, href: routes.database },
-    { label: 'System Logs', icon: ScrollText, href: routes.systemLogs },
-    { label: 'Backups', icon: HardDrive, href: routes.backups },
-    { label: 'Themes', icon: Palette, href: routes.themes },
-    { label: 'Settings', icon: Settings, href: routes.settings },
+    { group: '', label: 'Dashboard', icon: LayoutDashboard, href: routes.dashboard },
+    { group: 'Sales', label: 'Orders', icon: ShoppingCart, href: routes.orders },
+    { group: 'Sales', label: 'Leads', icon: Inbox, href: routes.leads },
+    { group: 'Sales', label: 'Money', icon: Wallet, href: routes.money },
+    { group: 'Sales', label: 'Transactions', icon: CreditCard, href: routes.payments },
+    { group: 'Sales', label: 'Fraud Checker', icon: ShieldAlert, href: routes.fraud },
+    { group: 'Sales', label: 'Order Guard & SMS', icon: ShieldCheck, href: routes.orderGuard },
+    { group: 'Catalogue', label: 'Products', icon: Package, href: routes.products },
+    { group: 'Catalogue', label: 'Categories', icon: FolderOpen, href: routes.categories },
+    { group: 'Catalogue', label: 'Coupons', icon: Ticket, href: routes.coupons },
+    { group: 'Catalogue', label: 'Reviews', icon: MessageSquare, href: routes.reviews },
+    { group: 'Site', label: 'Content', icon: FileText, href: routes.content },
+    { group: 'Site', label: 'Themes', icon: Palette, href: routes.themes },
+    { group: 'Site', label: 'Subscribers', icon: Mail, href: routes.subscribers },
+    { group: 'Site', label: 'Courier & Payment', icon: Truck, href: routes.courier },
+    { group: 'Site', label: 'Settings', icon: Settings, href: routes.settings },
+    { group: 'System', label: 'System Monitor', icon: Activity, href: routes.systemMonitor },
+    { group: 'System', label: 'Database', icon: Database, href: routes.database },
+    { group: 'System', label: 'System Logs', icon: ScrollText, href: routes.systemLogs },
+    { group: 'System', label: 'Backups', icon: HardDrive, href: routes.backups },
   ], [routes]);
 
   const visibleNavItems = useMemo(() => navItems.filter(item => {
@@ -126,9 +126,14 @@ export default function AdminLayout() {
 
           {/* Nav */}
           <nav className="flex-1 p-2 space-y-0.5 overflow-y-auto">
-            {visibleNavItems.map(item => (
+            {visibleNavItems.map((item, i) => (
+              <Fragment key={item.href}>
+              {item.group && item.group !== visibleNavItems[i - 1]?.group && (
+                collapsed
+                  ? <hr className="my-1.5 border-border/40" />
+                  : <p className="px-3 pt-3 pb-1 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground/70">{item.group}</p>
+              )}
               <Link
-                key={item.href}
                 to={item.href}
                 onClick={() => setSidebarOpen(false)}
                 title={collapsed ? item.label : undefined}
@@ -141,6 +146,7 @@ export default function AdminLayout() {
                 <item.icon className="w-4 h-4 shrink-0" />
                 {!collapsed && item.label}
               </Link>
+              </Fragment>
             ))}
           </nav>
 

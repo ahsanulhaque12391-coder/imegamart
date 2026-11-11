@@ -3,6 +3,7 @@ import { Star, CheckCircle, XCircle, Trash2, Clock, Loader2, MessageSquare } fro
 import { Button } from '@/components/ui/button';
 import { toast } from 'sonner';
 import { authFetch } from '@/lib/apiFetch';
+import { useProducts } from '@/hooks/useProducts';
 
 const API_BASE = '/api';
 
@@ -23,6 +24,7 @@ export default function AdminReviews() {
   const [loading, setLoading] = useState(true);
   const [filter, setFilter] = useState<'all' | 'pending' | 'approved' | 'rejected'>('all');
   const [actionLoading, setActionLoading] = useState<number | null>(null);
+  const { data: products } = useProducts();
 
   const fetchReviews = async () => {
     try {
@@ -164,6 +166,13 @@ export default function AdminReviews() {
                 </span>
                 {r.is_verified && <span className="text-[10px] text-emerald-600 flex items-center gap-0.5"><CheckCircle className="w-3 h-3" /> Verified</span>}
               </div>
+
+              {(() => {
+                const p = products?.find(x => String(x.id) === String(r.product_id));
+                return p
+                  ? <a href={`/product/${p.slug}`} target="_blank" rel="noopener" className="block text-xs font-medium text-primary hover:underline truncate">{p.name}</a>
+                  : <p className="text-xs text-muted-foreground">Product #{r.product_id}</p>;
+              })()}
 
               <p className="text-sm text-foreground/80 leading-relaxed">{r.comment}</p>
 

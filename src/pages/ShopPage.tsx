@@ -5,6 +5,7 @@ import { SlidersHorizontal, X, ChevronRight } from 'lucide-react';
 import { useSiteSettings } from '@/lib/siteSettings';
 import { useProducts } from '@/hooks/useProducts';
 import { useCategories } from '@/hooks/useCategories';
+import { categoryTree, familySlugs } from '@/lib/categoryTree';
 import { useFlashSaleConfig } from '@/hooks/useSettings';
 import { isFlashSaleLive, liveFlashProducts } from '@/lib/offers';
 import { useReviewSummaries } from '@/hooks/useReviewSummary';
@@ -107,16 +108,16 @@ export default function ShopPage() {
     setSheetOpen(false);
   };
 
-  const categoryCounts = useMemo(() => {
-    const m = new Map<string, number>();
-    products.forEach((p) => m.set(p.categorySlug, (m.get(p.categorySlug) ?? 0) + 1));
-    return m;
-  }, [products]);
-  const shopCategories = categories.filter((c) => c.isActive && (categoryCounts.get(c.slug) ?? 0) > 0);
+  const shopCategories = useMemo(() => categoryTree(categories, products), [categories, products]);
+  // The open top-level category: the selected one, or the parent of the selected subcategory.
+  const openCat = shopCategories.find((c) => c.slug === selectedCat || c.children.some((k) => k.slug === selectedCat));
 
   const filtered = useMemo(() => {
     let result = [...products];
-    if (selectedCat) result = result.filter((p) => p.categorySlug === selectedCat);
+    if (selectedCat) {
+      const slugs = familySlugs(categories, selectedCat);
+      result = result.filter((p) => slugs.includes(p.categorySlug));
+    }
     if (searchQuery) {
       const q = searchQuery.toLowerCase();
       result = result.filter((p) => (p.name || '').toLowerCase().includes(q) || (p.tags || []).some((tag) => (tag || '').toLowerCase().includes(q)) || (p.category || '').toLowerCase().includes(q));
@@ -131,7 +132,7 @@ export default function ShopPage() {
       case 'popular': result.sort((a, b) => (summaries.get(b.id)?.count ?? 0) - (summaries.get(a.id)?.count ?? 0)); break;
     }
     return result;
-  }, [products, selectedCat, searchQuery, sortBy, inStockOnly, offerOnly, flashLive, minPrice, maxPrice, summaries]);
+  }, [products, categories, selectedCat, searchQuery, sortBy, inStockOnly, offerOnly, flashLive, minPrice, maxPrice, summaries]);
 
   const catName = categories.find((c) => c.slug === selectedCat)?.name;
   const listId = selectedCat || 'all_products';
@@ -208,11 +209,20 @@ export default function ShopPage() {
                 {t('shop.all')} <span className="text-xs opacity-75">{fmt.number(products.length)}</span>
               </button>
               {shopCategories.map((c) => (
-                <button key={c.slug} type="button" className="chip" aria-pressed={selectedCat === c.slug} onClick={() => update({ cat: c.slug })}>
-                  {c.name} <span className="text-xs opacity-75">{fmt.number(categoryCounts.get(c.slug) ?? 0)}</span>
+                <button key={c.slug} type="button" className="chip" aria-pressed={openCat?.slug === c.slug} onClick={() => update({ cat: c.slug })}>
+                  {c.name} <span className="text-xs opacity-75">{fmt.number(c.count)}</span>
                 </button>
               ))}
             </div>
+            {openCat && openCat.children.length > 0 && (
+              <div className="mt-2 flex gap-2" role="group" aria-label={openCat.name}>
+                {openCat.children.map((k) => (
+                  <button key={k.slug} type="button" className="chip" aria-pressed={selectedCat === k.slug} onClick={() => update({ cat: selectedCat === k.slug ? openCat.slug : k.slug })}>
+                    {k.name} <span className="text-xs opacity-75">{fmt.number(k.count)}</span>
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
         )}
 
@@ -254,8 +264,20 @@ export default function ShopPage() {
                       <li key={c.slug}>
                         <button type="button" onClick={() => update({ cat: c.slug })} aria-current={selectedCat === c.slug ? 'true' : undefined}
                           className={`flex min-h-10 w-full items-center justify-between rounded-lg px-2.5 text-left text-[15px] hover:bg-secondary ${selectedCat === c.slug ? 'bg-secondary font-semibold' : ''}`}>
-                          {c.name}<span className="text-sm text-muted-foreground">{fmt.number(categoryCounts.get(c.slug) ?? 0)}</span>
+                          {c.name}<span className="text-sm text-muted-foreground">{fmt.number(c.count)}</span>
                         </button>
+                        {openCat?.slug === c.slug && c.children.length > 0 && (
+                          <ul className="ml-3 border-l border-border pl-1">
+                            {c.children.map((k) => (
+                              <li key={k.slug}>
+                                <button type="button" onClick={() => update({ cat: k.slug })} aria-current={selectedCat === k.slug ? 'true' : undefined}
+                                  className={`flex min-h-10 w-full items-center justify-between rounded-lg px-2.5 text-left text-[15px] hover:bg-secondary ${selectedCat === k.slug ? 'bg-secondary font-semibold' : ''}`}>
+                                  {k.name}<span className="text-sm text-muted-foreground">{fmt.number(k.count)}</span>
+                                </button>
+                              </li>
+                            ))}
+                          </ul>
+                        )}
                       </li>
                     ))}
                   </ul>

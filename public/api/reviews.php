@@ -48,11 +48,7 @@ if ($method === 'GET') {
             $stmt->execute([$productId]);
         } else {
             // Admin can see all, public sees approved only
-            $token = $_SERVER['HTTP_AUTHORIZATION'] ?? ($_SERVER['REDIRECT_HTTP_AUTHORIZATION'] ?? '');
-            $isAdmin = false;
-            if (strpos($token, 'Bearer ') === 0) {
-                try { requireAdmin(['admin','moderator']); $isAdmin = true; } catch (Exception $e) {}
-            }
+            $isAdmin = in_array(optionalAdminUser()['role'] ?? '', ['admin', 'moderator'], true);
             
             if ($isAdmin) {
                 $stmt = $pdo->query("SELECT id, product_id, customer_name, email, rating, comment, status, is_verified, created_at FROM reviews ORDER BY created_at DESC");
@@ -80,20 +76,21 @@ if ($method === 'POST') {
         $rating = intval($data['rating'] ?? 5);
         $comment = sanitize($data['comment'] ?? '', 2000);
         
-        if (empty($productId) || empty($name) || empty($email) || empty($comment)) {
-            logAndError('All fields are required', 400);
+        if (empty($productId) || empty($name) || empty($comment)) {
+            logAndError('Name, rating and comment are required', 400);
         }
         if ($rating < 1 || $rating > 5) {
             logAndError('Rating must be between 1 and 5', 400);
         }
-        if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
+        // Email is optional: most customers here order with a phone number only.
+        if ($email !== '' && !filter_var($email, FILTER_VALIDATE_EMAIL)) {
             logAndError('Invalid email address', 400);
         }
         
         // Check for duplicate review (same email + product within 24h)
         $stmt = $pdo->prepare("SELECT COUNT(*) FROM reviews WHERE email = ? AND product_id = ? AND created_at > DATE_SUB(NOW(), INTERVAL 24 HOUR)");
         $stmt->execute([$email, $productId]);
-        if ($stmt->fetchColumn() > 0) {
+        if ($email !== '' && $stmt->fetchColumn() > 0) {
             logAndError('You already reviewed this product. Please try again after 24 hours.', 429);
         }
         
@@ -102,7 +99,7 @@ if ($method === 'POST') {
         try {
             $stmt = $pdo->prepare("SELECT COUNT(*) FROM orders WHERE JSON_CONTAINS(items, JSON_OBJECT('productId', ?)) AND customer_email = ?");
             $stmt->execute([$productId, $email]);
-            $isVerified = $stmt->fetchColumn() > 0;
+            $isVerified = $email !== '' && $stmt->fetchColumn() > 0;
         } catch (Exception $e) {
             // orders table might not have this structure — skip verified check
         }

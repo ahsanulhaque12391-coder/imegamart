@@ -26,8 +26,8 @@ export default function ReviewForm({ productId, onSubmitted }: ReviewFormProps) 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (status === 'sending') return;
-    if (!name.trim() || !email.trim() || rating === 0 || !comment.trim()) { setError(t('review.missing')); return; }
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { setError(t('review.emailInvalid')); return; }
+    if (!name.trim() || rating === 0 || !comment.trim()) { setError(t('review.missing')); return; }
+    if (email.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) { setError(t('review.emailInvalid')); return; }
     setError('');
     setStatus('sending');
     try {

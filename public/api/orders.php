@@ -644,6 +644,7 @@ if ($method === 'POST') {
                 'user_agent' => (string) ($_SERVER['HTTP_USER_AGENT'] ?? ''),
                 'visitor_id' => (string) ($_COOKIE['_imm_uid'] ?? ''),
                 'ga_client_id' => purchaseGaClientId((string) ($_COOKIE['_ga'] ?? '')),
+                'ga_session_id' => purchaseGaSessionId($_COOKIE),
             ]);
         } catch (Exception $ctxErr) {
             serverLog('Purchase context not saved (non-critical): ' . $ctxErr->getMessage(), 'WARN');

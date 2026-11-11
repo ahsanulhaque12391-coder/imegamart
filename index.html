@@ -92,6 +92,10 @@
         var n = (w.fbq = function () { n.callMethod ? n.callMethod.apply(n, arguments) : n.queue.push(arguments); });
         if (!w._fbq) w._fbq = n;
         n.push = n; n.loaded = !0; n.version = "2.0"; n.queue = [];
+        // fbevents.js would send its own PageView on every route change, with an id the
+        // server copy does not share (counted twice), and drop ours as a duplicate.
+        // With both flags the GTM tag's PageView, which carries the shared id, goes out.
+        n.disablePushState = !0; n.allowDuplicatePageViews = !0;
         var loadFbLib = function () {
           var t = d.createElement("script");
           t.async = !0;

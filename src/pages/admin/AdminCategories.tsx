@@ -13,7 +13,7 @@ export default function AdminCategories() {
   const [loading, setLoading] = useState(true);
   const [showForm, setShowForm] = useState(false);
   const [editCat, setEditCat] = useState<Category | null>(null);
-  const [formData, setFormData] = useState({ name: '', slug: '', sortOrder: 1, image: '', googleCategory: '' });
+  const [formData, setFormData] = useState({ name: '', slug: '', sortOrder: 1, image: '', googleCategory: '', parentId: '' });
   const { toast } = useToast();
 
   const loadCategories = async () => {
@@ -32,13 +32,13 @@ export default function AdminCategories() {
 
   const openAddForm = () => {
     setEditCat(null);
-    setFormData({ name: '', slug: '', sortOrder: cats.length + 1, image: '', googleCategory: '' });
+    setFormData({ name: '', slug: '', sortOrder: cats.length + 1, image: '', googleCategory: '', parentId: '' });
     setShowForm(true);
   };
 
   const openEditForm = (c: Category) => {
     setEditCat(c);
-    setFormData({ name: c.name, slug: c.slug, sortOrder: c.sortOrder, image: c.image || '', googleCategory: c.googleCategory || c.google_category || '' });
+    setFormData({ name: c.name, slug: c.slug, sortOrder: c.sortOrder, image: c.image || '', googleCategory: c.googleCategory || c.google_category || '', parentId: c.parentId || '' });
     setShowForm(true);
   };
 
@@ -48,12 +48,13 @@ export default function AdminCategories() {
       return;
     }
 
+    const payload = { name: formData.name, slug: formData.slug, sortOrder: formData.sortOrder, imageUrl: formData.image || null, googleCategory: formData.googleCategory || null, parentId: formData.parentId || null };
     try {
       if (editCat) {
-        await updateCategoryApi(editCat.id, { name: formData.name, slug: formData.slug, sortOrder: formData.sortOrder, imageUrl: formData.image || null, googleCategory: formData.googleCategory || null });
+        await updateCategoryApi(editCat.id, payload);
         toast({ title: 'Category updated' });
       } else {
-        await createCategory({ name: formData.name, slug: formData.slug, sortOrder: formData.sortOrder, imageUrl: formData.image || null, googleCategory: formData.googleCategory || null });
+        await createCategory(payload);
         toast({ title: 'Category added' });
       }
       loadCategories();
@@ -67,12 +68,17 @@ export default function AdminCategories() {
     if (!confirm('Delete this category?')) return;
     try {
       await deleteCategoryApi(id);
-      setCats(prev => prev.filter(c => String(c.id) !== String(id)));
+      loadCategories(); // its subcategories moved to the top level
       toast({ title: 'Category deleted' });
     } catch (err) {
       toast({ title: 'Error', description: getErrorMessage(err), variant: 'destructive' });
     }
   };
+
+  const parentOf = (c: Category) => cats.find(p => p.id === c.parentId);
+  // Top-level categories, each followed by its subcategories.
+  const ordered = cats.filter(c => !parentOf(c)).flatMap(c => [c, ...cats.filter(k => k.parentId === c.id)]);
+  const editHasChildren = !!editCat && cats.some(c => c.parentId === editCat.id);
 
   if (loading) {
     return <div className="text-center py-12"><Loader2 className="w-6 h-6 animate-spin mx-auto text-muted-foreground" /></div>;
@@ -86,22 +92,22 @@ export default function AdminCategories() {
       </div>
 
       <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
-        {cats.map(c => (
-          <div key={c.id} className="bg-background border rounded-lg p-4 space-y-3">
+        {ordered.map(c => (
+          <div key={c.id} className={`bg-background border rounded-lg p-4 space-y-3 ${c.parentId ? 'border-dashed' : ''}`}>
             <div className="flex items-center gap-3">
               <GripVertical className="w-4 h-4 text-muted-foreground/40 cursor-grab shrink-0" />
               <div className="w-10 h-10 rounded-full bg-secondary flex items-center justify-center shrink-0 overflow-hidden">
               {c.image ? (
-                  <img src={c.image} alt={c.name} className="w-full h-full object-cover" />
+                  <img src={c.image} alt={c.name} className="w-full h-full object-contain" />
                 ) : (
                   <span className="text-sm">📦</span>
                 )}
               </div>
               <div className="flex-1 min-w-0">
                 <p className="text-sm font-medium truncate">{c.name}</p>
-                <p className="text-xs text-muted-foreground">{c.slug}</p>
-                {c.google_category && (
-                  <p className="text-[10px] text-primary/60 truncate mt-0.5">🏷️ {c.google_category}</p>
+                <p className="text-xs text-muted-foreground truncate">{parentOf(c) ? `↳ under ${parentOf(c)!.name} · ` : ''}{c.slug}</p>
+                {c.googleCategory && (
+                  <p className="text-[10px] text-primary/60 truncate mt-0.5">🏷️ {c.googleCategory}</p>
                 )}
               </div>
               <div className="flex gap-1 shrink-0">
@@ -137,6 +143,18 @@ export default function AdminCategories() {
                   className="w-full px-3 py-2 text-sm border rounded-lg" placeholder="category-slug" />
               </div>
               <div>
+                <label htmlFor="cat-parent" className="text-sm font-medium mb-1 block">Parent category</label>
+                <select id="cat-parent" value={formData.parentId} disabled={editHasChildren}
+                  onChange={e => setFormData(f => ({ ...f, parentId: e.target.value }))}
+                  className="w-full px-3 py-2 text-sm border rounded-lg bg-background disabled:opacity-60">
+                  <option value="">None (main category)</option>
+                  {cats.filter(c => !c.parentId && c.id !== editCat?.id).map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
+                </select>
+                <p className="text-[10px] text-muted-foreground mt-1">
+                  {editHasChildren ? 'This category has subcategories, so it stays a main category.' : 'Choose a parent to make this a subcategory.'}
+                </p>
+              </div>
+              <div>
                 <label htmlFor="cat-sort" className="text-sm font-medium mb-1 block">Sort Order</label>
                 <input id="cat-sort" type="number" value={formData.sortOrder} onChange={e => setFormData(f => ({ ...f, sortOrder: parseInt(e.target.value) || 1 }))}
                   className="w-full px-3 py-2 text-sm border rounded-lg" />
@@ -157,6 +175,7 @@ export default function AdminCategories() {
                   }}
                   onClear={() => setFormData(f => ({ ...f, image: '' }))}
                 />
+                <p className="text-[10px] text-muted-foreground mt-1">A square (1:1) image fits the round frame best. Other shapes are shown whole, a little smaller.</p>
               </div>
               <div>
                 <label htmlFor="cat-google" className="text-sm font-medium mb-1 block">Google Product Category</label>

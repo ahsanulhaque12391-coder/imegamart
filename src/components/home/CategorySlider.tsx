@@ -5,7 +5,8 @@ import { useProducts } from '@/hooks/useProducts';
 import { useSiteSettings } from '@/lib/siteSettings';
 import { useI18n } from '@/lib/i18n';
 import { useFormat } from '@/lib/format';
-import OptimizedImage from '@/components/ui/optimized-image';
+import OptimizedImage, { describedVariants } from '@/components/ui/optimized-image';
+import { categoryTree, familySlugs } from '@/lib/categoryTree';
 import SectionHeader from '@/components/common/SectionHeader';
 
 // Round photo thumbnails, 72px on phones / 92px on desktop, label below (FIX-01 §3.5). Never a lucide icon in a grey box.
@@ -26,16 +27,17 @@ export default function CategorySlider() {
 
   const visible = useMemo(() => {
     if (!categories || !products) return [];
-    const counts = new Map<string, number>();
-    products.forEach((p) => counts.set(p.categorySlug, (counts.get(p.categorySlug) ?? 0) + 1));
     const firstPhoto = (slug: string) => {
-      const inCat = products.filter((p) => p.categorySlug === slug && p.images[0]);
+      const slugs = familySlugs(categories, slug);
+      const inCat = products.filter((p) => slugs.includes(p.categorySlug) && p.images[0]);
       return (inCat.find((p) => p.stock > 0) ?? inCat[0])?.images[0];
     };
-    return categories
-      .filter((c) => c.isActive && (counts.get(c.slug) ?? 0) > 0)
-      .sort((a, b) => a.sortOrder - b.sortOrder)
-      .map((c) => ({ ...c, count: counts.get(c.slug) ?? 0, image: c.image || categoryImages?.[c.slug] || firstPhoto(c.slug) }));
+    return categoryTree(categories, products).map((c) => {
+      const own = c.image || categoryImages?.[c.slug];
+      const { width, height } = describedVariants(own || '');
+      // A logo or banner that is not square would lose its sides in the round frame: show it whole instead.
+      return { ...c, image: own || firstPhoto(c.slug), whole: Boolean(width && height && Math.abs(width / height - 1) > 0.1) };
+    });
   }, [categories, products, categoryImages]);
 
   if (catLoading || prodLoading) {
@@ -69,7 +71,7 @@ export default function CategorySlider() {
             >
               <span className={thumbClass}>
                 {c.image ? (
-                  <OptimizedImage src={c.image} alt="" widths={[184, 368]} sizes="92px" fit="cover" placeholder={false} className="absolute inset-0 rounded-full transition-transform duration-[400ms] ease-out group-hover:scale-[1.04]" />
+                  <OptimizedImage src={c.image} alt="" widths={[184, 368]} sizes="92px" fit={c.whole ? 'contain' : 'cover'} placeholder={false} className={`absolute ${c.whole ? 'inset-[10%]' : 'inset-0 rounded-full'} transition-transform duration-[400ms] ease-out group-hover:scale-[1.04]`} />
                 ) : (
                   <span className="absolute inset-0 bg-photo" aria-hidden="true" />
                 )}

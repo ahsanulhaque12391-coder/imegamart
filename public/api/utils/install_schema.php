@@ -330,6 +330,7 @@ function installColumnAdditions(): array
         ['reviews', 'email', 'email VARCHAR(200) DEFAULT NULL AFTER customer_name'],
         ['reviews', 'status', "status ENUM('pending','approved','rejected') DEFAULT 'pending' AFTER is_approved"],
         ['categories', 'google_category', 'google_category VARCHAR(500) DEFAULT NULL'],
+        ['categories', 'parent_id', 'parent_id INT DEFAULT NULL'],
         // Phase 1/2: product FAQs, box contents and pre-order; order delivery
         // zone (derived server-side from the thana) and ad click ids.
         ['products', 'faqs', 'faqs TEXT DEFAULT NULL AFTER specifications'],

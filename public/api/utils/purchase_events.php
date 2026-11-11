@@ -90,25 +90,31 @@ function purchaseEventsSchema(PDO $pdo): void
         user_agent VARCHAR(500) DEFAULT NULL,
         visitor_id VARCHAR(100) DEFAULT NULL,
         ga_client_id VARCHAR(100) DEFAULT NULL,
+        ga_session_id VARCHAR(20) DEFAULT NULL,
         created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
 
     // Added 2026-10-20: the TikTok pixel's _ttp cookie, so the server Purchase
     // can be matched to the pixel session. Older installs get the column here.
+    // Added 2026-11-12: the GA4 session id, so the server purchase lands in the
+    // buyer's session instead of "Unassigned".
     try {
-        $hasTtp = $pdo->query(
-            "SELECT COUNT(*) FROM information_schema.columns
-              WHERE table_schema = DATABASE() AND table_name = 'purchase_context' AND column_name = 'ttp'"
-        )->fetchColumn();
-        if ((int) $hasTtp === 0) {
+        $have = $pdo->query(
+            "SELECT column_name FROM information_schema.columns
+              WHERE table_schema = DATABASE() AND table_name = 'purchase_context' AND column_name IN ('ttp', 'ga_session_id')"
+        )->fetchAll(PDO::FETCH_COLUMN);
+        if (!in_array('ttp', $have, true)) {
             $pdo->exec("ALTER TABLE purchase_context ADD COLUMN ttp VARCHAR(255) DEFAULT NULL AFTER ttclid");
+        }
+        if (!in_array('ga_session_id', $have, true)) {
+            $pdo->exec("ALTER TABLE purchase_context ADD COLUMN ga_session_id VARCHAR(20) DEFAULT NULL AFTER ga_client_id");
         }
     } catch (PDOException $e) {
         /* a concurrent request may already have added it */
     }
 }
 
-const PURCHASE_CONTEXT_FIELDS = ['fbc', 'fbp', 'fbclid', 'ttclid', 'ttp', 'client_ip', 'user_agent', 'visitor_id', 'ga_client_id'];
+const PURCHASE_CONTEXT_FIELDS = ['fbc', 'fbp', 'fbclid', 'ttclid', 'ttp', 'client_ip', 'user_agent', 'visitor_id', 'ga_client_id', 'ga_session_id'];
 
 /** Store the checkout browser's identifiers for the Purchase sent at confirmation. */
 function purchaseSaveContext(PDO $pdo, string $orderId, array $context): void
@@ -128,7 +134,7 @@ function purchaseSaveContext(PDO $pdo, string $orderId, array $context): void
 function purchaseContext(PDO $pdo, string $orderId): array
 {
     purchaseEventsSchema($pdo);
-    $stmt = $pdo->prepare('SELECT * FROM purchase_context WHERE order_id = ? LIMIT 1');
+    $stmt = $pdo->prepare('SELECT *, UNIX_TIMESTAMP(created_at) AS created_ts FROM purchase_context WHERE order_id = ? LIMIT 1');
     $stmt->execute([$orderId]);
     return $stmt->fetch(PDO::FETCH_ASSOC) ?: [];
 }
@@ -138,6 +144,17 @@ function purchaseGaClientId(string $gaCookie): string
 {
     $parts = explode('.', $gaCookie);
     return count($parts) >= 4 ? $parts[count($parts) - 2] . '.' . $parts[count($parts) - 1] : '';
+}
+
+/** GA4's session id from the stream cookie _ga_<stream>: "GS1.1.<sid>.…" or "GS2.1.s<sid>$…". */
+function purchaseGaSessionId(array $cookies): string
+{
+    foreach ($cookies as $name => $value) {
+        if (strpos((string) $name, '_ga_') === 0 && preg_match('/^GS\d\.\d\.s?(\d{9,12})(?:\D|$)/', (string) $value, $m)) {
+            return $m[1];
+        }
+    }
+    return '';
 }
 
 /**

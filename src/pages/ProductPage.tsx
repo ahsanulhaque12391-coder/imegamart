@@ -171,8 +171,11 @@ export default function ProductPage() {
   const productUrl = `${SITE_ORIGIN}/product/${product.slug}`;
   const metaDescription = product.shortDescription || product.description.slice(0, 155);
   const variantLabel = [selectedSize, selectedColor].filter(Boolean).join('/') || undefined;
-  const sizeAvailable = (s: string) => variants.some((v) => v.size === s && (!selectedColor || v.color === selectedColor) && v.stock > 0);
-  const colorAvailable = (c: string) => variants.some((v) => v.color === c && (!selectedSize || v.size === selectedSize) && v.stock > 0);
+  const inStock = (size?: string, color?: string) => variants.some((v) => (!size || v.size === size) && (!color || v.color === color) && v.stock > 0);
+  // Clicking the chosen option again keeps it (it used to deselect, which reset the photo and blocked add to cart).
+  // An option is only disabled when no variant of it is in stock; picking one that does not exist with the other choice clears that choice.
+  const pickSize = (s: string) => { setSelectedSize(s); if (selectedColor && !inStock(s, selectedColor)) setSelectedColor(undefined); setOptionError(''); };
+  const pickColor = (c: string) => { setSelectedColor(c); if (selectedSize && !inStock(selectedSize, c)) setSelectedSize(undefined); setOptionError(''); };
   const specRows = [
     ...(product.specifications ?? []).map((s) => ({ k: s.key, v: s.value })),
     ...(product.attributes ?? []).map((a) => ({ k: a.name, v: a.value })),
@@ -366,10 +369,10 @@ export default function ProductPage() {
                     </legend>
                     <div className="flex flex-wrap gap-2">
                       {sizes.map((s) => {
-                        const available = sizeAvailable(s);
+                        const available = inStock(s);
                         return (
                           <button key={s} type="button" disabled={!available} aria-pressed={selectedSize === s}
-                            onClick={() => { setSelectedSize(selectedSize === s ? undefined : s); setOptionError(''); }}
+                            onClick={() => pickSize(s)}
                             className={cn(optionBtn, selectedSize === s ? 'border-foreground bg-foreground text-background' : 'border-input hover:border-foreground/40')}>
                             {s}{!available && <span className="sr-only"> ({t('product.unavailableOption')})</span>}
                           </button>
@@ -385,10 +388,10 @@ export default function ProductPage() {
                     </legend>
                     <div className="flex flex-wrap gap-2">
                       {colors.map((c) => {
-                        const available = colorAvailable(c.color);
+                        const available = inStock(undefined, c.color);
                         return (
                           <button key={c.color} type="button" disabled={!available} aria-pressed={selectedColor === c.color}
-                            onClick={() => { setSelectedColor(selectedColor === c.color ? undefined : c.color); setOptionError(''); }}
+                            onClick={() => pickColor(c.color)}
                             className={cn(optionBtn, 'gap-2', selectedColor === c.color ? 'border-foreground ring-1 ring-foreground' : 'border-input hover:border-foreground/40')}>
                             <span className="h-5 w-5 rounded-full border border-border" style={{ backgroundColor: c.hex }} aria-hidden="true" />
                             {c.color}{!available && <span className="sr-only"> ({t('product.unavailableOption')})</span>}

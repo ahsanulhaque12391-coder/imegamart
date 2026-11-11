@@ -333,6 +333,7 @@ return array (
   `is_demo` tinyint(1) DEFAULT 0,
   `created_at` datetime DEFAULT CURRENT_TIMESTAMP,
   `google_category` varchar(500) DEFAULT NULL,
+  `parent_id` int(11) DEFAULT NULL,
   PRIMARY KEY (`id`),
   UNIQUE KEY `slug` (`slug`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4',
@@ -349,6 +350,7 @@ return array (
         'is_demo' => 'tinyint(1) DEFAULT 0',
         'created_at' => 'datetime DEFAULT CURRENT_TIMESTAMP',
         'google_category' => 'varchar(500) DEFAULT NULL',
+        'parent_id' => 'int(11) DEFAULT NULL',
       ),
       'indexes' => 
       array (
@@ -2181,6 +2183,7 @@ return array (
   `user_agent` varchar(500) DEFAULT NULL,
   `visitor_id` varchar(100) DEFAULT NULL,
   `ga_client_id` varchar(100) DEFAULT NULL,
+  `ga_session_id` varchar(20) DEFAULT NULL,
   `created_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (`order_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4',
@@ -2196,6 +2199,7 @@ return array (
         'user_agent' => 'varchar(500) DEFAULT NULL',
         'visitor_id' => 'varchar(100) DEFAULT NULL',
         'ga_client_id' => 'varchar(100) DEFAULT NULL',
+        'ga_session_id' => 'varchar(20) DEFAULT NULL',
         'created_at' => 'datetime NOT NULL DEFAULT CURRENT_TIMESTAMP',
       ),
       'indexes' => 

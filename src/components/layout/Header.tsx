@@ -4,6 +4,7 @@ import { ShoppingCart, Menu, User, PackageSearch } from 'lucide-react';
 import { useCart } from '@/contexts/CartContext';
 import { useMobileMenu } from '@/contexts/MobileMenuContext';
 import { useCategories } from '@/hooks/useCategories';
+import { categoryTree } from '@/lib/categoryTree';
 import { useProducts } from '@/hooks/useProducts';
 import { useSiteSettings } from '@/lib/siteSettings';
 import { useI18n } from '@/lib/i18n';
@@ -36,13 +37,8 @@ export default function Header() {
   const { customer } = useCustomerAuth();
 
   // Only offer categories that actually contain products (once the catalogue is known).
-  const menuCategories = useMemo(() => {
-    const active = categories.filter((c) => c.isActive);
-    if (!products) return active;
-    const counts = new Map<string, number>();
-    products.forEach((p) => counts.set(p.categorySlug, (counts.get(p.categorySlug) ?? 0) + 1));
-    return active.filter((c) => (counts.get(c.slug) ?? 0) > 0);
-  }, [categories, products]);
+  // Top-level only: subcategories are one tap further, on the category's shop page.
+  const menuCategories = useMemo(() => categoryTree(categories, products), [categories, products]);
 
   // Fly-to-cart feedback on the cart icon and count badge.
   useEffect(() => {
@@ -172,7 +168,7 @@ export default function Header() {
               key={c.slug}
               to={`/shop?cat=${encodeURIComponent(c.slug)}`}
               className={catLink}
-              aria-current={onShop && activeCat === c.slug ? 'page' : undefined}
+              aria-current={onShop && (activeCat === c.slug || c.children.some((k) => k.slug === activeCat)) ? 'page' : undefined}
             >
               {c.name}
             </Link>

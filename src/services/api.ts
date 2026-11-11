@@ -256,6 +256,7 @@ interface RawCategory {
   product_count?: string | number; productCount?: string | number;
   is_active?: string | number; isActive?: string | number;
   sort_order?: string | number; sortOrder?: string | number;
+  parent_id?: string | number | null; google_category?: string | null;
 }
 
 /** Keeps only complete {question, answer} rows — a half-filled row is not a FAQ. */
@@ -308,6 +309,9 @@ function mapApiCategory(c: RawCategory): Category {
     productCount: Number(c.product_count || c.productCount || 0),
     isActive: Number(c.is_active ?? c.isActive ?? 1) === 1,
     sortOrder: Number(c.sort_order || c.sortOrder || 0),
+    parentId: c.parent_id ? String(c.parent_id) : undefined,
+    // Without this the admin form opened empty and saving wiped the stored value.
+    googleCategory: c.google_category || undefined,
   };
 }
 

@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { getErrorMessage } from "@/lib/errors";
 import { Button } from '@/components/ui/button';
 import { Save, Eye, EyeOff, BarChart3, Globe, Palette, Image, CreditCard, MessageCircle, RefreshCw, Loader2, Shield, UserPlus, Pencil, Trash2, Sheet, Copy, Check, ExternalLink, ShoppingBag, Facebook, Instagram, Youtube, Share2, Bell } from 'lucide-react';
@@ -16,7 +17,12 @@ import AlertsTab from "./settings/AlertsTab";
 
 export default function AdminSettings() {
   const [showPassword, setShowPassword] = useState(false);
-  const [activeTab, setActiveTab] = useState<'general' | 'branding' | 'payment' | 'tracking' | 'alerts' | 'sync'>('general');
+  // The open tab lives in ?tab= so a refresh, the back button or a shared link keeps it.
+  const [params, setParams] = useSearchParams();
+  type Tab = 'general' | 'branding' | 'payment' | 'tracking' | 'alerts' | 'sync';
+  const tabParam = params.get('tab') as Tab;
+  const activeTab: Tab = ['branding', 'payment', 'tracking', 'alerts', 'sync'].includes(tabParam) ? tabParam : 'general';
+  const setActiveTab = (tab: Tab) => setParams({ tab }, { replace: true });
   const [tracking, setTracking] = useState<TrackingConfigAdmin>(adminDefaults);
   const [branding, setBranding] = useState<SiteSettings>(getSiteSettings);
   const [currentPass, setCurrentPass] = useState('');

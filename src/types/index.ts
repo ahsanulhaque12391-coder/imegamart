@@ -127,7 +127,9 @@ export interface Category {
   productCount: number;
   isActive: boolean;
   sortOrder: number;
-  /** Google Merchant taxonomy (admin/raw payload only; not set by mapApiCategory). */
+  /** Set on a subcategory: the id of its top-level parent (one level deep). */
+  parentId?: string;
+  /** Google Merchant taxonomy. */
   googleCategory?: string;
   google_category?: string;
 }

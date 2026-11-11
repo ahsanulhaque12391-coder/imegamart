@@ -11,20 +11,44 @@ require_once __DIR__ . '/middleware/cache.php';
 $pdo = getDB();
 
 
-// Auto-add google_category column if missing
+// Auto-add google_category / parent_id columns if missing
 function ensureCategoryColumns(PDO $pdo): void {
     static $checked = false;
     if ($checked) return;
     $checked = true;
     try {
-        $result = $pdo->query("SHOW COLUMNS FROM categories LIKE 'google_category'");
-        if (!$result->fetch()) {
-            $pdo->exec("ALTER TABLE categories ADD COLUMN google_category VARCHAR(500) DEFAULT NULL");
-            serverLog("Auto-added column: categories.google_category", 'INFO');
+        foreach (['google_category' => 'VARCHAR(500) DEFAULT NULL', 'parent_id' => 'INT DEFAULT NULL'] as $col => $def) {
+            $result = $pdo->query("SHOW COLUMNS FROM categories LIKE '$col'");
+            if (!$result->fetch()) {
+                $pdo->exec("ALTER TABLE categories ADD COLUMN $col $def");
+                serverLog("Auto-added column: categories.$col", 'INFO');
+            }
         }
     } catch (Exception $e) {
         serverLog("ensureCategoryColumns: " . $e->getMessage(), 'WARNING');
     }
+}
+
+/**
+ * The parent a category may be saved under, or null for a top-level category.
+ * Subcategories are one level deep: the parent must itself be top-level, and a
+ * category that already has subcategories cannot become one.
+ */
+function categoryParentId(PDO $pdo, $raw, int $selfId = 0): ?int {
+    $parentId = intval($raw);
+    if ($parentId <= 0) return null;
+    if ($parentId === $selfId) logAndError('A category cannot be its own parent', 400);
+    $stmt = $pdo->prepare("SELECT parent_id FROM categories WHERE id = ?");
+    $stmt->execute([$parentId]);
+    $parent = $stmt->fetch();
+    if (!$parent) logAndError('Parent category not found', 400);
+    if ($parent['parent_id'] !== null) logAndError('A subcategory cannot have its own subcategories', 400);
+    if ($selfId) {
+        $stmt = $pdo->prepare("SELECT COUNT(*) FROM categories WHERE parent_id = ?");
+        $stmt->execute([$selfId]);
+        if ($stmt->fetchColumn() > 0) logAndError('This category has subcategories, so it cannot be placed under another category', 400);
+    }
+    return $parentId;
 }
 
 $method = $_SERVER['REQUEST_METHOD'];
@@ -55,7 +79,7 @@ if ($method === 'GET') {
     header('X-Cache: MISS');
     ensureCategoryColumns($pdo);
     $stmt = $pdo->query("
-        SELECT c.id, c.name, c.slug, c.icon, c.image_url, c.google_category,
+        SELECT c.id, c.name, c.slug, c.icon, c.image_url, c.google_category, c.parent_id,
                COALESCE(pc.cnt, 0) AS product_count, 
                c.is_active, c.sort_order 
         FROM categories c 
@@ -81,7 +105,8 @@ if ($method === 'POST') {
     }
     
     ensureCategoryColumns($pdo);
-    $stmt = $pdo->prepare("INSERT INTO categories (name, slug, icon, image_url, is_active, sort_order, google_category) VALUES (?, ?, ?, ?, ?, ?, ?)");
+    $parentId = categoryParentId($pdo, $data['parentId'] ?? $data['parent_id'] ?? null);
+    $stmt = $pdo->prepare("INSERT INTO categories (name, slug, icon, image_url, is_active, sort_order, google_category, parent_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?)");
     $stmt->execute([
         sanitize($data['name'] ?? '', 200),
         sanitize($data['slug'] ?? '', 200),
@@ -90,6 +115,7 @@ if ($method === 'POST') {
         intval($data['isActive'] ?? $data['is_active'] ?? 1),
         intval($data['sortOrder'] ?? $data['sort_order'] ?? 0),
         $data['googleCategory'] ?? $data['google_category'] ?? null,
+        $parentId,
     ]);
     
     cacheInvalidate('categories:');
@@ -118,6 +144,11 @@ if ($method === 'PUT') {
         $fields[] = "image_url = ?";
         $params[] = $data['imageUrl'] ?? $data['image_url'];
     }
+    // array_key_exists: null is a real value here (move back to top level).
+    if (array_key_exists('parentId', $data) || array_key_exists('parent_id', $data)) {
+        $fields[] = "parent_id = ?";
+        $params[] = categoryParentId($pdo, $data['parentId'] ?? $data['parent_id'] ?? null, $id);
+    }
 
     if (empty($fields)) logAndError('No fields to update', 400);
     $params[] = $id;
@@ -134,6 +165,9 @@ if ($method === 'DELETE') {
     $id = intval($_GET['id'] ?? 0);
     if (!$id) logAndError('Category id is required', 400);
     
+    ensureCategoryColumns($pdo);
+    // Its subcategories become top-level categories instead of pointing at a missing parent.
+    $pdo->prepare("UPDATE categories SET parent_id = NULL WHERE parent_id = ?")->execute([$id]);
     $pdo->prepare("DELETE FROM categories WHERE id = ?")->execute([$id]);
     cacheInvalidate('categories:');
     serverLog("Category deleted: ID=$id");

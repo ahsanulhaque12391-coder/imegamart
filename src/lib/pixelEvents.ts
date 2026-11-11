@@ -115,13 +115,14 @@ export function trackViewItemList(listId: string, listName: string, products: { 
   }
 
   if (config.tiktokPixelEnabled && config.tiktokPixelId) {
-    ttq('ViewContent', {
+    ttq('ViewItemList', {
       content_type: 'product',
       contents: ttContents(ga4Items.slice(0, 10)),
     }, { event_id: eventId });
   }
 
-  sendServerSideEvent('ViewContent', eventId, undefined, {
+  // Not ViewContent: a list view would mark every visitor as a viewer of ten products.
+  sendServerSideEvent('ViewItemList', eventId, undefined, {
     content_ids: products.slice(0, 10).map(p => p.id),
     value: products.reduce((s, p) => s + p.price, 0),
     currency: 'BDT',
@@ -312,7 +313,8 @@ export function trackViewCart(items: GA4Item[], value: number) {
   }
 
   if (config.tiktokPixelEnabled && config.tiktokPixelId) {
-    ttq('ViewContent', {
+    // Same name as the server copy, so TikTok can pair the two by event_id.
+    ttq('ViewCart', {
       content_type: 'product',
       contents: ttContents(items),
       value,

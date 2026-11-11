@@ -3,6 +3,7 @@ import { Link, useLocation } from 'react-router-dom';
 import { ChevronRight, X } from 'lucide-react';
 import { useMobileMenu } from '@/contexts/MobileMenuContext';
 import { useCategories } from '@/hooks/useCategories';
+import { categoryTree } from '@/lib/categoryTree';
 import { useProducts } from '@/hooks/useProducts';
 import { useModalA11y } from '@/hooks/useModalA11y';
 import { useI18n } from '@/lib/i18n';
@@ -45,12 +46,7 @@ export default function MobileMenuDrawer() {
 
   useModalA11y(isOpen, panelRef, close);
 
-  const menuCategories = useMemo(() => {
-    const active = categories.filter((c) => c.isActive);
-    if (!products) return active;
-    const withProducts = new Set(products.map((p) => p.categorySlug));
-    return active.filter((c) => withProducts.has(c.slug));
-  }, [categories, products]);
+  const menuCategories = useMemo(() => categoryTree(categories, products), [categories, products]);
 
   if (!mounted && !isOpen) return null;
 

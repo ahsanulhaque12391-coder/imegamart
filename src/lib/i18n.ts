@@ -225,12 +225,12 @@ export const translations: Record<string, Record<Lang, string>> = {
   'review.rating': { bn: 'রেটিং', en: 'Rating' },
   'review.star': { bn: '{{n}} স্টার', en: '{{n}} stars' },
   'review.name': { bn: 'আপনার নাম', en: 'Your name' },
-  'review.email': { bn: 'ইমেইল', en: 'Email' },
+  'review.email': { bn: 'ইমেইল (ঐচ্ছিক)', en: 'Email (optional)' },
   'review.comment': { bn: 'আপনার অভিজ্ঞতা', en: 'Your experience' },
   'review.submit': { bn: 'রিভিউ জমা দিন', en: 'Submit review' },
   'review.success': { bn: 'ধন্যবাদ! অনুমোদনের পর রিভিউটি দেখা যাবে।', en: 'Thank you! Your review will appear after approval.' },
   'review.error': { bn: 'রিভিউ জমা দেওয়া যায়নি। আবার চেষ্টা করুন।', en: "Couldn't submit your review. Please try again." },
-  'review.missing': { bn: 'রেটিং, নাম, ইমেইল ও মন্তব্য দিন।', en: 'Please add a rating, name, email and comment.' },
+  'review.missing': { bn: 'রেটিং, নাম ও মন্তব্য দিন।', en: 'Please add a rating, name and comment.' },
   'review.emailInvalid': { bn: 'সঠিক ইমেইল দিন।', en: 'Please enter a valid email.' },
 
   // ── Cart Page ──

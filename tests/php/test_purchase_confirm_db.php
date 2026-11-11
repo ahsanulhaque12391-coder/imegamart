@@ -54,6 +54,13 @@ $pdo->exec("INSERT INTO orders (order_id, customer_name, customer_phone, distric
             VALUES ('IMCONF2', 'x', '01712845631', 'ঢাকা', 'y', 100, 60, 0, 160, 'cod', 'cancelled')");
 T::same('', purchaseOnOrderConfirmed($pdo, 'IMCONF2'), 'a cancelled order sends nothing');
 T::same('9876.5432', purchaseGaClientId('GA1.1.9876.5432'), 'the GA4 client id comes from the _ga cookie');
+T::same('1794426480', purchaseGaSessionId(['_ga' => 'GA1.1.9876.5432', '_ga_8FT8N01G1W' => 'GS1.1.1794426480.1.1.1794426500.0.0.0']), 'GA4 session id, old cookie format');
+T::same('1794426480', purchaseGaSessionId(['_ga_8FT8N01G1W' => 'GS2.1.s1794426480$o1$g1$t1794426500$j60$l0$h0']), 'GA4 session id, new cookie format');
+T::same('', purchaseGaSessionId(['_ga' => 'GA1.1.9876.5432', '_ga_X' => 'junk"; DROP']), 'no session cookie, or a malformed one, gives nothing');
+purchaseSaveContext($pdo, 'IMCONF2', ['ga_session_id' => '1794426480']);
+$ctx2 = purchaseContext($pdo, 'IMCONF2');
+T::same('1794426480', $ctx2['ga_session_id'] ?? null, 'the session id is kept for the confirmation-time purchase');
+T::ok(abs(time() - (int) $ctx2['created_ts']) < 120, 'and the checkout time reads back as a correct unix time');
 
 T::group('tracking: a returning customer is matched on every event');
 $known = trackingKnownCustomer($pdo, 'v-1');

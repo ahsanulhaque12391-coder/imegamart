@@ -24,7 +24,7 @@ export default function AdminProducts() {
   const [catFilter, setCatFilter] = useState('');
   const [sortOrder, setSortOrder] = useState<'newest' | 'oldest' | 'price-asc' | 'price-desc'>('newest');
   const [productList, setProductList] = useState<Product[]>([]);
-  const [categoryList, setCategoryList] = useState<{ id?: string; name: string; slug: string }[]>([]);
+  const [categoryList, setCategoryList] = useState<{ id?: string; name: string; slug: string; label: string }[]>([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [imageUploading, setImageUploading] = useState(false);
@@ -69,7 +69,10 @@ export default function AdminProducts() {
       // A second mapper here used to read snake_case keys off them and blanked
       // cost price, original price, category and the flags before every save.
       setProductList(prods);
-      setCategoryList(cats.map(c => ({ id: c.id, name: c.name, slug: c.slug })));
+      setCategoryList(cats.map(c => {
+        const parent = cats.find(p => p.id === c.parentId);
+        return { id: c.id, name: c.name, slug: c.slug, label: parent ? `${parent.name} › ${c.name}` : c.name };
+      }).sort((a, b) => a.label.localeCompare(b.label)));
     } catch (err) {
       if (import.meta.env.DEV) console.error('Failed to load products:', err);
       setProductList([]);
@@ -608,7 +611,7 @@ export default function AdminProducts() {
           aria-label="Filter by category"
           className="px-3 py-2.5 text-sm border rounded-lg bg-card">
           <option value="">All Categories</option>
-          {categoryList.map(c => <option key={c.slug} value={c.slug}>{c.name}</option>)}
+          {categoryList.map(c => <option key={c.slug} value={c.slug}>{c.label}</option>)}
         </select>
         <select value={sortOrder} onChange={e => setSortOrder(e.target.value as 'newest' | 'oldest' | 'price-asc' | 'price-desc')}
           aria-label="Sort order"
@@ -829,7 +832,7 @@ export default function AdminProducts() {
                     <div>
                       <label htmlFor="prod-category" className="text-xs font-medium mb-1.5 block text-muted-foreground">Category</label>
                       <select id="prod-category" value={formData.categorySlug} onChange={e => updateField('categorySlug', e.target.value)} className="w-full px-3.5 py-2.5 text-sm border rounded-lg bg-card focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all">
-                        {categoryList.map(c => <option key={c.slug} value={c.slug}>{c.name}</option>)}
+                        {categoryList.map(c => <option key={c.slug} value={c.slug}>{c.label}</option>)}
                       </select>
                     </div>
                     <div>
