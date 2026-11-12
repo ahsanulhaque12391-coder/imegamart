@@ -27,7 +27,7 @@ const SupportLinks = lazy(() => import('@/components/home/SupportLinks'));
 const JsonLdSection = lazy(() => import('@/components/seo/JsonLd').then(m => ({
   default: () => (
     <>
-      <m.WebsiteJsonLd name="I Mega Mart" url={SITE_ORIGIN}description="Trusted online shop in Bangladesh" />
+      <m.WebsiteJsonLd name="I Mega Mart" url={SITE_ORIGIN}description="Baby walkers, bouncers and kids' toys in Bangladesh. Cash on delivery nationwide." />
       <m.OrganizationJsonLd />
     </>
   ),
@@ -127,19 +127,19 @@ export default function HomePage() {
   return (
     <>
       <Helmet>
-        <title>I Mega Mart — Online Shop in Bangladesh | Cash on Delivery</title>
-        <meta name="description" content="Trusted online shop in Bangladesh. Great prices, cash on delivery and fast delivery nationwide." />
+        <title>Baby Walker, Bouncer & Kids Toys in Bangladesh | I Mega Mart</title>
+        <meta name="description" content="Buy baby walkers, musical bouncers and kids' toys online in Bangladesh at I Mega Mart. Cash on delivery, 7-day returns and delivery nationwide." />
         <link rel="canonical" href={SITE_ORIGIN} />
-        <meta property="og:title" content="I Mega Mart — Online Shop in Bangladesh" />
-        <meta property="og:description" content="Trusted online shop in Bangladesh. Shop at great prices." />
+        <meta property="og:title" content="Baby Walker, Bouncer & Kids Toys in Bangladesh | I Mega Mart" />
+        <meta property="og:description" content="Baby walkers, bouncers and kids' toys in Bangladesh. Cash on delivery nationwide." />
         <meta property="og:url" content={SITE_ORIGIN} />
         <meta property="og:type" content="website" />
         <meta property="og:site_name" content="I Mega Mart" />
         <meta property="og:image" content={shareImage} />
         <meta property="og:image:alt" content="I Mega Mart online shop" />
         <meta name="twitter:card" content="summary_large_image" />
-        <meta name="twitter:title" content="I Mega Mart — Online Shop in Bangladesh" />
-        <meta name="twitter:description" content="Trusted online shop in Bangladesh. Shop at great prices." />
+        <meta name="twitter:title" content="Baby Walker, Bouncer & Kids Toys in Bangladesh | I Mega Mart" />
+        <meta name="twitter:description" content="Baby walkers, bouncers and kids' toys in Bangladesh. Cash on delivery nationwide." />
         <meta name="twitter:image" content={shareImage} />
       </Helmet>
       <Suspense fallback={null}><JsonLdSection /></Suspense>

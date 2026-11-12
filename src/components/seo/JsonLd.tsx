@@ -2,6 +2,7 @@ import { Helmet } from 'react-helmet-async';
 import { useContactInfo } from '@/hooks/useSettings';
 import { useSiteSettings } from '@/lib/siteSettings';
 import { SITE_ORIGIN } from '@/lib/siteOrigin';
+import type { DeliveryCharges } from '@/types';
 
 interface WebsiteJsonLdProps {
   name: string;
@@ -43,9 +44,28 @@ interface ProductJsonLdProps {
   url: string;
   /** Only the product's recorded brand; the shop is never presented as the manufacturer. */
   brand?: string;
+  /** Live delivery charges; shipping details are left out until they are known. */
+  delivery?: DeliveryCharges;
 }
 
-export function ProductJsonLd({ name, description, image, price, currency = 'BDT', sku, rating, reviewCount, inStock = true, url, brand }: ProductJsonLdProps) {
+/** Times follow the Shipping Policy page (2-3 working days in Dhaka, 3-5 outside). */
+export function productShippingDetails(price: number, currency: string, delivery?: DeliveryCharges) {
+  if (!delivery) return undefined;
+  const free = !!delivery.freeDeliveryMinAmount && price >= delivery.freeDeliveryMinAmount;
+  return {
+    '@type': 'OfferShippingDetails',
+    // shortcut: one nationwide rate (the higher, outside-Dhaka one) so the charge is never understated; split per region if Google needs the Dhaka rate
+    shippingRate: { '@type': 'MonetaryAmount', value: free ? 0 : delivery.outsideDhaka, currency },
+    shippingDestination: { '@type': 'DefinedRegion', addressCountry: 'BD' },
+    deliveryTime: {
+      '@type': 'ShippingDeliveryTime',
+      handlingTime: { '@type': 'QuantitativeValue', minValue: 0, maxValue: 1, unitCode: 'DAY' },
+      transitTime: { '@type': 'QuantitativeValue', minValue: 2, maxValue: 5, unitCode: 'DAY' },
+    },
+  };
+}
+
+export function ProductJsonLd({ name, description, image, price, currency = 'BDT', sku, rating, reviewCount, inStock = true, url, brand, delivery }: ProductJsonLdProps) {
   const data: Record<string, unknown> = {
     '@context': 'https://schema.org',
     '@type': 'Product',
@@ -63,6 +83,16 @@ export function ProductJsonLd({ name, description, image, price, currency = 'BDT
       url,
       seller: { '@type': 'Organization', name: 'I Mega Mart' },
       priceValidUntil: new Date(Date.now() + 30 * 86400000).toISOString().split('T')[0],
+      shippingDetails: productShippingDetails(price, currency, delivery),
+      // Matches the Return Policy page: 7 days, buyer pays return shipping for a change of mind.
+      hasMerchantReturnPolicy: {
+        '@type': 'MerchantReturnPolicy',
+        applicableCountry: 'BD',
+        returnPolicyCategory: 'https://schema.org/MerchantReturnFiniteReturnWindow',
+        merchantReturnDays: 7,
+        returnMethod: 'https://schema.org/ReturnByMail',
+        returnFees: 'https://schema.org/ReturnFeesCustomerResponsibility',
+      },
     },
   };
   if (rating && reviewCount) {

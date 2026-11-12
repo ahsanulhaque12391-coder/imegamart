@@ -84,7 +84,7 @@ const ProductCard = forwardRef<HTMLElement, ProductCardProps>(function ProductCa
         <Link to={href} onClick={handleSelectItem} tabIndex={-1} aria-hidden="true" className="relative block aspect-square overflow-hidden bg-photo">
           <OptimizedImage
             src={product.images[0]}
-            alt=""
+            alt={product.name}
             widths={[320, 480, 640]}
             sizes={IMG_SIZES}
             fit="cover"

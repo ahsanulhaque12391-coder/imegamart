@@ -20,7 +20,7 @@ $siteUrl = defined('SITE_DOMAIN') && SITE_DOMAIN !== '*' ? rtrim(SITE_DOMAIN, '/
 
 // Fetch site settings (supports both legacy flat keys and new site_branding JSON blob)
 $siteName = 'I Mega Mart';
-$siteDesc = 'Trusted online shop in Bangladesh. Cash on delivery nationwide.';
+$siteDesc = 'Baby walkers, bouncers and kids toys in Bangladesh. Cash on delivery nationwide.';
 $siteLogo = $siteUrl . '/logo.png';
 try {
     $stmt = $pdo->query("SELECT setting_key AS `key`, setting_value AS `value` FROM site_settings WHERE setting_key = 'site_branding'");

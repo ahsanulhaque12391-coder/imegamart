@@ -283,7 +283,7 @@ export default function ProductPage() {
       <ProductJsonLd
         name={product.name} description={product.description} image={shareImage} price={product.price}
         sku={product.sku} brand={product.brand} rating={summary.average} reviewCount={summary.count}
-        inStock={product.stock > 0} url={productUrl}
+        inStock={product.stock > 0} url={productUrl} delivery={delivery}
       />
       <BreadcrumbJsonLd items={[
         { name: t('nav.home'), url: SITE_ORIGIN },
