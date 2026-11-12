@@ -5,6 +5,7 @@
  * URL: /google-feed.xml or /api/google-feed.php
  */
 require_once __DIR__ . '/config.php';
+require_once __DIR__ . '/utils/order_pricing.php';
 
 header('Content-Type: application/xml; charset=utf-8');
 header('Cache-Control: public, max-age=3600');
@@ -17,18 +18,10 @@ $siteUrl = defined('SITE_DOMAIN') && SITE_DOMAIN !== '*' ? rtrim(SITE_DOMAIN, '/
 $currency = 'BDT';
 $siteName = 'I Mega Mart';
 $country = 'BD';
-try {
-    $stmt = $pdo->query("SELECT `key`, `value` FROM settings WHERE `key` IN ('currency','siteName','country','shippingCost','freeShippingMin')");
-    $settings = [];
-    while ($row = $stmt->fetch()) $settings[$row['key']] = $row['value'];
-    $currency = $settings['currency'] ?? 'BDT';
-    $country = $settings['country'] ?? 'BD';
-    $shippingCost = (float)($settings['shippingCost'] ?? 0);
-    $freeShippingMin = (float)($settings['freeShippingMin'] ?? 0);
-} catch (Exception $e) {
-    $shippingCost = 0;
-    $freeShippingMin = 0;
-}
+// The same charges checkout uses, so the feed never promises a cheaper delivery than the order gets.
+$delivery = getDeliveryChargesServer($pdo);
+// shortcut: one nationwide rate (the higher, outside-Dhaka one), same as the product page schema; split per region if Merchant Center needs the Dhaka rate
+$shipFor = fn(float $sellPrice): float => ($delivery['freeDeliveryMinAmount'] > 0 && $sellPrice >= $delivery['freeDeliveryMinAmount']) ? 0 : $delivery['outsideDhaka'];
 
 try {
     // The shop's name lives in the site_branding JSON; there is no flat "settings" table.
@@ -62,7 +55,9 @@ foreach ($products as $p) {
     $variants = json_decode($p['variants'] ?? 'null', true);
     $specs = json_decode($p['specifications'] ?? 'null', true);
     $attrs = json_decode($p['attributes'] ?? '[]', true) ?: [];
-    $productUrl = $siteUrl . '/product/' . $p['slug'];
+    // Lower-case like products.php and the sitemap, so the feed link is the page's canonical URL.
+    $productUrl = $siteUrl . '/product/' . rawurlencode(strtolower((string) $p['slug']));
+    $p['category'] = html_entity_decode((string) ($p['category'] ?? ''), ENT_QUOTES | ENT_HTML5, 'UTF-8');
 
     $description = strip_tags($p['short_description'] ?: $p['description'] ?: $p['name']);
     $description = mb_substr(trim(preg_replace('/\s+/', ' ', $description)), 0, 5000);
@@ -97,8 +92,7 @@ foreach ($products as $p) {
     $weight = $p['weight'] ?? '';
 
     // Shipping info
-    $effectivePrice = (float)($p['original_price'] ?: $p['price']);
-    $shipCost = ($freeShippingMin > 0 && $effectivePrice >= $freeShippingMin) ? 0 : $shippingCost;
+    $shipCost = $shipFor((float) $p['price']);
 
     if (!empty($variants) && is_array($variants)) {
         foreach ($variants as $vi => $variant) {
@@ -127,6 +121,7 @@ foreach ($products as $p) {
                 $varPrice = number_format((float)$variant['price'], 2, '.', '') . ' ' . $currency;
                 $varSalePrice = '';
             }
+            $varShipCost = $varSalePrice === '' ? $shipFor((float) $varPrice) : $shipCost;
             $varStock = isset($variant['stock']) ? (int)$variant['stock'] : (int)$p['stock'];
             $varSku = $variant['sku'] ?? ($p['sku'] ? $p['sku'] . '-V' . ($vi + 1) : '');
 
@@ -155,7 +150,7 @@ foreach ($products as $p) {
                 'age_group' => $ageGroup,
                 'weight' => $weight,
                 'shipping_country' => $country,
-                'shipping_price' => $shipCost,
+                'shipping_price' => $varShipCost,
                 'currency' => $currency,
             ], $siteUrl);
         }

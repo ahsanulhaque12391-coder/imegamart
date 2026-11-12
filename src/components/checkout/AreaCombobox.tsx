@@ -65,6 +65,7 @@ export default function AreaCombobox({
   const [active, setActive] = useState(0);
   const rootRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+  const listRef = useRef<HTMLUListElement>(null);
   // True while the customer is typing: stops the effect below from overwriting
   // what they are half-way through with the committed value.
   const typingRef = useRef(false);
@@ -126,6 +127,12 @@ export default function AreaCombobox({
     onFreeText(trimmed);
     inputRef.current?.focus();
   };
+
+  // On a phone the list opens below the fold, behind the fixed order bar:
+  // bring it into view (scroll-mb on the list keeps it clear of that bar).
+  useEffect(() => {
+    if (open) listRef.current?.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' });
+  }, [open]);
 
   // Clicking outside is "I'm done", not "I chose nothing".
   useEffect(() => {
@@ -201,13 +208,14 @@ export default function AreaCombobox({
 
       {open && rowCount > 0 && (
         <ul
+          ref={listRef}
           id={listId}
           role="listbox"
           // Not `label`: the combobox already answers to that, and two things
           // announcing themselves as "Thana / area" is ambiguous to a screen
           // reader (and to getByLabel) in exactly the same way.
           aria-label={t('checkout.areaListLabel')}
-          className="absolute z-50 mt-1 max-h-64 w-full overflow-y-auto rounded-card border border-border bg-popover py-1 shadow-overlay"
+          className="absolute z-50 mt-1 max-h-64 w-full scroll-mb-28 lg:scroll-mb-4 overflow-y-auto rounded-card border border-border bg-popover py-1 shadow-overlay"
         >
           {results.map((area, i) => (
             <li

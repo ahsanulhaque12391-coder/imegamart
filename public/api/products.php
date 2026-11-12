@@ -313,6 +313,8 @@ if ($method === 'GET') {
         // Lower-case slugs: the lookup is case-insensitive, so old mixed-case
         // links keep working while every canonical/sitemap URL is the same.
         $p['slug'] = strtolower((string) $p['slug']);
+        // Names saved through sanitize() hold entities ("&amp;"); the storefront renders plain text.
+        $p['category'] = html_entity_decode((string) ($p['category'] ?? ''), ENT_QUOTES | ENT_HTML5, 'UTF-8');
         if (!$viewerIsAdmin) {
             // The public gets the sum above, never the padding. Stock is the
             // cart's quantity limit, so it cannot be hidden outright: it is

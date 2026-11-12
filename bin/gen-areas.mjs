@@ -196,7 +196,7 @@ const DISTRICTS = [
   ]],
   ["Cox's Bazar", 'কক্সবাজার', [
     ["Cox's Bazar Sadar", 'কক্সবাজার সদর'], ['Chakaria', 'চকরিয়া'], ['Kutubdia', 'কুতুবদিয়া'],
-    ['Maheshkhali', 'মহেশখালী'], ['Pekua', 'পেকুয়া'], ['Ramu', 'রামু'], ['Teknaf', 'টেকনাফ'], ['Ukhia', 'উখিয়া'],
+    ['Maheshkhali', 'মহেশখালী'], ['Pekua', 'পেকুয়া'], ['Ramu', 'রামু'], ['Teknaf', 'টেকনাফ'], ['Ukhia', 'উখিয়া'], ['Eidgaon', 'ঈদগাঁও'],
   ]],
   ['Rangamati', 'রাঙামাটি', [
     ['Rangamati Sadar', 'রাঙামাটি সদর'], ['Bagaichhari', 'বাঘাইছড়ি'], ['Barkal', 'বরকল'],
@@ -229,7 +229,7 @@ const DISTRICTS = [
     ['Cumilla Sadar', 'কুমিল্লা সদর'], ['Cumilla Sadar Dakshin', 'কুমিল্লা সদর দক্ষিণ'], ['Barura', 'বরুড়া'],
     ['Brahmanpara', 'ব্রাহ্মণপাড়া'], ['Burichang', 'বুড়িচং'], ['Chandina', 'চান্দিনা'],
     ['Chauddagram', 'চৌদ্দগ্রাম'], ['Daudkandi', 'দাউদকান্দি'], ['Debidwar', 'দেবিদ্বার'],
-    ['Homna', 'হোমনা'], ['Laksam', 'লাকসাম'], ['Meghna', 'মেঘনা'], ['Monohargonj', 'মনোহরগঞ্জ'],
+    ['Homna', 'হোমনা'], ['Laksam', 'লাকসাম'], ['Lalmai', 'লালমাই'], ['Meghna', 'মেঘনা'], ['Monohargonj', 'মনোহরগঞ্জ'],
     ['Muradnagar', 'মুরাদনগর'], ['Nangalkot', 'নাঙ্গলকোট'], ['Titas', 'তিতাস'],
   ]],
   ['Chandpur', 'চাঁদপুর', [
