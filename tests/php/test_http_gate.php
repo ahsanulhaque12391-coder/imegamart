@@ -516,11 +516,12 @@ if ($codOrder['code'] === 201) {
         T::same((string) $body['eventId'], (string) ($stored['event_id'] ?? ''),
             'the id handed to the browser is the one persisted server-side');
 
-        // Exactly one server copy is claimed, so a refresh or repeated callback
-        // cannot emit a second Purchase for this order.
+        // The server copy goes out after the response, and an unconfigured
+        // platform's claim is released (0 here). Never more than one, so a
+        // refresh or repeated callback cannot emit a second Purchase.
         $d = $probe->prepare("SELECT COUNT(*) c FROM purchase_event_dispatch WHERE order_id = ? AND platform='meta' AND source='server'");
         $d->execute([(string) $body['orderId']]);
-        T::same(1, (int) $d->fetch()['c'], 'exactly one server-side Meta copy is claimed');
+        T::same(true, (int) $d->fetch()['c'] <= 1, 'at most one server-side Meta copy is claimed');
     }
 } else {
     T::same(true, true, '(skipped: COD order not created, product unavailable)');

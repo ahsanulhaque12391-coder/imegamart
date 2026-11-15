@@ -1,13 +1,16 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { trackOrderPlaced } from '@/lib/pixelEvents';
+import { trackOrderPlaced, trackPurchase } from '@/lib/pixelEvents';
 
 /**
- * A placed order is not a purchase. The shop phones every customer, and only an
- * admin's confirmation makes the server send Purchase, so the browser must
- * never report one: a fake order would otherwise train the ad platforms.
+ * The server decides whether a placed order is a purchase. An accepted COD
+ * order is one, and the browser reports it under the server's event id; an
+ * order still waiting for its online payment leaves only a note.
  */
 
-interface DlEntry { event?: string; ecommerce?: unknown; order_id?: string }
+interface DlEntry {
+  event?: string; event_id?: string; order_id?: string;
+  ecommerce?: { transaction_id?: string; value?: number; shipping?: number; items?: { item_id: string; quantity: number }[] };
+}
 
 function dataLayer(): DlEntry[] {
   return (window as unknown as { dataLayer?: DlEntry[] }).dataLayer ?? [];
@@ -20,7 +23,17 @@ describe('order placed', () => {
     vi.spyOn(console, 'log').mockImplementation(() => {});
   });
 
-  it('sends no purchase from the browser', () => {
+  it('reports an accepted order as one purchase under the server event id', () => {
+    trackPurchase('IM-1003', 'srv-event-1', 1120, 1000, 120, [{ id: '101', quantity: 2, price: 500 }]);
+    const purchases = dataLayer().filter((e) => e.event === 'purchase');
+    expect(purchases).toHaveLength(1);
+    expect(purchases[0].event_id).toBe('srv-event-1');
+    expect(purchases[0].ecommerce).toMatchObject({
+      transaction_id: 'IM-1003', value: 1000, shipping: 120, items: [{ item_id: '101', quantity: 2 }],
+    });
+  });
+
+  it('sends no purchase for an order that is only placed', () => {
     const fbq = vi.fn();
     (window as unknown as { fbq: typeof fbq }).fbq = fbq;
     trackOrderPlaced('IM-1001', 1220, [{ id: '101', quantity: 2, price: 500 }]);

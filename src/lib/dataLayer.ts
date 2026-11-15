@@ -263,6 +263,30 @@ export function dlAddPaymentInfo(
   });
 }
 
+/** 10. purchase */
+export function dlPurchase(
+  transactionId: string,
+  items: GA4Item[],
+  value: number,
+  shipping: number,
+  coupon?: string,
+  userData?: { name?: string; phone?: string; email?: string; district?: string },
+  currency = 'BDT',
+) {
+  pushDataLayerEvent('purchase', {
+    ecommerce: {
+      transaction_id: transactionId,
+      value,
+      currency,
+      shipping,
+      tax: 0,
+      ...(coupon && { coupon }),
+      items,
+    },
+    ...(userData && { user_data: buildUserData(userData) }),
+  });
+}
+
 // ── Utility events ──
 
 /** Page view — for SPA route changes */

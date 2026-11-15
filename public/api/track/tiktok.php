@@ -20,8 +20,8 @@ if (!$input) {
     echo json_encode(['success' => false, 'error' => 'Invalid JSON']);
     exit;
 }
-// Purchases go to the ad platforms only from the server, when an admin confirms
-// the order (purchaseOnOrderConfirmed). This public relay must never forward one,
+// Purchases go to the ad platforms only from the server, for an order it has
+// itself accepted (purchaseOnOrderConfirmed). This public relay must never forward one,
 // or anyone could post fake sales and skew ad optimisation.
 $relayName = (string) ($input['event_name'] ?? 'PageView');
 $relayAllowed = ['PageView', 'ViewContent', 'ViewItemList', 'Search', 'AddToCart', 'RemoveFromCart', 'ViewCart', 'InitiateCheckout', 'AddShippingInfo', 'AddPaymentInfo', 'Contact'];

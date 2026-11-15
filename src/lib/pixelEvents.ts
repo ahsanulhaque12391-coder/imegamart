@@ -3,7 +3,7 @@ import { generateEventId } from '@/lib/eventId';
 import { sendServerSideEvent } from '@/lib/serverTracking';
 import {
   dlViewItem, dlAddToCart, dlBeginCheckout, pushDataLayerEvent,
-  dlAddPaymentInfo, dlRemoveFromCart, dlViewCart,
+  dlAddPaymentInfo, dlPurchase, dlRemoveFromCart, dlViewCart,
   dlViewItemList, dlSelectItem, dlAddShippingInfo,
   dlSearch,
   withEventId,
@@ -464,12 +464,75 @@ export function trackAddPaymentInfo(totalValue: number, paymentType: string, ite
   });
 }
 
-/** 10. purchase — Enhanced Conversions */
 /**
- * The customer placed an order. This is NOT a purchase: the shop phones every
- * customer first, so Purchase is sent by the server only when an admin marks
- * the order confirmed (purchaseOnOrderConfirmed in server_tracking.php). Fake
- * and never-confirmed orders therefore never reach Meta, TikTok or GA4.
+ * 10. purchase: the browser copy of a Purchase the server has already minted
+ * (orders.php returns purchaseEligible + eventId for an accepted COD order).
+ * It reuses the server's event id so the platforms count the two copies once.
+ * Nothing goes through the relay: the server sends its own copy.
+ */
+export function trackPurchase(
+  orderId: string,
+  serverEventId: string,
+  totalValue: number,
+  itemsValue: number,
+  shipping: number,
+  items: { id: string; quantity: number; name?: string; price?: number; category?: string; variant?: string }[],
+  coupon?: string,
+  userData?: { name?: string; phone?: string; email?: string; district?: string },
+) {
+  const config = getTrackingConfig();
+  const numItems = items.reduce((s, i) => s + i.quantity, 0);
+  logEvent('Purchase', { orderId, totalValue, items: items.length });
+
+  const ga4Items: GA4Item[] = items.map((i) => ({
+    item_id: i.id,
+    item_name: i.name || i.id,
+    item_category: i.category || '',
+    ...(i.variant ? { item_variant: i.variant } : {}),
+    price: i.price || 0,
+    quantity: i.quantity,
+  }));
+
+  withEventId(serverEventId, () => dlPurchase(orderId, ga4Items, itemsValue, shipping, coupon, userData));
+
+  if (config.fbPixelEnabled && config.fbPixelId) {
+    fbq('track', 'Purchase', {
+      content_ids: items.map((i) => i.id),
+      content_type: 'product_group',
+      contents: items.map((i) => ({ id: i.id, quantity: i.quantity })),
+      value: totalValue,
+      currency: 'BDT',
+      num_items: numItems,
+    }, getFbTrackOpts(serverEventId));
+  }
+
+  if (config.ga4Enabled && config.ga4Id) {
+    gtag('event', 'purchase', {
+      transaction_id: orderId,
+      value: itemsValue,
+      currency: 'BDT',
+      shipping,
+      coupon: coupon || undefined,
+      items: ga4Items,
+    });
+  }
+
+  if (config.tiktokPixelEnabled && config.tiktokPixelId) {
+    // 'Purchase', not 'CompletePayment': the server copy uses this name, and
+    // TikTok only deduplicates copies with the same name and event id.
+    ttq('Purchase', {
+      content_type: 'product',
+      contents: ttContents(ga4Items),
+      value: totalValue,
+      currency: 'BDT',
+    }, { event_id: serverEventId });
+  }
+}
+
+/**
+ * The customer placed an order that is not a purchase yet (an online payment
+ * still to be verified, or an order held for review). The server sends the
+ * Purchase once the payment is verified (purchaseOnOrderConfirmed).
  *
  * Only a dataLayer note is left here; no GTM tag listens for `order_placed`.
  */

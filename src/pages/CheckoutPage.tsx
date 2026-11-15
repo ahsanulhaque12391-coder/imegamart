@@ -17,7 +17,7 @@ import { DeliveryFields, PaymentMethodPicker, OrderTotals, WalletPaymentPanel, F
 import { isWalletMethod, normalizeTxnId, paymentOptions } from '@/lib/paymentMethods';
 import { evaluatePhoneField } from '@/lib/phone';
 import { useSiteSettings } from '@/lib/siteSettings';
-import { trackOrderPlaced, trackInitiateCheckout, trackAddPaymentInfo, trackAddShippingInfo, toGA4Item } from '@/lib/pixelEvents';
+import { trackOrderPlaced, trackPurchase, trackInitiateCheckout, trackAddPaymentInfo, trackAddShippingInfo, toGA4Item } from '@/lib/pixelEvents';
 import { trackFormStarted, trackFormCompleted, trackCheckoutError } from '@/lib/funnelTracking';
 import { sanitizeHTML, sanitizePhone, isHoneypotFilled } from '@/lib/security';
 import { checkPhone, shouldBlockCOD, recordOrder, type FraudRecord } from '@/lib/fraudChecker';
@@ -587,11 +587,19 @@ export default function CheckoutPage({ embedded = false, embeddedItem, armed = t
       idemRef.current.reset(); // an identical later order is a new order, not a replay
       try {
         recordOrder(f.phone, confirmedTotal);
-        // Not a Purchase yet: the server sends that when an admin confirms the order.
-        trackOrderPlaced(
-          confirmedOrderId, confirmedTotal,
-          items.map((i) => ({ id: i.product.id, quantity: i.quantity, name: i.product.name, price: i.product.price })),
-        );
+        const trackedItems = items.map((i) => ({ id: i.product.id, quantity: i.quantity, name: i.product.name, price: i.product.price }));
+        // The server decides whether this order is a Purchase (accepted COD) and
+        // mints its event id; an unverified online payment is only "placed".
+        if (apiResult?.purchaseEligible === true && typeof apiResult.eventId === 'string' && apiResult.eventId) {
+          trackPurchase(
+            confirmedOrderId, apiResult.eventId, confirmedTotal,
+            typeof apiResult.itemsValue === 'number' ? apiResult.itemsValue : Math.max(0, confirmedTotal - confirmedDelivery),
+            confirmedDelivery, trackedItems, appliedCoupon?.code,
+            { name: f.name, phone: f.phone, district: f.district },
+          );
+        } else {
+          trackOrderPlaced(confirmedOrderId, confirmedTotal, trackedItems);
+        }
       } catch (sideEffectErr) {
         console.error('[Checkout] post-order side effect failed:', sideEffectErr);
       }
