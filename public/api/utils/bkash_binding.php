@@ -307,7 +307,7 @@ function bkashAbandon(PDO $pdo, string $paymentId, string $reason): void
     $pdo->beginTransaction();
     try {
         $orderStmt = $pdo->prepare(
-            "SELECT id, order_id FROM orders
+            "SELECT id, order_id, coupon_code, discount FROM orders
               WHERE order_id = ? AND payment = 'bkash' AND payment_status = 'pending'
                 AND (payment_txn_id IS NULL OR payment_txn_id = '') AND status = 'pending'
               FOR UPDATE"
@@ -328,6 +328,11 @@ function bkashAbandon(PDO $pdo, string $paymentId, string $reason): void
                 $restore->execute([(int) $item['quantity'], (int) $item['product_id']]);
             }
         }
+        // The code is stored even when it was refused; only a discounted order used it.
+        if (!empty($order['coupon_code']) && (float) $order['discount'] > 0) {
+            $pdo->prepare("UPDATE coupons SET used_count = GREATEST(used_count - 1, 0) WHERE code = ?")
+                ->execute([$order['coupon_code']]);
+        }
         $pdo->prepare("UPDATE orders SET status = 'cancelled', closed_at = COALESCE(closed_at, NOW()), row_version = row_version + 1 WHERE id = ?")
             ->execute([$order['id']]);
         orderTimelineAdd($pdo, $order['order_id'], null, 'bKash', 'fulfilment', 'received', 'cancelled',
@@ -341,6 +346,7 @@ function bkashAbandon(PDO $pdo, string $paymentId, string $reason): void
         return;
     }
     if (function_exists('cacheInvalidate')) {
+        cacheInvalidate('coupon:');
         cacheInvalidate('products:');
     }
 }

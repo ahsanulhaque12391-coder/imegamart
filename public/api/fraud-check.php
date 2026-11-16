@@ -99,5 +99,5 @@ jsonResponse([
     'riskLevel' => $riskLevel,
     'riskScore' => $riskScore,
     'codBlocked' => $codBlocked,
-    'courierData' => $results,
+    // Parcel counts stay server-side: admins get them from courier.php fraud_check.
 ]);

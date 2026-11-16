@@ -137,10 +137,15 @@ try {
     $order3 = (string) ($o3['body']['orderId'] ?? '');
     T::same($stockBefore - 1, (int) $gwDb->query('SELECT stock FROM products WHERE id = 102')->fetchColumn(), 'the order reserved one unit');
     $s3 = $gwHttp('POST', "$gwBase/api/bkash/create.php", ['order_id' => $order3]);
+    // The order used a coupon: its use must come back with the stock.
+    $gwDb->exec("INSERT INTO coupons (code, type, value, used_count) VALUES ('GWBACK', 'fixed', 10, 1) ON DUPLICATE KEY UPDATE used_count = 1");
+    $gwDb->exec("UPDATE orders SET coupon_code = 'GWBACK', discount = 10 WHERE order_id = " . $gwDb->quote($order3));
     $cb3 = $gwHttp('GET', "$gwBase/api/bkash/callback.php?paymentID=" . ($s3['body']['data']['paymentID'] ?? '') . '&status=cancel');
     T::same('cancel', $query($cb3['location'])['status'] ?? '', 'the customer sees the cancelled page');
     T::same('cancelled', $orderRow($order3)['status'] ?? '', 'the unpaid order is cancelled');
     T::same($stockBefore, (int) $gwDb->query('SELECT stock FROM products WHERE id = 102')->fetchColumn(), 'and its stock is back');
+    T::same(0, (int) $gwDb->query("SELECT used_count FROM coupons WHERE code = 'GWBACK'")->fetchColumn(), 'and its coupon use is back');
+    $gwDb->exec("DELETE FROM coupons WHERE code = 'GWBACK'");
     $again = $gwHttp('POST', "$gwBase/api/bkash/create.php", ['order_id' => $order3]);
     T::same('closed', $again['body']['code'] ?? '', 'a cancelled order cannot be paid afterwards');
 } finally {

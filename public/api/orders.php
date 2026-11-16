@@ -147,8 +147,17 @@ if ($method === 'POST') {
     // If money has already moved (a genuine in-flight bKash callback), a gate
     // rejection must not silently lose the payment. Route it to manual review
     // instead — it still does not become an accepted order.
-    $hasCapturedPayment = !empty($data['bkashPaymentID'])
-        && strtolower((string) ($data['payment'] ?? '')) === 'bkash';
+    // The payment id must be one bKash completed for us; a made-up id is not a payment.
+    $hasCapturedPayment = false;
+    if (!empty($data['bkashPaymentID']) && strtolower((string) ($data['payment'] ?? '')) === 'bkash') {
+        try {
+            $paidStmt = $pdo->prepare("SELECT 1 FROM payment_transactions WHERE payment_id = ? AND status = 'completed' LIMIT 1");
+            $paidStmt->execute([substr((string) $data['bkashPaymentID'], 0, 100)]);
+            $hasCapturedPayment = (bool) $paidStmt->fetchColumn();
+        } catch (PDOException $e) {
+            serverLog('Captured-payment lookup failed: ' . $e->getMessage(), 'WARN');
+        }
+    }
     if ($hasCapturedPayment && in_array($gate['decision'], [
         GUARD_DECISION_BLACKLIST, GUARD_DECISION_SUSPICIOUS, GUARD_DECISION_COOLDOWN,
     ], true)) {
@@ -182,6 +191,27 @@ if ($method === 'POST') {
 
     $phone = $gate['phone'];
     $phoneMsisdn = $gate['msisdn'];
+
+    // One number cannot pile up unconfirmed orders: each one sends an SMS, holds
+    // stock and may use a coupon before anyone has spoken to the customer.
+    // shortcut: fixed cap of 3 in 24 hours, move it to guardConfig if the shop needs to tune it.
+    try {
+        $openStmt = $pdo->prepare("SELECT COUNT(*) FROM orders WHERE customer_phone = ? AND status = 'pending' AND created_at >= NOW() - INTERVAL 1 DAY");
+        $openStmt->execute([$phone]);
+        $openOrders = (int) $openStmt->fetchColumn();
+    } catch (PDOException $e) {
+        serverLog('Open-order cap skipped: ' . $e->getMessage(), 'WARN');
+        $openOrders = 0;
+    }
+    if ($openOrders >= 3) {
+        serverLog('Order gate: open-order cap reached', 'INFO');
+        jsonResponse([
+            'success' => false,
+            'error'   => 'You already have orders waiting for confirmation. We will call you soon; for a new order please contact us.',
+            'code'    => 'cooldown',
+            'field'   => 'phone',
+        ], 429);
+    }
 
     // Optional delivery note. Stored in orders.notes, which the admin order panel already shows.
     $customerNote = is_string($data['note'] ?? null) ? sanitize($data['note'], 500) : '';

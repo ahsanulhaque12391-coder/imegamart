@@ -2,7 +2,7 @@
 /**
  * Payment Gateway API — bKash Tokenized Checkout
  *
- * POST actions: save_settings, create_payment, execute_payment, query_payment, callback
+ * POST actions: save_settings, create_payment, query_payment
  * GET: Returns payment settings (admin only)
  */
 require_once __DIR__ . '/../config.php';
@@ -238,50 +238,8 @@ if ($method === 'POST') {
             }
             break;
 
-        case 'execute_payment':
-            $paymentID = sanitize($data['paymentID'] ?? '', 100);
-            if (!$paymentID) logAndError('paymentID required', 400);
-
-            $bkash = getBkashInstance($pdo);
-            if (!$bkash) logAndError('bKash not configured', 400);
-
-            try {
-                $result = $bkash->executePayment($paymentID);
-
-                if (($result['statusCode'] ?? '') === '0000' && ($result['transactionStatus'] ?? '') === 'Completed') {
-                    $pdo->prepare("UPDATE payment_transactions SET status = 'completed', trx_id = ?, amount = ?, payer_reference = ?, raw_response = ? WHERE payment_id = ?")
-                        ->execute([
-                            $result['trxID'] ?? '',
-                            $result['amount'] ?? 0,
-                            $result['payerReference'] ?? '',
-                            json_encode($result),
-                            $paymentID,
-                        ]);
-
-                    $stmt = $pdo->prepare("SELECT order_id FROM payment_transactions WHERE payment_id = ?");
-                    $stmt->execute([$paymentID]);
-                    $orderId = $stmt->fetchColumn();
-
-                    if ($orderId) {
-                        $pdo->prepare("UPDATE orders SET payment = 'bkash', payment_txn_id = ?, status = 'confirmed' WHERE order_id = ?")
-                            ->execute([$result['trxID'] ?? '', $orderId]);
-                        require_once __DIR__ . '/../utils/checkout_leads.php';
-                        telegramOrderConfirmed($pdo, (string) $orderId);
-                    }
-
-                    serverLog("bKash payment completed: $paymentID, TrxID: " . ($result['trxID'] ?? ''));
-                    jsonResponse(['success' => true, 'data' => $result]);
-                }
-
-                $pdo->prepare("UPDATE payment_transactions SET status = 'failed', raw_response = ? WHERE payment_id = ?")
-                    ->execute([json_encode($result), $paymentID]);
-
-                jsonResponse(['success' => false, 'error' => $result['statusMessage'] ?? 'Payment failed', 'data' => $result], 400);
-            } catch (Exception $e) {
-                serverLog('bKash executePayment exception: ' . $e->getMessage(), 'ERROR');
-                jsonResponse(['success' => false, 'error' => 'The payment could not be completed. Please try again.'], 400);
-            }
-            break;
+        // execute_payment and callback lived here; they confirmed orders without the
+        // checks in bkashFinalize. bkash/execute.php and bkash/callback.php are the only paths.
 
         case 'query_payment':
             requireAdmin(['admin', 'moderator']);
@@ -298,68 +256,6 @@ if ($method === 'POST') {
                 serverLog('bKash queryPayment exception: ' . $e->getMessage(), 'ERROR');
                 jsonResponse(['success' => false, 'error' => 'Could not query the payment. Please try again.'], 400);
             }
-            break;
-
-        case 'callback':
-            $paymentID = sanitize($data['paymentID'] ?? $_GET['paymentID'] ?? '', 100);
-            $status = sanitize($data['status'] ?? $_GET['status'] ?? '', 50);
-
-            // Validate paymentID format
-            if (!$paymentID || !preg_match('/^[A-Za-z0-9]+$/', $paymentID)) {
-                jsonResponse(['success' => false, 'error' => 'Invalid paymentID'], 400);
-            }
-
-            if ($status === 'success' && $paymentID) {
-                $bkash = getBkashInstance($pdo);
-                if ($bkash) {
-                    try {
-                        $result = $bkash->executePayment($paymentID);
-                        
-                        // SECURITY: Verify payment amount matches order
-                        if (($result['statusCode'] ?? '') === '0000') {
-                            $stmt = $pdo->prepare("SELECT order_id FROM payment_transactions WHERE payment_id = ?");
-                            $stmt->execute([$paymentID]);
-                            $txnOrderId = $stmt->fetchColumn();
-                            
-                            if ($txnOrderId) {
-                                // Verify amount matches
-                                $orderStmt = $pdo->prepare("SELECT total FROM orders WHERE order_id = ?");
-                                $orderStmt->execute([$txnOrderId]);
-                                $orderTotal = floatval($orderStmt->fetchColumn());
-                                $paidAmount = floatval($result['amount'] ?? 0);
-                                
-                                if (abs($orderTotal - $paidAmount) > 1) {
-                                    serverLog("bKash amount mismatch: order=$orderTotal, paid=$paidAmount for $paymentID", 'ERROR');
-                                    $pdo->prepare("UPDATE payment_transactions SET status = 'amount_mismatch', raw_response = ? WHERE payment_id = ?")
-                                        ->execute([json_encode($result), $paymentID]);
-                                    jsonResponse(['success' => false, 'error' => 'Payment amount mismatch'], 400);
-                                }
-                            }
-
-                            $pdo->prepare("UPDATE payment_transactions SET status = 'completed', trx_id = ?, amount = ?, raw_response = ? WHERE payment_id = ?")
-                                ->execute([$result['trxID'] ?? '', $result['amount'] ?? 0, json_encode($result), $paymentID]);
-
-                            if ($txnOrderId) {
-                                $pdo->prepare("UPDATE orders SET payment = 'bkash', payment_txn_id = ?, status = 'confirmed' WHERE order_id = ?")
-                                    ->execute([$result['trxID'] ?? '', $txnOrderId]);
-                                require_once __DIR__ . '/../utils/checkout_leads.php';
-                                telegramOrderConfirmed($pdo, (string) $txnOrderId);
-                            }
-
-                            jsonResponse(['success' => true, 'message' => 'Payment completed', 'data' => $result]);
-                        }
-                    } catch (Exception $e) {
-                        serverLog("bKash callback error: " . $e->getMessage(), 'ERROR');
-                    }
-                }
-            }
-
-            if ($paymentID) {
-                $pdo->prepare("UPDATE payment_transactions SET status = ? WHERE payment_id = ?")
-                    ->execute([$status === 'cancel' ? 'cancelled' : 'failed', $paymentID]);
-            }
-
-            jsonResponse(['success' => false, 'error' => 'Payment ' . ($status ?: 'failed')], 400);
             break;
 
         default:

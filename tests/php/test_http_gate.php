@@ -73,6 +73,8 @@ function resetLocalLimits(bool $isLocal): void
     try {
         $reset = new PDO('mysql:host=127.0.0.1;dbname=imegamart_local;charset=utf8mb4', 'root', '');
         $reset->exec("DELETE FROM order_guard_attempts");
+        // The suite reuses one phone; the open-order cap would otherwise stop it after three orders.
+        $reset->exec("UPDATE orders SET status = 'cancelled' WHERE customer_phone = '01712845630' AND status = 'pending'");
         testTopUpLocalStock($reset);
     } catch (PDOException $e) {
         /* reported by the DB probe */
@@ -87,6 +89,8 @@ if ($isLocal) {
     try {
         $reset = new PDO('mysql:host=127.0.0.1;dbname=imegamart_local;charset=utf8mb4', 'root', '');
         $reset->exec("DELETE FROM order_guard_attempts");
+        // The suite reuses one phone; the open-order cap would otherwise stop it after three orders.
+        $reset->exec("UPDATE orders SET status = 'cancelled' WHERE customer_phone = '01712845630' AND status = 'pending'");
         $reset->exec("DELETE FROM order_review_queue");
         testTopUpLocalStock($reset);
     } catch (PDOException $e) {
@@ -613,3 +617,25 @@ foreach ([
     T::same(422, $res['code'], "$label is refused with 422");
     T::same(false, isset($res['body']['orderId']), "$label creates no order");
 }
+
+resetLocalLimits($isLocal);
+T::group('http: one number cannot pile up unconfirmed orders');
+$capPhone = $freshPhone();
+$capCodes = [];
+for ($i = 0; $i < 4; $i++) {
+    $capCodes[] = httpPostJson($base . '/api/orders.php', $orderBody($capPhone))['code'];
+}
+T::same([201, 201, 201, 429], $capCodes, 'three open orders are accepted, the fourth is refused');
+
+resetLocalLimits($isLocal);
+T::group('http: a made-up bKash payment id does not turn a block into a review entry');
+$fakePaid = httpPostJson($base . '/api/orders.php', array_merge($orderBody('01711111111'), ['payment' => 'bkash', 'bkashPaymentID' => 'x']));
+T::same([422, 'phone_blocked'], [$fakePaid['code'], $fakePaid['body']['code'] ?? ''], 'the blocked number stays blocked');
+
+T::group('http: the legacy bKash actions are gone and the public fraud check returns no parcel counts');
+foreach (['execute_payment', 'callback'] as $legacyAction) {
+    $gone = httpPostJson($base . '/api/courier/payment.php', ['action' => $legacyAction, 'paymentID' => 'TR0011x', 'status' => 'cancel']);
+    T::same('Invalid action', $gone['body']['error'] ?? '', "$legacyAction is not an action");
+}
+$publicFraud = httpPostJson($base . '/api/fraud-check.php', ['phone' => '01712845630']);
+T::same([true, false], [isset($publicFraud['body']['riskLevel']), isset($publicFraud['body']['courierData'])], 'risk level only');
