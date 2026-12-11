@@ -7,7 +7,7 @@
  * - Full size: LOSSLESS only (imagewebp(..., IMG_WEBP_LOSSLESS)), kept only after
  *   its decoded pixels match the decoded source exactly. (JPEG → lossless WebP
  *   preserves the decoded JPEG; it cannot restore detail the JPEG already lost.)
- * - Derivatives (.w320/.w480/.w960.webp): lossy at IMG_LOSSY_QUALITY, no
+ * - Derivatives (.w320/.w480/.w960/.w1280.webp): lossy at IMG_LOSSY_QUALITY, no
  *   metadata (GD writes none), kept only where smaller than the full-size file.
  * - JPEG EXIF orientation is applied first, so the WebP looks exactly like the
  *   JPEG did in a browser. Transparency is preserved.
@@ -24,7 +24,7 @@
  *   plain old URL keeps working (the query is ignored by the web server).
  */
 
-const IMG_DERIVATIVE_WIDTHS = [320, 480, 960];
+const IMG_DERIVATIVE_WIDTHS = [320, 480, 960, 1280]; // 1280: the desktop hero slot is 1248px
 const IMG_LOSSY_QUALITY = 78; // 75–80 band: a 320px card photo lands near 15–25 KB
 const IMG_MAX_PIXELS = 24000000; // ~96 MB of decoded truecolor; keeps shared hosting safe
 

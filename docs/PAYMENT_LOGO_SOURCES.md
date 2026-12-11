@@ -28,6 +28,10 @@ same file). The project file replaces the colour token `currentColor` with
 
 The Nagad, Rocket and upay files are unmodified.
 
+The site serves Rocket from `rocket-logo.webp`: the source PNG scaled proportionally to 152×47
+(twice the 76px slot) and saved as lossless WebP, 9.6 KB instead of 32 KB
+(SHA-256 `45f9cce06e37479de5dcdf1d68e3009ec456bc137624a2fad7ad40996f64b677`). The source PNG stays in the project.
+
 ## How they are displayed
 
 - Proportional scaling only: each file is fitted inside the same slot

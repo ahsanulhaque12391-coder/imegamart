@@ -1,6 +1,6 @@
 import bkashLogo from '@/assets/payment/bkash-logo-white.svg';
 import nagadLogo from '@/assets/payment/nagad-logo.png';
-import rocketLogo from '@/assets/payment/rocket-logo.png';
+import rocketLogo from '@/assets/payment/rocket-logo.webp';
 import upayLogo from '@/assets/payment/upay-logo.png';
 import { useI18n } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
@@ -19,7 +19,7 @@ import {
 const LOGOS: Record<WalletMethodId, { src: string; width: number; height: number; tile?: string }> = {
   bkash: { src: bkashLogo, width: 122, height: 54, tile: '#E2136E' },
   nagad: { src: nagadLogo, width: 2400, height: 1086 },
-  rocket: { src: rocketLogo, width: 278, height: 86 },
+  rocket: { src: rocketLogo, width: 278, height: 86 }, // source proportions; the served file is its 152px copy
   upay: { src: upayLogo, width: 94, height: 94 },
 };
 

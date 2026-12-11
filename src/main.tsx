@@ -77,4 +77,13 @@ lazyInit();
 // would replace the shell and make React's own copy the LCP, 1-2 s later on a
 // phone. index.html resolves this once the image is on screen (2 s cap).
 const heroPainted = (window as unknown as { __immHeroPaint?: Promise<void> }).__immHeroPaint ?? Promise.resolve();
-void heroPainted.then(() => { createRoot(document.getElementById("root")!).render(<App />); });
+// The stylesheet loads without blocking (vite.config "async-css"). Mounting before it
+// has arrived paints unstyled markup with the footer on screen, then shifts the whole page.
+const cssReady = new Promise<void>((resolve) => {
+  const link = document.querySelector<HTMLLinkElement>('link[rel="stylesheet"][href^="/assets/"]');
+  if (!link || link.sheet) return resolve(); // dev server has no such link
+  link.addEventListener("load", () => resolve());
+  link.addEventListener("error", () => resolve());
+  setTimeout(resolve, 4000); // a stalled stylesheet must not keep the shop blank
+});
+void Promise.all([heroPainted, cssReady]).then(() => { createRoot(document.getElementById("root")!).render(<App />); });
