@@ -1,0 +1,50 @@
+# Self-contained stack for immbd.com. Own network and volumes; only 127.0.0.1:3102 is published.
+name: immbd
+services:
+  db:
+    image: mariadb:10.11
+    restart: unless-stopped
+    env_file: ./db.env
+    # Same clock and server charset as the cPanel MariaDB (NOW() was Dhaka time there).
+    environment:
+      TZ: Asia/Dhaka
+    command: ["--character-set-server=latin1", "--collation-server=latin1_swedish_ci"]
+    volumes:
+      - db_data:/var/lib/mysql
+      - db_sock:/run/mysqld
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 10s
+      retries: 12
+  app:
+    build: .
+    image: immbd-app
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:3102:80"
+    volumes:
+      - ./site:/home/immlbdc1/immbd.com
+      - db_sock:/run/mysqld
+  # The two cPanel cron jobs. Profile "live": started only at cut-over, or queued SMS/Telegram would be sent twice.
+  cron:
+    image: immbd-app
+    restart: unless-stopped
+    profiles: ["live"]
+    user: www-data
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      IMEGAMART_ENV_FILE: /home/immlbdc1/immbd.com/private/.env
+    volumes:
+      - ./site:/home/immlbdc1/immbd.com
+      - db_sock:/run/mysqld
+    working_dir: /home/immlbdc1/immbd.com
+    # shortcut: a 60 s loop instead of real cron, so runs drift by the workers' own runtime; switch to supercronic if exact minutes ever matter.
+    command: ["sh", "-c", "while :; do php bin/sms_worker.php >> private/sms_worker.log 2>&1; php bin/telegram_worker.php >> private/telegram_worker.log 2>&1; sleep 60; done"]
+volumes:
+  db_data:
+  db_sock:
