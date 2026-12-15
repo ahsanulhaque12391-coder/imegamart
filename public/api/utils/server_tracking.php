@@ -419,15 +419,13 @@ function fireToGA4MP($payload, array $orderData = [], ?PDO $pdo = null) {
 }
 
 /**
- * Send an order's Purchase as soon as it is one (purchaseEligibility): a COD
- * order when it is placed, an online order when its payment is verified. The
- * owner chose this on 2026-11-15: waiting for the admin's confirmation left the
- * ad platforms with no Purchase at all. Called from checkout, from a verified
- * payment and from the admin's confirmation; whichever comes first sends it.
+ * Send an order's Purchase once it is confirmed: by the admin after phoning the
+ * customer, or by a verified online payment. Nothing is sent at checkout, so a
+ * fake or never-confirmed order never reaches Meta, TikTok or GA4.
  *
- * Idempotent per platform (purchase_event_dispatch): a later confirmation or
- * payment never sends a second Purchase. A platform that is not configured
- * yet is released, so it can be sent later.
+ * Idempotent per platform (purchase_event_dispatch): confirming again, or a
+ * payment verified after the confirmation, never sends a second Purchase. A
+ * platform that is not configured yet is released, so it can be sent later.
  * Returns the event id, or '' when the order is not (yet) a purchase.
  */
 function purchaseOnOrderConfirmed(PDO $pdo, string $orderId): string
@@ -435,7 +433,8 @@ function purchaseOnOrderConfirmed(PDO $pdo, string $orderId): string
     $stmt = $pdo->prepare('SELECT * FROM orders WHERE order_id = ? LIMIT 1');
     $stmt->execute([$orderId]);
     $order = $stmt->fetch(PDO::FETCH_ASSOC);
-    if (!$order) {
+    // A paid-but-unconfirmed order is still waiting for the admin's call.
+    if (!$order || strtolower((string) $order['status']) === 'pending') {
         return '';
     }
     $purchase = purchaseEventFor($pdo, $order, [
@@ -483,6 +482,6 @@ function purchaseOnOrderConfirmed(PDO $pdo, string $orderId): string
             purchaseRecordDispatch($pdo, $orderId, $platform, $sent ? 'sent' : 'failed', $sent ? 'accepted' : 'http_error', '', 'server');
         }
     }
-    serverLog("Purchase sent: order=$orderId, event_id=$eventId");
+    serverLog("Purchase sent on confirmation: order=$orderId, event_id=$eventId");
     return $eventId;
 }

@@ -496,14 +496,13 @@ $unknownLogin = httpPostJson($base . '/api/auth.php', [
 T::same(true, in_array($unknownLogin['code'], [401, 429], true), 'an unknown admin email is refused the same way');
 
 resetLocalLimits($isLocal);
-T::group('http: §13 one order carries one backend-minted purchase identity');
+T::group('http: §13 a placed order is not a purchase until the admin confirms it');
 
 $codOrder = httpPostJson($base . '/api/orders.php', $orderBody('01712845630'));
 if ($codOrder['code'] === 201) {
     $body = $codOrder['body'];
-    T::same(true, ($body['purchaseEligible'] ?? false) === true, 'an accepted COD order is a purchase');
-    T::same(36, strlen((string) ($body['eventId'] ?? '')), 'the response carries a UUID event id');
-    T::same(true, ($body['eventTime'] ?? '') !== '', 'and the occurrence time the browser must reuse');
+    T::same(false, $body['purchaseEligible'] ?? null, 'a placed COD order is not a purchase yet');
+    T::same('', (string) ($body['eventId'] ?? 'x'), 'no purchase event id is handed to the browser');
 
     // The amounts the browser needs are separated per platform semantics.
     T::same(true, isset($body['itemsValue']), 'the GA4 item subtotal is returned separately');
@@ -514,18 +513,13 @@ if ($codOrder['code'] === 201) {
         'the GA4 value is not simply the grand total when delivery is charged');
 
     if ($probe !== null) {
-        $q = $probe->prepare("SELECT event_id, occurred_at FROM purchase_events WHERE order_id = ?");
+        $q = $probe->prepare("SELECT COUNT(*) c FROM purchase_events WHERE order_id = ?");
         $q->execute([(string) $body['orderId']]);
-        $stored = $q->fetch();
-        T::same((string) $body['eventId'], (string) ($stored['event_id'] ?? ''),
-            'the id handed to the browser is the one persisted server-side');
+        T::same(0, (int) $q->fetch()['c'], 'no purchase identity is minted at checkout');
 
-        // The server copy goes out after the response, and an unconfigured
-        // platform's claim is released (0 here). Never more than one, so a
-        // refresh or repeated callback cannot emit a second Purchase.
-        $d = $probe->prepare("SELECT COUNT(*) c FROM purchase_event_dispatch WHERE order_id = ? AND platform='meta' AND source='server'");
+        $d = $probe->prepare("SELECT COUNT(*) c FROM purchase_event_dispatch WHERE order_id = ?");
         $d->execute([(string) $body['orderId']]);
-        T::same(true, (int) $d->fetch()['c'] <= 1, 'at most one server-side Meta copy is claimed');
+        T::same(0, (int) $d->fetch()['c'], 'nothing is sent to any platform at checkout');
     }
 } else {
     T::same(true, true, '(skipped: COD order not created, product unavailable)');

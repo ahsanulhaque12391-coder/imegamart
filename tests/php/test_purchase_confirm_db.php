@@ -1,7 +1,7 @@
 <?php
 /**
- * A placed COD order is a Purchase at once (owner's choice, 2026-11-15); an
- * online order only when its payment is verified. Either way it is sent once.
+ * Purchase is sent when the admin confirms an order, never at checkout: the
+ * shop phones every customer, and a fake order must not reach the ad platforms.
  * No tracking_config exists here, so every platform is "not configured" and its
  * claim is released — nothing goes over the network.
  */
@@ -29,18 +29,15 @@ $pdo->prepare(
 purchaseSaveContext($pdo, 'IMCONF1', ['fbp' => 'fb.1.1.2', 'client_ip' => '203.0.113.7', 'user_agent' => 'CustomerPhone/1', 'visitor_id' => 'v-1']);
 $events = static fn (): int => (int) $pdo->query("SELECT COUNT(*) FROM purchase_events WHERE order_id = 'IMCONF1'")->fetchColumn();
 
-T::group('purchase/confirm: a placed COD order is a purchase');
-$first = purchaseOnOrderConfirmed($pdo, 'IMCONF1');
-T::ok($first !== '', 'the pending COD order mints the purchase at checkout');
+T::group('purchase/confirm: a placed order is not a purchase');
+T::same('', purchaseOnOrderConfirmed($pdo, 'IMCONF1'), 'nothing is sent while the order waits for the call');
+T::same(0, $events(), 'no purchase identity is minted at checkout');
 
-T::group('purchase/confirm: an unpaid online order is not one yet');
-$pdo->exec("INSERT INTO orders (order_id, customer_name, customer_phone, district, address, subtotal, delivery, discount, total, payment, status)
-            VALUES ('IMCONF3', 'x', '01712845632', 'ঢাকা', 'y', 100, 60, 0, 160, 'bkash', 'pending')");
-T::same('', purchaseOnOrderConfirmed($pdo, 'IMCONF3'), 'nothing is sent while the payment is unverified');
-
-T::group('purchase/confirm: a later confirmation never sends a second one');
+T::group('purchase/confirm: confirmation sends it once');
 $pdo->exec("UPDATE orders SET status = 'confirmed' WHERE order_id = 'IMCONF1'");
-T::same($first, purchaseOnOrderConfirmed($pdo, 'IMCONF1'), 'confirming reuses the same event, never a second purchase');
+$first = purchaseOnOrderConfirmed($pdo, 'IMCONF1');
+T::ok($first !== '', 'confirming the order mints the purchase');
+T::same($first, purchaseOnOrderConfirmed($pdo, 'IMCONF1'), 'confirming again reuses the same event, never a second purchase');
 T::same(1, $events(), 'exactly one purchase row');
 T::same(0, (int) $pdo->query("SELECT COUNT(*) FROM purchase_event_dispatch WHERE order_id = 'IMCONF1'")->fetchColumn(),
     'an unconfigured platform is released so it can still be sent later');

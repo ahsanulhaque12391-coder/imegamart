@@ -661,14 +661,11 @@ if ($method === 'POST') {
 
         serverLog("Order created: $orderId, items: " . count($pricedLines) . ", total: $serverTotal" . ($isGateway ? ' (awaiting bKash)' : ''));
 
-        // ── Purchase at checkout ─────────────────────────────────────────
-        // A placed COD order is a Purchase (owner's choice, 2026-11-15); an
-        // online order becomes one when its payment is verified. The backend
-        // mints the one event id here and hands it to the browser, and the
-        // server copies go out after the response so checkout never waits on
-        // an ad platform. This browser's identifiers are kept for that send.
-        $purchaseEventId = '';
-        $purchaseEventTime = '';
+        // ── No Purchase at checkout ──────────────────────────────────────
+        // The shop phones every customer first. Purchase is sent by the server
+        // when an admin confirms the order (purchaseOnOrderConfirmed), so fake
+        // orders never train the ad platforms. Keep this browser's identifiers
+        // for that later event, which has no customer request to read them from.
         try {
             purchaseSaveContext($pdo, $orderId, [
                 'fbc' => $fbc, 'fbp' => $fbp, 'fbclid' => $fbclid, 'ttclid' => $ttclid,
@@ -679,28 +676,8 @@ if ($method === 'POST') {
                 'ga_client_id' => purchaseGaClientId((string) ($_COOKIE['_ga'] ?? '')),
                 'ga_session_id' => purchaseGaSessionId($_COOKIE),
             ]);
-            $purchase = purchaseEventFor($pdo, ['order_id' => $orderId, 'status' => 'pending', 'payment' => $payment], [
-                'items_value' => $serverSubtotal,
-                'shipping' => $serverDelivery,
-                'discount' => $serverDiscount,
-                'order_total' => $serverTotal,
-            ]);
-            if ($purchase !== null) {
-                $purchaseEventId = (string) $purchase['event_id'];
-                $purchaseEventTime = (string) $purchase['occurred_at'];
-                register_shutdown_function(static function () use ($pdo, $orderId): void {
-                    // Close the customer's connection first where the server allows it.
-                    if (function_exists('fastcgi_finish_request')) fastcgi_finish_request();
-                    elseif (function_exists('litespeed_finish_request')) litespeed_finish_request();
-                    try {
-                        purchaseOnOrderConfirmed($pdo, $orderId);
-                    } catch (Throwable $sendErr) {
-                        serverLog('Purchase send at checkout failed (non-critical): ' . $sendErr->getMessage(), 'WARN');
-                    }
-                });
-            }
         } catch (Exception $ctxErr) {
-            serverLog('Purchase context or event not saved (non-critical): ' . $ctxErr->getMessage(), 'WARN');
+            serverLog('Purchase context not saved (non-critical): ' . $ctxErr->getMessage(), 'WARN');
         }
 
         // ── PayPulse session, created only for an order that asked for one ──
@@ -746,9 +723,9 @@ if ($method === 'POST') {
             'verificationMethod' => $verificationMethod,
             ...($paypulse !== null ? ['paypulse' => $paypulse] : []),
             // The browser MUST reuse this id and time for its pixel copies.
-            'eventId' => $purchaseEventId,
-            'eventTime' => $purchaseEventTime,
-            'purchaseEligible' => $purchaseEventId !== '',
+            'eventId' => '',
+            'eventTime' => '',
+            'purchaseEligible' => false,
             // A gateway order still has to be paid on bKash's page.
             'paymentPending' => $isGateway,
             'itemsValue' => $serverSubtotal,
