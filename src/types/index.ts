@@ -37,6 +37,9 @@ export interface Product {
   slug: string;
   description: string;
   shortDescription?: string;
+  /** Search-result title and snippet; empty falls back to the name and short description. */
+  seoTitle?: string;
+  seoDescription?: string;
   price: number;
   /** What the shop pays for it. undefined = never recorded, which is not zero. */
   costPrice?: number;

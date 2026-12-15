@@ -169,7 +169,8 @@ export default function ProductPage() {
   }
 
   const productUrl = `${SITE_ORIGIN}/product/${product.slug}`;
-  const metaDescription = product.shortDescription || product.description.slice(0, 155);
+  const metaDescription = product.seoDescription || product.shortDescription || product.description.slice(0, 155);
+  const metaTitle = product.seoTitle || product.name;
   const variantLabel = [selectedSize, selectedColor].filter(Boolean).join('/') || undefined;
   const inStock = (size?: string, color?: string) => variants.some((v) => (!size || v.size === size) && (!color || v.color === color) && v.stock > 0);
   // Clicking the chosen option again keeps it (it used to deselect, which reset the photo and blocked add to cart).
@@ -249,10 +250,10 @@ export default function ProductPage() {
   return (
     <>
       <Helmet>
-        <title>{`${product.name} | I Mega Mart`}</title>
+        <title>{`${metaTitle} | I Mega Mart`}</title>
         <meta name="description" content={metaDescription} />
         <link rel="canonical" href={productUrl} />
-        <meta property="og:title" content={product.name} />
+        <meta property="og:title" content={metaTitle} />
         <meta property="og:description" content={metaDescription} />
         <meta property="og:image" content={shareImage} />
         <meta property="og:url" content={productUrl} />
@@ -272,7 +273,7 @@ export default function ProductPage() {
         {product.originalPrice && product.originalPrice > product.price && <meta property="product:sale_price:amount" content={String(product.price)} />}
         {product.originalPrice && product.originalPrice > product.price && <meta property="product:sale_price:currency" content="BDT" />}
         <meta name="twitter:card" content="summary_large_image" />
-        <meta name="twitter:title" content={product.name} />
+        <meta name="twitter:title" content={metaTitle} />
         <meta name="twitter:description" content={metaDescription} />
         <meta name="twitter:image" content={shareImage} />
         <meta name="twitter:label1" content="Price" />

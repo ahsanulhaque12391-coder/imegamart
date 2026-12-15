@@ -47,12 +47,12 @@ try {
     }
     if (!$known && preg_match('#^/product/([^/]+)$#', $route, $m)) {
         // The lookup is case-insensitive; the canonical is the lower-case form.
-        $stmt = getDB()->prepare('SELECT slug FROM products WHERE slug = ? LIMIT 1');
+        $stmt = getDB()->prepare('SELECT * FROM products WHERE slug = ? LIMIT 1');
         $stmt->execute([rawurldecode($m[1])]);
-        $slug = $stmt->fetchColumn();
-        if ($slug !== false) {
+        $product = $stmt->fetch(PDO::FETCH_ASSOC);
+        if ($product) {
             $known = true;
-            $route = '/product/' . rawurlencode(strtolower((string) $slug));
+            $route = '/product/' . rawurlencode(strtolower((string) $product['slug']));
         }
     }
     $slides = $route === '/' ? cacheGet('boot:hero_slides') : [];
@@ -121,6 +121,27 @@ if (!$known) {
     $canon = htmlspecialchars($siteUrl . $route, ENT_QUOTES);
     $html = preg_replace_callback('#(<link rel="canonical" data-rh="true" href="|<meta property="og:url" data-rh="true" content=")[^"]*#',
         fn ($m) => $m[1] . $canon, $html, 2) ?? $html;
+    if (!empty($product)) {
+        // Link previews (Facebook, WhatsApp) do not run the app: they read these tags as served.
+        $title = trim((string) ($product['seo_title'] ?? '')) ?: (string) $product['name'];
+        $desc = trim((string) ($product['seo_description'] ?? '')) ?: trim((string) ($product['short_description'] ?? ''));
+        if ($desc === '') {
+            $desc = mb_substr(trim(preg_replace('/\s+/u', ' ', strip_tags((string) ($product['description'] ?? '')))), 0, 155);
+        }
+        $imgs = json_decode((string) ($product['images'] ?? ''), true);
+        $img = is_array($imgs) && is_string($imgs[0] ?? null) ? (string) strtok($imgs[0], '?') : '';
+        $img = str_starts_with($img, '/') ? $siteUrl . $img : (str_starts_with($img, 'https://') ? $img : '');
+        $tags = array_filter([
+            'name="description"' => $desc, 'property="og:description"' => $desc, 'name="twitter:description"' => $desc,
+            'property="og:title"' => $title, 'name="twitter:title"' => $title, 'property="og:image:alt"' => $title,
+            'property="og:image"' => $img, 'name="twitter:image"' => $img, 'property="og:type"' => 'product',
+        ], fn ($v) => $v !== '');
+        // double_encode off: names are stored HTML-escaped by the admin save.
+        $esc = fn ($v) => htmlspecialchars($v, ENT_QUOTES, 'UTF-8', false);
+        $html = preg_replace_callback('#(<meta ((?:name|property)="[^"]+") data-rh="true" content=")[^"]*#',
+            fn ($m) => isset($tags[$m[2]]) ? $m[1] . $esc($tags[$m[2]]) : $m[0], $html) ?? $html;
+        $html = preg_replace_callback('#<title>[^<]*</title>#', fn () => '<title>' . $esc($title . ' | I Mega Mart') . '</title>', $html, 1) ?? $html;
+    }
 }
 if ($inject !== '') {
     $html = preg_replace('#<meta name="viewport"[^>]*>#', '$0' . $inject, $html, 1);

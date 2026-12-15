@@ -11,6 +11,7 @@ import { mapApiProduct } from '@/services/api';
 describe('mapApiProduct keeps every admin-editable field', () => {
   const row = {
     id: 10, name: 'Bouncer', slug: 'bouncer', short_description: 'short', description: 'long',
+    seo_title: 'Musical Baby Bouncer', seo_description: 'Snippet',
     price: '2230.00', original_price: '2950.00', cost_price: '1130.00', stock: '97', sku: 'B-1',
     weight: '2 kg', brand: 'Happy', category: 'Toys', category_slug: 'toys',
     is_featured: 1, is_trending: 0, is_best_seller: 1, is_new_arrival: 0, is_flash_sale: 1,
@@ -24,6 +25,8 @@ describe('mapApiProduct keeps every admin-editable field', () => {
     expect(p.originalPrice).toBe(2950);
     expect(p.costPrice).toBe(1130);
     expect(p.shortDescription).toBe('short');
+    expect(p.seoTitle).toBe('Musical Baby Bouncer');
+    expect(p.seoDescription).toBe('Snippet');
     expect(p.categorySlug).toBe('toys');
     expect(p.stock).toBe(97);
     expect(p.sku).toBe('B-1');

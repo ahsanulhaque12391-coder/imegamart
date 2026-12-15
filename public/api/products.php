@@ -148,6 +148,9 @@ function ensureProductColumns(PDO $pdo): void {
         'show_stock_badge' => 'TINYINT(1) DEFAULT 0',
         // Checkout form embedded at the bottom of the product page (Buy Now scrolls to it).
         'inline_checkout' => 'TINYINT(1) DEFAULT 0',
+        // Search-result title and snippet; empty means the name and short description are used.
+        'seo_title' => 'VARCHAR(255) DEFAULT NULL',
+        'seo_description' => 'VARCHAR(500) DEFAULT NULL',
     ];
 
     foreach ($required as $col => $definition) {
@@ -230,7 +233,7 @@ if ($method === 'GET') {
     while ($c = $colRes->fetch()) {
         $productCols[] = $c['Field'];
     }
-    foreach (['cost_price', 'faqs', 'box_contents', 'allow_preorder', 'sold_base', 'show_stock_badge', 'inline_checkout'] as $optional) {
+    foreach (['cost_price', 'faqs', 'box_contents', 'allow_preorder', 'sold_base', 'show_stock_badge', 'inline_checkout', 'seo_title', 'seo_description'] as $optional) {
         if ($optional === 'cost_price' && !$viewerIsAdmin) {
             continue;
         }
@@ -427,6 +430,8 @@ if ($method === 'POST') {
             'sold_base' => max(0, intval($data['soldBase'] ?? $data['sold_base'] ?? 0)),
             'show_stock_badge' => intval($data['showStockBadge'] ?? $data['show_stock_badge'] ?? 0),
             'inline_checkout' => intval($data['inlineCheckout'] ?? $data['inline_checkout'] ?? 0),
+            'seo_title' => $data['seoTitle'] ?? $data['seo_title'] ?? null,
+            'seo_description' => $data['seoDescription'] ?? $data['seo_description'] ?? null,
         ];
 
         foreach ($fieldMap as $col => $val) {
@@ -479,7 +484,7 @@ if ($method === 'PUT') {
         $existingCols[] = $col['Field'];
     }
 
-    $allowed = ['name','slug','description','short_description','price','cost_price','original_price','category','category_slug','category_id','stock','sku','weight','brand','is_featured','is_trending','is_best_seller','is_new_arrival','is_flash_sale','flash_sale_end_date','allow_preorder','sold_base','show_stock_badge','inline_checkout'];
+    $allowed = ['name','slug','description','short_description','price','cost_price','original_price','category','category_slug','category_id','stock','sku','weight','brand','is_featured','is_trending','is_best_seller','is_new_arrival','is_flash_sale','flash_sale_end_date','allow_preorder','sold_base','show_stock_badge','inline_checkout','seo_title','seo_description'];
     $fields = [];
     $params = [];
 
@@ -488,6 +493,7 @@ if ($method === 'PUT') {
         'costPrice' => 'cost_price',
         'allowPreorder' => 'allow_preorder',
         'soldBase' => 'sold_base', 'showStockBadge' => 'show_stock_badge', 'inlineCheckout' => 'inline_checkout',
+        'seoTitle' => 'seo_title', 'seoDescription' => 'seo_description',
         'categorySlug' => 'category_slug', 'categoryId' => 'category_id',
         'isFeatured' => 'is_featured', 'isTrending' => 'is_trending',
         'isBestSeller' => 'is_best_seller', 'isNewArrival' => 'is_new_arrival',

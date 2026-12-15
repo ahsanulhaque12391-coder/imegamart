@@ -43,7 +43,7 @@ export default function AdminProducts() {
   const mp4InputRef = useRef<HTMLInputElement>(null);
 
   const [formData, setFormData] = useState({
-    name: '', slug: '', description: '', shortDescription: '',
+    name: '', slug: '', description: '', shortDescription: '', seoTitle: '', seoDescription: '',
     price: '', costPrice: '', originalPrice: '', stock: '', sku: '', categorySlug: '',
     weight: '', brand: '',
     isFeatured: false, isTrending: false, isBestSeller: false,
@@ -132,6 +132,7 @@ export default function AdminProducts() {
     setFormData({
       name: product?.name || '', slug: product?.slug || '',
       description: product?.description || '', shortDescription: product?.shortDescription || '',
+      seoTitle: product?.seoTitle || '', seoDescription: product?.seoDescription || '',
       price: product?.price?.toString() || '', costPrice: product?.costPrice?.toString() || '',
       originalPrice: product?.originalPrice?.toString() || '',
       stock: product?.stock?.toString() || '', sku: product?.sku || '',
@@ -184,6 +185,8 @@ export default function AdminProducts() {
       slug: formData.slug.trim() || formData.name.trim().toLowerCase().replace(/[^a-z0-9\u0980-\u09FF]+/g, '-').replace(/-+$/, ''),
       ...(descReadyRef.current ? { description: formData.description } : {}),
       shortDescription: formData.shortDescription || null,
+      seoTitle: formData.seoTitle.trim() || null,
+      seoDescription: formData.seoDescription.trim() || null,
       price: parseFloat(formData.price),
       originalPrice: formData.originalPrice ? parseFloat(formData.originalPrice) : null,
       costPrice: formData.costPrice === '' ? null : parseFloat(formData.costPrice),
@@ -356,6 +359,8 @@ export default function AdminProducts() {
         slug: p.slug,
         description: p.description,
         shortDescription: p.shortDescription || '',
+        seoTitle: p.seoTitle || '',
+        seoDescription: p.seoDescription || '',
         price: p.price,
         originalPrice: p.originalPrice || null,
         images: p.images || [],
@@ -422,6 +427,8 @@ export default function AdminProducts() {
             slug: p.slug || p.name.toLowerCase().replace(/[^a-z0-9\u0980-\u09FF]+/g, '-'),
             description: p.description || '',
             shortDescription: p.shortDescription || '',
+            seoTitle: p.seoTitle || null,
+            seoDescription: p.seoDescription || null,
             price: Number(p.price),
             originalPrice: p.originalPrice ? Number(p.originalPrice) : null,
             images: p.images || [],
@@ -795,6 +802,16 @@ export default function AdminProducts() {
                   <div>
                     <label htmlFor="prod-short-desc" className="text-xs font-medium mb-1.5 block text-muted-foreground">Short Description</label>
                     <input id="prod-short-desc" value={formData.shortDescription} onChange={e => updateField('shortDescription', e.target.value)} className="w-full px-3.5 py-2.5 text-sm border rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all" placeholder="One line summary" />
+                  </div>
+                  <div className="grid md:grid-cols-2 gap-3">
+                    <div>
+                      <label htmlFor="prod-seo-title" className="text-xs font-medium mb-1.5 block text-muted-foreground">SEO Title (Google) · {formData.seoTitle.length}/60</label>
+                      <input id="prod-seo-title" value={formData.seoTitle} maxLength={255} onChange={e => updateField('seoTitle', e.target.value)} className="w-full px-3.5 py-2.5 text-sm border rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all" placeholder="Empty = product name" />
+                    </div>
+                    <div>
+                      <label htmlFor="prod-seo-desc" className="text-xs font-medium mb-1.5 block text-muted-foreground">SEO Description (Google) · {formData.seoDescription.length}/155</label>
+                      <input id="prod-seo-desc" value={formData.seoDescription} maxLength={500} onChange={e => updateField('seoDescription', e.target.value)} className="w-full px-3.5 py-2.5 text-sm border rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all" placeholder="Empty = short description" />
+                    </div>
                   </div>
                   <div>
                     <label htmlFor="prod-desc" className="text-xs font-medium mb-1.5 block text-muted-foreground">Description</label>

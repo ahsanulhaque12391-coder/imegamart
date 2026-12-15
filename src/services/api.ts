@@ -226,6 +226,7 @@ interface RawProduct {
   id?: string | number;
   name?: string; slug?: string; description?: string;
   short_description?: string; shortDescription?: string;
+  seo_title?: string | null; seo_description?: string | null;
   price?: string | number;
   original_price?: string | number; originalPrice?: string | number;
   cost_price?: string | number | null; costPrice?: string | number | null;
@@ -277,6 +278,7 @@ export function mapApiProduct(p: RawProduct): Product {
   return {
     id: String(p.id || ''), name: p.name || '', slug: p.slug || '', description: p.description || '',
     shortDescription: p.short_description || p.shortDescription || undefined,
+    seoTitle: p.seo_title || undefined, seoDescription: p.seo_description || undefined,
     price: Number(p.price) || 0, originalPrice: p.original_price != null ? Number(p.original_price) : (p.originalPrice != null ? Number(p.originalPrice) : undefined),
     costPrice: rawCost === null || rawCost === undefined || rawCost === '' ? undefined : Number(rawCost),
     images: images.length > 0 ? images : [PRODUCT_PLACEHOLDER_IMAGE], media: Array.isArray(p.media) ? p.media : [],
