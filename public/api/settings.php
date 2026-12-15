@@ -141,6 +141,10 @@ if ($method === 'POST') {
         if ($ga4Id !== '' && !preg_match('/^G-[A-Z0-9]{4,20}$/', $ga4Id)) {
             logAndError('A GA4 Measurement ID starts with "G-" (e.g. G-8FT8N01G1W). The API secret does not go here; put it in the "Measurement Protocol API Secret" field below.', 422);
         }
+        $clarityId = trim((string) ($value['clarityId'] ?? ''));
+        if ($clarityId !== '' && !preg_match('/^[a-z0-9]{6,20}$/', $clarityId)) {
+            logAndError('A Clarity Project ID is letters and digits only (e.g. abcd1234ef): Clarity → Settings → Overview.', 422);
+        }
     }
     if (isset(settingsSecretFields()[$key]) && is_array($value)) {
         $stmt = $pdo->prepare("SELECT setting_value FROM site_settings WHERE setting_key = ?");

@@ -115,6 +115,25 @@ export default function TrackingTab({ tracking, setTracking, saving, onSave }: P
             </div>
           </div>
 
+          {/* Microsoft Clarity */}
+          <div className="bg-background border rounded-lg p-4 space-y-3">
+            <div className="flex items-center justify-between">
+              <div>
+                <h3 className="text-sm font-heading font-bold">Microsoft Clarity</h3>
+                <p className="text-xs text-muted-foreground mt-0.5">Session recordings and heatmaps of the shop pages (never the admin panel)</p>
+              </div>
+              <label className="relative inline-flex items-center cursor-pointer">
+                <input type="checkbox" checked={!!tracking.clarityEnabled} onChange={e => setTracking({ ...tracking, clarityEnabled: e.target.checked })} className="sr-only peer" aria-label="Enable Microsoft Clarity" />
+                <div className="w-9 h-5 bg-secondary rounded-full peer peer-checked:bg-primary transition-colors after:content-[''] after:absolute after:top-0.5 after:left-[2px] after:bg-background after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:after:translate-x-full" />
+              </label>
+            </div>
+            <div>
+              <label htmlFor="clarity-id" className="text-sm font-medium mb-1 block">Project ID</label>
+              <input id="clarity-id" value={tracking.clarityId || ''} onChange={e => setTracking({ ...tracking, clarityId: e.target.value.trim() })} className="w-full px-3 py-2 text-sm border rounded-lg font-mono bg-background" placeholder="e.g. abcd1234ef" />
+              <p className="text-xs text-muted-foreground mt-1">Clarity → Settings → Overview → Project ID.</p>
+            </div>
+          </div>
+
           <Button onClick={onSave} className="w-full sm:w-auto" disabled={saving}>
             {saving ? <Loader2 className="w-4 h-4 mr-1 animate-spin" /> : <Save className="w-4 h-4 mr-1" />} Save Tracking Settings
           </Button>

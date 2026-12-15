@@ -29,6 +29,8 @@ if ($row) {
             'ga4Enabled'          => !empty($parsed['ga4Enabled']),
             'tiktokPixelId'       => $parsed['tiktokPixelId'] ?? '',
             'tiktokPixelEnabled'  => !empty($parsed['tiktokPixelEnabled']),
+            'clarityId'           => $parsed['clarityId'] ?? '',
+            'clarityEnabled'      => !empty($parsed['clarityEnabled']),
         ];
     }
 }

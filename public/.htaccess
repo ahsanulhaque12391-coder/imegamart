@@ -161,8 +161,8 @@ AddType font/woff2 .woff2
   # https://www.youtube.com serves the official IFrame Player API script.
   Header always set Content-Security-Policy "\
     default-src 'self'; \
-    script-src 'self' 'unsafe-inline' 'unsafe-eval' https://www.googletagmanager.com https://www.google-analytics.com https://connect.facebook.net https://static.cloudflareinsights.com https://cdn.jsdelivr.net https://analytics.tiktok.com https://www.youtube.com; \
-    script-src-elem 'self' 'unsafe-inline' https://www.googletagmanager.com https://www.google-analytics.com https://connect.facebook.net https://static.cloudflareinsights.com https://cdn.jsdelivr.net https://analytics.tiktok.com https://www.youtube.com; \
+    script-src 'self' 'unsafe-inline' 'unsafe-eval' https://www.googletagmanager.com https://www.google-analytics.com https://connect.facebook.net https://static.cloudflareinsights.com https://cdn.jsdelivr.net https://analytics.tiktok.com https://www.youtube.com https://www.clarity.ms https://*.clarity.ms; \
+    script-src-elem 'self' 'unsafe-inline' https://www.googletagmanager.com https://www.google-analytics.com https://connect.facebook.net https://static.cloudflareinsights.com https://cdn.jsdelivr.net https://analytics.tiktok.com https://www.youtube.com https://www.clarity.ms https://*.clarity.ms; \
     style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; \
     img-src 'self' data: https: blob:; \
     font-src 'self' https://fonts.gstatic.com data:; \

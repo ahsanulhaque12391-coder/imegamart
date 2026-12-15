@@ -18,6 +18,8 @@ export interface TrackingConfig {
   ga4Enabled: boolean;
   tiktokPixelId: string;
   tiktokPixelEnabled: boolean;
+  clarityId: string;
+  clarityEnabled: boolean;
 }
 
 /** Fields that admin can set (tokens saved to DB only, never returned to frontend) */
@@ -39,6 +41,8 @@ const defaults: TrackingConfig = {
   ga4Enabled: false,
   tiktokPixelId: '',
   tiktokPixelEnabled: false,
+  clarityId: '',
+  clarityEnabled: false,
 };
 
 export const adminDefaults: TrackingConfigAdmin = {
@@ -72,6 +76,8 @@ export function saveTrackingConfig(config: TrackingConfig): void {
     ga4Enabled: config.ga4Enabled,
     tiktokPixelId: config.tiktokPixelId,
     tiktokPixelEnabled: config.tiktokPixelEnabled,
+    clarityId: config.clarityId || '',
+    clarityEnabled: !!config.clarityEnabled,
   };
   localStorage.setItem(TRACKING_KEY, JSON.stringify(safe));
 }

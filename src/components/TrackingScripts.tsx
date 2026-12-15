@@ -5,10 +5,12 @@ import { pushDataLayerEvent } from '@/lib/dataLayer';
 import { generateEventId } from '@/lib/eventId';
 import { sendServerSideEvent } from '@/lib/serverTracking';
 import { primeTrackingIdentity } from '@/lib/trackingUtils';
+import { getAdminPath } from '@/lib/adminPath';
 
 /** Which ids a config actually carries — the thing that decides what loads. */
 const configKey = (c: ReturnType<typeof getTrackingConfig>) =>
-  [c.fbPixelEnabled && c.fbPixelId, c.gtmEnabled && c.gtmId, c.ga4Enabled && c.ga4Id, c.tiktokPixelEnabled && c.tiktokPixelId]
+  [c.fbPixelEnabled && c.fbPixelId, c.gtmEnabled && c.gtmId, c.ga4Enabled && c.ga4Id, c.tiktokPixelEnabled && c.tiktokPixelId,
+    c.clarityEnabled && c.clarityId]
     .map((v) => v || '').join('|');
 
 // The head PageView id is used by the first route only.
@@ -197,12 +199,35 @@ export default function TrackingScripts() {
       } });
     }
 
+    // ── 8. Microsoft Clarity (recordings + heatmaps) ──
+    // Admin pages show customers' names and phones, so they are never recorded:
+    // only PublicLayout mounts this component, and a page loaded at the admin
+    // entry (the only load that registers admin routes) never starts Clarity.
+    const w = window as unknown as { clarity?: ((...args: unknown[]) => void) & { q?: unknown[] } };
+    if (live && !getAdminPath() && config.clarityEnabled && /^[a-z0-9]{6,20}$/.test(config.clarityId) && !document.getElementById('clarity-script')) {
+      // The official queue stub: calls made before the library loads are replayed.
+      w.clarity = w.clarity || function () {
+        // eslint-disable-next-line prefer-rest-params
+        (w.clarity!.q = w.clarity!.q || []).push(arguments);
+      };
+      whenIdle(() => { if (!document.getElementById('clarity-script')) {
+        const script = document.createElement('script');
+        script.id = 'clarity-script';
+        script.async = true;
+        script.src = `https://www.clarity.ms/tag/${config.clarityId}`;
+        document.head.appendChild(script);
+      } });
+    }
+    // Same consent as Google gets. Clarity requires an explicit signal for EEA/UK visitors.
+    w.clarity?.('consentv2', { ad_Storage: state, analytics_Storage: state });
+
     if (import.meta.env.DEV) {
       console.log('%c[Tracking] Initialized', 'color:#10b981;font-weight:bold', {
         fb: config.fbPixelEnabled ? config.fbPixelId : 'off',
         gtm: config.gtmEnabled ? config.gtmId : 'off',
         ga4: config.ga4Enabled ? config.ga4Id : 'off',
         tiktok: config.tiktokPixelEnabled ? config.tiktokPixelId : 'off',
+        clarity: config.clarityEnabled ? config.clarityId : 'off',
       });
     }
 
@@ -221,7 +246,7 @@ export default function TrackingScripts() {
       void primeTrackingIdentity();
 
       const anythingConfigured = (c: ReturnType<typeof getTrackingConfig>) =>
-        Boolean(c.fbPixelId || c.gtmId || c.ga4Id || c.tiktokPixelId);
+        Boolean(c.fbPixelId || c.gtmId || c.ga4Id || c.tiktokPixelId || c.clarityId);
 
       const cachedConfig = getTrackingConfig();
       if (anythingConfigured(cachedConfig)) {
