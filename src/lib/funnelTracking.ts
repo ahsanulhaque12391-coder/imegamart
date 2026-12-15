@@ -4,7 +4,6 @@
  */
 import { getTrackingConfig } from '@/lib/trackingConfig';
 import { generateEventId } from '@/lib/eventId';
-import { sendServerSideEvent } from '@/lib/serverTracking';
 
 function fbq(...args: unknown[]) {
   if (typeof window !== 'undefined' && typeof window.fbq === 'function') {
@@ -46,8 +45,7 @@ export function trackBeginCheckoutClick(source: 'cart_page' | 'buy_now' | 'stick
   if (config.ga4Enabled && config.ga4Id) {
     gtag('event', 'begin_checkout_click', { source, value, currency: 'BDT', items_count: itemCount });
   }
-
-  sendServerSideEvent('BeginCheckoutClick', eventId, undefined, { value, currency: 'BDT', num_items: itemCount });
+  // No server copy: the CAPI relay accepts standard events only and answers this one 400.
 }
 
 /** Fired when user focuses the first form field */

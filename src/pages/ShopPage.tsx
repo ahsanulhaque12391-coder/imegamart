@@ -13,7 +13,7 @@ import { useModalA11y } from '@/hooks/useModalA11y';
 import ProductGrid from '@/components/product/ProductGrid';
 import StatusNotice from '@/components/common/StatusNotice';
 import { Button } from '@/components/ui/button';
-import { dlViewItemList, toGA4Item } from '@/lib/pixelEvents';
+import { trackViewItemList } from '@/lib/pixelEvents';
 import { useShareImage } from '@/lib/shareImage';
 import { SITE_ORIGIN } from '@/lib/siteOrigin';
 import { useI18n } from '@/lib/i18n';
@@ -140,7 +140,7 @@ export default function ShopPage() {
 
   useEffect(() => {
     if (filtered.length > 0) {
-      dlViewItemList(listId, listName, filtered.slice(0, 20).map((p, idx) => toGA4Item(p, 1, { index: idx })));
+      trackViewItemList(listId, listName, filtered.slice(0, 20));
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [listId, filtered.length]);
