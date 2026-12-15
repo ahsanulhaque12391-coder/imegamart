@@ -35,6 +35,34 @@ function telegramWebhookSecret(string $botAlias): ?string
 }
 
 /**
+ * Send one message straight to every private chat (positive chat id) the
+ * registry routes through $botAlias. Groups are skipped and nothing is queued
+ * or stored, because callers pass secrets such as admin reset codes.
+ *
+ * @return bool true when at least one chat took it (or may have: ambiguous)
+ */
+function telegramSendPrivate(string $botAlias, string $html): bool
+{
+    $registry = telegramRegistry();
+    if (!$registry['enabled']) {
+        return false;
+    }
+    $sent = false;
+    $seen = [];
+    foreach ($registry['destinations'] as $d) {
+        if ($d['botAlias'] !== $botAlias || $d['status'] !== 'ok'
+            || !preg_match('/^[1-9]\d*$/', $d['chatId']) || isset($seen[$d['chatId']])) {
+            continue;
+        }
+        $seen[$d['chatId']] = true;
+        $r = telegramCall($botAlias, 'sendMessage',
+            ['chat_id' => $d['chatId'], 'text' => $html, 'parse_mode' => 'HTML', 'disable_web_page_preview' => true], 8);
+        $sent = $sent || $r['ok'] || $r['category'] === 'ambiguous';
+    }
+    return $sent;
+}
+
+/**
  * Test seam: replace the HTTP transport for this process. The transport gets
  * (method, params, token) and returns
  *   ['http' => int, 'body' => ?string, 'sent' => bool, 'error' => string].

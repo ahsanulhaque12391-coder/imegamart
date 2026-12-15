@@ -125,4 +125,39 @@ T::ok(strpos($n, '@') === false && strpos($n, 'https:') === false && strpos($n, 
 T::ok(strpos($n, "\u{202E}") === false, 'bidi override characters are removed');
 T::ok(mb_strlen(telegramNeutralize(str_repeat('ক', 500), 60)) <= 60, 'long text is bounded');
 
+T::group('telegram/client: telegramSendPrivate (admin reset codes)');
+$spEnv = [
+    'TELEGRAM_ENABLED' => '1',
+    'TELEGRAM_BOT_ALIASES' => 'ORDERS,LEADS',
+    'TELEGRAM_BOT_ORDERS_TOKEN' => $tgTokenA,
+    'TELEGRAM_BOT_LEADS_TOKEN' => $tgTokenB,
+    'TELEGRAM_DESTINATION_ALIASES' => 'OWNER,GROUP,AGAIN,OTHER',
+    'TELEGRAM_DEST_OWNER_BOT_ALIAS' => 'ORDERS',
+    'TELEGRAM_DEST_OWNER_CHAT_ID' => '5550001',
+    'TELEGRAM_DEST_GROUP_BOT_ALIAS' => 'ORDERS',
+    'TELEGRAM_DEST_GROUP_CHAT_ID' => '-1001234567890',
+    'TELEGRAM_DEST_AGAIN_BOT_ALIAS' => 'ORDERS',
+    'TELEGRAM_DEST_AGAIN_CHAT_ID' => '5550001',
+    'TELEGRAM_DEST_OTHER_BOT_ALIAS' => 'LEADS',
+    'TELEGRAM_DEST_OTHER_CHAT_ID' => '5550009',
+];
+telegramEnvOverride($spEnv, true);
+$spCalls = [];
+$spNext = ['http' => 200, 'body' => json_encode(['ok' => true, 'result' => ['message_id' => 1]]), 'sent' => true, 'error' => ''];
+telegramTransport(static function (string $method, array $params, string $token) use (&$spCalls, &$spNext): array {
+    $spCalls[] = [$method, $params['chat_id'] ?? null, $token];
+    return $spNext;
+}, true);
+T::same(true, telegramSendPrivate('ORDERS', 'code <code>123456</code>'), 'a delivered message reports true');
+T::same([['sendMessage', '5550001', $tgTokenA]], $spCalls, 'only the private chat of that bot gets it: no group, no duplicate, no other bot');
+$spCalls = [];
+$spNext = ['http' => 403, 'body' => json_encode(['ok' => false, 'error_code' => 403, 'description' => 'Forbidden']), 'sent' => true, 'error' => ''];
+T::same(false, telegramSendPrivate('ORDERS', 'x'), 'a refused message reports false');
+$spNext = ['http' => 0, 'body' => null, 'sent' => true, 'error' => 'curl 28: timed out'];
+T::same(true, telegramSendPrivate('ORDERS', 'x'), 'an ambiguous timeout counts as possibly delivered');
+telegramEnvOverride(array_merge($spEnv, ['TELEGRAM_ENABLED' => '']), true);
+$spCalls = [];
+T::same([false, []], [telegramSendPrivate('ORDERS', 'x'), $spCalls], 'Telegram switched off sends nothing');
+telegramTransport(null, true);
+
 telegramEnvOverride(null, true);

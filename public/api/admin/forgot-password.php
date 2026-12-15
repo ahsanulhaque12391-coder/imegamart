@@ -156,7 +156,15 @@ $htmlBody = "
  */
 require_once __DIR__ . '/../utils/mail_profiles.php';
 require_once __DIR__ . '/../utils/mail_transport.php';
+require_once __DIR__ . '/../utils/telegram_client.php';
 $mailProfile = mailProfileForEvent('admin_password_reset');
+
+// The code also goes to the owner's private Telegram chat on this bot: mail
+// from the old mail host stopped reaching Gmail (Dec 2026).
+const ADMIN_RESET_TELEGRAM_BOT = 'ORDERS';
+$telegramText = "🔐 <b>অ্যাডমিন পাসওয়ার্ড রিসেট কোড</b>\n\n<code>{$resetCode}</code>\n\n"
+    . 'অ্যাকাউন্ট: ' . htmlspecialchars($email, ENT_QUOTES | ENT_HTML5, 'UTF-8') . "\n"
+    . "মেয়াদ ১৫ মিনিট। আপনি না চাইলে এটা উপেক্ষা করুন, পাসওয়ার্ড বদলায়নি।";
 
 // A plain-text alternative: some clients show it, and a mail with no text
 // part scores worse with spam filters.
@@ -198,13 +206,21 @@ try {
      * message. 'unknown' means the connection died after DATA, so it may well
      * have gone out; keeping the token is the safe side of that coin, because
      * discarding it would strand a code the admin is holding in their inbox.
-     * Only a definite 'failed' or a 'retryable' connect error rolls back.
+     * Only a definite 'failed' or a 'retryable' connect error rolls back,
+     * and only when Telegram did not take the code either.
      */
-    if (!in_array($sendResult->status, ['accepted', 'unknown'], true)) {
+    $mailOk = in_array($sendResult->status, ['accepted', 'unknown'], true);
+    $telegramOk = telegramSendPrivate(ADMIN_RESET_TELEGRAM_BOT, $telegramText);
+    if (!$mailOk && !$telegramOk) {
         // Roll back so no token is left usable for a code nobody received.
         $pdo->rollBack();
         serverLog("Password reset email failed for {$email} via '{$mailProfile}' profile: " . $sendResult->error, 'ERROR');
         jsonResponse(['success' => false, 'error' => 'Reset code email could not be sent right now. Please try again in a few minutes.'], 500);
+    }
+    if (!$mailOk) {
+        serverLog("Password reset email failed for {$email} ({$sendResult->error}); code sent by Telegram only", 'WARNING');
+    } elseif (!$telegramOk) {
+        serverLog("Password reset code for {$email} went by email only; Telegram did not take it", 'WARNING');
     }
 
     $pdo->commit();
