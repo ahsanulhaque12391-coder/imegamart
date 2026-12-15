@@ -22,6 +22,7 @@ require_once __DIR__ . '/telegram_client.php';
 require_once __DIR__ . '/db_time.php';
 require_once __DIR__ . '/logger.php';
 require_once __DIR__ . '/checkout_leads.php';
+require_once __DIR__ . '/telegram_actions.php';
 
 const TELEGRAM_EVENT_TYPES = ['lead', 'order_confirmed', 'order_new', 'test'];
 const TELEGRAM_RETRY_BACKOFF = [60, 300, 900, 1800];
@@ -429,6 +430,10 @@ function telegramDispatchOne(PDO $pdo, int $id, string $workerId, ?string $now =
     $params = ['chat_id' => (string) $d['chat_id'], 'text' => $prep['send'], 'link_preview_options' => ['is_disabled' => true]];
     if ((string) $d['thread_id'] !== '') {
         $params['message_thread_id'] = (int) $d['thread_id'];
+    }
+    if ($event['event_type'] === 'order_new' && telegramActionsEnabledFor($pdo, (string) $d['bot_alias'])
+        && telegramActionsUsableIn((string) $d['chat_id'])) {
+        $params['reply_markup'] = telegramOrderKeyboard((string) $event['order_id']);
     }
     // No transaction is open here.
     $res = telegramCall((string) $d['bot_alias'], 'sendMessage', $params);

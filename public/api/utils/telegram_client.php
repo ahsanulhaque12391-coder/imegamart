@@ -20,7 +20,19 @@
 require_once __DIR__ . '/telegram_registry.php';
 
 const TELEGRAM_API_BASE = 'https://api.telegram.org';
-const TELEGRAM_ALLOWED_METHODS = ['getMe', 'getChat', 'sendMessage', 'editMessageText', 'deleteMessage', 'getUpdates', 'getWebhookInfo'];
+const TELEGRAM_ALLOWED_METHODS = ['getMe', 'getChat', 'sendMessage', 'editMessageText', 'editMessageReplyMarkup', 'deleteMessage',
+    'getUpdates', 'getWebhookInfo', 'setWebhook', 'deleteWebhook', 'answerCallbackQuery'];
+
+/**
+ * The secret Telegram echoes in X-Telegram-Bot-Api-Secret-Token on every
+ * webhook call for this bot. Derived from the bot's own token, so it needs no
+ * extra .env entry, differs per bot and changes when the token is rotated.
+ */
+function telegramWebhookSecret(string $botAlias): ?string
+{
+    $token = telegramBotToken($botAlias);
+    return $token === null ? null : hash_hmac('sha256', 'immbd-telegram-webhook:' . $botAlias, $token);
+}
 
 /**
  * Test seam: replace the HTTP transport for this process. The transport gets

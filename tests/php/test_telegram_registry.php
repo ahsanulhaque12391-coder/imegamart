@@ -114,7 +114,7 @@ $tgNext = ['http' => 403, 'body' => json_encode(['ok' => false, 'error_code' => 
 T::same('forbidden', telegramCall('MAIN', 'sendMessage', [])['category'], '403 is a definitive forbidden');
 $tgNext = ['http' => 401, 'body' => json_encode(['ok' => false, 'error_code' => 401, 'description' => 'Unauthorized']), 'sent' => true, 'error' => ''];
 T::same('unauthorized', telegramCall('MAIN', 'sendMessage', [])['category'], '401 is unauthorized');
-T::same('config', telegramCall('MAIN', 'setWebhook', ['url' => 'https://x'])['category'], 'a method outside the allowlist is never called');
+T::same('config', telegramCall('MAIN', 'logOut', [])['category'], 'a method outside the allowlist is never called');
 T::same('config', telegramCall('NOPE', 'sendMessage', [])['category'], 'an unregistered profile cannot send');
 telegramTransport(null, true);
 
