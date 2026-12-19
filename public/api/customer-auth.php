@@ -1,7 +1,7 @@
 <?php
 /**
  * Customer Authentication API
- * Signup, Login, Profile, Logout for customers
+ * Mobile number + SMS code login, profile, order history, logout
  */
 require_once __DIR__ . '/config.php';
 require_once __DIR__ . '/middleware/rate_limit.php';
@@ -115,189 +115,227 @@ function ensureCustomerSchema(PDO $pdo): void {
 
 ensureCustomerSchema($pdo);
 
+
 $data = getInput();
 $action = $data['action'] ?? '';
 
-// ─── Signup ───
-if ($action === 'signup') {
-    $name = sanitize($data['name'] ?? '', 200);
-    $email = strtolower(trim($data['email'] ?? ''));
-    $phone = sanitize($data['phone'] ?? '', 20);
-    $password = $data['password'] ?? '';
+/*
+ * Customers sign in with their mobile number and a one-time SMS code. There is
+ * no email or password any more: the phone is the identity, and orders are
+ * matched to it. Every session records the phone it was verified with; a
+ * session without one (from the old email login) is no longer accepted.
+ */
 
-    if (!$name) logAndError('Name is required', 400);
-    if (!$email || !filter_var($email, FILTER_VALIDATE_EMAIL)) logAndError('Enter a valid email', 400);
-    if (strlen($password) < 8) logAndError('Password must be at least 8 characters', 400);
-    if (!preg_match('/[A-Za-z]/', $password) || !preg_match('/[0-9]/', $password)) {
-        logAndError('Password must contain both letters and numbers', 400);
+/** Live session for this request, or null. */
+function customerSession(PDO $pdo, array $data): ?array
+{
+    $token = (string) ($data['token'] ?? '');
+    if ($token === '') $token = (string) getCookieToken(IM_CUSTOMER_COOKIE); // C1: cookie fallback
+    if (strlen($token) !== 64) return null;
+
+    $stmt = $pdo->prepare("SELECT setting_value FROM site_settings WHERE setting_key = ?");
+    $stmt->execute(["customer_token_$token"]);
+    $row = $stmt->fetch();
+    if (!$row) return null;
+
+    $tokenData = json_decode((string) $row['setting_value'], true);
+    $valid = is_array($tokenData)
+        && ($tokenData['type'] ?? '') === 'customer'
+        && strtotime((string) ($tokenData['expiry'] ?? '')) >= time()
+        && preg_match('/^01[3-9]\d{8}$/', (string) ($tokenData['phone'] ?? ''));
+    if (!$valid) {
+        $pdo->prepare("DELETE FROM site_settings WHERE setting_key = ?")->execute(["customer_token_$token"]);
+        return null;
     }
-
-    rateLimit('customer_signup', 5, 300, $email);
-
-    // Check duplicate
-    $stmt = $pdo->prepare("SELECT id FROM customers WHERE email = ?");
-    $stmt->execute([$email]);
-    if ($stmt->fetch()) {
-        logAndError('An account with this email already exists', 409);
-    }
-
-    try {
-        $hash = password_hash($password, PASSWORD_BCRYPT, ['cost' => 12]);
-        $stmt = $pdo->prepare("INSERT INTO customers (name, email, phone, password_hash) VALUES (?, ?, ?, ?)");
-        $stmt->execute([$name, $email, $phone ?: null, $hash]);
-        $customerId = $pdo->lastInsertId();
-
-        // Auto-login: generate token
-        $token = bin2hex(random_bytes(32));
-        $expiry = date('Y-m-d H:i:s', strtotime('+30 days'));
-        $tokenData = json_encode([
-            'token' => $token,
-            'customerId' => (int)$customerId,
-            'email' => $email,
-            'name' => $name,
-            'type' => 'customer',
-            'expiry' => $expiry,
-        ]);
-        $stmt = $pdo->prepare("INSERT INTO site_settings (setting_key, setting_value) VALUES (?, ?) ON DUPLICATE KEY UPDATE setting_value = ?");
-        $stmt->execute(["customer_token_$token", $tokenData, $tokenData]);
-
-        setCustomerAuthCookie($token); // C1: httpOnly cookie (dual-mode)
-
-        serverLog("Customer signup: $email");
-        jsonResponse([
-            'success' => true,
-            'customer' => ['id' => (int)$customerId, 'name' => $name, 'email' => $email, 'phone' => $phone],
-        ], 201);
-    } catch (PDOException $e) {
-        serverLog("Customer signup DB error: " . $e->getMessage(), 'ERROR');
-        logAndError('Sign up failed. Please try again.', 500);
-    }
+    return $tokenData;
 }
 
-// ─── Login ───
-if ($action === 'login') {
-    $email = strtolower(trim($data['email'] ?? ''));
-    $password = $data['password'] ?? '';
+function customerPublic(array $customer, string $phone): array
+{
+    return [
+        'id' => (int) $customer['id'],
+        'name' => (string) $customer['name'],
+        'phone' => $phone,
+        'address' => $customer['address'],
+    ];
+}
 
-    if (!$email || !$password) logAndError('Enter your email and password', 400);
+/** Send the login code straight to the provider. Never queued: the outbox would keep the code in plain text. */
+function customerSendOtpSms(PDO $pdo, string $msisdn, string $code): bool
+{
+    require_once __DIR__ . '/sms/SmsDispatcher.php';
+    $provider = smsResolveProvider($pdo);
+    if ($provider === null) {
+        serverLog('Customer login code not sent: SMS disabled or credentials missing', 'WARN');
+        return false;
+    }
+    $settings = smsSettings($pdo);
+    $usage = smsUsageToday($pdo);
+    if ($usage['sent'] >= (int) $settings['daily_send_cap'] || $usage['segments'] >= (int) $settings['daily_segment_cap']) {
+        serverLog('Customer login code not sent: daily SMS cap reached', 'WARN');
+        return false;
+    }
+    // English keeps it one GSM-7 segment.
+    $result = $provider->send($msisdn, "I Mega Mart login code: $code\nValid 5 minutes. Do not share this code with anyone.");
+    if ($result->status !== 'provider_accepted') {
+        serverLog('Customer login code SMS ' . $result->status . ': ' . substr($result->error, 0, 200), 'WARN');
+        return false;
+    }
+    smsRecordUsage($pdo, $result->segments);
+    return true;
+}
 
-    rateLimit('customer_login', 10, 300, $email);
+// ─── Login step 1: send a code ───
+if ($action === 'send_otp') {
+    require_once __DIR__ . '/utils/phone.php';
+    require_once __DIR__ . '/utils/customer_otp.php';
+    require_once __DIR__ . '/utils/client_ip.php';
 
-    $stmt = $pdo->prepare("SELECT id, name, email, phone, address, password_hash, is_active FROM customers WHERE email = ?");
-    $stmt->execute([$email]);
+    $phone = bdPhoneCanonicalize((string) ($data['phone'] ?? ''));
+    if (!$phone['ok']) logAndError('Enter a valid mobile number (01XXXXXXXXX)', 400);
+
+    // Per IP on top of the per-phone limits, so one host cannot spray many numbers.
+    rateLimit('customer_otp_send_ip', 10, 3600);
+
+    $issued = otpIssue($pdo, $phone['local'], trustedClientIpLabel());
+    if (!$issued['ok']) {
+        header('Retry-After: ' . $issued['retryAfter']);
+        $messages = [
+            'wait' => 'Please wait ' . $issued['retryAfter'] . ' seconds before asking for a new code.',
+            'limit' => 'Too many codes for this number. Please try again later.',
+            'locked' => 'Too many wrong codes. This number is locked for a while. Please try again later.',
+        ];
+        jsonResponse(['error' => $messages[$issued['reason']], 'retryAfter' => $issued['retryAfter']], 429);
+    }
+
+    if (!customerSendOtpSms($pdo, $phone['msisdn'], $issued['code'])) {
+        logAndError('Could not send the SMS right now. Please try again in a minute.', 503);
+    }
+
+    // Never log the code.
+    serverLog('Customer login code sent to ' . substr($phone['local'], 0, 3) . '****' . substr($phone['local'], -4), 'INFO');
+    jsonResponse(['success' => true, 'retryAfter' => $issued['retryAfter']]);
+}
+
+// ─── Login step 2: check the code, sign in (first login creates the account) ───
+if ($action === 'verify_otp') {
+    require_once __DIR__ . '/utils/phone.php';
+    require_once __DIR__ . '/utils/customer_otp.php';
+
+    $phone = bdPhoneCanonicalize((string) ($data['phone'] ?? ''));
+    $code = preg_replace('/\D/', '', bdPhoneAsciiDigits((string) ($data['code'] ?? '')));
+    if (!$phone['ok'] || $code === '') logAndError('Enter your mobile number and the code', 400);
+
+    rateLimit('customer_otp_verify_ip', 30, 600);
+
+    $verdict = otpVerify($pdo, $phone['local'], $code);
+    if (!$verdict['ok']) {
+        $messages = [
+            'bad_code' => 'The code is wrong. Please check the SMS and try again.',
+            'expired' => 'The code has expired. Please ask for a new code.',
+            'too_many_attempts' => 'Too many wrong codes. Please ask for a new code.',
+            'locked' => 'Too many wrong codes. This number is locked for a while. Please try again later.',
+        ];
+        if ($verdict['reason'] === 'locked') header('Retry-After: ' . $verdict['retryAfter']);
+        jsonResponse(['error' => $messages[$verdict['reason']], 'reason' => $verdict['reason']], $verdict['reason'] === 'locked' ? 429 : 400);
+    }
+
+    $local = $phone['local'];
+    // Older rows may hold the number with a country code.
+    $stmt = $pdo->prepare("SELECT id, name, phone, address, is_active FROM customers WHERE phone IN (?, ?, ?) ORDER BY id LIMIT 1");
+    $stmt->execute([$local, '88' . $local, '+88' . $local]);
     $customer = $stmt->fetch();
+    $isNew = false;
 
-    if (!$customer || empty($customer['password_hash']) || !password_verify($password, (string)$customer['password_hash'])) {
-        logAndError('Incorrect email or password', 401);
+    if (!$customer) {
+        try {
+            $pdo->prepare("INSERT INTO customers (name, phone) VALUES ('', ?)")->execute([$local]);
+            $isNew = true;
+        } catch (PDOException $e) {
+            if ($e->getCode() !== '23000') { // a parallel first login already created it
+                serverLog('Customer create on SMS login failed: ' . $e->getMessage(), 'ERROR');
+                logAndError('Login failed. Please try again.', 500);
+            }
+        }
+        $stmt->execute([$local, '88' . $local, '+88' . $local]);
+        $customer = $stmt->fetch();
+        if (!$customer) logAndError('Login failed. Please try again.', 500);
     }
 
-    if (!(int)$customer['is_active']) {
-        logAndError('Your account is disabled', 403);
-    }
+    if (!(int) $customer['is_active']) logAndError('Your account is disabled', 403);
 
     $token = bin2hex(random_bytes(32));
-    $expiry = date('Y-m-d H:i:s', strtotime('+30 days'));
     $tokenData = json_encode([
         'token' => $token,
-        'customerId' => (int)$customer['id'],
-        'email' => $customer['email'],
+        'customerId' => (int) $customer['id'],
+        'phone' => $local,
         'name' => $customer['name'],
         'type' => 'customer',
-        'expiry' => $expiry,
+        'expiry' => date('Y-m-d H:i:s', strtotime('+30 days')),
     ]);
-    $stmt = $pdo->prepare("INSERT INTO site_settings (setting_key, setting_value) VALUES (?, ?) ON DUPLICATE KEY UPDATE setting_value = ?");
-    $stmt->execute(["customer_token_$token", $tokenData, $tokenData]);
-
+    $pdo->prepare("INSERT INTO site_settings (setting_key, setting_value) VALUES (?, ?) ON DUPLICATE KEY UPDATE setting_value = ?")
+        ->execute(["customer_token_$token", $tokenData, $tokenData]);
     setCustomerAuthCookie($token); // C1: httpOnly cookie (dual-mode)
 
-    serverLog("Customer login: $email");
-    jsonResponse([
-        'success' => true,
-        'customer' => [
-            'id' => (int)$customer['id'],
-            'name' => $customer['name'],
-            'email' => $customer['email'],
-            'phone' => $customer['phone'],
-            'address' => $customer['address'],
-        ],
-    ]);
+    serverLog('Customer SMS login: id ' . (int) $customer['id'] . ($isNew ? ' (new)' : ''));
+    jsonResponse(['success' => true, 'isNew' => $isNew, 'customer' => customerPublic($customer, $local)]);
 }
 
 // ─── Verify Token ───
 if ($action === 'verify') {
-    $token = $data['token'] ?? '';
-    if (!$token) $token = getCookieToken(IM_CUSTOMER_COOKIE); // C1: cookie fallback
     // A guest simply has no session: that is an answer, not an auth failure, so
     // it must not surface as a console error on every storefront page. A token
     // that is present but invalid or expired still answers 401 below.
-    if (!$token) jsonResponse(['valid' => false]);
-    if (strlen($token) !== 64) jsonResponse(['valid' => false], 401);
+    $hasToken = ($data['token'] ?? '') !== '' || getCookieToken(IM_CUSTOMER_COOKIE);
+    if (!$hasToken) jsonResponse(['valid' => false]);
 
-    $stmt = $pdo->prepare("SELECT setting_value FROM site_settings WHERE setting_key = ?");
-    $stmt->execute(["customer_token_$token"]);
-    $row = $stmt->fetch();
-
-    if (!$row) jsonResponse(['valid' => false], 401);
-
-    $tokenData = json_decode($row['setting_value'], true);
-    if (!$tokenData || ($tokenData['type'] ?? '') !== 'customer') jsonResponse(['valid' => false], 401);
-    if (strtotime($tokenData['expiry']) < time()) {
-        $pdo->prepare("DELETE FROM site_settings WHERE setting_key = ?")->execute(["customer_token_$token"]);
+    $session = customerSession($pdo, $data);
+    if (!$session) {
+        clearCustomerAuthCookie();
         jsonResponse(['valid' => false], 401);
     }
 
-    // Fetch fresh customer data
-    $stmt = $pdo->prepare("SELECT id, name, email, phone, address, is_active FROM customers WHERE id = ?");
-    $stmt->execute([(int)$tokenData['customerId']]);
+    $stmt = $pdo->prepare("SELECT id, name, phone, address, is_active FROM customers WHERE id = ?");
+    $stmt->execute([(int) $session['customerId']]);
     $customer = $stmt->fetch();
+    if (!$customer || !(int) $customer['is_active']) jsonResponse(['valid' => false], 401);
 
-    if (!$customer || !(int)$customer['is_active']) {
-        jsonResponse(['valid' => false], 401);
-    }
-
-    jsonResponse([
-        'valid' => true,
-        'customer' => [
-            'id' => (int)$customer['id'],
-            'name' => $customer['name'],
-            'email' => $customer['email'],
-            'phone' => $customer['phone'],
-            'address' => $customer['address'],
-        ],
-    ]);
+    jsonResponse(['valid' => true, 'customer' => customerPublic($customer, (string) $session['phone'])]);
 }
 
 // ─── Update Profile ───
+// The phone is the login identity and is not editable here.
 if ($action === 'update_profile') {
-    $token = $data['token'] ?? '';
-    if (!$token) $token = getCookieToken(IM_CUSTOMER_COOKIE); // C1: cookie fallback
-    if (!$token || strlen($token) !== 64) logAndError('Please log in', 401);
+    $session = customerSession($pdo, $data);
+    if (!$session) logAndError('Your session has expired. Please log in again.', 401);
 
-    $stmt = $pdo->prepare("SELECT setting_value FROM site_settings WHERE setting_key = ?");
-    $stmt->execute(["customer_token_$token"]);
-    $row = $stmt->fetch();
-    if (!$row) logAndError('Your session has expired', 401);
-
-    $tokenData = json_decode($row['setting_value'], true);
-    if (!$tokenData || ($tokenData['type'] ?? '') !== 'customer' || strtotime($tokenData['expiry']) < time()) {
-        logAndError('Your session has expired. Please log in again.', 401);
-    }
-
-    $customerId = (int)$tokenData['customerId'];
     $fields = [];
     $params = [];
-
     if (isset($data['name'])) { $fields[] = "name = ?"; $params[] = sanitize($data['name'], 200); }
-    if (isset($data['phone'])) { $fields[] = "phone = ?"; $params[] = sanitize($data['phone'], 20); }
     if (isset($data['address'])) { $fields[] = "address = ?"; $params[] = sanitize($data['address'], 1000); }
-
     if (empty($fields)) logAndError('Nothing to update', 400);
 
-    $params[] = $customerId;
+    $params[] = (int) $session['customerId'];
     $pdo->prepare("UPDATE customers SET " . implode(', ', $fields) . " WHERE id = ?")->execute($params);
 
-    serverLog("Customer profile updated: ID=$customerId");
+    serverLog('Customer profile updated: ID=' . (int) $session['customerId']);
     jsonResponse(['success' => true]);
+}
+
+// ─── Order history: every order placed with the verified phone ───
+if ($action === 'orders') {
+    require_once __DIR__ . '/utils/order_view.php';
+
+    $session = customerSession($pdo, $data);
+    if (!$session) logAndError('Your session has expired. Please log in again.', 401);
+
+    $stmt = $pdo->prepare('SELECT ' . trackOrderColumns($pdo) . ' FROM orders WHERE customer_phone = ? ORDER BY created_at DESC LIMIT 100');
+    $stmt->execute([(string) $session['phone']]);
+    $orders = [];
+    foreach ($stmt->fetchAll() as $order) {
+        $orders[] = trackOrderDetail($order, trackOrderItems($pdo, (int) $order['id']));
+    }
+    jsonResponse(['success' => true, 'orders' => $orders]);
 }
 
 // ─── Logout ───
@@ -309,183 +347,6 @@ if ($action === 'logout') {
     }
     clearCustomerAuthCookie(); // C1: clear session cookie
     jsonResponse(['success' => true]);
-}
-
-// ─── Forgot Password: Send Reset Code ───
-//
-// Rewritten. The previous version stored the 6-digit code as plaintext JSON in
-// `site_settings` under `customer_reset_<email>`, and the public settings
-// endpoint's denylist did not match that prefix — so an unauthenticated GET
-// returned every pending code with the victim's email attached. Verifiers are
-// now hashed, held in their own table, and scoped to (account, purpose).
-if ($action === 'send_reset_code') {
-    require_once __DIR__ . '/utils/reset_tokens.php';
-    require_once __DIR__ . '/utils/mail_templates.php';
-    require_once __DIR__ . '/sms/SmsDispatcher.php';
-    require_once __DIR__ . '/utils/client_ip.php';
-
-    $email = strtolower(trim($data['email'] ?? ''));
-    if (!$email || !filter_var($email, FILTER_VALIDATE_EMAIL)) logAndError('Enter a valid email', 400);
-
-    // Per-email and per-IP, so one address cannot be used to lock out the host
-    // and one host cannot grind through many addresses.
-    rateLimit('customer_reset', 3, 600, $email);
-    rateLimit('customer_reset_ip', 20, 600);
-
-    $stmt = $pdo->prepare("SELECT id, name FROM customers WHERE email = ? AND is_active = 1");
-    $stmt->execute([$email]);
-    $customer = $stmt->fetch();
-
-    $genericReply = ['success' => true, 'message' => 'If an account exists for this email, a reset code has been sent.'];
-
-    if (!$customer) {
-        // Same answer and comparable work as the success path, so neither the
-        // body nor the response time discloses whether the account exists.
-        resetDummyWork();
-        jsonResponse($genericReply);
-    }
-
-    $challenge = resetIssue(
-        $pdo,
-        RESET_ACCOUNT_CUSTOMER,
-        (int) $customer['id'],
-        $email,
-        RESET_PURPOSE_PASSWORD,
-        trustedClientIpLabel()
-    );
-
-    // Link only from a trusted HTTPS base, never the incoming Host header.
-    $appUrl = resetAppUrl();
-    $resetUrl = $appUrl !== ''
-        ? $appUrl . '/reset-password?token=' . rawurlencode($challenge['token'])
-        : '';
-
-    $rendered = mailPasswordResetTemplate(
-        (string) ($customer['name'] ?? ''),
-        $resetUrl !== '' ? $resetUrl : '(use the code)',
-        (int) $challenge['minutes'],
-        false
-    );
-    // The 6-digit code travels in the same message as a fallback to the link.
-    $codeLine = 'Your reset code: ' . $challenge['code'];
-    $rendered['html'] = str_replace('</p>', '</p>', $rendered['html'])
-        . '<div style="text-align:center;margin:18px 0;font-family:system-ui,sans-serif;">'
-        . '<span style="display:inline-block;background:#f4f4f5;border:2px dashed #dc2626;border-radius:10px;'
-        . 'padding:12px 28px;font-size:28px;font-weight:700;letter-spacing:6px;color:#18181b;">'
-        . htmlspecialchars($challenge['code'], ENT_QUOTES, 'UTF-8') . '</span></div>';
-    $rendered['text'] .= "\n\n" . $codeLine;
-
-    // Queued on the outbox, highest priority. Never sent inline, so a mail
-    // outage cannot block or roll back the reset request.
-    $outboxId = mailEnqueue(
-        $pdo,
-        'acct:customer:' . (int) $customer['id'] . ':' . bin2hex(random_bytes(4)),
-        'customer_password_reset',
-        $email,
-        $rendered,
-        MAIL_PRIORITY_SECURITY
-    );
-    mailDispatchNow($pdo, $outboxId);
-
-    // Never log the code or the link.
-    serverLog('Customer reset challenge issued for customer id ' . (int) $customer['id'], 'INFO');
-    jsonResponse($genericReply);
-}
-
-// ─── Forgot Password: Verify Code ───
-if ($action === 'verify_reset_code') {
-    require_once __DIR__ . '/utils/reset_tokens.php';
-
-    $email = strtolower(trim($data['email'] ?? ''));
-    $code = preg_replace('/\D/', '', (string) ($data['code'] ?? ''));
-
-    if (!$email || $code === '') logAndError('Enter your email and code', 400);
-    rateLimit('customer_reset_verify', 10, 600, $email);
-
-    $stmt = $pdo->prepare("SELECT id FROM customers WHERE email = ? AND is_active = 1");
-    $stmt->execute([$email]);
-    $customer = $stmt->fetch();
-    if (!$customer) {
-        resetDummyWork();
-        logAndError('The code is wrong or has expired.', 400);
-    }
-
-    $verdict = resetVerifyCode($pdo, RESET_ACCOUNT_CUSTOMER, (int) $customer['id'], $code);
-    if (!$verdict['ok']) {
-        // One message for every failure mode: a wrong code, an expired code and
-        // an exhausted challenge are indistinguishable to the caller.
-        $message = $verdict['reason'] === 'too_many_attempts'
-            ? 'Too many wrong codes. Please request a new code.'
-            : 'The code is wrong or has expired.';
-        logAndError($message, 400);
-    }
-
-    // The challenge row itself is the hand-off; return its URL token equivalent
-    // by issuing nothing new — the caller proves the code again at reset time.
-    serverLog('Customer reset code verified for customer id ' . (int) $customer['id'], 'INFO');
-    jsonResponse(['success' => true, 'verified' => true]);
-}
-
-// ─── Forgot Password: Reset Password ───
-if ($action === 'reset_password') {
-    require_once __DIR__ . '/utils/reset_tokens.php';
-
-    $newPassword = (string) ($data['newPassword'] ?? '');
-    if (strlen($newPassword) < 8) logAndError('Password must be at least 8 characters', 400);
-
-    $token = (string) ($data['resetToken'] ?? $data['token'] ?? '');
-    $email = strtolower(trim((string) ($data['email'] ?? '')));
-    $code = preg_replace('/\D/', '', (string) ($data['code'] ?? ''));
-
-    rateLimit('customer_reset_apply', 10, 600);
-
-    $row = null;
-
-    if ($token !== '') {
-        // Scoped lookup: a customer token can only ever match a customer
-        // challenge for the password-reset purpose.
-        $row = resetFindByToken($pdo, $token, RESET_ACCOUNT_CUSTOMER, RESET_PURPOSE_PASSWORD);
-    } elseif ($email !== '' && $code !== '') {
-        $stmt = $pdo->prepare("SELECT id FROM customers WHERE email = ? AND is_active = 1");
-        $stmt->execute([$email]);
-        $customer = $stmt->fetch();
-        if ($customer) {
-            $verdict = resetVerifyCode($pdo, RESET_ACCOUNT_CUSTOMER, (int) $customer['id'], $code);
-            $row = $verdict['ok'] ? $verdict['row'] : null;
-        } else {
-            resetDummyWork();
-        }
-    }
-
-    if (!$row) {
-        logAndError('The reset link or code is wrong or has expired.', 400);
-    }
-
-    // Single-use: only the caller that wins this update may proceed.
-    if (!resetConsume($pdo, (int) $row['id'])) {
-        logAndError('This reset request has already been used.', 400);
-    }
-
-    $customerId = (int) $row['account_id'];
-    $hash = password_hash($newPassword, PASSWORD_BCRYPT, ['cost' => 12]);
-    $pdo->prepare("UPDATE customers SET password_hash = ? WHERE id = ?")->execute([$hash, $customerId]);
-
-    // Revoke every existing session for this account — a reset must log out
-    // whoever else was holding a token.
-    try {
-        $tokens = $pdo->query("SELECT setting_key, setting_value FROM site_settings WHERE setting_key LIKE 'customer_token_%'")->fetchAll();
-        foreach ($tokens as $t) {
-            $td = json_decode((string) $t['setting_value'], true);
-            if (is_array($td) && (int) ($td['customerId'] ?? 0) === $customerId) {
-                $pdo->prepare("DELETE FROM site_settings WHERE setting_key = ?")->execute([$t['setting_key']]);
-            }
-        }
-    } catch (PDOException $e) {
-        serverLog('Customer session revoke after reset failed: ' . $e->getMessage(), 'WARN');
-    }
-
-    serverLog('Customer password reset completed for customer id ' . $customerId, 'INFO');
-    jsonResponse(['success' => true, 'message' => 'Password reset successfully!']);
 }
 
 logAndError('Invalid action', 400);

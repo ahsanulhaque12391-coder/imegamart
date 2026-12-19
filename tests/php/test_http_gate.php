@@ -406,33 +406,29 @@ if ($planted && $probe !== null) {
 }
 
 resetLocalLimits($isLocal);
-T::group('http: §11 recovery does not disclose whether an account exists');
-
-$known = httpPostJson($base . '/api/customer-auth.php', ['action' => 'send_reset_code', 'email' => 'nobody-here@example.com']);
-$unknown = httpPostJson($base . '/api/customer-auth.php', ['action' => 'send_reset_code', 'email' => 'also-nobody@example.com']);
-T::same($known['code'], $unknown['code'], 'both unknown addresses get the same status code');
-T::same(($known['body']['message'] ?? 'a'), ($unknown['body']['message'] ?? 'b'),
-    'both get the identical generic message');
-T::same(false, strpos(json_encode($known['body']), 'code') !== false && isset($known['body']['code']),
-    'no reset code is ever returned in the response body');
-
-resetLocalLimits($isLocal);
-T::group('http: §11 a reset cannot be completed with a forged token or code');
+T::group('http: §11 customer login is by SMS code only; email login is gone');
 
 foreach ([
+    ['action' => 'login', 'email' => 'nobody@example.com', 'password' => 'Whatever123'],
+    ['action' => 'signup', 'name' => 'X', 'email' => 'nobody@example.com', 'password' => 'Whatever123'],
+    ['action' => 'send_reset_code', 'email' => 'nobody@example.com'],
     ['action' => 'reset_password', 'resetToken' => str_repeat('a', 64), 'newPassword' => 'NewPass123'],
-    ['action' => 'reset_password', 'resetToken' => 'short', 'newPassword' => 'NewPass123'],
-    ['action' => 'reset_password', 'email' => 'nobody@example.com', 'code' => '000000', 'newPassword' => 'NewPass123'],
 ] as $attempt) {
     $res = httpPostJson($base . '/api/customer-auth.php', $attempt);
-    T::same(true, $res['code'] >= 400, 'a forged reset attempt is refused');
-    T::same(false, ($res['body']['success'] ?? null) === true, 'it never reports success');
+    T::same(400, $res['code'], 'the old email action "' . $attempt['action'] . '" is refused');
 }
 
-// A short password must be refused even with an otherwise well-formed request.
-$weak = httpPostJson($base . '/api/customer-auth.php',
-    ['action' => 'reset_password', 'resetToken' => str_repeat('b', 64), 'newPassword' => 'short']);
-T::same(true, $weak['code'] >= 400, 'a too-short password is refused');
+$bad = httpPostJson($base . '/api/customer-auth.php', ['action' => 'send_otp', 'phone' => '12345']);
+T::same(400, $bad['code'], 'a code is not sent to an invalid number');
+
+// No code was issued for this number, so any guess must fail and say nothing about an account.
+$guess = httpPostJson($base . '/api/customer-auth.php', ['action' => 'verify_otp', 'phone' => '01799000111', 'code' => '000000']);
+T::same(true, $guess['code'] >= 400, 'a guessed code without a live challenge is refused');
+T::same(false, ($guess['body']['success'] ?? null) === true, 'it never reports success');
+T::same(false, isset($guess['body']['customer']), 'no customer is returned');
+
+$orders = httpPostJson($base . '/api/customer-auth.php', ['action' => 'orders', 'token' => str_repeat('c', 64)]);
+T::same(401, $orders['code'], 'order history needs a live session');
 
 resetLocalLimits($isLocal);
 T::group('http: §12 every admin endpoint requires authentication');

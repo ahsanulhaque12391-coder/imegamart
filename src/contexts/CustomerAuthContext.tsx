@@ -4,16 +4,17 @@ import { authFetch } from '@/lib/apiFetch';
 export interface Customer {
   id: number;
   name: string;
-  email: string;
-  phone?: string;
+  phone: string;
   address?: string;
 }
 
 interface CustomerAuthContextType {
   customer: Customer | null;
   loading: boolean;
-  login: (email: string, password: string) => Promise<void>;
-  signup: (name: string, email: string, password: string, phone?: string) => Promise<void>;
+  /** Sends the SMS code; resolves with the seconds until a resend is allowed. */
+  sendOtp: (phone: string) => Promise<number>;
+  /** Checks the code and signs in; resolves true for a first login (new account). */
+  verifyOtp: (phone: string, code: string) => Promise<boolean>;
   logout: () => void;
   updateProfile: (data: Partial<Customer>) => Promise<void>;
 }
@@ -49,31 +50,27 @@ export function CustomerAuthProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => { verify(); }, [verify]);
 
-  const login = async (email: string, password: string) => {
+  const post = async (body: Record<string, string>) => {
     const res = await authFetch(API, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ action: 'login', email, password }),
+      body: JSON.stringify(body),
     });
-    const json = await res.json().catch(() => ({})) as { error?: string; customer?: Customer };
-    if (!res.ok || !json.customer) throw new Error(json.error || 'Login failed. Please check your email and password.');
-    setCustomer(json.customer);
+    const json = await res.json().catch(() => ({})) as { error?: string; retryAfter?: number; isNew?: boolean; customer?: Customer };
+    return { res, json };
   };
 
-  const signup = async (name: string, email: string, password: string, phone?: string) => {
-    const res = await authFetch(API, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ action: 'signup', name, email, password, phone }),
-    });
-    let json: { error?: string; customer: Customer };
-    try {
-      json = await res.json();
-    } catch {
-      throw new Error('The server sent an invalid response');
-    }
-    if (!res.ok) throw new Error(json.error || 'Signup failed');
+  const sendOtp = async (phone: string) => {
+    const { res, json } = await post({ action: 'send_otp', phone });
+    if (!res.ok) throw new Error(json.error || 'Could not send the code. Please try again.');
+    return json.retryAfter ?? 60;
+  };
+
+  const verifyOtp = async (phone: string, code: string) => {
+    const { res, json } = await post({ action: 'verify_otp', phone, code });
+    if (!res.ok || !json.customer) throw new Error(json.error || 'The code is wrong. Please try again.');
     setCustomer(json.customer);
+    return Boolean(json.isNew);
   };
 
   const logout = () => {
@@ -99,7 +96,7 @@ export function CustomerAuthProvider({ children }: { children: ReactNode }) {
   };
 
   return (
-    <CustomerAuthContext.Provider value={{ customer, loading, login, signup, logout, updateProfile }}>
+    <CustomerAuthContext.Provider value={{ customer, loading, sendOtp, verifyOtp, logout, updateProfile }}>
       {children}
     </CustomerAuthContext.Provider>
   );
