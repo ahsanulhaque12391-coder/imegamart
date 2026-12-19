@@ -1,0 +1,18 @@
+/ 200 text/html; charset=utf-8 30580 9c5f11da
+/product/double-layer-vacuum 200 text/html; charset=utf-8 29545 7ae25fe6
+/api/health.php 200 application/json; charset=utf-8 15 0f047987
+/api/products.php 200 application/json; charset=utf-8 15364 e0cf3d93
+/api/categories.php 200 application/json; charset=utf-8 539 00fea874
+/api/settings.php 200 application/json; charset=utf-8 3311 96d76529
+/sitemap.xml 200 application/xml; charset=utf-8 3189 fab7269c
+/robots.txt 200 text/plain 1328 7af62432
+/uploads/products/20261111_121200_b70dbeca.webp?iw=1200&ih=1200&v=320,480,960 200 image/webp 52938 52de7566
+/no-such-page-xyz 404 text/html; charset=utf-8 29489 896607b3
+/private/.env 406 text/html 1893 ea0379c3
+/.env 406 text/html 1893 68f5b595
+/api/utils/env.php 403 text/html 1901 14530816
+/logs/ 403 text/html 1901 d58c683d
+/api/dev-login.php 404 text/html 1910 3e1d06d4
+/admin 404 text/html; charset=utf-8 29489 a1112a8d
+bot: <title>Baby Walker, Bouncer &amp; Kids Toys in Bangladesh | I Mega Mart
+hdr: Cache-Control: no-cache|content-security-policy: default-src 'self';     script-src |referrer-policy: strict-origin-when-cross-origin|strict-transport-security: max-age=31536000; includeSubDomai|x-content-type-options: nosniff|x-frame-options: DENY|

@@ -1,0 +1,8 @@
+Read docs/audit/AUDIT-2026-10-28.md, then implement docs/audit/FIX-02-security-async-responsive.md phase by phase.
+
+- Start a new branch fix-02-audit from brand-calm-upgrade.
+- Do Phase 1 (security leaks) first and commit after each phase.
+- Never open, print or commit secret values. Don't read private/.env or public/api/config.local.php.
+- Don't deploy or push.
+- Run typecheck, lint, tests, build and the staging checks in Phase 5.
+- When you finish, reply with a short summary plus the "Owner must do on the server" list.

@@ -1,0 +1,9 @@
+[mcp_servers.claude-memory]
+command = "node"
+args = [
+    "c:/Users/LENOVO/.vscode/extensions/claude-memory.claude-smart-memory-1.1.0/mcp-server.js",
+    "--vault",
+    'd:\Ai_vault memory claude',
+    "--project",
+    "imegamart-v4-renovate-v1_2-40464133-main_450f34c6",
+]
