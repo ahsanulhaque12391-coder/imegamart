@@ -77,7 +77,8 @@ if ($method === 'GET' && ($action === '' || $action === 'list')) {
      * record, so folding it in would invent a margin. The discount is taken
      * off revenue, because it is money genuinely not received.
      *
-     * Cancelled and returned orders are excluded — no goods were sold.
+     * Cancelled and returned orders are excluded — no goods were sold — and so
+     * are the shop's own test orders (ORDER_TEST_SQL).
      *
      * A line's cost is the snapshot frozen at order time (orders.php); a line
      * placed before the product had a cost price falls back to the product's
@@ -103,7 +104,7 @@ if ($method === 'GET' && ($action === '' || $action === 'list')) {
                        SUM(CASE WHEN COALESCE(oi.cost_price, (SELECT p.cost_price FROM products p WHERE p.id = oi.product_id)) IS NULL THEN 1 ELSE 0 END) AS missing
                   FROM orders o
                   JOIN order_items oi ON oi.order_id = o.id
-                 WHERE $whereSql AND o.status NOT IN ('cancelled','returned')
+                 WHERE $whereSql AND o.status NOT IN ('cancelled','returned') AND NOT " . ORDER_TEST_SQL . "
                  GROUP BY o.id
              ) t"
         );
@@ -239,7 +240,7 @@ if ($method === 'GET' && ($action === '' || $action === 'list')) {
             'ordersCosted'      => $profit['orders_costed'],
             'ordersMissingCost' => $profit['orders_missing_cost'],
             'definition' => 'grossProfit = (item prices - discount) - item costs, for orders that are '
-                . 'neither cancelled nor returned. Delivery is excluded on BOTH sides: the shop does not '
+                . 'neither cancelled, returned nor test orders. Delivery is excluded on BOTH sides: the shop does not '
                 . 'record what the courier charges it. A line without a cost snapshot uses the current product cost price; orders with any item that has neither are '
                 . 'left out entirely and counted in ordersMissingCost.',
         ],
@@ -252,6 +253,42 @@ if ($method === 'GET' && ($action === '' || $action === 'list')) {
             'bulk' => orderCan($role, 'bulk'),
             'delete' => orderCan($role, 'delete'),
         ],
+    ]]);
+}
+
+// ─────────────────────────────── GET: dashboard ─────────────────────────────
+// Over EVERY order, not a page of them. Revenue = order totals, leaving out
+// cancelled and returned orders and the shop's own test orders, which stay in
+// the table untouched. Days are Asia/Dhaka days.
+if ($method === 'GET' && $action === 'dashboard') {
+    $sale = "status NOT IN ('cancelled','returned') AND NOT " . ORDER_TEST_SQL;
+    $totals = $pdo->query(
+        "SELECT COUNT(*) AS orders, COALESCE(SUM(status = 'pending'), 0) AS pending,
+                COALESCE(SUM(CASE WHEN $sale THEN total ELSE 0 END), 0) AS revenue
+           FROM orders"
+    )->fetch() ?: [];
+
+    $range = orderDateRange($pdo, 'last7');
+    $stmt = $pdo->prepare("SELECT created_at, total FROM orders WHERE created_at >= ? AND created_at < ? AND $sale");
+    $stmt->execute([$range['start'], $range['end']]);
+    $days = [];
+    $today = new DateTimeImmutable('now', new DateTimeZone(ORDER_TZ));
+    for ($i = 6; $i >= 0; $i--) {
+        $days[$today->modify("-$i days")->format('Y-m-d')] = 0.0;
+    }
+    $dbOffset = dbClockOffset($pdo);
+    foreach ($stmt->fetchAll() as $r) {
+        $day = substr(orderDbToDhaka($r['created_at'], $dbOffset), 0, 10);
+        if (isset($days[$day])) {
+            $days[$day] += (float) $r['total'];
+        }
+    }
+
+    jsonResponse(['success' => true, 'data' => [
+        'orderCount' => (int) ($totals['orders'] ?? 0),
+        'pendingCount' => (int) ($totals['pending'] ?? 0),
+        'revenue' => round((float) ($totals['revenue'] ?? 0), 2),
+        'last7' => array_map(static fn(string $date, float $revenue): array => ['date' => $date, 'revenue' => round($revenue, 2)], array_keys($days), $days),
     ]]);
 }
 

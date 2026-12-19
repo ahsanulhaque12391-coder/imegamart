@@ -4,6 +4,7 @@ import { Package, ShoppingCart, DollarSign, Clock, AlertTriangle, Plus, Eye, Loa
 import { adminRoutes } from '@/lib/adminPath';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
 import { getOrders, getProducts, type ApiOrder } from '@/services/api';
+import { getDashboardStats, type DashboardStats } from '@/pages/admin/orders/ordersApi';
 import type { Product } from '@/types';
 
 const statusColors: Record<string, string> = {
@@ -23,42 +24,32 @@ const statusLabels: Record<string, string> = {
 export default function AdminDashboard() {
   const [orders, setOrders] = useState<ApiOrder[]>([]);
   const [allProducts, setAllProducts] = useState<Product[]>([]);
+  const [stats, setStats] = useState<DashboardStats | null>(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => { loadData(); }, []);
 
   const loadData = async () => {
     setLoading(true);
-    try {
-      const [ordersData, productsData] = await Promise.all([getOrders(), getProducts({ fresh: true })]);
-      setOrders(ordersData);
-      setAllProducts(productsData);
-    } catch {
-      setOrders([]);
-      setAllProducts([]);
-    }
+    // Totals come from the server over every order; the order list below is only the latest page.
+    const [ordersData, productsData, statsData] = await Promise.all([
+      getOrders().catch(() => [] as ApiOrder[]),
+      getProducts({ fresh: true }).catch(() => [] as Product[]),
+      getDashboardStats().catch(() => null),
+    ]);
+    setOrders(ordersData);
+    setAllProducts(productsData);
+    setStats(statsData);
     setLoading(false);
   };
 
   const lowStock = allProducts.filter(p => p.stock > 0 && p.stock < 5);
-  const totalRevenue = orders.reduce((s, o) => s + Number(o.total), 0);
-  const pendingOrders = orders.filter(o => o.status === 'pending').length;
+  const statValue = (value: (s: DashboardStats) => string) => (loading ? '...' : stats ? value(stats) : '—');
 
-  // Build revenue chart from real orders (last 7 days)
-  const revenueData = (() => {
-    const days: { day: string; revenue: number }[] = [];
-    for (let i = 6; i >= 0; i--) {
-      const d = new Date();
-      d.setDate(d.getDate() - i);
-      const dateStr = d.toISOString().slice(0, 10);
-      const dayLabel = d.toLocaleDateString('bn-BD', { day: 'numeric', month: 'short' });
-      const dayRevenue = orders
-        .filter(o => o.created_at?.slice(0, 10) === dateStr && o.status !== 'cancelled')
-        .reduce((s, o) => s + Number(o.total), 0);
-      days.push({ day: dayLabel, revenue: dayRevenue });
-    }
-    return days;
-  })();
+  const revenueData = (stats?.last7 ?? []).map(({ date, revenue }) => ({
+    day: new Date(`${date}T00:00:00`).toLocaleDateString('bn-BD', { day: 'numeric', month: 'short' }),
+    revenue,
+  }));
 
   const recentOrders = orders.slice(0, 5);
 
@@ -79,10 +70,10 @@ export default function AdminDashboard() {
       {/* Stats */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         {[
-          { label: 'Total Orders', value: loading ? '...' : orders.length.toString(), icon: ShoppingCart, color: 'text-blue-600 bg-blue-50' },
-          { label: 'Revenue', value: loading ? '...' : `৳${totalRevenue.toLocaleString()}`, icon: DollarSign, color: 'text-emerald-600 bg-emerald-50' },
+          { label: 'Total Orders', value: statValue((s) => s.orderCount.toString()), icon: ShoppingCart, color: 'text-blue-600 bg-blue-50' },
+          { label: 'Revenue', value: statValue((s) => `৳${s.revenue.toLocaleString()}`), icon: DollarSign, color: 'text-emerald-600 bg-emerald-50' },
           { label: 'Products', value: allProducts.length.toString(), icon: Package, color: 'text-purple-600 bg-purple-50' },
-          { label: 'Pending', value: loading ? '...' : pendingOrders.toString(), icon: Clock, color: 'text-amber-600 bg-amber-50' },
+          { label: 'Pending', value: statValue((s) => s.pendingCount.toString()), icon: Clock, color: 'text-amber-600 bg-amber-50' },
         ].map(stat => (
           <div key={stat.label} className="bg-card border rounded-xl p-4">
             <div className="flex items-center justify-between mb-3">

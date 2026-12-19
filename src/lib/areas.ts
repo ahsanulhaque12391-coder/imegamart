@@ -783,6 +783,16 @@ export function zoneForDistrict(districtBn: string): DeliveryZone {
   return districtBn === 'ঢাকা' ? 'inside_dhaka' : 'outside_dhaka';
 }
 
+/**
+ * The zone orders.php charges (resolveDeliveryZone): the thana's zone, or the
+ * district's for a place we do not list — unless the customer picked the dearer
+ * zone. A cheaper pick is never charged, so it must never be quoted either.
+ */
+export function chargedZone(area: string, districtBn: string, chosen: DeliveryZone | ''): DeliveryZone | '' {
+  if (!chosen || chosen === 'outside_dhaka') return chosen;
+  return findArea(area) ? zoneForArea(area) : zoneForDistrict(districtBn);
+}
+
 /** Lowercase, strip punctuation, collapse spaces — applied to query and haystack alike. */
 function norm(s: string): string {
   return s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();

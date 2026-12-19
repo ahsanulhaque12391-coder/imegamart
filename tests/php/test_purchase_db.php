@@ -141,3 +141,11 @@ for ($i = 0; $i < 20; $i++) {
     $ids[] = $e['event_id'];
 }
 T::same(20, count(array_unique($ids)), 'twenty orders produce twenty distinct event ids');
+
+T::group('purchase: the shop\'s own test orders are never a purchase');
+$test = purchaseEligibility(['status' => 'confirmed', 'payment' => 'cod', 'customer_name' => 'Test Order Ahsanul']);
+T::same(false, $test['eligible'], 'a "Test Order" name is not a purchase');
+T::same('test_order', $test['reason'], 'the reason names the test order');
+T::same(false, purchaseEligibility(['status' => 'confirmed', 'payment' => 'cod', 'customer_name' => 'Rahim', 'notes' => 'TEST ORDER - do not ship'])['eligible'], 'the mark in the notes counts too');
+T::same(true, purchaseEligibility(['status' => 'confirmed', 'payment' => 'cod', 'customer_name' => 'Testa Rahman'])['eligible'], 'a name that merely starts with "Test" is a real customer');
+T::same(null, purchaseEventFor($pdo, ['order_id' => 'IMTESTORD', 'status' => 'confirmed', 'payment' => 'cod', 'customer_name' => 'Test order'], $amounts), 'no event id is minted for a test order');

@@ -162,12 +162,16 @@ if ($action === 'approve_review') {
         $serverSubtotal = $priced['subtotal'];
         $lines = array_map(static function (array $l): array {
             return ['id' => $l['productId'], 'name' => sanitize($l['name'], 500), 'qty' => $l['quantity'],
-                'price' => $l['price'], 'variant' => $l['variant']];
+                'price' => $l['price'], 'variant' => $l['variant'], 'preorder' => !empty($l['preorder'])];
         }, $priced['lines']);
 
+        // Same thana/zone rule as checkout; submissions held before the area was kept fall back to the district.
         $district = (string) ($payload['district'] ?? '');
-        $serverDelivery = calculateDeliveryCharge($pdo, $district, $serverSubtotal);
-        $couponResult = validateCouponServer($pdo, $payload['couponCode'] ?? null, $serverSubtotal);
+        $area = (string) ($payload['area'] ?? '');
+        $chosenZone = (string) ($payload['zone'] ?? '');
+        $serverDelivery = calculateDeliveryCharge($pdo, $district, $serverSubtotal, $area, $chosenZone);
+        // The priced lines, so a coupon limited to some products is checked against them (empty lines refused it).
+        $couponResult = validateCouponServer($pdo, $payload['couponCode'] ?? null, $serverSubtotal, $priced['lines']);
         $serverDiscount = (float) $couponResult['discount'];
         $serverTotal = max(0, $serverSubtotal + $serverDelivery - $serverDiscount);
 
@@ -186,10 +190,15 @@ if ($action === 'approve_review') {
             (string) ($payload['payment'] ?? 'cod'),
             $payload['paymentPhone'] ?? null,
             $payload['paymentTxnId'] ?? null,
-            !empty($payload['couponCode']) ? strtoupper(trim((string) $payload['couponCode'])) : null,
+            !empty($couponResult['valid']) ? strtoupper(trim((string) $payload['couponCode'])) : null,
             !empty($payload['note']) ? 'Customer note: ' . $payload['note'] : null,
         ]);
         $dbOrderId = (int) $pdo->lastInsertId();
+        $orderCols = $pdo->query('SHOW COLUMNS FROM orders')->fetchAll(PDO::FETCH_COLUMN);
+        if (in_array('delivery_zone', $orderCols, true) && in_array('delivery_area', $orderCols, true)) {
+            $pdo->prepare('UPDATE orders SET delivery_area = ?, delivery_zone = ? WHERE id = ?')
+                ->execute([$area !== '' ? $area : null, resolveDeliveryZone($area, $district, $chosenZone), $dbOrderId]);
+        }
 
         $itemStmt = $pdo->prepare(
             "INSERT INTO order_items (order_id, product_id, product_name, variant, quantity, price, total)
@@ -199,6 +208,10 @@ if ($action === 'approve_review') {
         foreach ($lines as $line) {
             $itemStmt->execute([$dbOrderId, $line['id'], $line['name'], $line['variant'],
                 $line['qty'], $line['price'], $line['price'] * $line['qty']]);
+            // A pre-order line has no stock to take, exactly as at checkout.
+            if ($line['preorder']) {
+                continue;
+            }
             $stockStmt->execute([$line['qty'], $line['id'], $line['qty']]);
             if ($stockStmt->rowCount() === 0) {
                 throw new Exception('Stock changed during approval — oversell prevented');

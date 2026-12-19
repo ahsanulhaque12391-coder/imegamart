@@ -84,11 +84,13 @@ interface DeliveryFieldsProps {
   onZoneChange: (zone: DeliveryZone) => void;
   /** Live rates, so each zone card shows what it actually costs. */
   deliveryCharges?: { insideDhaka: number; outsideDhaka: number } | null;
+  /** Zones the server would not charge for this address. */
+  disabledZones?: DeliveryZone[];
 }
 
 export function DeliveryFields({
   idPrefix, form, errors, onChange, onFocus, onPhoneBlur,
-  onDistrictChange, onAreaSelect, onAreaFreeText, onZoneChange, deliveryCharges,
+  onDistrictChange, onAreaSelect, onAreaFreeText, onZoneChange, deliveryCharges, disabledZones,
 }: DeliveryFieldsProps) {
   const { t } = useI18n();
   const id = (f: string) => `${idPrefix}-${f}`;
@@ -188,6 +190,7 @@ export function DeliveryFields({
           value={form.zone}
           onChange={onZoneChange}
           charges={deliveryCharges}
+          disabledZones={disabledZones}
           invalid={Boolean(errors.zone)}
           describedBy={errors.zone ? id('zone-error') : undefined}
         />

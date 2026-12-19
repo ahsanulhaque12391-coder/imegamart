@@ -5,7 +5,7 @@
  * response for the same key + same payload, so a retry after a timeout or a
  * 504 cannot create a second order. The key must therefore stay the SAME
  * while the customer retries, and change only when what they are ordering
- * changes (items, phone, district/area, payment method, coupon).
+ * changes (items, phone, district/area/zone, payment method, coupon).
  */
 
 /** UUID v4, with fallbacks for browsers without crypto.randomUUID (old Safari / WebViews). */
@@ -26,6 +26,8 @@ export interface OrderSignatureInput {
   phone: string;
   district: string;
   area: string;
+  /** The zone being charged: it changes the delivery, so it changes the order. */
+  zone?: string;
   payment: string;
   couponCode?: string;
 }
@@ -37,6 +39,7 @@ export function orderSignature(input: OrderSignatureInput): string {
     phone: input.phone,
     district: input.district,
     area: input.area,
+    zone: input.zone ?? '',
     payment: input.payment,
     coupon: (input.couponCode ?? '').trim().toUpperCase(),
   });

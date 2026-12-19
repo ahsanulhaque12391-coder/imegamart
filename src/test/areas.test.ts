@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
-  AREAS, findArea, searchAreas, zoneForArea, zoneForDistrict,
+  AREAS, findArea, searchAreas, zoneForArea, zoneForDistrict, chargedZone,
   areasInDistrict, isKnownDistrict, ALL_DISTRICTS_BN, DISTRICTS,
 } from '@/lib/areas';
 
@@ -66,6 +66,17 @@ describe('delivery areas', () => {
     }
     // Tongi is Gazipur, not Dhaka city, however close it feels.
     expect(zoneForArea('tongi-gazipur')).toBe('outside_dhaka');
+  });
+
+  it('quotes the zone orders.php charges: a dearer pick is honoured, a cheaper one never', () => {
+    // resolveDeliveryZone() in order_pricing.php applies the same three rules.
+    expect(chargedZone('savar-dhaka', 'ঢাকা', 'inside_dhaka')).toBe('outside_dhaka');
+    expect(chargedZone('dhanmondi-dhaka', 'ঢাকা', 'outside_dhaka')).toBe('outside_dhaka');
+    expect(chargedZone('dhanmondi-dhaka', 'ঢাকা', 'inside_dhaka')).toBe('inside_dhaka');
+    // A typed place: the district decides the floor.
+    expect(chargedZone('Somewhere new', 'ঢাকা', 'inside_dhaka')).toBe('inside_dhaka');
+    expect(chargedZone('Somewhere new', 'গাজীপুর', 'inside_dhaka')).toBe('outside_dhaka');
+    expect(chargedZone('dhanmondi-dhaka', 'ঢাকা', '')).toBe('');
   });
 
   it('charges the higher rate for an unknown area rather than guessing low', () => {

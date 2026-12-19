@@ -23,8 +23,15 @@ function isDhakaDistrictServer(string $district): bool {
  * charged price always agree. A missing or unknown thana falls back to the old
  * district rule, which keeps pre-Phase-1 orders and the admin review queue
  * pricing exactly as before.
+ *
+ * The customer's own zone choice (the checkout's zone cards) is honoured only
+ * when it is the dearer one: a place typed by hand inside Dhaka district that
+ * is really outside the city. It can never buy a cheaper rate than the thana.
  */
-function resolveDeliveryZone(?string $areaId, string $district): string {
+function resolveDeliveryZone(?string $areaId, string $district, ?string $chosenZone = null): string {
+    if ($chosenZone === 'outside_dhaka') {
+        return 'outside_dhaka';
+    }
     $areaId = trim((string) $areaId);
     if ($areaId !== '' && areaExists($areaId)) {
         return areaZone($areaId);
@@ -55,12 +62,12 @@ function getDeliveryChargesServer(PDO $pdo): array {
 }
 
 // ── Helper: Calculate delivery charge server-side ──
-function calculateDeliveryCharge(PDO $pdo, string $district, float $subtotal, ?string $areaId = null): float {
+function calculateDeliveryCharge(PDO $pdo, string $district, float $subtotal, ?string $areaId = null, ?string $chosenZone = null): float {
     $dc = getDeliveryChargesServer($pdo);
     if ($dc['freeDeliveryMinAmount'] > 0 && $subtotal >= $dc['freeDeliveryMinAmount']) {
         return 0;
     }
-    return resolveDeliveryZone($areaId, $district) === 'inside_dhaka' ? $dc['insideDhaka'] : $dc['outsideDhaka'];
+    return resolveDeliveryZone($areaId, $district, $chosenZone) === 'inside_dhaka' ? $dc['insideDhaka'] : $dc['outsideDhaka'];
 }
 
 // ── Helper: Validate coupon and return discount ──
@@ -117,7 +124,8 @@ function validateCouponServer(PDO $pdo, ?string $couponCode, float $subtotal, ar
         $discount = 0;
         if ($coupon['type'] === 'percentage') {
             $discount = $subtotal * floatval($coupon['value']) / 100;
-            if ($coupon['max_discount']) {
+            // (float): PDO returns DECIMAL as a string, and "0.00" is truthy — it capped the discount at 0 while checkout showed it.
+            if ((float) $coupon['max_discount'] > 0) {
                 $discount = min($discount, floatval($coupon['max_discount']));
             }
         } else {

@@ -25,6 +25,10 @@ describe('checkout idempotency key', () => {
     expect(keeper.keyFor(orderSignature({ ...base, items: [{ productId: '15', quantity: 2 }], phone: '01899999999', payment: 'bkash' }))).not.toBe(afterPhone);
   });
 
+  it('issues a new key when the charged delivery zone changes', () => {
+    expect(orderSignature({ ...base, zone: 'outside_dhaka' })).not.toBe(orderSignature({ ...base, zone: 'inside_dhaka' }));
+  });
+
   it('treats coupon codes case-insensitively and ignores a missing variant', () => {
     expect(orderSignature({ ...base, couponCode: 'save10' })).toBe(orderSignature({ ...base, couponCode: 'SAVE10 ' }));
     expect(orderSignature({ ...base, items: [{ productId: '15', quantity: 1, variant: '' }] })).toBe(orderSignature(base));

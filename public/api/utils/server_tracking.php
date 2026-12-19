@@ -378,8 +378,9 @@ function fireToGA4MP($payload, array $orderData = [], ?PDO $pdo = null) {
             'name' => 'purchase',
             'params' => [
                 'transaction_id' => (string) ($orderData['order_id'] ?? ''),
-                // GA4 purchase value is the item subtotal; shipping is its own field.
-                'value' => (float) ($orderData['items_value'] ?? $orderData['total'] ?? 0),
+                // GA4 purchase value is the item subtotal less the coupon discount
+                // (what the goods really earned); shipping is its own field.
+                'value' => max(0, (float) ($orderData['items_value'] ?? $orderData['total'] ?? 0) - (float) ($orderData['discount'] ?? 0)),
                 'shipping' => (float) ($orderData['shipping'] ?? 0),
                 'currency' => 'BDT',
                 'items' => $items,
@@ -456,6 +457,7 @@ function purchaseOnOrderConfirmed(PDO $pdo, string $orderId): string
         'total' => (float) $order['total'],
         'items_value' => (float) $order['subtotal'],
         'shipping' => (float) $order['delivery'],
+        'discount' => (float) ($order['discount'] ?? 0),
         'items' => $items->fetchAll(PDO::FETCH_ASSOC),
         'customer_name' => (string) $order['customer_name'],
         'customer_phone' => (string) $order['customer_phone'],

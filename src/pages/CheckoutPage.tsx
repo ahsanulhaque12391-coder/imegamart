@@ -24,7 +24,7 @@ import { checkPhone, shouldBlockCOD, recordOrder, type FraudRecord } from '@/lib
 import { createBkashPayment, storePendingOrder } from '@/services/bkashService';
 import { storePayPulsePending } from '@/services/paypulseService';
 import { getBkashPaymentType } from '@/services/paymentConfig';
-import { zoneForArea, zoneForDistrict, type Area, type DeliveryZone } from '@/lib/areas';
+import { chargedZone, zoneForArea, zoneForDistrict, type Area, type DeliveryZone } from '@/lib/areas';
 import { loadBuyNowItems, addBuyNowItem, clearBuyNowItem } from '@/lib/buyNowItem';
 import { getClickIds } from '@/lib/clickIds';
 import { identifyTikTok } from '@/lib/serverTracking';
@@ -223,7 +223,10 @@ export default function CheckoutPage({ embedded = false, embeddedItem, armed = t
     return zone === 'inside_dhaka' ? deliveryCharges.insideDhaka : deliveryCharges.outsideDhaka;
   }, [deliveryCharges, subtotal]);
 
-  const delivery = chargeFor(form.zone);
+  // The zone orders.php will charge, so the quote is the charge (a cheaper pick than the thana is not offered).
+  const zone = chargedZone(form.area, form.district, form.zone);
+  const insideBlocked = chargedZone(form.area, form.district, 'inside_dhaka') === 'outside_dhaka';
+  const delivery = chargeFor(zone);
   // What each card actually costs this order, so a qualifying order shows ৳0 on
   // both cards rather than advertising a charge the total then contradicts.
   const insideDhakaPrice = chargeFor('inside_dhaka');
@@ -231,7 +234,7 @@ export default function CheckoutPage({ embedded = false, embeddedItem, armed = t
   const zonePrices = insideDhakaPrice !== null && outsideDhakaPrice !== null
     ? { insideDhaka: insideDhakaPrice, outsideDhaka: outsideDhakaPrice }
     : null;
-  const { amount: payable, includesDelivery } = payableAmount({ subtotal, discount: couponDiscount, delivery, zone: form.zone, deliveryKnown });
+  const { amount: payable, includesDelivery } = payableAmount({ subtotal, discount: couponDiscount, delivery, zone, deliveryKnown });
   const orderTotal = Math.max(0, subtotal - couponDiscount + (delivery ?? 0));
 
   const cartIds = new Set(items.map((i) => i.product.id));
@@ -436,7 +439,7 @@ export default function CheckoutPage({ embedded = false, embeddedItem, armed = t
       phone: sanitizePhone(normalizeBdPhone(form.phone)),
       area: form.area,
       district: sanitizeHTML(form.district),
-      zone: form.zone,
+      zone,
       address: sanitizeHTML(form.address.trim()),
     };
     // Client reference — orders.php generates the real unique order ID.
@@ -450,12 +453,12 @@ export default function CheckoutPage({ embedded = false, embeddedItem, armed = t
     }));
     const signature = orderSignature({
       items: lineItems.map((l) => ({ productId: l.productId, quantity: l.quantity, variant: l.variant })),
-      phone: f.phone, district: f.district, area: f.area, payment, couponCode: appliedCoupon?.code,
+      phone: f.phone, district: f.district, area: f.area, zone: f.zone, payment, couponCode: appliedCoupon?.code,
     });
     const idempotencyKey = idemRef.current.keyFor(signature);
     const orderData = {
       orderId: clientRef, customerName: f.name, customerPhone: f.phone,
-      district: f.district, area: f.area, address: f.address,
+      district: f.district, area: f.area, zone: f.zone, address: f.address,
       items: lineItems, subtotal, delivery: delivery ?? 0, discount: couponDiscount, total: orderTotal, payment,
       couponCode: appliedCoupon?.code, status: 'pending', createdAt: new Date().toISOString(),
       idempotencyKey,
@@ -741,11 +744,12 @@ export default function CheckoutPage({ embedded = false, embeddedItem, armed = t
                 <h2 id="co-step-1" className="mb-3 text-xl font-semibold">{t('checkout.stepDetails')}</h2>
                 <div onBlur={lead.onFieldBlur}>
                   <DeliveryFields
-                    idPrefix="co" form={form} errors={errors} onChange={handleChange}
+                    idPrefix="co" form={{ ...form, zone }} errors={errors} onChange={handleChange}
                     onFocus={handleFormFocus} onPhoneBlur={() => setPhoneTouched(true)}
                     onDistrictChange={handleDistrictChange}
                     onAreaSelect={handleAreaSelect} onAreaFreeText={handleAreaFreeText}
                     onZoneChange={handleZoneChange} deliveryCharges={zonePrices}
+                    disabledZones={insideBlocked ? ['inside_dhaka'] : []}
                   />
                 </div>
                 <div className="mfield mfield--tall mt-4">
@@ -809,7 +813,7 @@ export default function CheckoutPage({ embedded = false, embeddedItem, armed = t
                 ))}
               </ul>
               {appliedCoupon && <p className="mb-2 text-sm font-medium text-success">{t('cart.couponApplied', { code: appliedCoupon.code })}</p>}
-              <OrderTotals subtotal={subtotal} discount={couponDiscount} delivery={delivery} zone={form.zone} deliveryKnown={deliveryKnown} className="border-t border-border pt-4" />
+              <OrderTotals subtotal={subtotal} discount={couponDiscount} delivery={delivery} zone={zone} deliveryKnown={deliveryKnown} className="border-t border-border pt-4" />
               <p className="mt-3 text-sm text-muted-foreground">{t('checkout.serverConfirm')}</p>
               <p className="mt-2 text-sm text-muted-foreground">
                 {t('checkout.agreePrefix')} <Link to="/terms" className="tap-safe font-medium text-foreground underline underline-offset-4">{t('footer.terms')}</Link> {t('checkout.agreeAnd')} <Link to="/return-policy" className="tap-safe font-medium text-foreground underline underline-offset-4">{t('footer.returnPolicy')}</Link>{t('checkout.agreeSuffix')}

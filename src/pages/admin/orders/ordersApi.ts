@@ -194,6 +194,19 @@ export function listOrders(filters: URLSearchParams): Promise<OrderList> {
   return get<OrderList>(params);
 }
 
+/** Dashboard totals over every order; revenue leaves out cancelled, returned and test orders. */
+export interface DashboardStats {
+  orderCount: number;
+  pendingCount: number;
+  revenue: number;
+  /** The last 7 Asia/Dhaka days, oldest first. */
+  last7: { date: string; revenue: number }[];
+}
+
+export function getDashboardStats(): Promise<DashboardStats> {
+  return get<DashboardStats>(new URLSearchParams({ action: 'dashboard' }));
+}
+
 export function getOrderDetail(orderId: string): Promise<OrderDetail> {
   return get<OrderDetail>(new URLSearchParams({ action: 'detail', orderId }));
 }

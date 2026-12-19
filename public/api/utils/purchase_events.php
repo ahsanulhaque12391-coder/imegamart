@@ -23,6 +23,19 @@ require_once __DIR__ . '/logger.php';
 /** Order states that can never be a purchase. */
 const PURCHASE_INELIGIBLE_STATUS = ['cancelled', 'rejected', 'blocked', 'failed', 'refunded', 'needs_review', 'test'];
 
+/**
+ * The shop's own test orders ("Test Order …" in the name or notes). There is
+ * no test status, so the words are the mark. They are kept, never deleted, but
+ * are not sales: no Purchase is sent and no revenue figure counts them.
+ * shortcut: a phrase match, not a flag; add an is_test column if staff need a toggle.
+ */
+const ORDER_TEST_SQL = "(customer_name LIKE '%test order%' OR COALESCE(notes, '') LIKE '%test order%')";
+
+function orderIsTest(array $order): bool
+{
+    return stripos((string) ($order['customer_name'] ?? '') . ' ' . (string) ($order['notes'] ?? ''), 'test order') !== false;
+}
+
 /** Platforms we emit a server copy to. Each retries independently. */
 const PURCHASE_PLATFORMS = ['meta', 'tiktok', 'ga4'];
 
@@ -176,6 +189,9 @@ function purchaseEligibility(array $order): array
     }
     if (in_array($status, PURCHASE_INELIGIBLE_STATUS, true)) {
         return ['eligible' => false, 'reason' => 'status_' . $status];
+    }
+    if (orderIsTest($order)) {
+        return ['eligible' => false, 'reason' => 'test_order'];
     }
 
     $payment = strtolower(trim((string) ($order['payment'] ?? 'cod')));

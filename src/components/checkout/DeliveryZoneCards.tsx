@@ -11,6 +11,8 @@ interface DeliveryZoneCardsProps {
   onChange: (zone: DeliveryZone) => void;
   /** Effective rate per zone for this order (free-delivery threshold applied). */
   charges?: { insideDhaka: number; outsideDhaka: number } | null;
+  /** Zones this address cannot be charged at (a cheaper one than its thana), shown but not choosable. */
+  disabledZones?: DeliveryZone[];
   invalid?: boolean;
   describedBy?: string;
 }
@@ -25,7 +27,7 @@ interface DeliveryZoneCardsProps {
  * guess is obvious before they pay for it.
  */
 export default function DeliveryZoneCards({
-  idPrefix, areaId, value, onChange, charges, invalid, describedBy,
+  idPrefix, areaId, value, onChange, charges, disabledZones = [], invalid, describedBy,
 }: DeliveryZoneCardsProps) {
   const { t } = useI18n();
   const fmt = useFormat();
@@ -42,11 +44,12 @@ export default function DeliveryZoneCards({
       <div className="mgroup" aria-invalid={invalid && !value ? true : undefined}>
         {zones.map((zone) => {
           const checked = value === zone.id;
+          const disabled = disabledZones.includes(zone.id);
           return (
             <label
               key={zone.id}
               htmlFor={`${idPrefix}-zone-${zone.id}`}
-              className={cn('mgroup-row', checked ? 'mgroup-row-on' : 'hover:bg-accent/20')}
+              className={cn('mgroup-row', checked ? 'mgroup-row-on' : disabled ? 'cursor-not-allowed opacity-50' : 'hover:bg-accent/20')}
             >
               <input
                 type="radio"
@@ -54,6 +57,7 @@ export default function DeliveryZoneCards({
                 name={`${idPrefix}-zone`}
                 value={zone.id}
                 checked={checked}
+                disabled={disabled}
                 onChange={() => onChange(zone.id)}
                 aria-required="true"
                 aria-invalid={invalid && !value ? true : undefined}

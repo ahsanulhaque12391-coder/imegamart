@@ -308,6 +308,8 @@ if ($method === 'POST') {
             return [$l['productId'], $l['quantity'], $l['variant']];
         }, $lines),
         'district' => (string) $data['district'],
+        'area' => (string) ($data['area'] ?? ''),
+        'zone' => (string) ($data['zone'] ?? ''),
         'payment' => $payment,
         'gateway' => $isGateway,
         'coupon' => strtoupper(trim((string) ($data['couponCode'] ?? ''))),
@@ -347,6 +349,9 @@ if ($method === 'POST') {
                 'customerPhone' => $phone,
                 'district' => sanitize((string) $data['district'], 100),
                 'address' => sanitize((string) $data['address'], 1000),
+                // Thana and zone choice, so approval charges the delivery checkout quoted.
+                'area' => sanitize((string) ($data['area'] ?? ''), 120),
+                'zone' => (string) ($data['zone'] ?? ''),
                 'note' => $customerNote,
                 // Normalized lines only: approval re-prices them from the catalogue.
                 'items' => $lines,
@@ -407,8 +412,9 @@ if ($method === 'POST') {
         // district rule, so legacy clients keep working unchanged.
         $district = sanitize($data['district'], 100);
         $areaId = sanitize((string) ($data['area'] ?? ''), 120);
-        $deliveryZone = resolveDeliveryZone($areaId, $district);
-        $serverDelivery = calculateDeliveryCharge($pdo, $district, $serverSubtotal, $areaId);
+        $chosenZone = (string) ($data['zone'] ?? '');
+        $deliveryZone = resolveDeliveryZone($areaId, $district, $chosenZone);
+        $serverDelivery = calculateDeliveryCharge($pdo, $district, $serverSubtotal, $areaId, $chosenZone);
 
         // ── SECURITY: Validate coupon and calculate discount server-side ──
         $couponCode = $data['couponCode'] ?? null;
@@ -433,7 +439,8 @@ if ($method === 'POST') {
             'payment' => $payment,
             'payment_phone' => $paymentPhone,
             'payment_txn_id' => $paymentTxnId,
-            'coupon_code' => $couponCode ? strtoupper(trim($couponCode)) : null,
+            // Only a coupon that was applied: a refused one would show a code with no discount.
+            'coupon_code' => $couponResult['valid'] ? strtoupper(trim($couponCode)) : null,
         ];
         // Columns added after this install may not exist yet: only write the
         // ones the table actually has, so an un-migrated database still takes
