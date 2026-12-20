@@ -16,8 +16,9 @@ const ProductRow = forwardRef<ProductRowHandle, { children: ReactNode; label: st
 
   return (
     <ul ref={listRef} aria-label={label} className="-mx-4 flex snap-x gap-2.5 overflow-x-auto scroll-px-4 px-4 pb-2 scrollbar-hide md:mx-0 md:gap-4 md:scroll-px-0 md:px-0">
+      {/* Mobile: 42% basis = 2 full cards + a deliberate peek of the next, any phone width. */}
       {Children.map(children, (child) => (
-        <li className="w-[164px] shrink-0 snap-start sm:w-[200px] lg:w-[232px]">{child}</li>
+        <li className="w-[42%] shrink-0 snap-start sm:w-[200px] lg:w-[232px]">{child}</li>
       ))}
     </ul>
   );

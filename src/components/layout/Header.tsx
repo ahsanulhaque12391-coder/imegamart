@@ -1,6 +1,6 @@
-import { useState, useEffect, useRef, useMemo } from 'react';
+import { lazy, Suspense, useState, useEffect, useRef, useMemo } from 'react';
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
-import { ShoppingCart, Menu, User, PackageSearch } from 'lucide-react';
+import { ShoppingCart, Menu, User, PackageSearch, Search } from 'lucide-react';
 import { useCart } from '@/contexts/CartContext';
 import { useMobileMenu } from '@/contexts/MobileMenuContext';
 import { useCategories } from '@/hooks/useCategories';
@@ -10,7 +10,49 @@ import { useSiteSettings } from '@/lib/siteSettings';
 import { useI18n } from '@/lib/i18n';
 import { useFormat } from '@/lib/format';
 import { useCustomerAuth } from '@/contexts/CustomerAuthContext';
-import InstantSearch from '@/components/search/InstantSearch';
+// Instant search (product list + suggestions) loads on first focus, not in
+// the initial bundle — the plain input below is pixel-identical until then.
+const InstantSearch = lazy(() => import('@/components/search/InstantSearch'));
+
+function SearchSlot(props: {
+  value: string; onChange: (v: string) => void; onSubmit: () => void;
+  inputId: string; placeholder: string; className?: string;
+}) {
+  const [active, setActive] = useState(false);
+  if (active) {
+    return (
+      <Suspense fallback={<div className={`h-11 md:h-12 ${props.className || ''}`} aria-hidden="true" />}>
+        <InstantSearch {...props} onClose={() => {}} autoFocus />
+      </Suspense>
+    );
+  }
+  return (
+    <form
+      className={`relative ${props.className || ''}`}
+      onSubmit={(e) => { e.preventDefault(); props.onSubmit(); }}
+    >
+      <label htmlFor={props.inputId} className="sr-only">{props.placeholder}</label>
+      <div className="relative flex">
+        <input
+          id={props.inputId}
+          type="search"
+          value={props.value}
+          onChange={(e) => props.onChange(e.target.value)}
+          onFocus={() => setActive(true)}
+          placeholder={props.placeholder}
+          className="h-11 min-w-0 flex-1 rounded-l-lg border border-r-0 border-border bg-background pl-4 pr-11 text-base text-foreground placeholder:text-muted-foreground focus:border-brand-ink focus:outline-none focus:ring-[3px] focus:ring-inset focus:ring-primary/15 md:h-12 [&::-webkit-search-cancel-button]:hidden"
+        />
+        <button
+          type="submit"
+          aria-label={props.placeholder}
+          className="inline-flex h-11 w-12 shrink-0 items-center justify-center rounded-r-lg bg-primary text-primary-foreground transition-colors hover:bg-primary-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 md:h-12 md:w-14"
+        >
+          <Search className="h-5 w-5" strokeWidth={2} aria-hidden="true" />
+        </button>
+      </div>
+    </form>
+  );
+}
 import SiteLogo from '@/components/layout/SiteLogo';
 
 /** Icon + 13px label actions on the white main row (reference-desktop.png). */
@@ -98,11 +140,10 @@ export default function Header() {
             <SiteLogo variant="header" alt={settings.siteName} />
           </Link>
 
-          <InstantSearch
+          <SearchSlot
             value={searchQuery}
             onChange={setSearchQuery}
             onSubmit={submitSearch}
-            onClose={() => {}}
             inputId="header-search"
             placeholder={t('search.placeholder')}
             className="mx-auto hidden min-w-0 max-w-2xl flex-1 md:block"
@@ -146,11 +187,10 @@ export default function Header() {
 
         {/* Phone: full-width search row under the logo row */}
         <div className="container pb-2.5 md:hidden">
-          <InstantSearch
+          <SearchSlot
             value={searchQuery}
             onChange={setSearchQuery}
             onSubmit={submitSearch}
-            onClose={() => {}}
             inputId="mobile-search"
             placeholder={t('search.placeholder')}
           />

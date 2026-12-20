@@ -26,7 +26,7 @@ interface ProductCardProps {
   index?: number;
 }
 
-const IMG_SIZES = '(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 300px';
+const IMG_SIZES = '(max-width: 640px) calc((100vw - 44px) / 2), (max-width: 1024px) 33vw, 252px';
 // Bottom action row (FIX-01 §4). The .pcard container query in index.css switches the
 // cart button to icon-only whenever the card is too narrow for both labels.
 const outlineBtn = 'inline-flex items-center justify-center gap-1.5 rounded-lg border border-[#C9CDD4] bg-card text-sm font-semibold text-foreground transition-[background-color,transform] hover:bg-secondary active:scale-[.98] disabled:cursor-not-allowed disabled:text-muted-foreground/50';

@@ -1,7 +1,9 @@
 import { describe, it, expect } from 'vitest';
 import fs from 'node:fs';
 import path from 'node:path';
-import { translations } from '@/lib/i18n';
+import { translationsEn } from '@/lib/translationsEn';
+import { translationsBn } from '@/lib/translationsBn';
+const translations = Object.fromEntries(Object.keys(translationsEn).map(k => [k, { en: translationsEn[k], bn: translationsBn[k] }]));
 import { getDiscountPercent, stripEmoji, formatPrice, formatNumber } from '@/lib/format';
 import { normalizeBdWhatsApp, resolveWhatsAppNumber, numberFromWhatsAppUrl } from '@/lib/whatsapp';
 import { normalizeBdPhone, BD_MOBILE_RE } from '@/lib/checkoutDraft';

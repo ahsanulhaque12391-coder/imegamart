@@ -1,10 +1,11 @@
 <?php
 /**
  * One-time backfill: create the derivative widths that are missing next to each
- * product photo (today the new .w320.webp) with the current
+ * uploaded image (product photos, banner, categories — today the new
+ * .w240/.w320.webp at quality 72) with the current
  * IMG_DERIVATIVE_WIDTHS / IMG_LOSSY_QUALITY from utils/image_variants.php.
  *
- *   php bin/add_image_sizes.php [--root=DIR] [--dirs=uploads/products] [--backup=DIR --apply]
+ *   php bin/add_image_sizes.php [--root=DIR] [--dirs=uploads] [--backup=DIR --apply]
  *
  * Without --apply it is a dry run (lists the missing widths). With --apply every
  * original is first copied to --backup (REQUIRED, outside the web root). Existing
@@ -28,7 +29,7 @@ $root = rtrim((string) ($opts['root'] ?? (is_dir("$here/public_html") ? "$here/p
 $apiDir = is_dir("$root/api") ? "$root/api" : "$here/public/api";
 require_once "$apiDir/utils/image_variants.php";
 
-$dirs = array_filter(array_map('trim', explode(',', (string) ($opts['dirs'] ?? 'uploads/products'))));
+$dirs = array_filter(array_map('trim', explode(',', (string) ($opts['dirs'] ?? 'uploads'))));
 $apply = isset($opts['apply']);
 $backup = rtrim((string) ($opts['backup'] ?? ''), '/\\');
 

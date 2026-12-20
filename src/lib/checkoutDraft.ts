@@ -18,10 +18,12 @@ export interface CheckoutDraft {
    */
   zone: DeliveryZone | '';
   address: string;
+  email?: string;
+  landmark?: string;
 }
 
 const KEY = 'imegamart_checkout_draft';
-export const emptyDraft: CheckoutDraft = { name: '', phone: '', area: '', district: '', zone: '', address: '' };
+export const emptyDraft: CheckoutDraft = { name: '', phone: '', area: '', district: '', zone: '', address: '', email: '', landmark: '' };
 
 export function loadCheckoutDraft(): CheckoutDraft {
   try {

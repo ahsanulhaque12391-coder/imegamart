@@ -3,7 +3,7 @@ import { Helmet } from 'react-helmet-async';
 import { useProducts } from '@/hooks/useProducts';
 import { useFlashSaleConfig } from '@/hooks/useSettings';
 import LazySection from '@/components/ui/lazy-section';
-import { useSectionManager, InlineSectionControls, AddSectionButton } from '@/components/home/SectionEditor';
+import { useSectionManager } from '@/hooks/useSectionManager';
 import type { Product } from '@/types';
 import type { HomeSectionConfig, SectionFilterType } from '@/lib/siteSettings';
 import { useShareImage } from '@/lib/shareImage';
@@ -15,15 +15,19 @@ import StatusNotice from '@/components/common/StatusNotice';
 import HeroCarousel from '@/components/home/HeroCarousel';
 import TrustBar from '@/components/home/TrustBar';
 import CategorySlider from '@/components/home/CategorySlider';
-import FlashSale from '@/components/home/FlashSale';
 import { isFlashSaleLive, liveFlashProducts } from '@/lib/offers';
-import ProductSection from '@/components/home/ProductSection';
+import TrendingBlock from '@/components/home/TrendingBlock';
 
 const CustomerReviews = lazy(() => import('@/components/home/CustomerReviews'));
+// Below-fold sections: code loads when scrolled near, not in the initial bundle.
+const FlashSale = lazy(() => import('@/components/home/FlashSale'));
+const ProductSection = lazy(() => import('@/components/home/ProductSection'));
+// Admin-only inline editor controls; shoppers never download them.
+const InlineSectionControls = lazy(() => import('@/components/home/SectionEditor').then(m => ({ default: m.InlineSectionControls })));
+const AddSectionButton = lazy(() => import('@/components/home/SectionEditor').then(m => ({ default: m.AddSectionButton })));
 // Admin-only drag-to-reorder; shoppers never download @dnd-kit.
 const SortableSections = lazy(() => import('@/components/home/SortableSections'));
 const PromoBanners = lazy(() => import('@/components/home/PromoBanners'));
-const SupportLinks = lazy(() => import('@/components/home/SupportLinks'));
 const JsonLdSection = lazy(() => import('@/components/seo/JsonLd').then(m => ({
   default: () => (
     <>
@@ -86,7 +90,7 @@ export default function HomePage() {
         <div className={`relative ${!section.visible ? 'opacity-50' : ''}`}>
           {isAdmin && (
             <div className="container flex items-center justify-end pt-6">
-              <InlineSectionControls section={section} onUpdate={updateSection} onDelete={deleteSection} onDuplicate={duplicateSection} />
+              <Suspense fallback={null}><InlineSectionControls section={section} onUpdate={updateSection} onDelete={deleteSection} onDuplicate={duplicateSection} /></Suspense>
             </div>
           )}
           {/* Shoppers never see an empty section (ProductSection returns null), so
@@ -102,6 +106,7 @@ export default function HomePage() {
               </p>
             </div>
           )}
+          <LazySection minHeight="420px">
           <ProductSection
             title={section.title}
             products={list}
@@ -116,9 +121,10 @@ export default function HomePage() {
             colsDesktop={section.colsDesktop}
             paginationMode={section.paginationMode}
           />
+          </LazySection>
         </div>
         {idx === 0 && (
-          <LazySection minHeight="1px"><PromoBanners /></LazySection>
+          <LazySection minHeight="clamp(149px, calc((100vw - 32px) / 3.85 + 56px), 412px)"><PromoBanners /></LazySection>
         )}
       </>
     );
@@ -158,9 +164,17 @@ export default function HomePage() {
       ) : (
         <>
           <CategorySlider />
+          {isLoading ? (
+            <section className="container section" aria-hidden="true">
+              <div className="skeleton mb-5 h-8 w-56" />
+              <div className="grid grid-cols-2 gap-3 md:grid-cols-2 md:gap-4">
+                {[0,1,2,3].map(i => <div key={i} className="skeleton aspect-[3/4] rounded-card md:aspect-[5/2]" />)}
+              </div>
+            </section>
+          ) : <TrendingBlock products={products} />}
           {/* Offer and sections render together once both sources settle: the offer decides
               which products the sections de-duplicate, and appearing later would shift them. */}
-          {!isLoading && !flashPending && flashLive && flashProducts.length > 0 && <FlashSale config={flash} products={flashProducts} />}
+          {!isLoading && !flashPending && flashLive && flashProducts.length > 0 && (<LazySection minHeight="320px"><FlashSale config={flash} products={flashProducts} /></LazySection>)}
           {/* The countdown block vanishing when the end date passes looks like a bug
               to the owner; say what happened, admin-only. */}
           {isAdmin && !isLoading && !flashPending && !flashLive && products.some(p => p.isFlashSale) && (
@@ -189,14 +203,12 @@ export default function HomePage() {
             visibleSections.map((section, idx) => <div key={section.id}>{renderSection(section, idx)}</div>)
           )}
 
-          {visibleSections.length === 0 && <LazySection minHeight="1px"><PromoBanners /></LazySection>}
-          {isAdmin && <AddSectionButton onAdd={addSection} />}
+          {visibleSections.length === 0 && <LazySection minHeight="clamp(149px, calc((100vw - 32px) / 3.85 + 56px), 412px)"><PromoBanners /></LazySection>}
+          {isAdmin && (<Suspense fallback={null}><AddSectionButton onAdd={addSection} /></Suspense>)}
 
-          <LazySection minHeight="240px"><CustomerReviews /></LazySection>
+          <LazySection minHeight="1px"><CustomerReviews /></LazySection>
         </>
       )}
-
-      <LazySection minHeight="200px"><SupportLinks /></LazySection>
     </>
   );
 }

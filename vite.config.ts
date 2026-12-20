@@ -68,8 +68,10 @@ export default defineConfig(() => ({
     cssCodeSplit: true,
     // Use esbuild minification (fast, safe, avoids terser TDZ issues)
     minify: 'esbuild',
+    cssMinify: 'esbuild',
+    reportCompressedSize: false,
     // Target modern browsers for smaller output
-    target: 'es2020',
+    target: 'es2022',
     rollupOptions: {
       output: {
         manualChunks(id) {
@@ -79,24 +81,8 @@ export default defineConfig(() => ({
           if (id.includes('node_modules/react-router')) {
             return 'router';
           }
-          if (id.includes('node_modules/@radix-ui')) {
-            return 'ui';
-          }
-          if (id.includes('node_modules/zod') || id.includes('node_modules/@hookform')) {
-            return 'forms';
-          }
           if (id.includes('node_modules/@tanstack')) {
             return 'query';
-          }
-          if (id.includes('node_modules/embla-carousel')) {
-            return 'carousel';
-          }
-          if (id.includes('node_modules/framer-motion') || id.includes('node_modules/motion')) {
-            return 'motion';
-          }
-          // Analytics/tracking in its own chunk
-          if (id.includes('src/lib/pixelEvents') || id.includes('src/lib/dataLayer') || id.includes('src/lib/serverTracking') || id.includes('src/lib/trackingConfig') || id.includes('src/lib/eventId')) {
-            return 'analytics';
           }
           // NOTE: recharts/d3 are NOT manually chunked
           // to avoid "Cannot access 'P' before initialization" circular dependency errors

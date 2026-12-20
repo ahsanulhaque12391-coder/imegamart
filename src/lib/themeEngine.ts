@@ -70,8 +70,8 @@ export const THEME_PRESETS: Record<string, ThemeConfig> = {
       photo: '216 17% 94%',
       radius: '0.625rem',
     },
-    fontHeading: "'Montserrat', 'Hind Siliguri', 'Noto Sans Bengali', system-ui, sans-serif",
-    fontBody: "'Inter', 'Hind Siliguri', 'Noto Sans Bengali', system-ui, sans-serif",
+    fontHeading: "'Montserrat', 'Montserrat Fallback', 'Hind Siliguri', 'Hind Fallback', 'Noto Sans Bengali', system-ui, sans-serif",
+    fontBody: "'Inter', 'Inter Fallback', 'Hind Siliguri', 'Hind Fallback', 'Noto Sans Bengali', system-ui, sans-serif",
     cardStyle: 'rounded',
     buttonStyle: 'rounded',
     headerStyle: 'standard',
@@ -187,7 +187,7 @@ function ensureFontsLoaded(stacks: string[]): void {
     .filter(([name]) => stacks.some((s) => s.includes(name)))
     .map(([, q]) => q);
   if (needed.length === 0) return;
-  const href = `https://fonts.googleapis.com/css2?${needed.join('&')}&display=swap`;
+  const href = '/fonts/presets.css'; // self-hosted preset fonts, no Google request
   if (document.querySelector(`link[data-theme-fonts="${href}"]`)) return;
   const link = document.createElement('link');
   link.rel = 'stylesheet';

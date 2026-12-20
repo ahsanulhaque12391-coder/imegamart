@@ -105,6 +105,20 @@ function HeroSlider({ slides, isLoading }: { slides: HeroSlide[]; isLoading: boo
   if (count === 0) return null;
 
   const slide = slides[Math.min(current, count - 1)];
+  // Guard: admin data once had a literal alt="..." string saved as the
+  // title, which rendered as a headline over the artwork. Any title/
+  // subtitle that looks like an HTML attribute is alt text, not overlay
+  // copy — use it as the image alt and never render it. Overlay (incl.
+  // the CTA button) shows only for real overlay copy, so artwork with
+  // baked-in text/button never gets a double Shop Now.
+  const attrLike = (v?: string) => !!v && /^\s*(alt|title|src)\s*=/i.test(v.trim());
+  const clean = (v?: string) => (attrLike(v) ? undefined : v?.trim() || undefined);
+  const overlayTitle = clean(slide.title);
+  const overlaySubtitle = clean(slide.subtitle);
+  const overlayCta = overlayTitle || overlaySubtitle ? clean(slide.ctaText) : undefined;
+  const altText = (attrLike(slide.title)
+    ? slide.title!.replace(/^\s*alt\s*=\s*["']?/i, '').replace(/["']\s*$/, '')
+    : overlayTitle || overlaySubtitle || 'Offer banner');
   // Desktop hover only: 36px white circles, no shadow. Touch users swipe.
   const arrow = 'absolute top-1/2 hidden h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full bg-card text-foreground opacity-0 transition-opacity hover:bg-secondary focus-visible:opacity-100 group-hover:opacity-100 md:inline-flex';
 
@@ -131,7 +145,14 @@ function HeroSlider({ slides, isLoading }: { slides: HeroSlide[]; isLoading: boo
             aria-label={t('hero.slide', { n: fmt.number(current + 1), total: fmt.number(count) })}>
             {/* 60vw on phones caps the srcset pick at the 960 variant: a full-bleed
                 banner needs no 1920px file on a 412px screen (~2.3x density). */}
-            <Banner src={slide.image} alt={slide.title || slide.subtitle || slide.ctaText || 'Offer banner'} sizes="(min-width: 1024px) 1248px, 60vw" priority={current === 0} />
+            <Banner src={slide.image} alt={altText} sizes="(min-width: 1024px) 1248px, 60vw" priority={current === 0} />
+            {(overlayTitle || overlaySubtitle) && (
+              <span className="absolute inset-0 flex max-w-[70%] flex-col justify-center p-5 md:p-10">
+                {overlayTitle && <span className="font-heading text-2xl font-bold leading-tight text-foreground md:text-4xl">{overlayTitle}</span>}
+                {overlaySubtitle && <span className="mt-2 text-sm text-foreground/80 md:text-base">{overlaySubtitle}</span>}
+                {overlayCta && <span className="mt-4 inline-flex h-11 w-fit items-center rounded-lg bg-primary px-5 text-sm font-semibold text-primary-foreground">{overlayCta}</span>}
+              </span>
+            )}
           </span>
         </MaybeLink>
 

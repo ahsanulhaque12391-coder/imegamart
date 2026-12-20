@@ -1,5 +1,8 @@
 import { describe, it, expect } from 'vitest';
-import { translations, useI18n } from '@/lib/i18n';
+import { useI18n } from '@/lib/i18n';
+import { translationsEn } from '@/lib/translationsEn';
+import { translationsBn } from '@/lib/translationsBn';
+const translations = Object.fromEntries(Object.keys(translationsEn).map(k => [k, { en: translationsEn[k], bn: translationsBn[k] }]));
 
 /**
  * Guards a silent failure mode: t() substitutes {{name}}, so a string written

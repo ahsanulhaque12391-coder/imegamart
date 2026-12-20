@@ -121,12 +121,18 @@ $status['server'] = [
     'server_time' => date('Y-m-d H:i:s T'),
 ];
 
-// Security status
+// Security status. config.local.php existing is expected (it holds the DB
+// credentials); what matters is that .htaccess denies web access to it and
+// to logs/. Report protection, not mere presence, so the monitor does not
+// flag a correctly configured server.
+$rootHtaccess = @file_get_contents(__DIR__ . '/../.htaccess') ?: '';
 $status['security'] = [
     'https' => !empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off',
-    'htaccess_exists' => file_exists(__DIR__ . '/../.htaccess'),
+    'htaccess_exists' => $rootHtaccess !== '',
     'config_local_present' => file_exists(__DIR__ . '/config.local.php'),
-    'logs_protected' => file_exists(__DIR__ . '/../../logs/.htaccess'),
+    'config_local_protected' => str_contains($rootHtaccess, 'config.local.php'),
+    'logs_protected' => file_exists(__DIR__ . '/../../logs/.htaccess')
+        || str_contains($rootHtaccess, '^logs/'),
     'uploads_protected' => file_exists($uploadDir . '.htaccess'),
 ];
 

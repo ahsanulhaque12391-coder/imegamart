@@ -2,18 +2,18 @@ import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { BrowserRouter, Route, Routes, useLocation, useNavigationType } from 'react-router-dom';
 import { HelmetProvider } from 'react-helmet-async';
-import { Toaster as SonnerToaster } from '@/components/ui/sonner';
-import { Toaster } from '@/components/ui/toaster';
-import { TooltipProvider } from '@/components/ui/tooltip';
+
 import { CartProvider } from '@/contexts/CartContext';
 import { MobileMenuProvider } from '@/contexts/MobileMenuContext';
 import { CustomerAuthProvider } from '@/contexts/CustomerAuthContext';
 import Header from '@/components/layout/Header';
-import Footer from '@/components/layout/Footer';
+const Footer = lazy(() => import('@/components/layout/Footer'));
 import MobileBottomNav from '@/components/layout/MobileBottomNav';
-import FloatingCart from '@/components/layout/FloatingCart';
-import WhatsAppButton from '@/components/layout/WhatsAppButton';
-import MobileMenuDrawer from '@/components/layout/MobileMenuDrawer';
+const FloatingCart = lazy(() => import('@/components/layout/FloatingCart'));
+const WhatsAppButton = lazy(() => import('@/components/layout/WhatsAppButton'));
+const MobileMenuDrawer = lazy(() => import('@/components/layout/MobileMenuDrawer'));
+const SonnerToaster = lazy(() => import('@/components/ui/sonner').then(m => ({ default: m.Toaster })));
+const Toaster = lazy(() => import('@/components/ui/toaster').then(m => ({ default: m.Toaster })));
 import TrackingScripts from '@/components/TrackingScripts';
 import ErrorBoundary from '@/components/ErrorBoundary';
 import { ADMIN_PATH, resolveAdminBase } from '@/lib/adminPath';
@@ -106,6 +106,35 @@ if (typeof window !== 'undefined') {
   }
 }
 
+
+/** Mount non-critical chrome (toasters, floating buttons, drawer) after load+idle
+ * or first interaction, so their chunks/parse stay off the TBT window. State
+ * they read (cart/menu) lives in providers above, so opening the menu before
+ * the drawer mounts still works — it renders open when it arrives. */
+function useDeferredMount(): boolean {
+  const [ready, setReady] = useState(false);
+  useEffect(() => {
+    let done = false;
+    const run = () => { if (!done) { done = true; setReady(true); } };
+    const events = ['pointerdown', 'keydown', 'touchstart'] as const;
+    events.forEach(ev => window.addEventListener(ev, run, { once: true, passive: true }));
+    let idle: ReturnType<typeof setTimeout> | number | undefined;
+    const arm = () => {
+      if ('requestIdleCallback' in window) idle = window.requestIdleCallback(run, { timeout: 2500 });
+      else idle = globalThis.setTimeout(run, 1200);
+    };
+    if (document.readyState === 'complete') arm();
+    else window.addEventListener('load', arm, { once: true });
+    return () => {
+      events.forEach(ev => window.removeEventListener(ev, run));
+      window.removeEventListener('load', arm);
+      if (idle !== undefined && 'cancelIdleCallback' in window) window.cancelIdleCallback(idle as number);
+      window.clearTimeout(idle);
+    };
+  }, []);
+  return ready;
+}
+
 function PageLoader() {
   return (
     <div className="container py-8" aria-hidden="true">
@@ -191,6 +220,7 @@ function useLoadSettings() {
 
 function PublicLayout({ children }: { children: React.ReactNode }) {
   const { pathname } = useLocation();
+  const deferred = useDeferredMount();
   return (
     <div className="flex min-h-screen flex-col overflow-x-clip">
       <TrackingScripts />
@@ -205,11 +235,11 @@ function PublicLayout({ children }: { children: React.ReactNode }) {
         </ErrorBoundary>
       </main>
       <div className="contents print:hidden">
-        <Footer />
+        <Suspense fallback={null}><Footer /></Suspense>
         <MobileBottomNav />
-        <MobileMenuDrawer />
-        <FloatingCart />
-        <WhatsAppButton />
+        {deferred && <Suspense fallback={null}><MobileMenuDrawer /></Suspense>}
+        {deferred && <Suspense fallback={null}><FloatingCart /></Suspense>}
+        {deferred && <Suspense fallback={null}><WhatsAppButton /></Suspense>}
       </div>
     </div>
   );
@@ -333,6 +363,16 @@ function AppRoutes() {
   );
 }
 
+function DeferredToasters() {
+  const deferred = useDeferredMount();
+  if (!deferred) return null;
+  return (<>
+    <Suspense fallback={null}><SonnerToaster position="top-center" /></Suspense>
+    {/* The admin pages report through useToast(); without this they saved silently. */}
+    <Suspense fallback={null}><Toaster /></Suspense>
+  </>);
+}
+
 const App = () => (
   <ErrorBoundary>
     <HelmetProvider>
@@ -340,18 +380,14 @@ const App = () => (
         <CustomerAuthProvider>
           <CartProvider>
             <MobileMenuProvider>
-              <TooltipProvider>
-                <BrowserRouter>
-                  <SonnerToaster position="top-center" />
-                  {/* The admin pages report through useToast(); without this they saved silently. */}
-                  <Toaster />
+                              <BrowserRouter>
+                  <DeferredToasters />
                   <ScrollManager />
                   <Suspense fallback={<PageLoader />}>
                     <AppRoutes />
                   </Suspense>
                 </BrowserRouter>
-              </TooltipProvider>
-            </MobileMenuProvider>
+                          </MobileMenuProvider>
           </CartProvider>
         </CustomerAuthProvider>
       </QueryClientProvider>

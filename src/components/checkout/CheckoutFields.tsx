@@ -1,7 +1,6 @@
 import { AlertCircle, Banknote, ChevronDown, Copy } from 'lucide-react';
 import { DISTRICTS, findArea, isKnownDistrict, type Area, type DeliveryZone } from '@/lib/areas';
 import AreaCombobox from '@/components/checkout/AreaCombobox';
-import DeliveryZoneCards from '@/components/checkout/DeliveryZoneCards';
 import { useI18n } from '@/lib/i18n';
 import { useFormat } from '@/lib/format';
 import { cn } from '@/lib/utils';
@@ -41,7 +40,8 @@ export function validateDelivery(form: CheckoutDraft, t: (k: string) => string):
   if (!area) e.area = t('error.areaRequired');
   else if (known && form.district && known.districtBn !== form.district) e.area = t('error.areaRequired');
   else if (!known && (area.length < 2 || area.length > AREA_TEXT_MAX)) e.area = t('error.areaRequired');
-  if (form.zone !== 'inside_dhaka' && form.zone !== 'outside_dhaka') e.zone = t('error.zoneRequired');
+  // zone auto-derived from district/area; server (orders.php) is authoritative.
+  if (form.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim())) e.email = t('checkout.emailOptional');
   return e;
 }
 
@@ -141,6 +141,22 @@ export function DeliveryFields({
         <FieldError id={id('address-error')} message={errors.address} />
       </div>
 
+      <div>
+        <div className="mfield">
+          <input id={id('email')} name="email" type="email" autoComplete="email" maxLength={120} placeholder=" "
+            value={form.email ?? ''} onChange={(e) => onChange('email', e.target.value)} onFocus={onFocus} className="mfield-control" />
+          <label htmlFor={id('email')} className="mfield-label">{t('checkout.emailOptional')}</label>
+        </div>
+        <FieldError id={id('email-error')} message={errors.email} />
+      </div>
+      <div>
+        <div className="mfield">
+          <input id={id('landmark')} name="landmark" maxLength={120} placeholder=" "
+            value={form.landmark ?? ''} onChange={(e) => onChange('landmark', e.target.value)} onFocus={onFocus} className="mfield-control" />
+          <label htmlFor={id('landmark')} className="mfield-label">{t('checkout.landmark')}</label>
+        </div>
+      </div>
+
       {/* District first, because it is what narrows the thana list under it —
           and, for a thana the customer writes themselves, it is the only thing
           left that can price the delivery. */}
@@ -183,19 +199,13 @@ export function DeliveryFields({
         <FieldError id={id('area-error')} message={errors.area} />
       </div>
 
-      <div className="sm:col-span-2">
-        <DeliveryZoneCards
-          idPrefix={idPrefix}
-          areaId={form.area}
-          value={form.zone}
-          onChange={onZoneChange}
-          charges={deliveryCharges}
-          disabledZones={disabledZones}
-          invalid={Boolean(errors.zone)}
-          describedBy={errors.zone ? id('zone-error') : undefined}
-        />
-        <FieldError id={id('zone-error')} message={errors.zone} />
-      </div>
+      {form.zone && (
+        <div className="sm:col-span-2">
+          <p className="rounded-lg bg-secondary px-4 py-3 text-sm text-muted-foreground" role="status">
+            {t('checkout.zoneAuto')} · {form.zone === 'inside_dhaka' ? t('checkout.deliveryEstimateDhaka') : t('checkout.deliveryEstimateOutside')}
+          </p>
+        </div>
+      )}
     </div>
   );
 }

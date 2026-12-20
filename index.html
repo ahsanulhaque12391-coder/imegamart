@@ -7,7 +7,17 @@
          an 8px margin, which made the boot shell hero 364px wide instead of 380:
          React's 380px copy then counted as a NEW, larger LCP. Same geometry from
          the first paint on. -->
-    <style>body{margin:0}</style>
+    <style>body{margin:0}
+    /* Boot shell geometry = real layout (CLS): mobile header 56+44+10+1=111px,
+       hero pt-16; desktop 32+72+44+2=150px, hero pt-24. Container padding 16px,
+       max-widths mirror Tailwind container breakpoints. */
+    .boot-head{height:111px;background:#fff;border-bottom:1px solid #E5E7EB}
+    .boot-wrap{margin:0 auto;padding:16px 16px 0}
+    @media(min-width:640px){.boot-wrap{max-width:640px}}
+    @media(min-width:768px){.boot-head{height:150px}.boot-wrap{max-width:768px;padding-top:24px}}
+    @media(min-width:1024px){.boot-wrap{max-width:1024px}}
+    @media(min-width:1280px){.boot-wrap{max-width:1280px}}
+    @media(min-width:1536px){.boot-wrap{max-width:1320px}}</style>
     <!-- Google Tag Manager, in the page source so it starts before the app bundle and
          pixel checkers can see it. The id comes from VITE_GTM_ID at build time; with no
          id nothing loads and TrackingScripts falls back to the Admin -> Tracking id.
@@ -150,12 +160,12 @@
     <meta property="og:url" data-rh="true" content="__SITE_ORIGIN__" />
     <meta property="og:locale" data-rh="true" content="en_US" />
     <meta property="og:site_name" data-rh="true" content="I Mega Mart" />
-    <meta property="og:image" data-rh="true" content="__SITE_ORIGIN__/brand/og-image.png" />
+    <meta property="og:image" data-rh="true" content="__SITE_ORIGIN__/brand/og-image-v2.png" />
     <meta property="og:image:alt" data-rh="true" content="I Mega Mart — Online Shop in Bangladesh" />
     <meta name="twitter:card" data-rh="true" content="summary_large_image" />
     <meta name="twitter:title" data-rh="true" content="Baby Walker, Bouncer &amp; Kids Toys in Bangladesh | I Mega Mart" />
     <meta name="twitter:description" data-rh="true" content="Baby walkers, bouncers and kids' toys in Bangladesh. Cash on delivery nationwide." />
-    <meta name="twitter:image" data-rh="true" content="__SITE_ORIGIN__/brand/og-image.png" />
+    <meta name="twitter:image" data-rh="true" content="__SITE_ORIGIN__/brand/og-image-v2.png" />
     <link rel="canonical" data-rh="true" href="__SITE_ORIGIN__" />
     <link rel="icon" href="/brand/favicon.svg" type="image/svg+xml" />
     <link rel="icon" type="image/png" sizes="32x32" href="/brand/favicon-32.png" />
@@ -374,11 +384,12 @@
         } catch (e) { /* the app loads settings itself */ }
       })();
     </script>
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <!-- Storefront type: Montserrat (headings) + Inter (body) + Hind Siliguri (Bangla). Other theme presets load their own fonts on demand (themeEngine). -->
-    <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@700;800&family=Inter:wght@400;500;600;700&family=Hind+Siliguri:wght@400;500;600&display=swap" rel="stylesheet" media="print" onload="this.media='all'" />
-    <noscript><link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@700;800&family=Inter:wght@400;500;600;700&family=Hind+Siliguri:wght@400;500;600&display=swap" rel="stylesheet" /></noscript>
+    <!-- Self-hosted fonts (public/fonts): no Google Fonts requests. -->
+    <link rel="preload" href="/fonts/Inter-400-latin.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="/fonts/Montserrat-700-latin.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="/fonts/HindSiliguri-400-bengali.woff2" as="font" type="font/woff2" crossorigin />
+    <link href="/fonts/fonts.css" rel="stylesheet" media="print" onload="this.media='all'" />
+    <noscript><link href="/fonts/fonts.css" rel="stylesheet" /></noscript>
   </head>
   <body>
     <noscript><img height="1" width="1" style="display:none" alt="" src="https://www.facebook.com/tr?id=%VITE_META_PIXEL_ID%&ev=PageView&noscript=1" /></noscript>
@@ -388,8 +399,8 @@
          React's first render replaces the whole #root, and since this shell is
          removed (not moved) that replacement adds nothing to CLS. -->
     <div id="root"><div aria-hidden="true" style="min-height:100vh;background:#F5F6F8">
-      <div style="height:64px;background:#fff;border-bottom:1px solid #E5E7EB"></div>
-      <div style="max-width:1280px;margin:0 auto;padding:16px">
+      <div class="boot-head"></div>
+      <div class="boot-wrap">
         <div id="boot-hero" style="aspect-ratio:5/2;border-radius:20px;background:#EEF0F3;overflow:hidden"></div>
         <div style="margin-top:20px;height:24px;width:176px;border-radius:8px;background:#EEF0F3"></div>
         <div style="margin-top:14px;display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px">

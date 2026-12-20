@@ -92,6 +92,14 @@ AddType font/woff2 .woff2
     Header set Cache-Control "public, max-age=31536000, immutable"
   </If>
 
+  # Self-hosted fonts — versioned by filename, immutable; font CSS revalidates monthly
+  <If "%{REQUEST_URI} =~ m#^/fonts/.*\.woff2$#">
+    Header set Cache-Control "public, max-age=31536000, immutable"
+  </If>
+  <If "%{REQUEST_URI} =~ m#^/fonts/.*\.css$#">
+    Header set Cache-Control "public, max-age=2592000, stale-while-revalidate=86400"
+  </If>
+
   # Other uploads may be replaced under the same name — 30 days, revalidate
   <If "%{REQUEST_URI} =~ m#^/uploads/(?!products/)#">
     Header set Cache-Control "public, max-age=2592000, stale-while-revalidate=86400"
@@ -163,9 +171,9 @@ AddType font/woff2 .woff2
     default-src 'self'; \
     script-src 'self' 'unsafe-inline' 'unsafe-eval' https://www.googletagmanager.com https://www.google-analytics.com https://connect.facebook.net https://static.cloudflareinsights.com https://cdn.jsdelivr.net https://analytics.tiktok.com https://www.youtube.com https://www.clarity.ms https://*.clarity.ms; \
     script-src-elem 'self' 'unsafe-inline' https://www.googletagmanager.com https://www.google-analytics.com https://connect.facebook.net https://static.cloudflareinsights.com https://cdn.jsdelivr.net https://analytics.tiktok.com https://www.youtube.com https://www.clarity.ms https://*.clarity.ms; \
-    style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; \
+    style-src 'self' 'unsafe-inline'; \
     img-src 'self' data: https: blob:; \
-    font-src 'self' https://fonts.gstatic.com data:; \
+    font-src 'self' data:; \
     connect-src 'self' https: wss:; \
     frame-src https://www.youtube-nocookie.com https://www.youtube.com https://player.vimeo.com https://tokenized-sandbox.bka.sh https://tokenized.pay.bka.sh https://checkout.pay.bka.sh; \
     media-src 'self' https: blob:; \

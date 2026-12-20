@@ -36,17 +36,17 @@ export default function MobileBottomNav() {
 
   return (
     <nav
-      className="fixed inset-x-4 bottom-[calc(12px+env(safe-area-inset-bottom))] z-40 rounded-card border border-border bg-card shadow-overlay md:hidden"
+      className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-card pb-[env(safe-area-inset-bottom)] shadow-overlay md:hidden"
       aria-label={t('nav.mobile')}
     >
-      <div className="mx-auto flex h-16 max-w-md items-stretch">
+      <div className="mx-auto flex h-16 w-full max-w-md items-stretch">
         {tab(t('nav.home'), '/', Home)}
         {tab(t('nav.shop'), '/shop', Store)}
         <div className="relative flex flex-1 justify-center">
           <Link
             to="/cart"
             aria-current={cartActive ? 'page' : undefined}
-            className="absolute -top-5 inline-flex h-14 w-14 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-overlay ring-4 ring-card transition-transform active:scale-95"
+            className="absolute -top-4 inline-flex h-14 w-14 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-overlay ring-4 ring-card transition-transform active:scale-95"
           >
             <ShoppingCart className="h-6 w-6" strokeWidth={2} aria-hidden="true" />
             <span className="sr-only">

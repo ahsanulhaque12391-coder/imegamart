@@ -157,6 +157,16 @@ if ($method === 'POST') {
         }
     }
 
+    // Banner/hero images must be uploaded files (/uploads/...), never
+    // base64 data URIs inside settings: one base64 banner made every
+    // page load download ~260KB of settings JSON and could not cache.
+    if (in_array($key, ['hero_slides', 'hero_side_banner', 'promo_banners'], true)) {
+        $probe = is_string($value) ? $value : (string) json_encode($value);
+        if (preg_match('/data:image\/[a-z0-9.+-]+;base64,[A-Za-z0-9+\/=]{10000,}/i', $probe)) {
+            logAndError('Banner image is embedded as base64. Upload the image file instead so it is saved under /uploads/ and can be cached.', 422);
+        }
+    }
+
     $encoded = is_string($value) ? $value : json_encode($value, JSON_UNESCAPED_UNICODE);
     $stmt = $pdo->prepare("INSERT INTO site_settings (setting_key, setting_value) VALUES (?, ?) ON DUPLICATE KEY UPDATE setting_value = ?");
     $stmt->execute([$key, $encoded, $encoded]);

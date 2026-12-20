@@ -49,7 +49,7 @@ export default function CategorySlider() {
           {[0, 1, 2, 3, 4].map((i) => (
             <li key={i} className="flex w-[72px] shrink-0 flex-col items-center gap-2.5 md:w-[92px]">
               <div className={`skeleton ${thumbClass}`} />
-              <div className="skeleton h-4 w-14" />
+              <div className="skeleton h-10 w-14" />
             </li>
           ))}
         </ul>
@@ -71,12 +71,12 @@ export default function CategorySlider() {
             >
               <span className={thumbClass}>
                 {c.image ? (
-                  <OptimizedImage src={c.image} alt="" widths={[184, 368]} sizes="92px" fit={c.whole ? 'contain' : 'cover'} placeholder={false} className={`absolute ${c.whole ? 'inset-[10%]' : 'inset-0 rounded-full'} transition-transform duration-[400ms] ease-out group-hover:scale-[1.04]`} />
+                  <OptimizedImage src={c.image} alt="" widths={[184, 368]} sizes="(max-width: 767px) 72px, 92px" fit={c.whole ? 'contain' : 'cover'} placeholder={false} className={`absolute ${c.whole ? 'inset-[10%]' : 'inset-0 rounded-full'} transition-transform duration-[400ms] ease-out group-hover:scale-[1.04]`} />
                 ) : (
                   <span className="absolute inset-0 bg-photo" aria-hidden="true" />
                 )}
               </span>
-              <span className="line-clamp-2 w-full text-sm font-medium leading-snug text-foreground">{c.name}</span>
+              <span className="line-clamp-2 min-h-10 w-full text-sm font-medium leading-snug text-foreground">{c.name}</span>
             </Link>
           </li>
         ))}

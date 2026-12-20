@@ -21,7 +21,7 @@ $siteUrl = defined('SITE_DOMAIN') && SITE_DOMAIN !== '*' ? rtrim(SITE_DOMAIN, '/
 // Fetch site settings (supports both legacy flat keys and new site_branding JSON blob)
 $siteName = 'I Mega Mart';
 $siteDesc = 'Baby walkers, bouncers and kids toys in Bangladesh. Cash on delivery nationwide.';
-$siteLogo = $siteUrl . '/logo.png';
+$siteLogo = $siteUrl . '/brand/og-image-v2.png';
 try {
     $stmt = $pdo->query("SELECT setting_key AS `key`, setting_value AS `value` FROM site_settings WHERE setting_key = 'site_branding'");
     while ($row = $stmt->fetch()) {
@@ -32,7 +32,7 @@ try {
                 if (!empty($branding['logoUrl'])) {
                     $logo = trim($branding['logoUrl']);
                     // Skip data:/blob: URIs (cannot be shared across origins)
-                    if ($logo && strpos($logo, 'data:') !== 0 && strpos($logo, 'blob:') !== 0) {
+                    if ($logo && strpos($logo, 'data:') !== 0 && strpos($logo, 'blob:') !== 0 && !preg_match('#^/(logo|logo-mark)\.(png|webp)$#', $logo)) {
                         $siteLogo = resolveUrl($logo, $siteUrl);
                     }
                 }
