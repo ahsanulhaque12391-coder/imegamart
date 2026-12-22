@@ -93,6 +93,25 @@ jobs:
         if: always()
         with: { name: results-shop, path: results, retention-days: 3 }
 
+  ga:
+    needs: [plan, front]
+    if: contains(needs.plan.outputs.jobs, ' ga ')
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - uses: actions/download-artifact@v4
+        with: { name: dist, path: dist }
+      - uses: actions/cache@v4
+        with: { path: /tmp/image, key: "immbd-app-${{ hashFiles('deploy/hostinger/Dockerfile', 'deploy/hostinger/php.ini', 'deploy/hostinger/vhost.conf') }}" }
+      - run: bash ci/image.sh
+      - run: bash ci/site.sh
+      - run: bash ci/ga.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: results-ga, path: results, retention-days: 3 }
+
   nginx:
     needs: plan
     if: contains(needs.plan.outputs.jobs, ' nginx ')
@@ -105,7 +124,7 @@ jobs:
         with: { name: results-nginx, path: results, retention-days: 3 }
 
   publish:
-    needs: [plan, front, php, e2e, nginx, shop]
+    needs: [plan, front, php, e2e, nginx, shop, ga]
     if: always() && needs.front.result != 'cancelled'
     runs-on: ubuntu-24.04
     steps:
