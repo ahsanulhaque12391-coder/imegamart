@@ -9,3 +9,5 @@ step vitest npx vitest run --reporter=dot
 step build npx vite build
 (cd dist && find . -type f | LC_ALL=C sort | xargs sha256sum | sha256sum) > "$R/fingerprint.txt"
 cat "$R/fingerprint.txt"
+step release php deploy/release/build_release.php --name=ci01 --out=/tmp/rel
+step verify php deploy/release/verify_release.php --extract=/tmp/rel-check /tmp/rel/ci01.zip
