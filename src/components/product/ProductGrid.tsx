@@ -36,7 +36,7 @@ interface ProductGridProps {
 }
 
 const MOBILE_COLS: Record<number, string> = { 1: 'grid-cols-1', 2: 'grid-cols-2' };
-const TABLET_COLS: Record<number, string> = { 2: 'md:grid-cols-2', 3: 'md:grid-cols-3', 4: 'md:grid-cols-4' };
+const TABLET_COLS: Record<number, string> = { 2: 'sm:grid-cols-2 md:grid-cols-2', 3: 'sm:grid-cols-3 md:grid-cols-4', 4: 'sm:grid-cols-3 md:grid-cols-4' };
 /**
  * Desktop density is capped by usable card width: at most 4 columns at lg
  * (≥1024px) and 5 at xl; a 6-column setting only applies from 2xl (≥1536px).
@@ -44,18 +44,18 @@ const TABLET_COLS: Record<number, string> = { 2: 'md:grid-cols-2', 3: 'md:grid-c
 const DESKTOP_COLS: Record<number, string> = {
   3: 'lg:grid-cols-3',
   4: 'lg:grid-cols-4',
-  5: 'lg:grid-cols-4 xl:grid-cols-5',
-  6: 'lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6',
+  5: 'lg:grid-cols-5',
+  6: 'lg:grid-cols-5',
 };
 
 export function buildGridClass(mobile = 2, tablet = 3, desktop = 4): string {
   const m = MOBILE_COLS[mobile] || 'grid-cols-2';
   const t = TABLET_COLS[tablet] || 'md:grid-cols-3';
   const d = DESKTOP_COLS[desktop] || 'lg:grid-cols-4';
-  return `grid ${m} ${t} ${d} gap-2.5 md:gap-4`;
+  return `grid ${m} ${t} ${d} gap-3 sm:gap-4 lg:gap-5`;
 }
 
-const DEFAULT_GRID = 'grid grid-cols-2 gap-2.5 md:gap-4 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5';
+const DEFAULT_GRID = 'grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 md:grid-cols-4 lg:grid-cols-5 lg:gap-5';
 
 function pageList(current: number, total: number): (number | 'gap')[] {
   if (total <= 7) return Array.from({ length: total }, (_, i) => i + 1);

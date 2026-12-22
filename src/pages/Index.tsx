@@ -6,7 +6,6 @@ import LazySection from '@/components/ui/lazy-section';
 import { useSectionManager } from '@/hooks/useSectionManager';
 import type { Product } from '@/types';
 import type { HomeSectionConfig, SectionFilterType } from '@/lib/siteSettings';
-import { useShareImage } from '@/lib/shareImage';
 import { SITE_ORIGIN } from '@/lib/siteOrigin';
 import { useI18n } from '@/lib/i18n';
 import { Button } from '@/components/ui/button';
@@ -31,7 +30,7 @@ const PromoBanners = lazy(() => import('@/components/home/PromoBanners'));
 const JsonLdSection = lazy(() => import('@/components/seo/JsonLd').then(m => ({
   default: () => (
     <>
-      <m.WebsiteJsonLd name="I Mega Mart" url={SITE_ORIGIN}description="Baby walkers, bouncers and kids' toys in Bangladesh. Cash on delivery nationwide." />
+      <m.WebsiteJsonLd name="I Mega Mart" url={SITE_ORIGIN}description="Baby walkers, bouncers and kids toys in Bangladesh. Cash on delivery nationwide." />
       <m.OrganizationJsonLd />
     </>
   ),
@@ -52,7 +51,6 @@ export default function HomePage() {
   const { data: products = [], isError, isLoading, refetch } = useProducts();
   // `isPending` stays true until the offer settings have settled (loaded or failed).
   const { data: flash, isPending: flashPending } = useFlashSaleConfig();
-  const shareImage = useShareImage();
   const { t } = useI18n();
   const { sections, isAdmin, updateSection, deleteSection, addSection, reorderSections, duplicateSection } = useSectionManager();
 
@@ -76,8 +74,21 @@ export default function HomePage() {
   // would otherwise leave every section after the first one empty).
   const sectionProducts = useMemo(() => {
     const out = new Map<string, Product[]>();
+    // Top Selling carousel already rotates the first 8 trending-ticked
+    // products; a Trending section repeating them looks broken (audit 2026-12-20).
+    const topSellingIds = new Set(products.filter(p => p.isTrending).slice(0, 8).map(p => p.id));
     for (const s of visibleSections) {
-      out.set(s.id, s.categorySlug ? products.filter(p => p.categorySlug === s.categorySlug) : filterProducts(products, s.filter));
+      let list = s.categorySlug ? products.filter(p => p.categorySlug === s.categorySlug) : filterProducts(products, s.filter);
+      if (s.filter === 'trending' && !s.categorySlug) {
+        list = list.filter(p => !topSellingIds.has(p.id));
+        if (list.length === 0) {
+          // Fall back to other flagged/newest products, still excluding Top Selling.
+          const rest = products.filter(p => !topSellingIds.has(p.id));
+          list = rest.filter(p => p.isNewArrival || p.isFeatured || p.isBestSeller);
+          if (list.length === 0) list = [...rest].sort((a, b) => String(b.createdAt ?? '').localeCompare(String(a.createdAt ?? '')));
+        }
+      }
+      out.set(s.id, list);
     }
     return out;
   }, [visibleSections, products]);
@@ -89,7 +100,7 @@ export default function HomePage() {
       <>
         <div className={`relative ${!section.visible ? 'opacity-50' : ''}`}>
           {isAdmin && (
-            <div className="container flex items-center justify-end pt-6">
+            <div className="mx-auto flex max-w-7xl items-center justify-end px-4 pt-6 sm:px-6 lg:px-8">
               <Suspense fallback={null}><InlineSectionControls section={section} onUpdate={updateSection} onDelete={deleteSection} onDuplicate={duplicateSection} /></Suspense>
             </div>
           )}
@@ -97,7 +108,7 @@ export default function HomePage() {
               without this the admin stares at a section that silently "does not
               work". Say why it is empty and where to fix it. */}
           {isAdmin && list.length === 0 && (
-            <div className="container pt-2">
+            <div className="mx-auto max-w-7xl px-4 pt-2 sm:px-6 lg:px-8">
               <p className="rounded-card border border-dashed border-warning/60 bg-warning/10 px-4 py-5 text-sm text-muted-foreground">
                 <strong>“{section.title}”</strong> is empty — no product matches{' '}
                 {section.categorySlug ? <>category <strong>{section.categorySlug}</strong></> : <>the <strong>{section.filter}</strong> tick</>}.
@@ -134,19 +145,21 @@ export default function HomePage() {
     <>
       <Helmet>
         <title>Baby Walker, Bouncer & Kids Toys in Bangladesh | I Mega Mart</title>
-        <meta name="description" content="Buy baby walkers, musical bouncers and kids' toys online in Bangladesh at I Mega Mart. Cash on delivery, 7-day returns and delivery nationwide." />
+        <meta name="description" content="Buy baby walkers, musical bouncers and kids toys online in Bangladesh at I Mega Mart. Cash on delivery, 7-day returns and delivery nationwide." />
         <link rel="canonical" href={SITE_ORIGIN} />
         <meta property="og:title" content="Baby Walker, Bouncer & Kids Toys in Bangladesh | I Mega Mart" />
-        <meta property="og:description" content="Baby walkers, bouncers and kids' toys in Bangladesh. Cash on delivery nationwide." />
+        <meta property="og:description" content="Baby walkers, bouncers and kids toys in Bangladesh. Cash on delivery nationwide." />
         <meta property="og:url" content={SITE_ORIGIN} />
         <meta property="og:type" content="website" />
         <meta property="og:site_name" content="I Mega Mart" />
-        <meta property="og:image" content={shareImage} />
-        <meta property="og:image:alt" content="I Mega Mart online shop" />
+        <meta property="og:image" content={`${SITE_ORIGIN}/brand/og-image-v2.png`} />
+        <meta property="og:image:width" content="1200" />
+        <meta property="og:image:height" content="630" />
+        <meta property="og:image:alt" content="I Mega Mart (immbd.com) — baby and kids products in Bangladesh, cash on delivery" />
         <meta name="twitter:card" content="summary_large_image" />
         <meta name="twitter:title" content="Baby Walker, Bouncer & Kids Toys in Bangladesh | I Mega Mart" />
-        <meta name="twitter:description" content="Baby walkers, bouncers and kids' toys in Bangladesh. Cash on delivery nationwide." />
-        <meta name="twitter:image" content={shareImage} />
+        <meta name="twitter:description" content="Baby walkers, bouncers and kids toys in Bangladesh. Cash on delivery nationwide." />
+        <meta name="twitter:image" content={`${SITE_ORIGIN}/brand/og-image-v2.png`} />
       </Helmet>
       <Suspense fallback={null}><JsonLdSection /></Suspense>
 
@@ -165,10 +178,10 @@ export default function HomePage() {
         <>
           <CategorySlider />
           {isLoading ? (
-            <section className="container section" aria-hidden="true">
-              <div className="skeleton mb-5 h-8 w-56" />
-              <div className="grid grid-cols-2 gap-3 md:grid-cols-2 md:gap-4">
-                {[0,1,2,3].map(i => <div key={i} className="skeleton aspect-[3/4] rounded-card md:aspect-[5/2]" />)}
+            <section className="mx-auto max-w-7xl px-4 py-6 sm:px-6 sm:py-8 lg:px-8" aria-hidden="true">
+              <div className="skeleton mb-5 h-7 w-56" />
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 md:grid-cols-4 lg:grid-cols-5 lg:gap-5">
+                {[0,1,2,3,4].map(i => <div key={i} className="skeleton aspect-[3/4] rounded-2xl" />)}
               </div>
             </section>
           ) : <TrendingBlock products={products} />}
@@ -178,7 +191,7 @@ export default function HomePage() {
           {/* The countdown block vanishing when the end date passes looks like a bug
               to the owner; say what happened, admin-only. */}
           {isAdmin && !isLoading && !flashPending && !flashLive && products.some(p => p.isFlashSale) && (
-            <div className="container pt-4">
+            <div className="mx-auto max-w-7xl px-4 pt-4 sm:px-6 lg:px-8">
               <p className="rounded-card border border-dashed border-warning/60 bg-warning/10 px-4 py-4 text-sm text-muted-foreground">
                 The <strong>Flash Sale block</strong> is hidden: its end date has passed (or it is switched off).
                 Your Flash Sale–ticked products are unaffected — set a new end date in Admin → Content → Flash Sale to bring the block back.
@@ -187,10 +200,10 @@ export default function HomePage() {
           )}
 
           {isLoading || flashPending ? (
-            <div className="container section" aria-hidden="true">
+            <div className="mx-auto max-w-7xl px-4 py-6 sm:px-6 sm:py-8 lg:px-8" aria-hidden="true">
               <div className="skeleton mb-5 h-7 w-44" />
-              <div className="grid grid-cols-2 gap-3 md:grid-cols-4 lg:grid-cols-5">
-                {[0, 1, 2, 3, 4].map(i => <div key={i} className="skeleton aspect-[3/4] rounded-card" />)}
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 md:grid-cols-4 lg:grid-cols-5 lg:gap-5">
+                {[0, 1, 2, 3, 4].map(i => <div key={i} className="skeleton aspect-[3/4] rounded-2xl" />)}
               </div>
             </div>
           ) : isAdmin ? (
@@ -206,6 +219,7 @@ export default function HomePage() {
           {visibleSections.length === 0 && <LazySection minHeight="clamp(149px, calc((100vw - 32px) / 3.85 + 56px), 412px)"><PromoBanners /></LazySection>}
           {isAdmin && (<Suspense fallback={null}><AddSectionButton onAdd={addSection} /></Suspense>)}
 
+          <TrustBar variant="mobile" />
           <LazySection minHeight="1px"><CustomerReviews /></LazySection>
         </>
       )}

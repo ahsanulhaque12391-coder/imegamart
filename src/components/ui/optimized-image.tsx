@@ -141,6 +141,7 @@ const OptimizedImage = forwardRef<HTMLDivElement, OptimizedImageProps>(({
   priority = false,
   fit = 'cover',
   fallbackLabel = false,
+  sizes: sizesProp,
   ...rest
 }, ref) => {
   const normalizedSrc = typeof src === 'string' ? src.trim() : '';
@@ -183,9 +184,25 @@ const OptimizedImage = forwardRef<HTMLDivElement, OptimizedImageProps>(({
   }
 
   const described = describedVariants(normalizedSrc);
-  const srcSet = described.srcSet ?? buildSrcSet(normalizedSrc, widths);
-  // Callers pass `sizes` for their layout (cards, gallery); this is the fallback.
-  const sizes = described.srcSet ? '(max-width: 768px) 100vw, 50vw' : srcSet ? buildSizes(widths) : undefined;
+  // Cap described variants at the largest width the caller asked for: a card
+  // slot must never be offered the 960/1280 file, and the gallery stops at
+  // 720. Older images without the smaller derivatives simply offer what
+  // exists (graceful until convert_images.php is rerun on the server).
+  const maxW = widths.length ? Math.max(...widths) : 0;
+  let describedSrcSet = described.srcSet;
+  if (describedSrcSet && maxW > 0) {
+    const entries = describedSrcSet.split(', ').map((e) => {
+      const m = e.match(/^(\S+) (\d+)w$/);
+      return m ? { url: m[1], w: Number(m[2]) } : null;
+    }).filter(Boolean) as { url: string; w: number }[];
+    const capped = entries.filter((e) => e.w <= maxW);
+    const chosen = capped.length ? capped : entries.slice(0, 1);
+    describedSrcSet = chosen.map((e) => `${e.url} ${e.w}w`).join(', ');
+  }
+  const srcSet = describedSrcSet ?? buildSrcSet(normalizedSrc, widths);
+  // The caller's layout sizes win — ignoring them made every card claim
+  // 100vw and fetch the 480px file for a ~200px slot.
+  const sizes = sizesProp ?? (described.srcSet ? '(max-width: 768px) 100vw, 50vw' : srcSet ? buildSizes(widths) : undefined);
 
   return (
     <div ref={ref} className={cn('relative overflow-hidden', aspectRatio, className)}>

@@ -13,7 +13,7 @@ import { Button } from '@/components/ui/button';
 import StatusNotice from '@/components/common/StatusNotice';
 import OptimizedImage from '@/components/ui/optimized-image';
 import CheckoutUpsell from '@/components/conversion/CheckoutUpsell';
-import { DeliveryFields, PaymentMethodPicker, OrderTotals, WalletPaymentPanel, FIELD_ORDER, validateDelivery, validateWalletPayment, friendlyOrderError, payableAmount, type FieldErrors, type WalletPaymentValues, type WalletFieldErrors } from '@/components/checkout/CheckoutFields';
+import { DeliveryFields, BillingFields, PaymentMethodPicker, OrderTotals, WalletPaymentPanel, FIELD_ORDER, validateDelivery, validateWalletPayment, friendlyOrderError, payableAmount, type FieldErrors, type WalletPaymentValues, type WalletFieldErrors } from '@/components/checkout/CheckoutFields';
 import { isWalletMethod, normalizeTxnId, paymentOptions } from '@/lib/paymentMethods';
 import { evaluatePhoneField } from '@/lib/phone';
 import { useSiteSettings } from '@/lib/siteSettings';
@@ -24,10 +24,10 @@ import { checkPhone, shouldBlockCOD, recordOrder, type FraudRecord } from '@/lib
 import { createBkashPayment, storePendingOrder } from '@/services/bkashService';
 import { storePayPulsePending } from '@/services/paypulseService';
 import { getBkashPaymentType } from '@/services/paymentConfig';
-import { chargedZone, zoneForArea, zoneForDistrict, type Area, type DeliveryZone } from '@/lib/areas';
+import { chargedZone, zoneForDistrict, type DeliveryZone } from '@/lib/areas';
 import { loadBuyNowItems, addBuyNowItem, clearBuyNowItem, setBuyNowItems } from '@/lib/buyNowItem';
 import { getClickIds } from '@/lib/clickIds';
-import { identifyTikTok } from '@/lib/serverTracking';
+import { identifyTikTok, identifyMeta } from '@/lib/serverTracking';
 import CouponField from '@/components/checkout/CouponField';
 import { useI18n } from '@/lib/i18n';
 import { useFormat } from '@/lib/format';
@@ -59,8 +59,30 @@ export default function CheckoutPage({ embedded = false, embeddedItem, armed = t
     items: cartItems, subtotal: cartSubtotal, couponDiscount: cartCouponDiscount,
     clearCart, appliedCoupon, addToCart, updateQuantity, removeFromCart,
   } = useCart();
-  const { data: allProducts = [], isPending: catalogPending, isError: catalogError, refetch: refetchCatalog } = useProducts();
   const [searchParams] = useSearchParams();
+  // Catalogue deferral: on the plain /checkout route the form + summary paint
+  // from the cart alone; the product list (upsell + stock re-check) arms after
+  // idle or first interaction so it stays off the LCP/TBT window. Buy Now and
+  // the embedded product-page checkout resolve their line from it, so they
+  // arm immediately.
+  const [catalogArmed, setCatalogArmed] = useState(embedded);
+  useEffect(() => {
+    if (catalogArmed) return;
+    if (searchParams.get('mode') === 'buynow') { setCatalogArmed(true); return; }
+    let done = false;
+    const arm = () => { if (!done) { done = true; setCatalogArmed(true); } };
+    const events = ['pointerdown', 'keydown', 'touchstart'] as const;
+    events.forEach((ev) => window.addEventListener(ev, arm, { once: true, passive: true }));
+    const idle: number = 'requestIdleCallback' in window
+      ? window.requestIdleCallback(arm, { timeout: 2500 })
+      : globalThis.setTimeout(arm, 1500) as unknown as number;
+    return () => {
+      events.forEach((ev) => window.removeEventListener(ev, arm));
+      if ('cancelIdleCallback' in window) window.cancelIdleCallback(idle as number);
+      window.clearTimeout(idle);
+    };
+  }, [catalogArmed, searchParams]);
+  const { data: allProducts = [], isPending: catalogPending, isError: catalogError, refetch: refetchCatalog } = useProducts({ enabled: catalogArmed });
   // Buy Now is this same page priced for one line instead of the cart, so the
   // form, validation, fraud checks and payment handling stay in one place.
   const buyNowMode = embedded || searchParams.get('mode') === 'buynow';
@@ -149,12 +171,12 @@ export default function CheckoutPage({ embedded = false, embeddedItem, armed = t
     const f = formRef.current;
     const phone = normalizeBdPhone(f.phone);
     if (!BD_MOBILE_RE.test(phone)) return undefined;
-    return { phone, ...(f.name.trim() ? { name: f.name.trim() } : {}), ...(f.district ? { district: f.district } : {}) };
+    return { phone, ...(f.email?.trim() ? { email: f.email.trim() } : {}), ...(f.name.trim() ? { name: f.name.trim() } : {}), ...(f.district ? { district: f.district } : {}) };
   };
   useEffect(() => {
     const phone = normalizeBdPhone(form.phone);
-    if (BD_MOBILE_RE.test(phone)) void identifyTikTok(phone);
-  }, [form.phone]);
+    if (BD_MOBILE_RE.test(phone)) { void identifyTikTok(phone, form.email?.trim() || undefined); void identifyMeta(phone, form.email?.trim() || undefined); }
+  }, [form.phone, form.email]);
   const formStarted = useRef(false);
   const submittingRef = useRef(false);
   const placedRef = useRef(false);
@@ -181,12 +203,9 @@ export default function CheckoutPage({ embedded = false, embeddedItem, armed = t
   // Nothing to buy → back where it came from (but not while a success screen
   // is being shown). Buy Now waits for the catalogue before deciding the
   // product is gone, otherwise a slow load would bounce the customer out.
-  useEffect(() => {
-    if (embedded) return; // the product page owns navigation
-    if (items.length > 0 || placedRef.current) return;
-    if (buyNowMode && !catalogueReady) return;
-    navigate(buyNowMode ? '/shop' : '/cart', { replace: true });
-  }, [items.length, buyNowMode, catalogueReady, navigate, embedded]);
+  // Empty checkout renders its own empty state below (no redirect): the old
+  // null + navigate made the meaningful paint wait for the whole bundle and
+  // a route change — checkout mobile LCP was 6.8s of mostly empty screen.
 
   useEffect(() => { saveCheckoutDraft(form); }, [form]);
 
@@ -226,7 +245,7 @@ export default function CheckoutPage({ embedded = false, embeddedItem, armed = t
   }, [deliveryCharges, subtotal]);
 
   // The zone orders.php will charge, so the quote is the charge (a cheaper pick than the thana is not offered).
-  const zone = chargedZone(form.area, form.district, form.zone);
+  const zone = chargedZone(form.area, form.district, form.zone) || (form.district ? zoneForDistrict(form.district) : '');
   const insideBlocked = chargedZone(form.area, form.district, 'inside_dhaka') === 'outside_dhaka';
   const delivery = chargeFor(zone);
   // What each card actually costs this order, so a qualifying order shows ৳0 on
@@ -252,78 +271,58 @@ export default function CheckoutPage({ embedded = false, embeddedItem, armed = t
   const handleChange = (field: keyof CheckoutDraft, value: string) => {
     // Bangla digits typed on a Bangla keyboard become ASCII as they are typed,
     // so the 01XXXXXXXXX validation sees the number the customer meant.
-    if (field === 'phone') value = value.replace(/[০-৯]/g, (d) => String('০১২৩৪৫৬৭৮৯'.indexOf(d)));
-    setForm((f) => ({ ...f, [field]: value }));
-    // The phone error is owned by the verdict effect below — clearing it here
-    // would wipe a still-valid warning whenever the message text happens to be
-    // the same before and after an edit.
+    if (field === 'phone' || field === 'billingPhone') value = value.replace(/[০-৯]/g, (d) => String('০১২৩৪৫৬৭৮৯'.indexOf(d)));
+    setForm((f) => {
+      const next: CheckoutDraft = { ...f, [field]: value };
+      // Shopify fields, derived server values: first+last = name, and the
+      // contact field feeds email or phone depending on what was typed.
+      if (field === 'firstName' || field === 'lastName') {
+        next.name = `${next.firstName ?? ''} ${next.lastName ?? ''}`.trim();
+      }
+      return next;
+    });
     if (field !== 'phone') setErrors((e) => ({ ...e, [field]: undefined }));
     setApiError('');
     setMaybeReceived(false);
     if (field === 'phone') {
-      setPhoneTouched(false);     // stop judging until they finish or leave the field
-      setServerPhoneError('');    // a changed number deserves a fresh verdict
-      const clean = normalizeBdPhone(value);
+      const raw = value;
+      if (field === 'phone') {
+        setPhoneTouched(false);     // stop judging until they finish or leave the field
+        setServerPhoneError('');    // a changed number deserves a fresh verdict
+      }
+      const clean = normalizeBdPhone(raw);
       if (BD_MOBILE_RE.test(clean)) {
         setFraudRecord(checkPhone(clean));
         setCodBlocked(shouldBlockCOD(clean));
         fetch('/api/fraud-check.php', {
           method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ phone: clean }),
         }).then((res) => (res.ok ? res.json() : null)).then((json) => {
-          // A late answer for a number the customer has since changed must not block the new one.
           if (json?.codBlocked && normalizeBdPhone(formRef.current.phone) === clean) setCodBlocked(true);
         }).catch(() => {});
-      } else {
+      } else if (field === 'phone') {
         setFraudRecord(null);
         setCodBlocked(false);
       }
     }
   };
 
+  const handleToggle = (field: 'marketing' | 'saveInfo' | 'billingSame', value: boolean) => {
+    setForm((f) => ({ ...f, [field]: value }));
+  };
+
   /**
-   * The district is the first half of the answer, and changing it invalidates
-   * the second: the thana list below is scoped to it, so a thana chosen under
-   * the old district would now be somewhere else entirely. Both it and the
-   * zone it set are cleared, and the customer answers the thana again.
+   * Choosing a city/district auto-selects its shipping method (Dhaka = inside,
+   * everywhere else = outside), exactly the zone orders.php charges for that
+   * district. The cards stay visible so the dearer zone can still be picked.
    */
   const handleDistrictChange = useCallback((districtBn: string) => {
-    setForm((f) => (f.district === districtBn ? f : { ...f, district: districtBn, area: '', zone: '' }));
-    setErrors((e) => ({ ...e, district: undefined, area: undefined, zone: undefined }));
+    const zone = districtBn ? zoneForDistrict(districtBn) : '';
+    setForm((f) => ({ ...f, district: districtBn, area: districtBn, zone }));
+    setErrors((e) => ({ ...e, district: undefined, zone: undefined }));
     setApiError('');
-  }, []);
-
-  /**
-   * Choosing a thana fills the district and pre-selects its zone. The zone is
-   * still a separate, editable field: auto-detection the customer cannot
-   * correct is worse than none.
-   */
-  const handleAreaSelect = useCallback((area: Area) => {
-    const zone = zoneForArea(area.id);
-    setForm((f) => ({ ...f, area: area.id, district: area.districtBn, zone }));
-    setErrors((e) => ({ ...e, district: undefined, area: undefined, zone: undefined }));
-    setApiError('');
-    trackAddShippingInfo(ecomItems(), subtotal, zone, trackedUser());
+    if (zone) trackAddShippingInfo(ecomItems(), subtotal, zone, trackedUser());
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [subtotal, items]);
-
-  /**
-   * A thana we do not list, written by the customer. Nothing but the district
-   * is left to price it with, so the zone comes from zoneForDistrict — the
-   * same rule order_pricing.php applies to a thana it does not recognise, so
-   * the quote here is the charge there.
-   */
-  const handleAreaFreeText = useCallback((text: string) => {
-    if (!text) {
-      setForm((f) => (f.area ? { ...f, area: '', zone: '' } : f));
-      return;
-    }
-    const zone = zoneForDistrict(form.district);
-    setForm((f) => ({ ...f, area: text, zone }));
-    setErrors((e) => ({ ...e, area: undefined, zone: undefined }));
-    setApiError('');
-    trackAddShippingInfo(ecomItems(), subtotal, zone, trackedUser());
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [form.district, subtotal, items]);
 
   const handleZoneChange = useCallback((zone: DeliveryZone) => {
     setForm((f) => ({ ...f, zone }));
@@ -426,7 +425,7 @@ export default function CheckoutPage({ embedded = false, embeddedItem, armed = t
       trackCheckoutError('fraud_blocked', 'Blacklisted phone', orderTotal);
       return;
     }
-    const fieldErrors = validateDelivery(form, t);
+    const fieldErrors = validateDelivery({ ...form, zone }, t);
     if (Object.keys(fieldErrors).length) {
       fail(fieldErrors);
       trackCheckoutError('validation', Object.values(fieldErrors).join(', '), orderTotal);
@@ -463,14 +462,23 @@ export default function CheckoutPage({ embedded = false, embeddedItem, armed = t
 
     trackAddPaymentInfo(orderTotal, payment, ecomItems(), trackedUser());
 
+    const fullAddress = [form.address.trim(), form.apartment?.trim(), form.postalCode?.trim() ? `Postal: ${form.postalCode.trim()}` : '']
+      .filter(Boolean).join(', ');
     const f: CheckoutDraft = {
-      name: sanitizeHTML(form.name.trim()),
+      name: sanitizeHTML(`${form.firstName ?? ''} ${form.lastName ?? ''}`.trim() || form.name.trim()),
       phone: sanitizePhone(normalizeBdPhone(form.phone)),
-      area: form.area,
+      area: form.area || form.district,
       district: sanitizeHTML(form.district),
       zone,
-      address: sanitizeHTML(form.address.trim()),
+      address: sanitizeHTML(fullAddress),
     };
+    const extraNote = [
+      note.trim(),
+      form.marketing ? 'Marketing opt-in: yes' : '',
+      form.billingSame === false
+        ? `Billing address: ${[form.billingAddress, form.billingApartment, form.billingCity, form.billingPostalCode, form.billingPhone].filter(Boolean).join(', ')}`
+        : '',
+    ].filter(Boolean).join(' | ');
     // Client reference — orders.php generates the real unique order ID.
     const clientRef = 'IM' + Date.now().toString().slice(-8);
     const lineItems = items.map((i) => ({
@@ -491,7 +499,8 @@ export default function CheckoutPage({ embedded = false, embeddedItem, armed = t
       items: lineItems, subtotal, delivery: delivery ?? 0, discount: couponDiscount, total: orderTotal, payment,
       couponCode: appliedCoupon?.code, status: 'pending', createdAt: new Date().toISOString(),
       idempotencyKey,
-      ...(note.trim() ? { note: sanitizeHTML(note.trim()) } : {}),
+      ...(extraNote ? { note: sanitizeHTML(extraNote) } : {}),
+      ...(form.email?.trim() ? { customerEmail: form.email.trim() } : {}),
       // Attribution for the server-side Purchase event. Absent keys are simply
       // not sent — an order with no ad click carries nothing.
       ...getClickIds(),
@@ -638,14 +647,14 @@ export default function CheckoutPage({ embedded = false, embeddedItem, armed = t
       try {
         lead.finish(); // before clearCart(), so an empty cart is not read as "discard"
         if (buyNowMode) clearBuyNowItem(); else clearCart();
-        clearCheckoutDraft();
+        if (form.saveInfo) saveCheckoutDraft(form); else clearCheckoutDraft();
       } catch (cleanupErr) {
         console.error('[Checkout] cleanup failed:', cleanupErr);
       }
       navigate('/order-confirmed', {
         state: {
           orderId: confirmedOrderId, customerName: f.name, customerPhone: f.phone,
-          district: f.district, area: f.area, address: f.address,
+          district: f.district, area: f.area, address: f.address, zone: f.zone,
           items: summaryItems, subtotal: confirmedTotal - confirmedDelivery + confirmedDiscount,
           delivery: confirmedDelivery, discount: confirmedDiscount, total: confirmedTotal, payment,
         },
@@ -699,7 +708,22 @@ export default function CheckoutPage({ embedded = false, embeddedItem, armed = t
         </div>
       );
     }
-    return null;
+    return (
+      <div className={embedded ? '' : 'container max-w-6xl py-4 md:py-10'}>
+        {!embedded && (
+          <Helmet>
+            <title>Checkout | I Mega Mart</title>
+            <meta name="robots" content="noindex, nofollow" />
+          </Helmet>
+        )}
+        <h1 className="mb-5">{t('checkout.title')}</h1>
+        <div className="rounded-2xl border border-border bg-white p-8 text-center">
+          <p className="text-lg font-semibold text-[#121826]">{t('cart.empty')}</p>
+          <p className="mt-1 text-sm text-muted-foreground">{t('cart.emptyDesc')}</p>
+          <Button asChild className="mt-5"><Link to="/shop">{t('nav.shop')}</Link></Button>
+        </div>
+      </div>
+    );
   }
 
   const busy = loading || bkashLoading || redirecting;
@@ -708,14 +732,14 @@ export default function CheckoutPage({ embedded = false, embeddedItem, armed = t
   const submitDisabled = busy || phoneBlocksSubmit;
   // The amount goes on the button itself: the last thing read before the tap
   // should be what it costs, not a total that lives further up the page.
-  const baseCta = payment === 'bkash' && bkashMerchantMode ? t('checkout.bkashPay') : t('checkout.confirm');
+  const baseCta = payment === 'bkash' && bkashMerchantMode ? t('checkout.bkashPay') : payment === 'cod' ? t('checkout.codCta', { amount: fmt.price(payable) }) : t('checkout.confirm');
   // Two distinct waits, said out loud: the order being created, then the
   // payment page being opened. A single "processing…" through both reads as a
   // frozen button on a slow connection and invites a second tap.
   const ctaLabel = redirecting ? t('checkout.openingPayment')
     : bkashLoading ? t('checkout.bkashProcessing')
     : loading ? t('checkout.creatingOrder')
-    : `${baseCta} · ${fmt.price(payable)}`;
+    : payment === 'cod' ? baseCta : `${baseCta} · ${fmt.price(payable)}`;
   const hasFieldErrors = Object.values(errors).some(Boolean);
 
   return (
@@ -727,7 +751,7 @@ export default function CheckoutPage({ embedded = false, embeddedItem, armed = t
         </Helmet>
       )}
 
-      <div className={embedded ? '' : 'container py-4 pb-44 md:py-8 lg:pb-12'}>
+      <div className={embedded ? '' : 'container max-w-6xl py-4 pb-44 md:py-10 lg:pb-16'}>
         {!embedded && <nav aria-label="Breadcrumb" className="mb-4 flex items-center gap-1.5 text-sm text-muted-foreground">
           <Link to={buyNowMode ? '/shop' : '/cart'} className="tap-safe tap-safe-x inline-flex min-h-6 min-w-6 items-center justify-center hover:text-foreground">
             {buyNowMode ? t('nav.shop') : t('nav.cart')}
@@ -738,8 +762,8 @@ export default function CheckoutPage({ embedded = false, embeddedItem, armed = t
         {/* Inside a product page the product name is the h1. */}
         {embedded ? <h2 className="mb-5">{t('checkout.title')}</h2> : <h1 className="mb-5">{t('checkout.title')}</h1>}
 
-        <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_400px] lg:gap-10">
-          <div className="space-y-5">
+        <div className="grid gap-6 lg:grid-cols-[minmax(0,1.15fr)_minmax(360px,0.85fr)] lg:gap-0 lg:overflow-hidden lg:rounded-[20px] lg:border lg:border-border lg:bg-white lg:shadow-[0_18px_50px_-24px_rgba(18,24,38,0.25)]">
+          <div className="space-y-7 lg:p-8">
             {paymentCancelled && !apiError && (
               <div role="status" className="flex gap-2 rounded-lg border border-warning/40 bg-warning/5 p-3 text-[15px]">
                 <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-warning" aria-hidden="true" />
@@ -769,63 +793,24 @@ export default function CheckoutPage({ embedded = false, embeddedItem, armed = t
                 begins, and every border was another line competing with the
                 form for attention. */}
 
-            <section aria-labelledby="co-review" className="rounded-card border border-border bg-card p-4 md:p-5">
-              <h2 id="co-review" className="mb-3 border-l-4 border-primary pl-2.5 text-lg font-semibold">{t('checkout.reviewTitle')} ({t('cart.items', { count: fmt.number(itemCount) })})</h2>
-              <ul className="divide-y divide-border">
-                {items.map((item, idx) => (
-                  <li key={`${item.product.id}-${idx}`} className="flex gap-3 py-3 first:pt-0 last:pb-0">
-                    <OptimizedImage src={item.product.images[0]} alt="" widths={[128]} sizes="64px" fit="cover" placeholder={false} className="aspect-square h-16 w-16 shrink-0 overflow-hidden rounded-[8px] bg-photo" />
-                    <div className="min-w-0 flex-1">
-                      <p className="line-clamp-2 text-[15px] font-medium leading-snug">{item.product.name}</p>
-                      {(item.selectedVariant?.size || item.selectedVariant?.color) && (
-                        <p className="text-sm text-muted-foreground">{[item.selectedVariant.size, item.selectedVariant.color].filter(Boolean).join(' / ')}</p>
-                      )}
-                      <div className="mt-1.5 flex items-center gap-2">
-                        <span className="inline-flex items-center rounded-lg border border-border">
-                          <button type="button" aria-label="-" className="flex h-9 w-9 items-center justify-center disabled:opacity-40" disabled={embedded} onClick={() => changeQty(item, item.quantity - 1)}><Minus className="h-4 w-4" aria-hidden="true" /></button>
-                          <span className="min-w-7 text-center text-[15px] font-semibold tabular-nums">{fmt.number(item.quantity)}</span>
-                          <button type="button" aria-label="+" className="flex h-9 w-9 items-center justify-center disabled:opacity-40" disabled={embedded} onClick={() => changeQty(item, item.quantity + 1)}><Plus className="h-4 w-4" aria-hidden="true" /></button>
-                        </span>
-                        <span className="text-sm text-muted-foreground tabular-nums">× {fmt.price(item.product.price)}</span>
-                        {!embedded && (
-                          <button type="button" aria-label={t('cart.removeShort')} className="ml-auto flex h-9 w-9 items-center justify-center text-muted-foreground hover:text-destructive" onClick={() => changeQty(item, 0)}><Trash2 className="h-4 w-4" aria-hidden="true" /></button>
-                        )}
-                      </div>
-                    </div>
-                    <span className="shrink-0 text-[15px] font-semibold tabular-nums">{fmt.price(item.product.price * item.quantity)}</span>
-                  </li>
-                ))}
-              </ul>
-            </section>
-
             <form id="checkout-form" noValidate onSubmit={(e) => { e.preventDefault(); void handleSubmit(); }} className="space-y-7">
-              <section aria-labelledby="co-step-1">
-                <h2 id="co-step-1" className="mb-3 border-l-4 border-primary pl-2.5 text-lg font-semibold">{t('checkout.stepDetails')}</h2>
-                <div className="checkout-fields" onBlur={lead.onFieldBlur}>
-                  <DeliveryFields
-                    idPrefix="co" form={{ ...form, zone }} errors={errors} onChange={handleChange}
-                    onFocus={handleFormFocus} onPhoneBlur={() => setPhoneTouched(true)}
-                    onDistrictChange={handleDistrictChange}
-                    onAreaSelect={handleAreaSelect} onAreaFreeText={handleAreaFreeText}
-                    onZoneChange={handleZoneChange} deliveryCharges={zonePrices}
-                    disabledZones={insideBlocked ? ['inside_dhaka'] : []}
-                  />
-                </div>
-              </section>
+              <div className="checkout-fields" onBlur={lead.onFieldBlur}>
+                <DeliveryFields
+                  idPrefix="co" form={{ ...form, zone }} errors={errors} onChange={handleChange}
+                  onToggle={handleToggle}
+                  onFocus={handleFormFocus} onPhoneBlur={() => setPhoneTouched(true)}
+                  onDistrictChange={handleDistrictChange}
+                  onZoneChange={handleZoneChange} deliveryCharges={zonePrices}
+                  disabledZones={insideBlocked ? ['inside_dhaka'] : []}
+                />
+              </div>
 
-
-            </form>
-
-          </div>
-
-          <aside className="lg:sticky lg:top-24 lg:self-start" aria-labelledby="co-summary">
-            {/* The summary is the one thing that is not the form, so it is set
-                apart by its ground rather than by a border. */}
-            <div className="rounded-card bg-secondary p-4 md:p-6">
-              <h2 id="co-summary" className="mb-3 border-l-4 border-primary pl-2.5 text-lg font-semibold">{t('checkout.summary')}</h2>
-
-              <section className="mb-5" aria-labelledby="co-step-2">
-                <h2 id="co-step-2" className="mb-3 border-l-4 border-primary pl-2.5 text-lg font-semibold">{t('checkout.stepPayment')}</h2>
+              <section aria-labelledby="co-step-2">
+                <h2 id="co-step-2" className="mb-1 text-lg font-semibold tracking-tight text-[#121826]">{t('checkout.paymentTitle')}</h2>
+                <p className="mb-3 flex items-center gap-1.5 text-sm text-muted-foreground">
+                  <ShieldCheck className="h-4 w-4 shrink-0 text-success" aria-hidden="true" />
+                  {t('checkout.paymentSecure')}
+                </p>
                 <PaymentMethodPicker
                   name="co-payment" options={paymentChoices} value={payment} codBlocked={codBlocked}
                   bkashGateway={bkashMerchantMode}
@@ -850,9 +835,11 @@ export default function CheckoutPage({ embedded = false, embeddedItem, armed = t
                 )}
               </section>
 
-              <section className="mb-5">
-                <CouponField idPrefix="co" />
-              </section>
+              <div className="checkout-fields">
+                <BillingFields idPrefix="co" form={form} errors={errors} onChange={handleChange}
+                  onToggle={handleToggle} onFocus={handleFormFocus} />
+              </div>
+
               <div>
                 <div className="mfield mfield--tall checkout-fields">
                   <textarea id="co-note" name="order-note" rows={2} maxLength={500} placeholder=" "
@@ -862,21 +849,59 @@ export default function CheckoutPage({ embedded = false, embeddedItem, armed = t
                 <p className="mt-1 text-right text-xs text-muted-foreground tabular-nums">{fmt.number(note.length)} / {fmt.number(500)}</p>
               </div>
 
-              {appliedCoupon && <p className="mb-2 text-sm font-medium text-success">{t('cart.couponApplied', { code: appliedCoupon.code })}</p>}
-              <OrderTotals subtotal={subtotal} discount={couponDiscount} delivery={delivery} zone={zone} deliveryKnown={deliveryKnown} className="border-t border-border pt-4" />
-              {zone && <p className="mt-2 text-sm font-medium text-foreground" role="status">{zone === 'inside_dhaka' ? t('checkout.deliveryEstimateDhaka') : t('checkout.deliveryEstimateOutside')}</p>}
-              <p className="mt-3 text-sm text-muted-foreground">{t('checkout.serverConfirm')}</p>
-              <label className="mt-4 flex cursor-pointer items-start gap-2.5 text-sm text-muted-foreground">
+              <label className="flex cursor-pointer items-start gap-2.5 text-sm text-muted-foreground">
                 <input id="co-terms" type="checkbox" checked={termsAgreed} onChange={(e) => setTermsAgreed(e.target.checked)} className="mt-0.5 h-5 w-5 shrink-0 accent-primary" />
                 <span>{t('checkout.termsAgree')} (<Link to="/terms" className="font-medium text-foreground underline underline-offset-4">{t('footer.terms')}</Link> {t('checkout.agreeAnd')} <Link to="/return-policy" className="font-medium text-foreground underline underline-offset-4">{t('footer.returnPolicy')}</Link>)</span>
               </label>
-              <Button type="submit" form="checkout-form" size="lg" className="mt-5 hidden w-full lg:inline-flex" disabled={submitDisabled} aria-busy={busy || undefined}>
+              <Button type="submit" size="lg" className="hidden h-14 w-full rounded-xl bg-[#121826] text-base font-semibold shadow-none hover:bg-primary lg:inline-flex" disabled={submitDisabled} aria-busy={busy || undefined}>
                 {busy && <Loader2 className="animate-spin" aria-hidden="true" />}{ctaLabel}
               </Button>
-              <p className="mt-3 flex items-center justify-center gap-1.5 text-center text-[13px] text-muted-foreground">
+              <p className="flex items-center justify-center gap-1.5 text-center text-[13px] text-muted-foreground">
                 <ShieldCheck className="h-4 w-4 shrink-0 text-success" aria-hidden="true" />
                 {t('checkout.trustLine')}{contactInfo?.phone ? <> • {t('checkout.hotline')} <a href={`tel:${contactInfo.phone}`} className="font-semibold text-foreground tabular-nums">{contactInfo.phone}</a></> : null}
               </p>
+            </form>
+          </div>
+
+          <aside className="order-first lg:order-none lg:sticky lg:top-24 lg:self-stretch" aria-labelledby="co-summary">
+            <div className="h-full rounded-2xl border border-border bg-[#F6F7F9] p-5 md:p-7 lg:rounded-none lg:border-0 lg:border-l">
+              <h2 id="co-summary" className="sr-only">{t('checkout.summary')}</h2>
+            <section aria-labelledby="co-review" className="mb-5">
+              <h2 id="co-review" className="mb-3 text-lg font-semibold tracking-tight text-[#121826]">{t('checkout.summary')} ({t('cart.items', { count: fmt.number(itemCount) })})</h2>
+              <ul className="divide-y divide-border">
+                {items.map((item, idx) => (
+                  <li key={`${item.product.id}-${idx}`} className="flex gap-3 py-3 first:pt-0 last:pb-0">
+                    <span className="relative shrink-0"><OptimizedImage src={item.product.images[0]} alt="" widths={[128]} sizes="64px" fit="cover" placeholder={false} className="aspect-square h-16 w-16 overflow-hidden rounded-xl border border-border bg-photo" /><span className="absolute -right-2 -top-2 flex h-6 min-w-6 items-center justify-center rounded-full bg-[#121826] px-1 text-xs font-bold text-white ring-2 ring-white">{fmt.number(item.quantity)}</span></span>
+                    <div className="min-w-0 flex-1">
+                      <p className="line-clamp-2 text-[15px] font-medium leading-snug">{item.product.name}</p>
+                      {(item.selectedVariant?.size || item.selectedVariant?.color) && (
+                        <p className="text-sm text-muted-foreground">{[item.selectedVariant.size, item.selectedVariant.color].filter(Boolean).join(' / ')}</p>
+                      )}
+                      <div className="mt-1.5 flex items-center gap-2">
+                        <span className="inline-flex items-center rounded-lg border border-border">
+                          <button type="button" aria-label="-" className="flex h-9 w-9 items-center justify-center disabled:opacity-40" disabled={embedded} onClick={() => changeQty(item, item.quantity - 1)}><Minus className="h-4 w-4" aria-hidden="true" /></button>
+                          <span className="min-w-7 text-center text-[15px] font-semibold tabular-nums">{fmt.number(item.quantity)}</span>
+                          <button type="button" aria-label="+" className="flex h-9 w-9 items-center justify-center disabled:opacity-40" disabled={embedded} onClick={() => changeQty(item, item.quantity + 1)}><Plus className="h-4 w-4" aria-hidden="true" /></button>
+                        </span>
+                        <span className="text-sm text-muted-foreground tabular-nums">× {fmt.price(item.product.price)}</span>
+                        {!embedded && (
+                          <button type="button" aria-label={t('cart.removeShort')} className="ml-auto flex h-9 w-9 items-center justify-center text-muted-foreground hover:text-destructive" onClick={() => changeQty(item, 0)}><Trash2 className="h-4 w-4" aria-hidden="true" /></button>
+                        )}
+                      </div>
+                    </div>
+                    <span className="shrink-0 text-[15px] font-semibold tabular-nums">{fmt.price(item.product.price * item.quantity)}</span>
+                  </li>
+                ))}
+              </ul>
+            </section>
+
+              <section className="mb-5 border-t border-border pt-5">
+                <CouponField idPrefix="co" />
+              </section>
+              {appliedCoupon && <p className="mb-2 text-sm font-medium text-success">{t('cart.couponApplied', { code: appliedCoupon.code })}</p>}
+              <OrderTotals subtotal={subtotal} discount={couponDiscount} delivery={delivery} zone={zone} deliveryKnown={deliveryKnown} />
+              {zone && <p className="mt-2 text-sm font-medium text-foreground" role="status">{zone === 'inside_dhaka' ? t('checkout.deliveryEstimateDhaka') : t('checkout.deliveryEstimateOutside')}</p>}
+              <p className="mt-3 text-sm text-muted-foreground">{t('checkout.serverConfirm')}</p>
             </div>
           </aside>
 
@@ -899,7 +924,7 @@ export default function CheckoutPage({ embedded = false, embeddedItem, armed = t
             <span className="text-sm text-muted-foreground">{includesDelivery ? t('checkout.total') : t('checkout.totalExclDelivery')}</span>
             <span className="text-lg font-bold tabular-nums">{fmt.price(payable)}</span>
           </div>
-          <Button type="submit" form="checkout-form" size="lg" className="w-full" disabled={submitDisabled} aria-busy={busy || undefined}>
+          <Button type="submit" form="checkout-form" size="lg" className="h-14 w-full rounded-xl bg-[#121826] text-base font-semibold shadow-none hover:bg-primary" disabled={submitDisabled} aria-busy={busy || undefined}>
             {busy && <Loader2 className="animate-spin" aria-hidden="true" />}{ctaLabel}
           </Button>
           <p className="mt-1.5 text-center text-xs text-muted-foreground">{t('checkout.trustLine')}{contactInfo?.phone ? <> • {t('checkout.hotline')} {contactInfo.phone}</> : null}</p>

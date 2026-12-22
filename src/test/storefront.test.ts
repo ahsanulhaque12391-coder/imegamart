@@ -95,43 +95,36 @@ describe('checkout input handling', () => {
     expect(BD_MOBILE_RE.test(normalizeBdPhone('01212345678'))).toBe(false);
   });
 
-  it('validates each delivery field separately', () => {
+  it('validates each Shopify checkout field separately', () => {
     const t = (k: string) => k;
     // The phone message is the literal Bangla string rather than an i18n key:
     // it must match what orders.php returns byte-for-byte, so a server
     // rejection reads identically to the inline hint.
-    expect(validateDelivery({ name: '', phone: '123', area: '', district: '', zone: '', address: ' ' }, t)).toEqual({
-      name: 'error.nameRequired',
+    expect(validateDelivery({ name: '', firstName: '', lastName: '', contact: 'not-an-email', phone: '123', area: '', district: '', zone: '', address: ' ' }, t)).toEqual({
+      firstName: 'error.nameRequired',
+      lastName: 'error.lastNameRequired',
       phone: 'Enter a valid 11-digit mobile number.',
-      district: 'error.districtRequired',
-      area: 'error.areaRequired',
+      district: 'error.cityRequired',
       zone: 'error.zoneRequired',
       address: 'error.addressRequired',
     });
-    // A thana of the customer's own IS an answer: our table is upazila-level
-    // and Bangladesh is not, so a union or bazar has to be writable. The
-    // district is what prices it, exactly as order_pricing.php does.
+    // Apartment and postal code are optional, as on Shopify; the city/district
+    // alone prices the shipping zone.
     expect(validateDelivery(
-      { name: 'রহিম', phone: '০১৭১২৮৪৫৬৩০', area: 'শ্রীপুর বাজার', district: 'গাজীপুর', zone: 'outside_dhaka', address: 'বাসা ১' }, t,
+      { name: 'রহিম উদ্দিন', firstName: 'রহিম', lastName: 'উদ্দিন', contact: 'rahim@example.com', phone: '০১৭১২৮৪৫৬৩০', area: 'গাজীপুর', district: 'গাজীপুর', zone: 'outside_dhaka', address: 'বাসা ১' }, t,
     )).toEqual({});
-    // ...but it still has to be a word. One stray character is a slip.
+    // Contact may be a mobile number instead of an email.
     expect(validateDelivery(
-      { name: 'রহিম', phone: '০১৭১২৮৪৫৬৩০', area: 'খ', district: 'গাজীপুর', zone: 'outside_dhaka', address: 'বাসা ১' }, t,
-    )).toEqual({ area: 'error.areaRequired' });
-    // A district we do not ship to cannot price anything, free text or not.
-    expect(validateDelivery(
-      { name: 'রহিম', phone: '০১৭১২৮৪৫৬৩০', area: 'মার্স', district: 'মঙ্গল', zone: 'outside_dhaka', address: 'বাসা ১' }, t,
-    )).toEqual({ district: 'error.districtRequired' });
-    // A real thana, but not one in the district above it: stale state, and the
-    // delivery would be priced for somewhere the customer did not choose.
-    expect(validateDelivery(
-      { name: 'রহিম', phone: '০১৭১২৮৪৫৬৩০', area: 'dhanmondi-dhaka', district: 'খুলনা', zone: 'inside_dhaka', address: 'বাসা ১' }, t,
-    )).toEqual({ area: 'error.areaRequired' });
-    // Bangla digits still pass; note 01712345678 would now be flagged as a
-    // sequential pattern, so this fixture uses an ordinary number.
-    expect(validateDelivery(
-      { name: 'রহিম', phone: '০১৭১২৮৪৫৬৩০', area: 'dhanmondi-dhaka', district: 'ঢাকা', zone: 'inside_dhaka', address: 'বাসা ১, রোড ২' }, t,
+      { name: 'রহিম উদ্দিন', firstName: 'রহিম', lastName: 'উদ্দিন', contact: '01712845630', phone: '01712845630', area: 'ঢাকা', district: 'ঢাকা', zone: 'inside_dhaka', address: 'বাসা ১, রোড ২' }, t,
     )).toEqual({});
+    // A district we do not ship to cannot price anything.
+    expect(validateDelivery(
+      { name: 'রহিম উদ্দিন', firstName: 'রহিম', lastName: 'উদ্দিন', phone: '০১৭১২৮৪৫৬৩০', area: 'মঙ্গল', district: 'মঙ্গল', zone: 'outside_dhaka', address: 'বাসা ১' }, t,
+    )).toEqual({ district: 'error.cityRequired' });
+    // A different billing address must actually be written.
+    expect(validateDelivery(
+      { name: 'রহিম উদ্দিন', firstName: 'রহিম', lastName: 'উদ্দিন', phone: '০১৭১২৮৪৫৬৩০', area: 'ঢাকা', district: 'ঢাকা', zone: 'inside_dhaka', address: 'বাসা ১', billingSame: false, billingAddress: '' }, t,
+    )).toEqual({ billingAddress: 'error.billingAddressRequired' });
   });
 
   it('labels totals as excluding delivery until the charge is known', () => {

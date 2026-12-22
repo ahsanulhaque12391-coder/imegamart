@@ -1,15 +1,16 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { Link } from 'react-router-dom';
-import { ChevronLeft, ChevronRight, Pause, Play } from 'lucide-react';
+import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { useHeroSlides } from '@/hooks/useSettings';
 import OptimizedImage, { backdropSrc } from '@/components/ui/optimized-image';
 import { useI18n } from '@/lib/i18n';
 import { useFormat } from '@/lib/format';
 import type { HeroSlide } from '@/types';
+import { useSiteSettings, type HeroTileSettings } from '@/lib/siteSettings';
 
 const AUTOPLAY_MS = 6000;
 // One full-width 5:2 banner (FIX-01). Text lives in the artwork; upload 1000×400 slides.
-const frame = 'group relative aspect-[5/2] w-full overflow-hidden rounded-[12px] bg-photo md:rounded-banner';
+const frame = 'group relative aspect-[1718/916] w-full select-none overflow-hidden rounded-xl bg-gray-100 shadow-[0_1px_4px_rgba(15,23,42,0.06)]';
 
 function prefersReducedMotion() {
   return typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
@@ -68,13 +69,43 @@ function MaybeLink({ to, className, children }: { to?: string; className: string
     : <Link to={to} className={className}>{children}</Link>;
 }
 
+const TILE_TONES: Record<HeroTileSettings['tone'], string> = {
+  red: 'bg-gradient-to-br from-primary to-[#ff5a66] text-white',
+  navy: 'bg-foreground text-white',
+  pink: 'bg-[#fdeef0] text-foreground',
+};
+
 export default function HeroCarousel() {
   const { data, isLoading } = useHeroSlides();
+  const { heroTiles } = useSiteSettings();
   const active = (data ?? []).filter((s: HeroSlide) => s.isActive && s.image);
+  const tiles = heroTiles.filter((tile) => tile.enabled && (tile.title.trim() || tile.image));
   if (!isLoading && active.length === 0) return null;
   return (
-    <section className="container pt-4 md:pt-6">
-      <HeroSlider slides={active} isLoading={isLoading} />
+    <section className="mx-auto min-w-0 max-w-7xl px-3 pt-4 sm:px-6 sm:pt-5 lg:px-8">
+      <div className="flex flex-col items-stretch gap-3.5 sm:gap-4">
+        <div className={`grid w-full grid-cols-1 items-stretch gap-3 sm:gap-3.5 ${tiles.length ? 'lg:grid-cols-[2.05fr_1fr]' : ''}`}>
+          <HeroSlider slides={active} isLoading={isLoading} />
+          {tiles.length > 0 && (
+            <div className={`hidden h-full min-h-0 gap-3.5 lg:grid ${tiles.length > 1 ? 'grid-rows-2' : 'grid-rows-1'}`}>
+              {tiles.map((tile, i) => (
+                <MaybeLink key={i} to={tile.link || undefined}
+                  className={`group relative min-h-0 overflow-hidden rounded-xl shadow-[0_1px_4px_rgba(15,23,42,0.06)] ${TILE_TONES[tile.tone] || TILE_TONES.red}`}>
+                  {tile.image && (
+                    <OptimizedImage src={tile.image} alt={tile.title || 'I Mega Mart offer'} widths={[480, 800, 1200]} sizes="(min-width: 1280px) 394px, 339px" fit="cover" placeholder={false} className="absolute inset-0 transition-transform duration-300 group-hover:scale-[1.03]" />
+                  )}
+                  {(tile.title.trim() || tile.subtitle.trim()) && (
+                    <span className={`absolute inset-0 flex flex-col items-center justify-center p-5 text-center ${tile.image ? 'bg-gradient-to-t from-black/60 via-black/25 to-black/10 text-white [text-shadow:0_1px_10px_rgba(0,0,0,0.6)]' : ''}`}>
+                      {tile.title.trim() && <span className="mb-1 line-clamp-2 text-lg font-bold">{tile.title}</span>}
+                      {tile.subtitle && <span className="line-clamp-2 text-xs font-medium opacity-85">{tile.subtitle}</span>}
+                    </span>
+                  )}
+                </MaybeLink>
+              ))}
+            </div>
+          )}
+        </div>
+      </div>
     </section>
   );
 }
@@ -120,10 +151,9 @@ function HeroSlider({ slides, isLoading }: { slides: HeroSlide[]; isLoading: boo
     ? slide.title!.replace(/^\s*alt\s*=\s*["']?/i, '').replace(/["']\s*$/, '')
     : overlayTitle || overlaySubtitle || 'Offer banner');
   // Desktop hover only: 36px white circles, no shadow. Touch users swipe.
-  const arrow = 'absolute top-1/2 hidden h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full bg-card text-foreground opacity-0 transition-opacity hover:bg-secondary focus-visible:opacity-100 group-hover:opacity-100 md:inline-flex';
+  const arrow = 'absolute top-1/2 z-20 hidden h-8 w-8 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full bg-white/95 text-gray-700 shadow-md transition-all hover:bg-white hover:text-primary sm:flex sm:h-9 sm:w-9';
 
   return (
-    <div>
       <div
         className={frame}
         aria-roledescription="carousel"
@@ -145,50 +175,36 @@ function HeroSlider({ slides, isLoading }: { slides: HeroSlide[]; isLoading: boo
             aria-label={t('hero.slide', { n: fmt.number(current + 1), total: fmt.number(count) })}>
             {/* 60vw on phones caps the srcset pick at the 960 variant: a full-bleed
                 banner needs no 1920px file on a 412px screen (~2.3x density). */}
-            <Banner src={slide.image} alt={altText} sizes="(min-width: 1024px) 1248px, 60vw" priority={current === 0} />
-            {(overlayTitle || overlaySubtitle) && (
-              <span className="absolute inset-0 flex max-w-[70%] flex-col justify-center p-5 md:p-10">
-                {overlayTitle && <span className="font-heading text-2xl font-bold leading-tight text-foreground md:text-4xl">{overlayTitle}</span>}
-                {overlaySubtitle && <span className="mt-2 text-sm text-foreground/80 md:text-base">{overlaySubtitle}</span>}
-                {overlayCta && <span className="mt-4 inline-flex h-11 w-fit items-center rounded-lg bg-primary px-5 text-sm font-semibold text-primary-foreground">{overlayCta}</span>}
-              </span>
+            <Banner src={slide.image} alt={altText} sizes="(min-width: 1024px) 1248px, 100vw" priority={current === 0} />
+            {(overlayTitle || overlaySubtitle) && (<>
+              <span className="absolute inset-0 bg-gradient-to-r from-white/90 via-white/60 to-transparent" aria-hidden="true" /><span className="absolute inset-0 flex max-w-[80%] min-w-0 flex-col justify-center p-4 sm:max-w-[62%] sm:p-8 sm:pl-14">
+                {overlayTitle && <span className="line-clamp-2 font-heading text-base font-bold min-[380px]:text-lg leading-tight text-foreground sm:text-3xl">{overlayTitle}</span>}
+                {overlaySubtitle && <span className="mt-1.5 line-clamp-2 text-xs text-foreground/80 sm:text-sm">{overlaySubtitle}</span>}
+                {overlayCta && <span className="mt-3 inline-flex h-9 w-fit items-center whitespace-nowrap rounded-lg bg-primary px-4 text-xs sm:mt-4 sm:h-11 sm:px-5 sm:text-sm font-semibold text-primary-foreground">{overlayCta}</span>}
+              </span></>
             )}
           </span>
         </MaybeLink>
 
         {count > 1 && (
           <>
-            <button type="button" onClick={() => { go(-1); setUserPaused(true); }} aria-label={t('hero.prev')} className={`${arrow} left-3`}>
-              <ChevronLeft className="h-5 w-5" aria-hidden="true" />
+            <button type="button" onClick={() => { go(-1); setUserPaused(true); }} aria-label={t('hero.prev')} className={`${arrow} left-3`} >
+              <ChevronLeft className="h-4 w-4" aria-hidden="true" />
             </button>
             <button type="button" onClick={() => { go(1); setUserPaused(true); }} aria-label={t('hero.next')} className={`${arrow} right-3`}>
-              <ChevronRight className="h-5 w-5" aria-hidden="true" />
+              <ChevronRight className="h-4 w-4" aria-hidden="true" />
             </button>
           </>
         )}
-      </div>
-
-      {/* Slim indicators below the banner: 3px dashes, active 28px red, others 14px line-grey, each with a 44px tap area. */}
-      {count > 1 && (
-        <div className="mt-3 flex items-center justify-between">
-          <div className="-ml-2.5 flex items-center">
-            {slides.map((s, i) => (
-              <button key={s.id ?? i} type="button" onClick={() => { setCurrent(i); setUserPaused(true); }}
+        {count > 1 && (
+          <div className="absolute bottom-2.5 left-1/2 z-20 flex -translate-x-1/2 items-center gap-1.5 sm:bottom-3">
+            {slides.map((sl, i) => (
+              <button key={sl.id ?? i} type="button" onClick={() => { setCurrent(i); setUserPaused(true); }}
                 aria-label={t('hero.goTo', { n: fmt.number(i + 1) })} aria-current={i === current ? 'true' : undefined}
-                className="inline-flex h-11 min-w-11 items-center justify-center px-1.5">
-                <span className={`block h-[3px] rounded-full transition-[width,background-color] ${i === current ? 'w-7 bg-primary' : 'w-3.5 bg-border'}`} />
-              </button>
+                className={`h-1.5 cursor-pointer rounded-full shadow-sm transition-all ${i === current ? 'w-5 bg-primary sm:w-6' : 'w-1.5 bg-white/85 hover:bg-white'}`} />
             ))}
           </div>
-          {autoplay && (
-            <button type="button" onClick={() => setUserPaused((p) => !p)} aria-label={userPaused ? t('hero.play') : t('hero.pause')} aria-pressed={userPaused}
-              className="inline-flex min-h-11 items-center gap-1.5 px-2 text-xs text-muted-foreground hover:text-foreground">
-              {userPaused ? <Play className="h-3 w-3" aria-hidden="true" /> : <Pause className="h-3 w-3" aria-hidden="true" />}
-              {userPaused ? t('hero.playShort') : t('hero.pauseShort')}
-            </button>
-          )}
-        </div>
-      )}
-    </div>
+        )}
+      </div>
   );
 }

@@ -28,9 +28,9 @@ function withAmount(text: string, amount: string): ReactNode {
  * only from verified settings (delivery charges that orders.php applies,
  * enabled payment methods). Never invents a claim.
  */
-const rowClass = '-mx-4 flex items-center gap-[22px] overflow-x-auto whitespace-nowrap border-y border-border px-4 py-3 text-[13.5px] text-foreground scrollbar-hide md:mx-0 md:px-0';
+const rowClass = 'hidden rounded-xl border border-gray-200/80 bg-white px-6 py-3.5 shadow-[0_1px_3px_rgba(15,23,42,0.04)] md:block';
 
-export default function TrustBar() {
+export default function TrustBar({ variant = 'strip' }: { variant?: 'strip' | 'mobile' }) {
   const { data: adminItems = [], isLoading: trustLoading } = useTrustBar();
   const { data: delivery, isLoading: deliveryLoading } = useDeliveryCharges();
   const { data: gateways, isSuccess: gatewaysLoaded, isLoading: gatewaysLoading } = usePaymentGateways();
@@ -40,12 +40,13 @@ export default function TrustBar() {
 
   // Hold the line's height while its sources load, so nothing below shifts when it fills in.
   if (trustLoading || deliveryLoading || gatewaysLoading) {
-    return <div className="container pt-3" aria-hidden="true"><div className={`${rowClass} min-h-[45px]`} /></div>;
+    if (variant === 'mobile') return null;
+    return <div className="mx-auto hidden max-w-7xl px-4 pt-3.5 sm:px-6 md:block lg:px-8" aria-hidden="true"><div className="min-h-[61px] rounded-xl border border-gray-200/80 bg-white" /></div>;
   }
 
   let items: Item[];
   if (adminItems.length > 0) {
-    items = adminItems.slice(0, 4).map((i) => ({ icon: ICON_MAP[i.icon] || CheckCircle, text: i.text }));
+    items = adminItems.slice(0, 5).map((i) => ({ icon: ICON_MAP[i.icon] || CheckCircle, text: i.text }));
   } else {
     items = [];
     if (delivery) {
@@ -76,16 +77,39 @@ export default function TrustBar() {
 
   if (items.length === 0) return null;
 
+  if (variant === 'mobile') {
+    return (
+      <section className="mx-auto max-w-7xl px-4 py-5 sm:px-6 md:hidden" aria-label={t('checkout.stepDetails')}>
+        <ul className="grid grid-cols-2 gap-2.5 sm:gap-3">
+          {items.map(({ icon: Icon, text }, i) => (
+            <li key={i} className={`flex flex-col items-center gap-2 rounded-xl ${items.length % 2 === 1 && i === items.length - 1 ? 'col-span-2' : ''}  border border-gray-200/70 bg-white p-3 text-center shadow-[0_1px_3px_rgba(15,23,42,0.04)]`}>
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
+                <Icon className="h-5 w-5" strokeWidth={1.8} aria-hidden="true" />
+              </span>
+              <span className="min-w-0 text-[12px] font-bold leading-snug text-gray-900 sm:text-[13px]">{text}</span>
+            </li>
+          ))}
+        </ul>
+      </section>
+    );
+  }
+  const cols = items.length >= 5 ? 'grid-cols-5' : items.length === 4 ? 'grid-cols-4' : items.length === 3 ? 'grid-cols-3' : 'grid-cols-2';
   return (
-    <section className="container pt-3" aria-label={t('checkout.stepDetails')}>
-      <ul className={rowClass}>
-        {items.map(({ icon: Icon, text, desktopOnly }, i) => (
-          <li key={i} className={`${desktopOnly ? 'hidden sm:flex' : 'flex'} shrink-0 items-center gap-2`}>
-            <Icon className="h-4 w-4 shrink-0" strokeWidth={1.6} aria-hidden="true" />
-            <span>{text}</span>
-          </li>
-        ))}
-      </ul>
-    </section>
+    <>
+      <section className="mx-auto max-w-7xl px-3 pt-3.5 sm:px-6 lg:px-8" aria-label={t('checkout.stepDetails')}>
+        <div className={rowClass}>
+          <ul className={`grid ${cols} gap-4`}>
+            {items.map(({ icon: Icon, text }, i) => (
+              <li key={i} className="flex min-w-0 items-center justify-center gap-2.5">
+                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
+                  <Icon className="h-[18px] w-[18px]" strokeWidth={1.8} aria-hidden="true" />
+                </span>
+                <span className="min-w-0 text-[13px] font-semibold leading-tight text-gray-800 lg:text-[13.5px]">{text}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </section>
+    </>
   );
 }

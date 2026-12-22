@@ -26,13 +26,8 @@ function getFbTrackOpts(eventId: string) {
   return opts;
 }
 
-// --- GA4 helpers ---
-
-function gtag(...args: unknown[]) {
-  if (typeof window !== 'undefined' && typeof window.gtag === 'function') {
-    window.gtag(...args);
-  }
-}
+// GA4 events go through GTM's GA4 tag from the dataLayer pushes below;
+// a direct gtag() copy here double-counted every event.
 
 // --- TikTok helpers ---
 
@@ -69,17 +64,6 @@ export function trackSearch(query: string) {
 
   withEventId(eventId, () => dlSearch(query));
 
-  if (config.fbPixelEnabled && config.fbPixelId) {
-    fbq('track', 'Search', {
-      search_string: query,
-      content_category: 'product',
-    }, getFbTrackOpts(eventId));
-  }
-
-  if (config.ga4Enabled && config.ga4Id) {
-    gtag('event', 'search', { search_term: query });
-  }
-
   if (config.tiktokPixelEnabled && config.tiktokPixelId) {
     ttq('Search', { query }, { event_id: eventId });
   }
@@ -88,7 +72,19 @@ export function trackSearch(query: string) {
 }
 
 /** 2. view_item_list */
+const seenListPages = new Set<string>();
 export function trackViewItemList(listId: string, listName: string, products: { id: string; name: string; price: number; category?: string }[]) {
+  // Once per page per session: homepage has several product sections and
+  // shop filters re-render, each firing its own list event made
+  // ViewItemList exceed PageView on Meta/TikTok/GA4. Category changes on
+  // /shop change the query string, so they still count as a new list view.
+  // List views only on the shop list page (category/search live there as
+  // query params). Home sections and related-product rows firing this made
+  // ViewItemList ≈ PageView on TikTok/Meta and polluted catalogue matching.
+  if (typeof location !== 'undefined' && location.pathname !== '/shop') return;
+  const key = typeof location !== 'undefined' ? location.pathname + location.search : listId;
+  if (seenListPages.has(key)) return;
+  seenListPages.add(key);
   const config = getTrackingConfig();
   const eventId = generateEventId();
   const ga4Items = products.slice(0, 20).map((p, idx) => toGA4Item(p, 1, { index: idx }));
@@ -104,14 +100,6 @@ export function trackViewItemList(listId: string, listName: string, products: { 
       content_ids: ga4Items.slice(0, 10).map(i => i.item_id),
       contents: ga4Items.slice(0, 10).map(i => ({ id: i.item_id, quantity: 1 })),
     }, getFbTrackOpts(eventId));
-  }
-
-  if (config.ga4Enabled && config.ga4Id) {
-    gtag('event', 'view_item_list', {
-      item_list_id: listId,
-      item_list_name: listName,
-      items: ga4Items,
-    });
   }
 
   if (config.tiktokPixelEnabled && config.tiktokPixelId) {
@@ -137,25 +125,6 @@ export function trackViewContent(product: { id: string; name: string; price: num
   logEvent('ViewContent', product);
 
   withEventId(eventId, () => dlViewItem(item));
-
-  if (config.fbPixelEnabled && config.fbPixelId) {
-    fbq('track', 'ViewContent', {
-      content_ids: [product.id],
-      content_name: product.name,
-      content_type: 'product_group',
-      content_category: product.category || '',
-      value: product.price,
-      currency: 'BDT',
-    }, getFbTrackOpts(eventId));
-  }
-
-  if (config.ga4Enabled && config.ga4Id) {
-    gtag('event', 'view_item', {
-      currency: 'BDT',
-      value: product.price,
-      items: [item],
-    });
-  }
 
   if (config.tiktokPixelEnabled && config.tiktokPixelId) {
     ttq('ViewContent', {
@@ -186,7 +155,6 @@ export function trackContact(product?: { id: string; name: string; price: number
   withEventId(eventId, () => pushDataLayerEvent('contact_whatsapp', product ? { items: [toGA4Item(product)] } : {}));
 
   if (config.fbPixelEnabled && config.fbPixelId) fbq('track', 'Contact', cd, getFbTrackOpts(eventId));
-  if (config.ga4Enabled && config.ga4Id) gtag('event', 'contact_whatsapp', product ? { currency: 'BDT', value: product.price, items: [toGA4Item(product)] } : {});
   if (config.tiktokPixelEnabled && config.tiktokPixelId) {
     ttq('Contact', product ? { content_id: product.id, content_name: product.name, content_type: 'product', value: product.price, currency: 'BDT' } : {}, { event_id: eventId });
   }
@@ -206,25 +174,6 @@ export function trackAddToCart(
   logEvent('AddToCart', { product: product.name, quantity, value });
 
   withEventId(eventId, () => dlAddToCart([item], value));
-
-  if (config.fbPixelEnabled && config.fbPixelId) {
-    fbq('track', 'AddToCart', {
-      content_ids: [product.id],
-      content_name: product.name,
-      content_type: 'product_group',
-      value,
-      currency: 'BDT',
-      contents: [{ id: product.id, quantity }],
-    }, getFbTrackOpts(eventId));
-  }
-
-  if (config.ga4Enabled && config.ga4Id) {
-    gtag('event', 'add_to_cart', {
-      currency: 'BDT',
-      value,
-      items: [item],
-    });
-  }
 
   if (config.tiktokPixelEnabled && config.tiktokPixelId) {
     ttq('AddToCart', {
@@ -267,14 +216,6 @@ export function trackRemoveFromCart(
     }, getFbTrackOpts(eventId));
   }
 
-  if (config.ga4Enabled && config.ga4Id) {
-    gtag('event', 'remove_from_cart', {
-      currency: 'BDT',
-      value,
-      items: [item],
-    });
-  }
-
   if (config.tiktokPixelEnabled && config.tiktokPixelId) {
     ttq('RemoveFromCart', {
       content_id: product.id,
@@ -308,10 +249,6 @@ export function trackViewCart(items: GA4Item[], value: number) {
     }, getFbTrackOpts(eventId));
   }
 
-  if (config.ga4Enabled && config.ga4Id) {
-    gtag('event', 'view_cart', { currency: 'BDT', value, items });
-  }
-
   if (config.tiktokPixelEnabled && config.tiktokPixelId) {
     // Same name as the server copy, so TikTok can pair the two by event_id.
     ttq('ViewCart', {
@@ -343,25 +280,6 @@ export function trackInitiateCheckout(
   logEvent('InitiateCheckout', { totalValue, numItems });
 
   withEventId(eventId, () => dlBeginCheckout(items, totalValue, coupon, userData));
-
-  if (config.fbPixelEnabled && config.fbPixelId) {
-    fbq('track', 'InitiateCheckout', {
-      content_ids: items.map(i => i.item_id),
-      content_type: 'product_group',
-      value: totalValue,
-      currency: 'BDT',
-      num_items: numItems,
-      contents: items.map(i => ({ id: i.item_id, quantity: i.quantity })),
-    }, getFbTrackOpts(eventId));
-  }
-
-  if (config.ga4Enabled && config.ga4Id) {
-    gtag('event', 'begin_checkout', {
-      currency: 'BDT',
-      value: totalValue,
-      items,
-    });
-  }
 
   if (config.tiktokPixelEnabled && config.tiktokPixelId) {
     ttq('InitiateCheckout', {
@@ -398,15 +316,6 @@ export function trackAddShippingInfo(items: GA4Item[], value: number, shippingTi
     }, getFbTrackOpts(eventId));
   }
 
-  if (config.ga4Enabled && config.ga4Id) {
-    gtag('event', 'add_shipping_info', {
-      currency: 'BDT',
-      value,
-      shipping_tier: shippingTier,
-      items,
-    });
-  }
-
   if (config.tiktokPixelEnabled && config.tiktokPixelId) {
     ttq('AddShippingInfo', {
       content_type: 'product',
@@ -430,23 +339,6 @@ export function trackAddPaymentInfo(totalValue: number, paymentType: string, ite
   logEvent('AddPaymentInfo', { paymentType, totalValue });
 
   withEventId(eventId, () => dlAddPaymentInfo(items, totalValue, paymentType));
-
-  if (config.fbPixelEnabled && config.fbPixelId) {
-    fbq('track', 'AddPaymentInfo', {
-      value: totalValue,
-      currency: 'BDT',
-      content_category: paymentType,
-    }, getFbTrackOpts(eventId));
-  }
-
-  if (config.ga4Enabled && config.ga4Id) {
-    gtag('event', 'add_payment_info', {
-      currency: 'BDT',
-      value: totalValue,
-      payment_type: paymentType,
-      items,
-    });
-  }
 
   if (config.tiktokPixelEnabled && config.tiktokPixelId) {
     ttq('AddPaymentInfo', {
@@ -493,7 +385,10 @@ export function trackPurchase(
     quantity: i.quantity,
   }));
 
-  withEventId(serverEventId, () => dlPurchase(orderId, ga4Items, itemsValue, shipping, coupon, userData));
+  // GA4 value = order total incl. delivery (was itemsValue: ৳350 for a ৳410
+  // order), matching Meta/TikTok. itemsValue stays for the caller contract.
+  void itemsValue;
+  withEventId(serverEventId, () => dlPurchase(orderId, ga4Items, totalValue, shipping, coupon, userData));
 
   if (config.fbPixelEnabled && config.fbPixelId) {
     fbq('track', 'Purchase', {
@@ -504,17 +399,6 @@ export function trackPurchase(
       currency: 'BDT',
       num_items: numItems,
     }, getFbTrackOpts(serverEventId));
-  }
-
-  if (config.ga4Enabled && config.ga4Id) {
-    gtag('event', 'purchase', {
-      transaction_id: orderId,
-      value: itemsValue,
-      currency: 'BDT',
-      shipping,
-      coupon: coupon || undefined,
-      items: ga4Items,
-    });
   }
 
   if (config.tiktokPixelEnabled && config.tiktokPixelId) {

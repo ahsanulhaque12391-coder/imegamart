@@ -29,3 +29,19 @@ export function liveFlashProducts(products: Product[]): Product[] {
 export function isFlashSaleLive(config: FlashSaleConfig | null | undefined): config is FlashSaleConfig {
   return Boolean(config?.isActive && isLiveEndDate(config.endDate));
 }
+
+/**
+ * Hot Offer page list. While the flash sale runs it is the flash products;
+ * after it ends the page must not go blank (the header Hot Offer button
+ * still points here), so fall back to every discounted product, then to
+ * flash-ticked products whose own end date has not passed.
+ */
+export function hotOfferProducts(products: Product[], flashLive: boolean): Product[] {
+  if (flashLive) {
+    const live = liveFlashProducts(products);
+    if (live.length) return live;
+  }
+  const discounted = products.filter((p) => (p.originalPrice ?? 0) > p.price);
+  if (discounted.length) return discounted;
+  return liveFlashProducts(products);
+}

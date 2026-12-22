@@ -67,3 +67,30 @@ $known = trackingKnownCustomer($pdo, 'v-1');
 T::same(hash('sha256', '8801712845630'), $known['ph'] ?? null, "the browser's last order supplies the hashed phone");
 T::same(hash('sha256', 'kurigram'), $known['ct'] ?? null, 'and the roman district');
 T::same([], trackingKnownCustomer($pdo, 'never-ordered'), 'a visitor who never ordered gets nothing');
+
+T::group('tracking: the shop numbers are never a customer match key');
+T::same(true, trackingIsShopPhone('01775242690'), 'hotline, local format');
+T::same(true, trackingIsShopPhone('+8801775242690'), 'hotline, E.164');
+T::same(true, trackingIsShopPhone('01318-736644'), 'WhatsApp number with a dash');
+T::same(false, trackingIsShopPhone('01712845630'), 'a real customer number passes');
+T::same(true, trackingIsShopPhoneHash(hash('sha256', '8801775242690')), 'Meta-format shop hash recognised');
+T::same(true, trackingIsShopPhoneHash(hash('sha256', '+8801318736644')), 'TikTok-format shop hash recognised');
+$shopPayload = buildTrackingPayload('Purchase', 'evt-shop', ['customer_phone' => '01775242690', 'customer_name' => 'Test Order']);
+T::same(false, isset($shopPayload['user_data']['ph']), 'no ph in the payload for the shop number');
+
+T::group('tracking: known-customer lookup skips test orders');
+$pdo->exec("INSERT INTO orders (order_id, customer_name, customer_phone, district, address, subtotal, delivery, discount, total, payment, status)
+            VALUES ('IMTESTKNOWN', 'Test Order', '01775242690', 'ঢাকা', 'y', 350, 60, 0, 410, 'cod', 'confirmed')");
+purchaseSaveContext($pdo, 'IMTESTKNOWN', ['visitor_id' => 'v-test']);
+T::same([], trackingKnownCustomer($pdo, 'v-test'), 'a browser whose only order is a test order matches nobody');
+
+T::group('purchase/confirm: test order blocked by default, override sends');
+$blocked = purchaseDispatchOrder($pdo, 'IMTESTKNOWN');
+T::same('', $blocked['event_id'], 'no Purchase for a test order by default');
+T::same('test_order', $blocked['reason'], 'the reason is reported, not silent');
+$sent = purchaseDispatchOrder($pdo, 'IMTESTKNOWN', true, 'admin@example.com');
+T::ok($sent['event_id'] !== '', 'the admin override mints the Purchase');
+T::same('test_override', $sent['reason'], 'the override is recorded');
+T::same('not_configured', $sent['platforms']['meta'] ?? null, 'unconfigured platform reported per-platform');
+$again = purchaseDispatchOrder($pdo, 'IMTESTKNOWN', true, 'admin@example.com');
+T::same($sent['event_id'], $again['event_id'], 'a second override reuses the same event id');

@@ -34,13 +34,13 @@ export default function DeliveryZoneCards({
   const area = areaId ? findArea(areaId) : undefined;
 
   const zones: { id: DeliveryZone; label: string; price?: number }[] = [
-    { id: 'inside_dhaka', label: t('checkout.zoneInside'), price: charges?.insideDhaka },
-    { id: 'outside_dhaka', label: t('checkout.zoneOutside'), price: charges?.outsideDhaka },
+    { id: 'inside_dhaka', label: t('checkout.shippingInside'), price: charges?.insideDhaka },
+    { id: 'outside_dhaka', label: t('checkout.shippingOutside'), price: charges?.outsideDhaka },
   ];
 
   return (
     <fieldset aria-describedby={describedBy}>
-      <legend className="mb-2 block text-sm font-medium text-foreground">{t('checkout.zoneHeading')}</legend>
+      <legend className="sr-only">{t('checkout.shippingMethod')}</legend>
       <div className="mgroup" aria-invalid={invalid && !value ? true : undefined}>
         {zones.map((zone) => {
           const checked = value === zone.id;
@@ -74,7 +74,7 @@ export default function DeliveryZoneCards({
         })}
       </div>
 
-      {areaId && value && (
+      {area && value && (
         <p className="mt-2 text-sm text-muted-foreground">
           {area
             ? t('checkout.zoneMatched', { area: area.name })

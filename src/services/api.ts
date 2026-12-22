@@ -90,13 +90,15 @@ export class ApiError extends Error {
   readonly status: number;
   readonly code: string;
   readonly field: string;
+  readonly mfaRequired: boolean;
 
-  constructor(message: string, status: number, code = '', field = '') {
+  constructor(message: string, status: number, code = '', field = '', mfaRequired = false) {
     super(message);
     this.name = 'ApiError';
     this.status = status;
     this.code = code;
     this.field = field;
+    this.mfaRequired = mfaRequired;
   }
 }
 
@@ -152,7 +154,7 @@ async function apiCall<T>(endpoint: string, options?: RequestInit & { timeoutMs?
       addDebugEntry({ id: entryId, timestamp: new Date().toISOString(), method: options?.method || 'GET', url, requestBody: requestBodyParsed, status, responseBody: body || rawBody.slice(0, 500), error: errMsg, duration: Date.now() - startTime });
       // Carry the server's machine-readable hints so a rejection can be shown
       // against the right field instead of only in the generic error box.
-      throw new ApiError(errMsg, res.status, typeof record.code === 'string' ? record.code : '', typeof record.field === 'string' ? record.field : '');
+      throw new ApiError(errMsg, res.status, typeof record.code === 'string' ? record.code : '', typeof record.field === 'string' ? record.field : '', record.mfaRequired === true);
     }
 
     if (!isJson) {
@@ -818,18 +820,43 @@ export interface AuthUser {
   role?: AdminRole;
 }
 
-export async function adminLogin(email: string, password: string): Promise<{ success: boolean; token?: string; user: AuthUser }> {
+export async function adminLogin(email: string, password: string, mfaCode = '', recoveryCode = ''): Promise<{ success: boolean; token?: string; user: AuthUser; expiresAt?: number }> {
   // The backend sets the httpOnly session cookie on success; the token is no
   // longer returned in JSON (stage 3) and is never stored client-side.
-  return apiCall<{ success: boolean; token?: string; user: AuthUser }>('auth.php', { method: 'POST', body: JSON.stringify({ action: 'login', email, password }) });
+  // mfaCode/recoveryCode are only sent when the account has 2FA enabled and
+  // the server answered the first attempt with mfaRequired.
+  return apiCall<{ success: boolean; token?: string; user: AuthUser; expiresAt?: number }>('auth.php', { method: 'POST', body: JSON.stringify({ action: 'login', email, password, ...(mfaCode ? { mfaCode } : {}), ...(recoveryCode ? { recoveryCode } : {}) }) });
 }
 
-export async function verifyToken(): Promise<boolean> {
+export async function verifyToken(): Promise<{ valid: boolean; expiresAt?: number }> {
   // Session is identified by the httpOnly cookie (sent via credentials: 'include').
+  // Verify only syncs expiry; the session is capped at 5 hours from login.
   try {
-    const result = await apiCall<{ valid?: boolean }>('auth.php', { method: 'POST', body: JSON.stringify({ action: 'verify' }) });
-    return result.valid === true;
-  } catch { return false; }
+    const result = await apiCall<{ valid?: boolean; expiresAt?: number }>('auth.php', { method: 'POST', body: JSON.stringify({ action: 'verify' }) });
+    return { valid: result.valid === true, expiresAt: result.expiresAt };
+  } catch { return { valid: false }; }
+}
+
+// ─── Admin 2FA (Google Authenticator / TOTP) ───
+export interface MfaStatus { enrolled: boolean; status: string; locked: boolean; recoveryRemaining: number }
+export async function getMfaStatus(): Promise<MfaStatus> {
+  const r = await apiCall<{ success: boolean; data: MfaStatus }>('admin/mfa.php');
+  return r.data;
+}
+export async function beginMfaEnroll(): Promise<{ secret: string; otpauth: string }> {
+  const r = await apiCall<{ success: boolean; data: { secret: string; otpauth: string } }>('admin/mfa.php', { method: 'POST', body: JSON.stringify({ action: 'begin_enroll' }) });
+  return r.data;
+}
+export async function confirmMfaEnroll(code: string): Promise<{ recoveryCodes: string[] }> {
+  const r = await apiCall<{ success: boolean; data: { recoveryCodes: string[] } }>('admin/mfa.php', { method: 'POST', body: JSON.stringify({ action: 'confirm_enroll', code }) });
+  return r.data;
+}
+export async function regenerateMfaRecovery(code: string): Promise<{ recoveryCodes: string[] }> {
+  const r = await apiCall<{ success: boolean; data: { recoveryCodes: string[] } }>('admin/mfa.php', { method: 'POST', body: JSON.stringify({ action: 'regenerate_recovery', code }) });
+  return r.data;
+}
+export async function disableMfa(code: string, recoveryCode = ''): Promise<void> {
+  await apiCall('admin/mfa.php', { method: 'POST', body: JSON.stringify({ action: 'disable', code, recoveryCode }) });
 }
 
 export async function adminLogout(): Promise<void> {

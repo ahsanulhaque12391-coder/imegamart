@@ -64,7 +64,8 @@ function optionalAdminUser(): ?array {
         return null;
     }
     $cached = cacheGet("auth:token:$token");
-    if ($cached !== null) {
+    $cacheExpiry = is_array($cached) ? strtotime((string) ($cached['expiry'] ?? '')) : false;
+    if ($cached !== null && (empty($cached['valid']) || ($cacheExpiry && $cacheExpiry > time() && $cacheExpiry - time() <= IM_ADMIN_SESSION_SECONDS))) {
         return !empty($cached['valid']) && !empty($cached['userId'])
             ? ['id' => (int) $cached['userId'], 'email' => $cached['email'] ?? '', 'name' => $cached['name'] ?? 'Admin', 'role' => $cached['role'] ?? 'admin']
             : null;
@@ -85,8 +86,9 @@ function optionalAdminUser(): ?array {
         if (!$user || (int) $user['is_active'] !== 1) {
             return null;
         }
-        cacheSet("auth:token:$token", ['valid' => true, 'userId' => (int) $user['id'], 'role' => $user['role'], 'email' => $user['email'], 'name' => $user['name']],
-            min(82800, max(60, strtotime($tokenData['expiry']) - time())));
+        $tokenData['expiry'] = renewAdminSessionIfNeeded($pdo, $token, $tokenData);
+        cacheSet("auth:token:$token", ['valid' => true, 'userId' => (int) $user['id'], 'role' => $user['role'], 'email' => $user['email'], 'name' => $user['name'], 'expiry' => $tokenData['expiry']],
+            min(IM_ADMIN_SESSION_SECONDS, max(1, strtotime($tokenData['expiry']) - time())));
         return ['id' => (int) $user['id'], 'email' => $user['email'], 'name' => $user['name'], 'role' => $user['role']];
     } catch (PDOException $e) {
         return null;
@@ -122,7 +124,11 @@ function requireAdminUser(array $allowedRoles = ['admin', 'moderator', 'viewer']
 
     // Check cache first (avoids DB query on every admin request)
     $cached = cacheGet("auth:token:$token");
-    if ($cached !== null) {
+    $cacheExpiry = is_array($cached) ? strtotime((string) ($cached['expiry'] ?? '')) : false;
+    // Fall through to the DB when expired or when a legacy session still has
+    // >5h left (it must be clamped); inside the cap the cache is authoritative.
+    $clampDue = !empty($cached['valid']) && (!$cacheExpiry || $cacheExpiry <= time() || $cacheExpiry - time() > IM_ADMIN_SESSION_SECONDS);
+    if ($cached !== null && !$clampDue) {
         if (!empty($cached['valid']) && !empty($cached['userId'])) {
             $role = $cached['role'] ?? 'admin';
             if (!in_array($role, $allowedRoles, true)) {
@@ -187,14 +193,16 @@ function requireAdminUser(array $allowedRoles = ['admin', 'moderator', 'viewer']
             exit;
         }
 
+        $tokenData['expiry'] = renewAdminSessionIfNeeded($pdo, $token, $tokenData);
         // Cache for remaining validity period
-        $ttl = min(82800, strtotime($tokenData['expiry']) - time());
+        $ttl = min(IM_ADMIN_SESSION_SECONDS, strtotime($tokenData['expiry']) - time());
         cacheSet("auth:token:$token", [
             'valid' => true,
             'userId' => (int)$user['id'],
             'role' => $user['role'],
             'email' => $user['email'],
             'name' => $user['name'],
+            'expiry' => $tokenData['expiry'],
         ], $ttl);
 
         return [

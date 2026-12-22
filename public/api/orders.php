@@ -601,6 +601,7 @@ if ($method === 'POST') {
                         'qty'        => $line['quantity'],
                         'price'      => $line['price'],
                         'line_total' => $line['price'] * $line['quantity'],
+                        'image'      => (string) ($line['image'] ?? ''),
                     ];
                 }
                 // Every figure is the server's own, never the client's.
@@ -612,6 +613,9 @@ if ($method === 'POST') {
                     'discount'      => $serverDiscount,
                     'total'         => $serverTotal,
                     'payment'       => $payment,
+                    'district'      => $district,
+                    'address'       => sanitize($data['address'], 1000),
+                    'phone'         => $phone,
                     'items'         => $mailItems,
                 ], 'order_received', rtrim((string) envGet('APP_URL', ''), '/') !== ''
                     ? rtrim((string) envGet('APP_URL', ''), '/') . '/track-order'

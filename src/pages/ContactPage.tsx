@@ -9,6 +9,7 @@ import { SITE_ORIGIN } from '@/lib/siteOrigin';
 import { Button } from '@/components/ui/button';
 import { FieldError } from '@/components/checkout/CheckoutFields';
 import PolicyLayout from '@/components/common/PolicyLayout';
+import { trackContact } from '@/lib/pixelEvents';
 
 /**
  * The previous form showed "message sent" without sending anything (there is no
@@ -44,6 +45,7 @@ export default function ContactPage() {
     const url = whatsapp
       ? whatsappLink(whatsapp, text)
       : `mailto:${contact!.email}?subject=${encodeURIComponent('I Mega Mart — customer message')}&body=${encodeURIComponent(text)}`;
+    if (whatsapp) trackContact();
     window.open(url, whatsapp ? '_blank' : '_self', 'noopener');
     setOpened(true);
   };
@@ -80,7 +82,7 @@ export default function ContactPage() {
               return (
                 <li key={c.label}>
                   {c.href ? (
-                    <a href={c.href} {...(c.external ? { target: '_blank', rel: 'noopener noreferrer' } : {})} className="surface flex min-h-[72px] items-center gap-3 p-4 transition-colors hover:border-foreground/30">{body}</a>
+                    <a href={c.href} onClick={() => { if (c.label === 'WhatsApp') trackContact(); }} {...(c.external ? { target: '_blank', rel: 'noopener noreferrer' } : {})} className="surface flex min-h-[72px] items-center gap-3 p-4 transition-colors hover:border-foreground/30">{body}</a>
                   ) : (
                     <div className="surface flex min-h-[72px] items-center gap-3 p-4">{body}</div>
                   )}

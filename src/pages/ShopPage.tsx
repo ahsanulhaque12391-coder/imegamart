@@ -7,7 +7,7 @@ import { useProducts } from '@/hooks/useProducts';
 import { useCategories } from '@/hooks/useCategories';
 import { categoryTree, familySlugs } from '@/lib/categoryTree';
 import { useFlashSaleConfig } from '@/hooks/useSettings';
-import { isFlashSaleLive, liveFlashProducts } from '@/lib/offers';
+import { isFlashSaleLive, hotOfferProducts } from '@/lib/offers';
 import { useReviewSummaries } from '@/hooks/useReviewSummary';
 import { useModalA11y } from '@/hooks/useModalA11y';
 import ProductGrid from '@/components/product/ProductGrid';
@@ -123,7 +123,7 @@ export default function ShopPage() {
       result = result.filter((p) => (p.name || '').toLowerCase().includes(q) || (p.tags || []).some((tag) => (tag || '').toLowerCase().includes(q)) || (p.category || '').toLowerCase().includes(q));
     }
     if (inStockOnly) result = result.filter((p) => p.stock > 0);
-    if (offerOnly) result = flashLive ? liveFlashProducts(result) : [];
+    if (offerOnly) result = hotOfferProducts(result, flashLive);
     if (minPrice !== null) result = result.filter((p) => p.price >= minPrice);
     if (maxPrice !== null) result = result.filter((p) => p.price <= maxPrice);
     switch (sortBy) {
@@ -204,7 +204,7 @@ export default function ShopPage() {
 
         {shopCategories.length > 0 && (
           <div className="-mx-4 mb-4 overflow-x-auto px-4 scrollbar-hide lg:hidden">
-            <div className="flex gap-2" role="group" aria-label={t('shop.categoryNav')}>
+            <div className="flex gap-2.5 pb-1" role="group" aria-label={t('shop.categoryNav')}>
               <button type="button" className="chip" aria-pressed={!selectedCat} onClick={() => update({ cat: null })}>
                 {t('shop.all')} <span className="text-xs opacity-75">{fmt.number(products.length)}</span>
               </button>
@@ -215,7 +215,7 @@ export default function ShopPage() {
               ))}
             </div>
             {openCat && openCat.children.length > 0 && (
-              <div className="mt-2 flex gap-2" role="group" aria-label={openCat.name}>
+              <div className="mt-2 flex gap-2.5 pb-1" role="group" aria-label={openCat.name}>
                 {openCat.children.map((k) => (
                   <button key={k.slug} type="button" className="chip" aria-pressed={selectedCat === k.slug} onClick={() => update({ cat: selectedCat === k.slug ? openCat.slug : k.slug })}>
                     {k.name} <span className="text-xs opacity-75">{fmt.number(k.count)}</span>

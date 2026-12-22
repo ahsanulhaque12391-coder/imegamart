@@ -17,9 +17,12 @@ if ($method !== 'POST') {
 
 function customerSchemaColumnExists(PDO $pdo, string $column): bool {
     try {
-        $stmt = $pdo->prepare("SHOW COLUMNS FROM customers LIKE ?");
-        $stmt->execute([$column]);
-        return (bool)$stmt->fetch();
+        // SHOW COLUMNS ... LIKE ? cannot bind a parameter under native
+        // prepares, so it always failed and every request retried the
+        // ALTER, flooding the log with duplicate-column errors.
+        $stmt = $pdo->prepare('SELECT 1 FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND COLUMN_NAME = ?');
+        $stmt->execute(['customers', $column]);
+        return (bool)$stmt->fetchColumn();
     } catch (PDOException $e) {
         return false;
     }
@@ -41,6 +44,9 @@ function customerSchemaHasUniqueIndex(PDO $pdo, string $column): bool {
 }
 
 function ensureCustomerSchema(PDO $pdo): void {
+    static $done = false;
+    if ($done) return;
+    $done = true;
     try {
         $pdo->exec("CREATE TABLE IF NOT EXISTS customers (
             id INT AUTO_INCREMENT PRIMARY KEY,
@@ -91,7 +97,9 @@ function ensureCustomerSchema(PDO $pdo): void {
             try {
                 $pdo->exec($query);
             } catch (PDOException $e) {
-                serverLog("Customer schema column ensure failed for {$column}: " . $e->getMessage(), 'ERROR');
+                if ((int)($e->errorInfo[1] ?? 0) !== 1060) {
+                    serverLog("Customer schema column ensure failed for {$column}: " . $e->getMessage(), 'ERROR');
+                }
             }
         }
     }
@@ -100,7 +108,9 @@ function ensureCustomerSchema(PDO $pdo): void {
         try {
             $pdo->exec("ALTER TABLE customers ADD UNIQUE KEY uniq_customers_email (email)");
         } catch (PDOException $e) {
-            serverLog('Customer email unique index ensure failed: ' . $e->getMessage(), 'ERROR');
+            if ((int)($e->errorInfo[1] ?? 0) !== 1061) {
+                serverLog('Customer email unique index ensure failed: ' . $e->getMessage(), 'ERROR');
+            }
         }
     }
 
@@ -108,7 +118,9 @@ function ensureCustomerSchema(PDO $pdo): void {
         try {
             $pdo->exec("ALTER TABLE customers ADD UNIQUE KEY uniq_customers_phone (phone)");
         } catch (PDOException $e) {
-            serverLog('Customer phone unique index ensure failed: ' . $e->getMessage(), 'ERROR');
+            if ((int)($e->errorInfo[1] ?? 0) !== 1061) {
+                serverLog('Customer phone unique index ensure failed: ' . $e->getMessage(), 'ERROR');
+            }
         }
     }
 }

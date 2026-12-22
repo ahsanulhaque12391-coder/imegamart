@@ -14,7 +14,8 @@ if ($method !== 'GET') {
 
 rateLimit('track_order', 20, 60);
 
-$orderId = sanitize($_GET['order_id'] ?? '', 50);
+// Customers copy "#26400" from the email/confirmation: accept the hash.
+$orderId = ltrim(sanitize($_GET['order_id'] ?? '', 50), '#');
 $phone = preg_replace('/[^0-9]/', '', sanitize($_GET['phone'] ?? '', 20));
 
 if (!$phone) {

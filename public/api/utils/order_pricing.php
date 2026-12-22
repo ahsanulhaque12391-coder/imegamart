@@ -140,23 +140,56 @@ function validateCouponServer(PDO $pdo, ?string $couponCode, float $subtotal, ar
 }
 
 // ── Helper: Generate unique order ID ──
+/** First number of the Alloy/Shopify-style sequence (owner's choice). */
+const ORDER_NUMBER_START = 26400;
+/** Counter row in site_settings (not a public key; settings.php allowlist). */
+const ORDER_NUMBER_SETTING_KEY = 'order_number_next';
+
 /**
- * Short, readable order id: "IM" + 6 characters such as IM7K4Q9P. The
- * alphabet drops 0/O and 1/I/L so it can be read out over the phone.
+ * Sequential order number as a string: "26400", "26401", ... — the clean
+ * numeric style the owner asked for (like Alloy's #23176). Old IM-prefixed
+ * ids stay valid everywhere; only new orders get numbers.
+ *
+ * Allocation is atomic: the counter row is locked FOR UPDATE, so concurrent
+ * checkouts serialise. Both callers (checkout, review approval) call this
+ * inside their order transaction, so a rolled-back order returns its number
+ * instead of leaving a gap at the start of the sequence. The UNIQUE index
+ * on orders.order_id is the backstop.
+ *
+ * Predictable numbers are safe here because every customer-facing lookup
+ * (track-order) also requires the order's phone number.
  */
 function generateUniqueOrderId(PDO $pdo): string {
-    $alphabet = '23456789ABCDEFGHJKMNPQRSTUVWXYZ';
-    $check = $pdo->prepare("SELECT COUNT(*) FROM orders WHERE order_id = ?");
-    for ($len = 6; $len <= 10; $len++) {
-        for ($i = 0; $i < 5; $i++) {
-            $id = 'IM';
-            for ($c = 0; $c < $len; $c++) {
-                $id .= $alphabet[random_int(0, strlen($alphabet) - 1)];
-            }
-            $check->execute([$id]);
-            if ((int) $check->fetchColumn() === 0) return $id;
-        }
-    }
-    return 'IM' . time() . strtoupper(bin2hex(random_bytes(3)));
-}
+    $isMysql = $pdo->getAttribute(PDO::ATTR_DRIVER_NAME) === 'mysql';
 
+    // Seed once. INSERT IGNORE + the row lock below make concurrent first
+    // orders safe; no DDL here (it would implicit-commit the caller's
+    // transaction on MySQL) — site_settings is a core table.
+    $pdo->prepare($isMysql
+        ? "INSERT IGNORE INTO site_settings (setting_key, setting_value) VALUES (?, ?)"
+        : "INSERT OR IGNORE INTO site_settings (setting_key, setting_value) VALUES (?, ?)"
+    )->execute([ORDER_NUMBER_SETTING_KEY, (string) ORDER_NUMBER_START]);
+
+    $stmt = $pdo->prepare(
+        "SELECT setting_value FROM site_settings WHERE setting_key = ?" . ($isMysql ? ' FOR UPDATE' : '')
+    );
+    $stmt->execute([ORDER_NUMBER_SETTING_KEY]);
+    $next = max(ORDER_NUMBER_START, (int) $stmt->fetchColumn());
+
+    // Never reuse a number that already exists (counter restored/behind,
+    // or numeric orders created before this sequence): jump past the
+    // highest numeric order_id in one query.
+    $maxStmt = $pdo->query($isMysql
+        ? "SELECT COALESCE(MAX(CAST(order_id AS UNSIGNED)), 0) FROM orders WHERE order_id REGEXP '^[0-9]+$'"
+        : "SELECT COALESCE(MAX(CAST(order_id AS INTEGER)), 0) FROM orders WHERE order_id GLOB '[0-9]*' AND order_id NOT GLOB '*[^0-9]*'"
+    );
+    $highestExisting = (int) $maxStmt->fetchColumn();
+    if ($highestExisting >= $next) {
+        $next = $highestExisting + 1;
+    }
+
+    $pdo->prepare("UPDATE site_settings SET setting_value = ? WHERE setting_key = ?")
+        ->execute([(string) ($next + 1), ORDER_NUMBER_SETTING_KEY]);
+
+    return (string) $next;
+}

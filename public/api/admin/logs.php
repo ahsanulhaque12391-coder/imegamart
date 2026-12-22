@@ -5,6 +5,7 @@
  */
 require_once __DIR__ . '/../config.php';
 require_once __DIR__ . '/../middleware/auth.php';
+require_once __DIR__ . '/../utils/private_paths.php';
 
 if ($_SERVER['REQUEST_METHOD'] !== 'GET') {
     jsonResponse(['error' => 'Method not allowed'], 405);
@@ -12,7 +13,8 @@ if ($_SERVER['REQUEST_METHOD'] !== 'GET') {
 
 requireAdmin(['admin']);
 
-$logFile = __DIR__ . '/../../logs/server.log';
+migrateLegacyPrivateFiles();
+$logFile = privateLogsDir() . '/server.log';
 
 if (!file_exists($logFile)) {
     jsonResponse(['success' => true, 'logs' => '']);

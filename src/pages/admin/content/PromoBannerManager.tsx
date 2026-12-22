@@ -30,9 +30,38 @@ export default function PromoBannerManager() {
 
   const handleSave = async () => {
     setSaving(true);
+    // Migrate any legacy base64 banner images to file storage before saving
+    // (same as HeroManager). The server also converts data URIs on save, so
+    // a failed migration here must not block the save — deletions and
+    // replacements have to go through even while old base64 rows exist.
+    let toSave = banners;
     try {
-      await saveSetting('promo_banners', JSON.stringify(banners));
-    } catch (e) { if (import.meta.env.DEV) console.error('[Content] Save promo_banners failed:', e); setSaving(false); toast.error('Could not save banners. Check your connection or sign in again.'); return; }
+      toSave = await Promise.all(
+        banners.map(async (b) => {
+          if (typeof b.image !== 'string' || !b.image.startsWith('data:')) return b;
+          try {
+            const blob = await (await fetch(b.image)).blob();
+            const file = new File([blob], `promo-${b.id}.webp`, { type: blob.type || 'image/webp' });
+            const uploaded = await uploadImage(file);
+            return { ...b, image: uploaded.url };
+          } catch (err) {
+            if (import.meta.env.DEV) console.warn('[Promo] base64 migration failed, server will convert:', err);
+            return b;
+          }
+        })
+      );
+      setBanners(toSave);
+    } catch (e) {
+      if (import.meta.env.DEV) console.warn('[Promo] migration loop error:', e);
+    }
+    try {
+      await saveSetting('promo_banners', JSON.stringify(toSave));
+    } catch (e) {
+      if (import.meta.env.DEV) console.error('[Content] Save promo_banners failed:', e);
+      setSaving(false);
+      toast.error(e instanceof Error && e.message ? `Could not save banners: ${e.message}` : 'Could not save banners. Check your connection or sign in again.');
+      return;
+    }
     invalidateSettingsCache();
     queryClient.invalidateQueries({ queryKey: ['promoBanners'] });
     queryClient.invalidateQueries({ queryKey: ['settings'] });

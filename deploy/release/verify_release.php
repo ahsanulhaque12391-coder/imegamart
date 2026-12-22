@@ -71,6 +71,7 @@ $required = [
     'public_html/api/utils/product_media.php', 'public_html/api/sms/SmsDispatcher.php',
     'public_html/uploads/.htaccess', 'public_html/uploads/products/.htaccess',
     'public_html/storage/backups/.htaccess', 'public_html/logs/.htaccess',
+    'private/backups/.htaccess', 'private/logs/.htaccess',
     'private/.env', 'private/.env.example', 'private/.htaccess',
     'bin/sms_worker.php', 'bin/generate_admin_path.php', 'database/migrate.php',
     'bin/telegram_worker.php', 'bin/telegram_setup.php', 'database/rollback_telegram_leads.sql',
@@ -121,7 +122,7 @@ $forbidden = [
     '#config\.local#i', '#(^|/)dev-login\.php$#i', '#^public_html/api/bkash/debug\.php$#', '#\.(log|map|sql|bak)$#i',
     '#(^|/)node_modules/#', '#(^|/)\.git(/|$)#', '#(^|/)(tests?|e2e|staging|deploy|\.staging-build|test-results|playwright-report|coverage)/#',
     '#mockbkash#i', '#^public_html/storage/backups/(?!\.htaccess$)#', '#^public_html/uploads/(?!(products/)?\.htaccess$)#',
-    '#^public_html/logs/(?!\.htaccess$)#',
+    '#^public_html/logs/(?!\.htaccess$)#', '#^private/(backups|logs)/(?!\.htaccess$)#',
 ];
 $bad = [];
 foreach ($rel as $path) {

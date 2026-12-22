@@ -29,7 +29,7 @@ describe('order placed', () => {
     expect(purchases).toHaveLength(1);
     expect(purchases[0].event_id).toBe('srv-event-1');
     expect(purchases[0].ecommerce).toMatchObject({
-      transaction_id: 'IM-1003', value: 1000, shipping: 120, items: [{ item_id: '101', quantity: 2 }],
+      transaction_id: 'IM-1003', value: 1120, shipping: 120, // value = order total incl. delivery items: [{ item_id: '101', quantity: 2 }],
     });
   });
 

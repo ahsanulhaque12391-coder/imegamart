@@ -91,7 +91,7 @@ function orderVariantLabel(array $variant): string
  * Price normalized lines inside the caller's transaction. Rows are locked
  * FOR UPDATE, so stock cannot change between this check and the deduction.
  *
- * @return array{lines: array<int, array{productId:int, name:string, price:float, quantity:int, variant:?string}>, subtotal: float}
+ * @return array{lines: array<int, array{productId:int, name:string, price:float, quantity:int, variant:?string, image:string}>, subtotal: float}
  * @throws OrderLineException with a message that can be shown to the customer
  */
 function orderPriceLines(PDO $pdo, array $lines): array
@@ -135,6 +135,7 @@ function orderPriceLines(PDO $pdo, array $lines): array
         }
 
         $label = null;
+        $match = null;
         if ($labelled !== []) {
             $match = null;
             foreach ($labelled as $variant) {
@@ -160,6 +161,28 @@ function orderPriceLines(PDO $pdo, array $lines): array
             ? round((float) $product['cost_price'], 2)
             : null;
 
+        // Catalogue image for the order email thumbnail: the chosen
+        // variant's own image when it has one, else the product's first.
+        $image = '';
+        $imageCandidates = [];
+        if (isset($match) && is_array($match)) {
+            $imageCandidates[] = $match['image'] ?? null;
+            $imageCandidates[] = is_array($match['images'] ?? null) ? ($match['images'][0] ?? null) : null;
+        }
+        $productImages = json_decode((string) ($product['images'] ?? ''), true);
+        if (is_array($productImages)) {
+            $imageCandidates[] = $productImages[0] ?? null;
+        }
+        foreach ($imageCandidates as $candidate) {
+            if (is_array($candidate)) {
+                $candidate = $candidate['url'] ?? $candidate['src'] ?? null;
+            }
+            if (is_string($candidate) && trim($candidate) !== '') {
+                $image = trim($candidate);
+                break;
+            }
+        }
+
         $out[] = [
             'productId' => (int) $product['id'],
             'name' => $name,
@@ -167,6 +190,7 @@ function orderPriceLines(PDO $pdo, array $lines): array
             'costPrice' => $cost,
             'quantity' => $line['quantity'],
             'variant' => $label,
+            'image' => $image,
             // True when this line is only orderable because the product is open
             // for pre-order. The caller must not deduct stock it does not have.
             'preorder' => $preorder && (int) $product['stock'] < $wanted[$product['id']],

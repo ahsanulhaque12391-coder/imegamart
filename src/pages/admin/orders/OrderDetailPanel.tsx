@@ -3,12 +3,13 @@ import { X, Loader2, Truck, Trash2, History, CheckCircle } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { PaymentMethodName } from '@/components/payment/PaymentLogo';
+import ConfirmDialog, { type ConfirmRequest } from '@/components/admin/ConfirmDialog';
 import { getErrorMessage } from '@/lib/errors';
 import { areaLabelBn } from '@/lib/areas';
 import {
-  getOrderDetail, getOrderTimeline, updateOrderState, OrderActionError,
+  getOrderDetail, getOrderTimeline, updateOrderState, sendTestPurchase, OrderActionError,
   FULFILMENT_LABELS, PAYMENT_STATUS_LABELS, SETTLEMENT_LABELS,
-  type OrderDetail, type TimelineEntry, type Fulfilment,
+  type OrderDetail, type TimelineEntry, type Fulfilment, type TestPurchaseResult,
 } from './ordersApi';
 
 const taka = (n: number) => `৳${Number(n || 0).toLocaleString('en-IN')}`;
@@ -49,6 +50,8 @@ export default function OrderDetailPanel({ orderId, canDelete, couriers, onSendT
   const [note, setNote] = useState('');
   const [noteVisible, setNoteVisible] = useState(false);
   const [courierBusy, setCourierBusy] = useState(false);
+  const [testPurchase, setTestPurchase] = useState<TestPurchaseResult | null>(null);
+  const [confirmReq, setConfirmReq] = useState<ConfirmRequest | null>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
 
   const load = useCallback(async () => {
@@ -132,8 +135,10 @@ export default function OrderDetailPanel({ orderId, canDelete, couriers, onSendT
                       <Button key={to} size="sm" variant={to === 'cancelled' || to === 'returned' ? 'outline' : 'default'}
                         disabled={Boolean(busy) || needsDispatch}
                         onClick={() => {
-                          if ((to === 'cancelled' || to === 'returned') && !window.confirm(`Mark the order as "${FULFILMENT_LABELS[to]}"?`)) return;
-                          void change(`f-${to}`, { orderId: detail.orderId, dimension: 'fulfilment', to, rowVersion: detail.rowVersion }, `Status: ${FULFILMENT_LABELS[to]}`);
+                          const run = () => void change(`f-${to}`, { orderId: detail.orderId, dimension: 'fulfilment', to, rowVersion: detail.rowVersion }, `Status: ${FULFILMENT_LABELS[to]}`);
+                          if (to === 'cancelled' || to === 'returned') {
+                            setConfirmReq({ title: `Mark the order as "${FULFILMENT_LABELS[to]}"?`, confirmLabel: FULFILMENT_LABELS[to], destructive: to === 'cancelled', onConfirm: run });
+                          } else run();
                         }}>
                         {busy === `f-${to}` && <Loader2 className="mr-1 h-3.5 w-3.5 animate-spin" aria-hidden="true" />}
                         {FULFILMENT_LABELS[to]}
@@ -207,8 +212,11 @@ export default function OrderDetailPanel({ orderId, canDelete, couriers, onSendT
               <select id="od-payment-status" value={detail.paymentStatus} disabled={Boolean(busy) || !perms?.edit}
                 onChange={(e) => {
                   const to = e.target.value;
-                  if ((to === 'refunded' || to === 'partially_refunded') && !window.confirm('Mark as refunded?')) return;
-                  void change('payment', { orderId: detail.orderId, dimension: 'payment', to, rowVersion: detail.rowVersion }, `Payment: ${PAYMENT_STATUS_LABELS[to] ?? to}`);
+                  const run = () => void change('payment', { orderId: detail.orderId, dimension: 'payment', to, rowVersion: detail.rowVersion }, `Payment: ${PAYMENT_STATUS_LABELS[to] ?? to}`);
+                  if (to === 'refunded' || to === 'partially_refunded') {
+                    e.target.value = detail.paymentStatus;
+                    setConfirmReq({ title: 'Mark as refunded?', confirmLabel: 'Refunded', destructive: true, onConfirm: run });
+                  } else run();
                 }}
                 className="w-full rounded-lg border bg-background px-3 py-2 text-sm disabled:opacity-60">
                 {Object.entries(PAYMENT_STATUS_LABELS).map(([value, label]) => (
@@ -254,6 +262,46 @@ export default function OrderDetailPanel({ orderId, canDelete, couriers, onSendT
                     </Button>
                   ))}
                 </div>
+              </section>
+            )}
+
+            {/* Test Purchase override — test orders send no Purchase by
+                themselves; this sends it once, deliberately, for tracking
+                verification. Admin only, idempotent per platform. */}
+            {detail.isTestOrder && perms?.testPurchase && (
+              <section className="space-y-2 rounded-lg border-2 border-dashed border-amber-500/50 p-3" aria-labelledby="od-test-purchase">
+                <h4 id="od-test-purchase" className="text-xs font-medium uppercase text-muted-foreground">Tracking test</h4>
+                <p className="text-xs text-muted-foreground">
+                  এটা test order — নিজে থেকে Purchase যাবে না। Tracking verify করতে চাইলে একবার পাঠাও:
+                  Meta, TikTok আর GA4-তে আসল Purchase event যাবে। আগে পাঠানো থাকলে duplicate যাবে না।
+                </p>
+                <Button size="sm" variant="outline" disabled={Boolean(busy)}
+                  onClick={() => setConfirmReq({
+                    title: 'Send test Purchase to Meta, TikTok and GA4 for this order?',
+                    body: 'একটা আসল Purchase event যাবে। আগে পাঠানো থাকলে duplicate যাবে না।',
+                    confirmLabel: 'Send test Purchase',
+                    onConfirm: async () => {
+                    setBusy('test-purchase');
+                    try {
+                      const result = await sendTestPurchase(detail.orderId);
+                      setTestPurchase(result);
+                      toast.success('Test Purchase processed — see result below.');
+                    } catch (err) {
+                      toast.error(getErrorMessage(err) || 'Could not send test Purchase.');
+                    } finally {
+                      setBusy('');
+                    }
+                    },
+                  })}>
+                  {busy === 'test-purchase' && <Loader2 className="mr-1 h-3.5 w-3.5 animate-spin" aria-hidden="true" />}
+                  Send test Purchase (টেস্ট Purchase পাঠাও)
+                </Button>
+                {testPurchase && (
+                  <p className="rounded bg-secondary/60 p-2 text-xs">
+                    {Object.entries(testPurchase.platforms).map(([platform, status]) => `${platform}: ${status}`).join(' · ')}
+                    {testPurchase.reason ? ` (${testPurchase.reason})` : ''}
+                  </p>
+                )}
               </section>
             )}
 
@@ -306,6 +354,7 @@ export default function OrderDetailPanel({ orderId, canDelete, couriers, onSendT
           </div>
         )}
       </div>
+      <ConfirmDialog request={confirmReq} onClose={() => setConfirmReq(null)} />
     </div>
   );
 }

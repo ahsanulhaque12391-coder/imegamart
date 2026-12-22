@@ -131,8 +131,12 @@ $status['security'] = [
     'htaccess_exists' => $rootHtaccess !== '',
     'config_local_present' => file_exists(__DIR__ . '/config.local.php'),
     'config_local_protected' => str_contains($rootHtaccess, 'config.local.php'),
-    'logs_protected' => file_exists(__DIR__ . '/../../logs/.htaccess')
-        || str_contains($rootHtaccess, '^logs/'),
+    // Logs/backups now live in private/ outside the document root; the old
+    // web-root paths must additionally stay denied by .htaccess.
+    'logs_protected' => !file_exists(__DIR__ . '/../../logs/server.log')
+        && str_contains($rootHtaccess, '^logs/'),
+    'backups_protected' => !(glob(__DIR__ . '/../../storage/backups/backup_*') ?: [])
+        && str_contains($rootHtaccess, '^storage/'),
     'uploads_protected' => file_exists($uploadDir . '.htaccess'),
 ];
 

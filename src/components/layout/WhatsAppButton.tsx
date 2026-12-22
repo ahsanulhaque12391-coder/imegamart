@@ -41,9 +41,9 @@ export default function WhatsAppButton() {
       onClick={() => trackContact()}
       aria-label={t('whatsapp.label')}
       title={t('whatsapp.label')}
-      className={`fixed bottom-6 right-6 z-30 hidden h-12 w-12 items-center justify-center rounded-full bg-success text-success-foreground shadow-overlay transition-[opacity,transform] duration-200 hover:scale-105 md:inline-flex ${covering ? 'pointer-events-none opacity-0' : ''}`}
+      className={`fixed bottom-6 right-6 z-30 hidden h-12 items-center gap-2 rounded-full bg-success px-4 font-semibold text-success-foreground shadow-overlay transition hover:scale-105 md:inline-flex ${covering ? 'pointer-events-none opacity-0' : ''}`}
     >
-      <WhatsAppIcon className="h-6 w-6" />
+      <WhatsAppIcon className="h-6 w-6" /><span>Chat</span>
     </a>
   );
 }

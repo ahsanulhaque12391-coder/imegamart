@@ -11,16 +11,10 @@ function fbq(...args: unknown[]) {
   }
 }
 
-function gtag(...args: unknown[]) {
-  if (typeof window !== 'undefined' && typeof window.gtag === 'function') {
-    window.gtag(...args);
-  }
-}
-
 function pushDataLayer(event: string, data?: Record<string, unknown>) {
   if (typeof window !== 'undefined') {
     window.dataLayer = window.dataLayer || [];
-    window.dataLayer.push({ event, ...data });
+    window.dataLayer.push({ event, page_title: document.title, page_path: window.location.pathname + window.location.search, ...data });
   }
 }
 
@@ -30,21 +24,27 @@ function logFunnel(name: string, data?: unknown) {
   }
 }
 
-/** Fired when user clicks the checkout button */
+/** Fired when user clicks the checkout button. Param is click_source, never
+ * `source`: GA4 treats `source` as session source (cart_page pollution). */
+let lastBeginCheckoutClick = { key: '', at: 0 };
 export function trackBeginCheckoutClick(source: 'cart_page' | 'buy_now' | 'sticky_bar', value: number, itemCount: number) {
+  // Once per checkout entry: a double-tap / re-render must not count twice.
+  const key = `${source}|${value}|${itemCount}`;
+  const now = Date.now();
+  if (lastBeginCheckoutClick.key === key && now - lastBeginCheckoutClick.at < 3000) return;
+  lastBeginCheckoutClick = { key, at: now };
   const config = getTrackingConfig();
   const eventId = generateEventId();
   logFunnel('begin_checkout_click', { source, value, itemCount });
 
-  pushDataLayer('begin_checkout_click', { source, value, currency: 'BDT', item_count: itemCount });
+  pushDataLayer('begin_checkout_click', { click_source: source, value, currency: 'BDT', item_count: itemCount });
 
   if (config.fbPixelEnabled && config.fbPixelId) {
-    fbq('trackCustom', 'BeginCheckoutClick', { source, value, currency: 'BDT', num_items: itemCount }, { eventID: eventId });
+    fbq('trackCustom', 'BeginCheckoutClick', { click_source: source, value, currency: 'BDT', num_items: itemCount }, { eventID: eventId });
   }
 
-  if (config.ga4Enabled && config.ga4Id) {
-    gtag('event', 'begin_checkout_click', { source, value, currency: 'BDT', items_count: itemCount });
-  }
+  // No direct gtag copy: GTM GA4 tag sends the dataLayer push above;
+  // a second gtag() call double-counted this event (audit 2026-12-22).
   // No server copy: the CAPI relay accepts standard events only and answers this one 400.
 }
 
@@ -56,9 +56,8 @@ export function trackFormStarted(formType: 'checkout' | 'buy_now') {
   pushDataLayer('form_started', { form_type: formType });
 
   const config = getTrackingConfig();
-  if (config.ga4Enabled && config.ga4Id) {
-    gtag('event', 'form_started', { form_type: formType });
-  }
+  // No direct gtag copy: GTM GA4 tag sends the dataLayer push above;
+  // a second gtag() call double-counted this event (audit 2026-12-22).
 
   if (config.fbPixelEnabled && config.fbPixelId) {
     fbq('trackCustom', 'FormStarted', { form_type: formType }, { eventID: eventId });
@@ -73,9 +72,8 @@ export function trackFormCompleted(formType: 'checkout' | 'buy_now', value: numb
   pushDataLayer('form_completed', { form_type: formType, value, currency: 'BDT' });
 
   const config = getTrackingConfig();
-  if (config.ga4Enabled && config.ga4Id) {
-    gtag('event', 'form_completed', { form_type: formType, value, currency: 'BDT' });
-  }
+  // No direct gtag copy: GTM GA4 tag sends the dataLayer push above;
+  // a second gtag() call double-counted this event (audit 2026-12-22).
 
   if (config.fbPixelEnabled && config.fbPixelId) {
     fbq('trackCustom', 'FormCompleted', { form_type: formType, value, currency: 'BDT' }, { eventID: eventId });
@@ -90,9 +88,8 @@ export function trackCheckoutError(errorType: 'validation' | 'api' | 'payment' |
   pushDataLayer('checkout_error', { error_type: errorType, error_message: errorMessage, value, currency: 'BDT' });
 
   const config = getTrackingConfig();
-  if (config.ga4Enabled && config.ga4Id) {
-    gtag('event', 'checkout_error', { error_type: errorType, error_message: errorMessage, value });
-  }
+  // No direct gtag copy: GTM GA4 tag sends the dataLayer push above;
+  // a second gtag() call double-counted this event (audit 2026-12-22).
 
   if (config.fbPixelEnabled && config.fbPixelId) {
     fbq('trackCustom', 'CheckoutError', { error_type: errorType, value, currency: 'BDT' }, { eventID: eventId });

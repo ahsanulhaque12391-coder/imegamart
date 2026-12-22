@@ -4,6 +4,7 @@
  * Tokens are read server-side — NEVER sent from browser.
  */
 import { trackingConfigReady } from '@/lib/trackingConfig';
+import { SHOP_EMAILS, SHOP_PHONES, customerEmail, isShopPhone } from '@/lib/shopIdentity';
 import {
   isDuplicateEvent,
   isValidEventId,
@@ -91,6 +92,29 @@ function storedMatch(): MatchKeys {
   }
 }
 
+/** Drop stored shop phone/email hashes left by an earlier test order or by
+ *  Meta AAM scraping the footer mailbox. Anonymous visitors send no em/ph. */
+async function cleanStoredMatch(): Promise<MatchKeys> {
+  const stored = storedMatch();
+  if (!stored.ph && !stored.ph_tt && !stored.em) return stored;
+  const shopHashes = new Set<string>();
+  for (const phone of SHOP_PHONES) {
+    shopHashes.add(await sha256(phone));
+    shopHashes.add(await sha256('+' + phone));
+  }
+  for (const email of SHOP_EMAILS) shopHashes.add(await sha256(email));
+  let changed = false;
+  for (const key of ['ph', 'ph_tt', 'em'] as const) {
+    if (stored[key] && shopHashes.has(stored[key]!)) { delete stored[key]; changed = true; }
+  }
+  if (changed) {
+    try {
+      localStorage.setItem(MATCH_KEY, JSON.stringify(stored));
+    } catch { /* storage blocked */ }
+  }
+  return stored;
+}
+
 async function buildUserData(userData?: { name?: string; phone?: string; email?: string; district?: string }): Promise<ServerEventPayload['user_data']> {
   const externalId = getConsistentExternalId();
 
@@ -103,10 +127,11 @@ async function buildUserData(userData?: { name?: string; phone?: string; email?:
     ttclid: getTtclid(),
   };
 
-  if (userData?.email) {
-    result.em = await sha256(userData.email.trim().toLowerCase());
+  const email = customerEmail(userData?.email);
+  if (email) {
+    result.em = await sha256(email);
   }
-  if (userData?.phone) {
+  if (userData?.phone && !isShopPhone(userData.phone)) {
     const normalized = normalizePhone(userData.phone);
     if (normalized) {
       result.ph = await sha256(normalized);
@@ -127,11 +152,11 @@ async function buildUserData(userData?: { name?: string; phone?: string; email?:
   const typed: MatchKeys = { em: result.em, ph: result.ph, ph_tt: result.ph_tt, fn: result.fn, ln: result.ln, city: result.city };
   if (typed.ph || typed.em) {
     try {
-      localStorage.setItem(MATCH_KEY, JSON.stringify({ ...storedMatch(), ...JSON.parse(JSON.stringify(typed)) }));
+      localStorage.setItem(MATCH_KEY, JSON.stringify({ ...(await cleanStoredMatch()), ...JSON.parse(JSON.stringify(typed)) }));
     } catch { /* storage blocked: this event still carries them */ }
   } else {
     // Only fill what this event lacks; anything typed now wins.
-    for (const [key, value] of Object.entries(storedMatch()) as [keyof MatchKeys, string][]) {
+    for (const [key, value] of Object.entries(await cleanStoredMatch()) as [keyof MatchKeys, string][]) {
       if (value && !result[key]) result[key] = value;
     }
   }
@@ -266,16 +291,38 @@ export async function sendTikTokCAPI(eventName: string, eventId: string, userDat
   sendServerEvent('tiktok', payload);
 }
 
+let lastMetaIdentified = '';
+/** Meta advanced matching: hashed phone/email re-init, once per value. */
+export async function identifyMeta(phone: string, email?: string) {
+  if (isShopPhone(phone)) return;
+  const normalized = normalizePhone(phone);
+  if (!normalized || typeof window === 'undefined') return;
+  const key = normalized + '|' + (email || '');
+  if (key === lastMetaIdentified) return;
+  lastMetaIdentified = key;
+  const config = await trackingConfigReady();
+  const fbq = (window as unknown as { fbq?: (...a: unknown[]) => void }).fbq;
+  if (!config.fbPixelId || !fbq) return;
+  const ids: Record<string, string> = { ph: await sha256(normalized) };
+  const cleanEmail = customerEmail(email);
+  if (cleanEmail) ids.em = await sha256(cleanEmail);
+  const fpc = getFirstPartyCookie();
+  if (fpc) ids.external_id = await sha256(fpc);
+  fbq('init', config.fbPixelId, ids);
+}
+
 let lastIdentified = '';
 /** TikTok advanced matching: a validated phone (E.164 "+8801…") and optional email, hashed, once per value. */
 export async function identifyTikTok(phone: string, email?: string) {
+  if (isShopPhone(phone)) return;
   const normalized = normalizePhone(phone);
   if (!normalized || typeof window === 'undefined' || !window.ttq) return;
   const key = normalized + '|' + (email || '');
   if (key === lastIdentified) return;
   lastIdentified = key;
   const ids: Record<string, string> = { phone_number: await sha256('+' + normalized) };
-  if (email) ids.email = await sha256(email.trim().toLowerCase());
+  const cleanEmail = customerEmail(email);
+  if (cleanEmail) ids.email = await sha256(cleanEmail);
   const fpc = getFirstPartyCookie();
   if (fpc) ids.external_id = await sha256(fpc);
   (window.ttq as unknown as { identify: (v: Record<string, string>) => void }).identify(ids);

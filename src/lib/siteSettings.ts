@@ -69,6 +69,25 @@ export interface HomeSectionConfig {
   showAllButton?: boolean;
 }
 
+export interface HeroTileSettings {
+  enabled: boolean;
+  title: string;
+  subtitle: string;
+  link: string;
+  /** Optional tile artwork (1200×635). When set it fills the tile and the
+   *  title/subtitle overlay it; blank keeps the plain colour tile. */
+  image: string;
+  /** red = brand gradient, navy = dark, pink = pale pink */
+  tone: 'red' | 'navy' | 'pink';
+}
+
+export interface HotOfferSettings {
+  enabled: boolean;
+  /** Blank = use the built-in translated label */
+  label: string;
+  link: string;
+}
+
 export type SocialPlatform = 'facebook' | 'instagram' | 'youtube';
 
 export interface SocialLink {
@@ -87,6 +106,8 @@ export interface SiteSettings {
   whatsappUrl: string;
   whatsappEnabled: boolean;
   heroOverlay: HeroOverlaySettings;
+  heroTiles: [HeroTileSettings, HeroTileSettings];
+  hotOffer: HotOfferSettings;
   googleSheetWebhookUrl: string;
   homeSections: HomeSectionConfig[];
   livePurchaseNotification: boolean;
@@ -103,6 +124,13 @@ const defaultHeroOverlay: HeroOverlaySettings = {
   blurLevel: 'sm',
   bgOpacity: 20,
 };
+
+const defaultHeroTiles: [HeroTileSettings, HeroTileSettings] = [
+  { enabled: true, title: 'Cash on Delivery', subtitle: 'সারাদেশে হোম ডেলিভারি', link: '/shop', image: '', tone: 'red' },
+  { enabled: true, title: 'Track Your Order', subtitle: 'অর্ডার ট্র্যাক করুন', link: '/track-order', image: '', tone: 'navy' },
+];
+
+const defaultHotOffer: HotOfferSettings = { enabled: true, label: '', link: '/shop?offer=1' };
 
 const defaultHeaderLogo: HeaderLogoSettings = {
   heightMobile: 44,
@@ -139,6 +167,8 @@ const defaults: SiteSettings = {
   whatsappUrl: 'https://wa.me/8801700000000',
   whatsappEnabled: true,
   heroOverlay: defaultHeroOverlay,
+  heroTiles: defaultHeroTiles,
+  hotOffer: defaultHotOffer,
   googleSheetWebhookUrl: '',
   homeSections: defaultHomeSections,
   livePurchaseNotification: true,
@@ -189,6 +219,8 @@ function normalizeSettings(raw?: Partial<SiteSettings>): SiteSettings {
     faviconUrl: normalizeAssetUrl(raw?.faviconUrl),
     payment: migratePayment(raw?.payment),
     heroOverlay: { ...defaultHeroOverlay, ...(raw?.heroOverlay || {}) },
+    heroTiles: [0, 1].map((i) => { const tile = { ...defaultHeroTiles[i], ...((raw?.heroTiles as HeroTileSettings[] | undefined)?.[i] || {}) }; return { ...tile, image: normalizeAssetUrl(tile.image) }; }) as [HeroTileSettings, HeroTileSettings],
+    hotOffer: { ...defaultHotOffer, ...(raw?.hotOffer || {}) },
     headerLogo: { ...defaultHeaderLogo, ...((raw?.headerLogo as Partial<HeaderLogoSettings>) || {}) },
     homeSections: raw?.homeSections?.length ? raw.homeSections : defaultHomeSections,
     socialLinks: Array.isArray(raw?.socialLinks) ? raw!.socialLinks! : defaults.socialLinks,

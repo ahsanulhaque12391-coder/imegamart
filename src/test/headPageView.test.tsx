@@ -10,6 +10,7 @@ describe('head PageView', () => {
     localStorage.setItem('imegamart_tracking', JSON.stringify({ gtmId: 'GTM-TEST', gtmEnabled: true }));
     (window as unknown as { dataLayer: Entry[] }).dataLayer = [];
     (window as unknown as { __immFirstPageViewId?: string }).__immFirstPageViewId = 'head-pv-id-123';
+    vi.stubGlobal('requestIdleCallback', (cb: () => void) => { cb(); return 1; });
     vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(new Response('{}'))));
     render(<MemoryRouter><TrackingScripts /></MemoryRouter>);
     document.title = 'Changed';

@@ -171,7 +171,7 @@ function testResetSchema(PDO $pdo): void
         id INT AUTO_INCREMENT PRIMARY KEY,
         order_id VARCHAR(50) UNIQUE NOT NULL,
         customer_name VARCHAR(200), customer_phone VARCHAR(20), district VARCHAR(100),
-        address TEXT, subtotal DECIMAL(10,2) DEFAULT 0, delivery DECIMAL(10,2) DEFAULT 0,
+        address TEXT, notes TEXT, subtotal DECIMAL(10,2) DEFAULT 0, delivery DECIMAL(10,2) DEFAULT 0,
         discount DECIMAL(10,2) DEFAULT 0, total DECIMAL(10,2) DEFAULT 0,
         payment VARCHAR(20) DEFAULT 'cod', payment_phone VARCHAR(20), payment_txn_id VARCHAR(100),
         coupon_code VARCHAR(50), status VARCHAR(30) DEFAULT 'pending',

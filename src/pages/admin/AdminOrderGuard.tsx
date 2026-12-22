@@ -320,9 +320,30 @@ export default function AdminOrderGuard() {
           <div className="rounded-lg border p-3 text-sm">
             <h2 className="mb-2 font-semibold">Email profiles (3 separate senders)</h2>
             <p className="mb-2 text-xs text-muted-foreground">
-              SMTP host, port and password are not set yet — so email sending is off.
-              The values go only in the server's private <code className="font-mono">.env</code> file, not here.
+              Order email needs BOTH switches: the SMTP values in the server's private
+              <code className="font-mono"> .env</code> (Brevo: ORDER_MAIL_HOST / USERNAME / PASSWORD)
+              and “Email sending” ON below. Until both are set, order emails wait safely in the outbox.
             </p>
+            {isAdmin && smsStatus.mail && (
+              <div className="mb-3 space-y-2 rounded-2xl bg-[#f8f9fa] p-3">
+                <label className="flex items-center gap-2 font-medium">
+                  <input type="checkbox" className="h-4 w-4 rounded accent-[#d71a28]"
+                    checked={Boolean(smsStatus.mail.enabled)}
+                    onChange={(e) => void post(SMS_API, { action: 'save_mail_settings', settings: { enabled: e.target.checked } }, e.target.checked ? 'Email sending ON' : 'Email sending OFF')} />
+                  Email sending {smsStatus.mail.enabled ? 'ON' : 'OFF'}
+                </label>
+                <div className="flex flex-wrap gap-x-5 gap-y-1.5 text-[13px]">
+                  {([['order_received', 'Order received email'], ['order_confirmed', 'Order confirmed email']] as const).map(([key, label]) => (
+                    <label key={key} className="flex items-center gap-2">
+                      <input type="checkbox" className="h-4 w-4 rounded accent-[#d71a28]"
+                        checked={Boolean(smsStatus.mail.events?.[key])}
+                        onChange={(e) => void post(SMS_API, { action: 'save_mail_settings', settings: { events: { ...smsStatus.mail.events, [key]: e.target.checked } } }, 'Email events saved')} />
+                      {label}
+                    </label>
+                  ))}
+                </div>
+              </div>
+            )}
             <div className="grid gap-2">
               {Object.entries(smsStatus.mail?.profiles || {}).map(([key, p]) => (
                 <div key={key} className="rounded border border-border p-2">

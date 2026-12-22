@@ -47,6 +47,7 @@ if ($relayVisitor !== '') {
 // ── Load credentials from DB (secure — never from frontend) ──
 require_once __DIR__ . '/../config.php';
 require_once __DIR__ . '/../utils/client_ip.php';
+require_once __DIR__ . '/../utils/server_tracking.php';
 $pdo = getDB();
 $stmt = $pdo->prepare("SELECT setting_value FROM site_settings WHERE setting_key = 'tracking_config'");
 $stmt->execute();
@@ -88,16 +89,17 @@ $userData = [];
 $rawUser = $input['user_data'] ?? [];
 
 // Email: pre-hashed (em) or raw
-if (!empty($rawUser['em']) && strlen($rawUser['em']) === 64) {
+if (!empty($rawUser['em']) && strlen($rawUser['em']) === 64 && !trackingIsShopEmailHash((string) $rawUser['em'])) {
     $userData['email'] = $rawUser['em'];
-} elseif (!empty($rawUser['email'])) {
+} elseif (!empty($rawUser['email']) && trackingCustomerEmail($rawUser['email']) !== '') {
     $userData['email'] = hash('sha256', strtolower(trim($rawUser['email'])));
 }
 
-// Phone: pre-hashed (ph) or raw
-if (!empty($rawUser['ph']) && strlen($rawUser['ph']) === 64) {
+// Phone: pre-hashed (ph) or raw. The shop's own numbers are never a customer
+// match key (test orders carry them as customer phone).
+if (!empty($rawUser['ph']) && strlen($rawUser['ph']) === 64 && !trackingIsShopPhoneHash((string) $rawUser['ph'])) {
     $userData['phone'] = $rawUser['ph'];
-} elseif (!empty($rawUser['phone'])) {
+} elseif (!empty($rawUser['phone']) && !trackingIsShopPhone($rawUser['phone'])) {
     $phone = preg_replace('/[^0-9]/', '', $rawUser['phone']);
     while (strlen($phone) > 11 && substr($phone, 0, 2) === '88') {
         $phone = substr($phone, 2);
@@ -111,6 +113,13 @@ $userData['ip'] = trustedClientIp();
 $userData['user_agent'] = $rawUser['client_user_agent'] ?? ($_SERVER['HTTP_USER_AGENT'] ?? '');
 
 $fpc = (string) ($_COOKIE['_imm_uid'] ?? $rawUser['fpc_id'] ?? '');
+// Returning customer: fill hashed email/phone from last order in this browser.
+if ($fpc !== '' && (empty($userData['email']) || empty($userData['phone']))) {
+    require_once __DIR__ . '/../utils/server_tracking.php';
+    $known = trackingKnownCustomer($pdo, $fpc);
+    if (empty($userData['email']) && !empty($known['em'])) $userData['email'] = $known['em'];
+    if (empty($userData['phone']) && !empty($known['ph_tt'])) $userData['phone'] = $known['ph_tt'];
+}
 if (!empty($rawUser['external_id'])) {
     $userData['external_id'] = hash('sha256', $rawUser['external_id']);
 } elseif ($fpc !== '') {
@@ -135,19 +144,20 @@ if (!empty($input['custom_data'])) {
     $cd = $input['custom_data'];
     if (isset($cd['value'])) $properties['value'] = (float) $cd['value'];
     if (isset($cd['currency'])) $properties['currency'] = $cd['currency'];
-    if (!empty($cd['content_ids'])) {
-        $properties['contents'] = array_map(function ($id) {
-            return ['content_id' => $id, 'content_type' => 'product'];
-        }, $cd['content_ids']);
-    } elseif (!empty($cd['contents'])) {
+    // contents first: it carries quantity/price; content_ids alone loses both.
+    if (!empty($cd['contents'])) {
         $properties['contents'] = array_map(function ($c) {
             return [
-                'content_id' => $c['id'] ?? '',
+                'content_id' => (string) ($c['id'] ?? ''),
                 'content_type' => 'product',
                 'quantity' => $c['quantity'] ?? 1,
-                'price' => $c['item_price'] ?? 0,
+                'price' => $c['item_price'] ?? $c['price'] ?? 0,
             ];
         }, $cd['contents']);
+    } elseif (!empty($cd['content_ids'])) {
+        $properties['contents'] = array_map(function ($id) {
+            return ['content_id' => (string) $id, 'content_type' => 'product'];
+        }, $cd['content_ids']);
     }
     if (!empty($cd['order_id'])) $properties['order_id'] = $cd['order_id'];
     if (!empty($cd['search_string'])) $properties['query'] = $cd['search_string'];

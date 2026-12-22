@@ -20,7 +20,7 @@
 @layer base {
   :root {
     /* Brand tokens (docs/brand/BRAND-UPGRADE-PROMPT.md §3): ink on mist and white, ONE red accent. */
-    --background: 220 18% 97%;      /* mist #F5F6F8 */
+    --background: 210 17% 98%;      /* #F8F9FA */
     --foreground: 222 36% 11%;      /* ink #121826 */
     --card: 0 0% 100%;
     --card-foreground: 222 36% 11%;
@@ -30,10 +30,10 @@
     --primary-foreground: 0 0% 100%;
     --primary-hover: 356 79% 42%;   /* #BE1622 */
     --brand-ink: 356 80% 39%;       /* #B3141F: red text/links on white */
-    --secondary: 220 18% 97%;
+    --secondary: 210 17% 98%;
     --secondary-foreground: 222 36% 11%;
-    --muted: 220 18% 97%;
-    --muted-foreground: 220 10% 40%; /* stone #5B6270 */
+    --muted: 210 17% 98%;
+    --muted-foreground: 220 12% 34%; /* darker stone: 40% failed WCAG AA on tinted cards */
     --accent: 356 80% 96%;          /* soft #FDEDEE */
     --accent-foreground: 356 80% 39%;
     --destructive: 356 78% 47%;
@@ -69,8 +69,8 @@
     --leading-bn: 1.7;
 
     /* Layout rhythm */
-    --section-y: 1.75rem;
-    --section-y-md: 2.75rem;
+    --section-y: 1.5rem;
+    --section-y-md: 2rem;
     --header-h: 64px;
     --bottom-nav-h: 64px;
 
@@ -162,7 +162,7 @@
     @apply mt-1 text-sm text-muted-foreground;
   }
   .field-control {
-    @apply block w-full min-h-12 rounded-lg border border-input bg-card px-3.5 py-2.5 text-base text-foreground placeholder:text-muted-foreground/80 transition-colors focus:border-brand-ink focus:outline-none focus:ring-[3px] focus:ring-primary/15 disabled:cursor-not-allowed disabled:bg-secondary disabled:text-muted-foreground;
+    @apply block w-full min-h-12 rounded-lg border border-input bg-card px-3.5 py-2.5 text-base text-foreground placeholder:text-muted-foreground transition-colors focus:border-brand-ink focus:outline-none focus:ring-[3px] focus:ring-primary/15 disabled:cursor-not-allowed disabled:bg-secondary disabled:text-muted-foreground;
   }
   .field-control[aria-invalid="true"] {
     @apply border-brand-ink focus:border-brand-ink;
@@ -206,7 +206,7 @@
     @apply relative;
   }
   .mfield-control {
-    @apply block w-full min-h-14 rounded-lg border border-input bg-card px-3.5 pb-1.5 pt-6 text-base text-foreground transition-colors focus:border-brand-ink focus:outline-none focus:ring-[3px] focus:ring-primary/15 disabled:cursor-not-allowed disabled:bg-secondary disabled:text-muted-foreground;
+    @apply block w-full min-h-14 rounded-xl border border-border bg-white px-4 pb-1.5 pt-6 text-base text-foreground shadow-[0_1px_2px_rgba(18,24,38,0.04)] transition focus:border-foreground focus:outline-none focus:ring-[3px] focus:ring-primary/15 disabled:cursor-not-allowed disabled:bg-secondary disabled:text-muted-foreground;
   }
   .mfield-control[aria-invalid="true"] {
     @apply border-brand-ink focus:border-brand-ink;
@@ -239,19 +239,19 @@
    * read as the one question they are.
    */
   .mgroup {
-    @apply divide-y divide-border overflow-hidden rounded-lg border border-input bg-card;
+    @apply space-y-3;
   }
   .mgroup[aria-invalid="true"] {
     @apply border-brand-ink;
   }
   .mgroup-row {
-    @apply relative flex cursor-pointer items-center gap-3 px-3.5 py-3.5 transition-colors;
+    @apply relative flex cursor-pointer items-center gap-3 rounded-xl border border-border bg-white px-4 py-4 shadow-[0_1px_2px_rgba(18,24,38,0.04)] transition;
   }
   /* The ring is what says "chosen". The fill is only there to carry it, so it
      stays neutral — a saturated brand tint on the selected row made the one
      answer the customer had already given the loudest thing on the page. */
   .mgroup-row-on {
-    @apply bg-secondary ring-2 ring-inset ring-foreground;
+    @apply border-primary bg-accent/50 ring-1 ring-inset ring-primary;
   }
 
   .surface {
@@ -284,7 +284,7 @@
   }
 
   .chip {
-    @apply inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-chip border border-border bg-card px-3.5 text-sm font-medium text-foreground transition-colors hover:border-foreground/30;
+    @apply inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-chip border border-border bg-card px-4 text-sm font-medium text-foreground transition-colors hover:border-foreground/30;
   }
   .chip[aria-pressed="true"],
   .chip[aria-current="true"] {
@@ -295,29 +295,6 @@
     @apply animate-pulse rounded-card bg-photo;
   }
 
-  /* Product card action row: icon-only cart button until the card is wide enough for both labels. */
-  .pcard {
-    container-type: inline-size;
-  }
-  .pcard-actions {
-    display: grid;
-    grid-template-columns: 44px 1fr;
-    gap: 8px;
-  }
-  .pcard-actions > * {
-    height: 44px;
-    min-width: 0; /* a column can never push its sibling out of the card */
-    overflow: hidden;
-  }
-  .pcard-add-label {
-    display: none;
-  }
-  /* "Add to Cart" + icon needs ~117px per column; below that the cart icon stands alone. */
-  @container (min-width: 272px) {
-    .pcard-actions { grid-template-columns: 1fr 1fr; }
-    .pcard-actions > * { height: 40px; }
-    .pcard-add-label { display: inline; }
-  }
 }
 
 @layer utilities {

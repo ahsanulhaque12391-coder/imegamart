@@ -3,7 +3,7 @@ import { paymentMethodLabel } from '@/lib/paymentMethods';
 import { PaymentMethodName } from '@/components/payment/PaymentLogo';
 import { useLocation, useSearchParams, Link } from 'react-router-dom';
 import { Helmet } from 'react-helmet-async';
-import { CheckCircle, Copy, ArrowRight, PackageSearch, Loader2, XCircle, Clock } from 'lucide-react';
+import { CheckCircle, Copy, ArrowRight, PackageSearch, Loader2, XCircle, Clock, MessageCircle, Truck } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import OptimizedImage from '@/components/ui/optimized-image';
@@ -17,6 +17,9 @@ import { useCart } from '@/contexts/CartContext';
 import { clearBuyNowItem } from '@/lib/buyNowItem';
 import { clearCheckoutDraft } from '@/lib/checkoutDraft';
 import { areaLabelEn, districtLabelEn } from '@/lib/areas';
+import { useContactInfo } from '@/hooks/useSettings';
+import { useSiteSettings } from '@/lib/siteSettings';
+import { resolveWhatsAppNumber, whatsappLink } from '@/lib/whatsapp';
 import {
   getPayPulsePending, claimPurchaseTracking,
   fetchPaymentStatus, POLL_DELAYS_MS, type PaymentState,
@@ -29,6 +32,7 @@ interface OrderDetails {
   district: string;
   /** Thana id, or the place the customer wrote. Optional: older stored summaries predate it. */
   area?: string;
+  zone?: string;
   address: string;
   items: { productId?: string; productName: string; quantity: number; price: number; variant?: string; image?: string }[];
   subtotal: number;
@@ -62,6 +66,8 @@ export default function OrderConfirmation() {
   const { t } = useI18n();
   const fmt = useFormat();
   const { clearCart } = useCart();
+  const { data: contactInfo } = useContactInfo();
+  const siteSettings = useSiteSettings();
 
   const navState = location.state as OrderDetails | null;
   // Nothing from the URL is ever rendered; it is only matched against what this
@@ -165,6 +171,9 @@ export default function OrderConfirmation() {
 
   const failed = verification === 'failed' || verification === 'expired' || verification === 'cancelled';
   const trackLink = `/track-order?oid=${encodeURIComponent(order.orderId)}`;
+  const whatsappNumber = resolveWhatsAppNumber(contactInfo, siteSettings.whatsappUrl);
+  const whatsappHref = whatsappNumber ? whatsappLink(whatsappNumber, `আসসালামু আলাইকুম, আমার অর্ডার ${order.orderId} সম্পর্কে জানতে চাই।`) : null;
+  const insideDhaka = order.zone ? order.zone === 'inside_dhaka' : /ঢাকা|dhaka/i.test(order.district);
 
   return (
     <>
@@ -172,9 +181,9 @@ export default function OrderConfirmation() {
         <title>{failed ? 'Payment not completed' : 'Order placed'} | I Mega Mart</title>
         <meta name="robots" content="noindex, nofollow" />
       </Helmet>
-      <div className="container max-w-2xl py-8 md:py-12">
+      <div className="container max-w-5xl py-8 md:py-12"><div className="overflow-hidden rounded-[20px] border border-border bg-white shadow-[0_18px_50px_-24px_rgba(18,24,38,0.25)] lg:grid lg:grid-cols-[minmax(0,1.15fr)_minmax(340px,0.85fr)]"><div className="p-5 md:p-8">
         {/* The headline states the SERVER's verdict, not the fact of arriving here. */}
-        <div className="text-center" role="status" aria-live="polite">
+        <div role="status" aria-live="polite">
           {verification === 'checking' && (
             <>
               <Loader2 className="mx-auto h-14 w-14 animate-spin text-muted-foreground" aria-hidden="true" />
@@ -204,19 +213,30 @@ export default function OrderConfirmation() {
           )}
           {confirmed && (
             <>
-              <CheckCircle className="mx-auto h-14 w-14 text-success" aria-hidden="true" />
-              <h1 className="mt-3">Order placed</h1>
+              <span className="flex h-14 w-14 items-center justify-center rounded-full border-2 border-primary bg-accent"><CheckCircle className="h-7 w-7 text-primary" aria-hidden="true" /></span>
+              <p className="mt-4 text-sm text-muted-foreground">Confirmation #{order.orderId}</p><h1 className="mt-1 tracking-tight text-[#121826]">{t('thanks.title', { name: order.customerName.split(' ')[0] })}</h1>
               {verification === 'paid' && (
                 <p className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-success/10 px-3 py-1 text-sm font-medium text-success">
                   <CheckCircle className="h-4 w-4" aria-hidden="true" />{t('pay.paidBadge')}
                 </p>
               )}
-              <p className="mx-auto mt-2 max-w-md text-base text-muted-foreground">Thank you, {order.customerName}. We will call {order.customerPhone} shortly to confirm your order.</p>
+              <p className="mt-2 max-w-md text-base text-muted-foreground">{t('thanks.callConfirm', { phone: order.customerPhone })}</p>
             </>
           )}
         </div>
 
-        <div className="surface mt-6 flex flex-wrap items-center justify-between gap-3 p-4">
+        {confirmed && !failed && (
+          <section className="mt-6 rounded-2xl border border-border bg-white p-5 shadow-[0_1px_3px_rgba(18,24,38,0.05)]">
+            <h2 className="!text-lg tracking-tight text-[#121826]">{t('thanks.confirmed')}</h2>
+            {order.payment === 'cod' && <p className="mt-2 text-[15px] leading-relaxed text-muted-foreground">{t('thanks.codExact', { amount: fmt.price(order.total) })}</p>}
+            <p className="mt-3 flex items-center gap-2 text-[15px] font-medium"><Truck className="h-5 w-5 text-primary" aria-hidden="true" />{insideDhaka ? t('thanks.estimateDhaka') : t('thanks.estimateOutside')}</p>
+            <div className="mt-4 flex flex-wrap gap-3">
+              <Button asChild className="h-12 rounded-xl bg-[#121826] px-5 hover:bg-primary"><Link to={trackLink}><PackageSearch aria-hidden="true" />{t('thanks.track')}</Link></Button>
+              {whatsappHref && <Button asChild variant="outline" className="h-12 rounded-xl px-5"><a href={whatsappHref} target="_blank" rel="noreferrer"><MessageCircle aria-hidden="true" />{t('thanks.whatsapp')}</a></Button>}
+            </div>
+          </section>
+        )}
+        <div className="surface mt-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl p-4">
           <div>
             <p className="text-sm text-muted-foreground">{t('track.orderId')}</p>
             <p className="font-mono text-xl font-bold tracking-wide">{order.orderId}</p>
@@ -224,12 +244,12 @@ export default function OrderConfirmation() {
           <Button variant="outline" onClick={() => void copyId()}><Copy aria-hidden="true" />Copy</Button>
         </div>
 
-        <section className="surface mt-4 overflow-hidden" aria-labelledby="oc-items">
+        <section className="surface mt-4 overflow-hidden rounded-2xl" aria-labelledby="oc-items">
           <h2 id="oc-items" className="!mb-0 border-b border-border px-4 py-3 !text-base">{t('track.orderedItems')}</h2>
           <ul className="divide-y divide-border">
             {order.items.map((item, i) => (
               <li key={i} className="flex items-center gap-3 p-4">
-                <OptimizedImage src={item.image} alt="" widths={[128]} sizes="64px" fit="cover" placeholder={false} className="aspect-square h-16 w-16 shrink-0 overflow-hidden rounded-[8px] bg-photo" />
+                <span className="relative shrink-0"><OptimizedImage src={item.image} alt="" widths={[128]} sizes="64px" fit="cover" placeholder={false} className="aspect-square h-16 w-16 overflow-hidden rounded-xl border border-border bg-photo" /><span className="absolute -right-2 -top-2 flex h-6 min-w-6 items-center justify-center rounded-full bg-[#121826] px-1 text-xs font-bold text-white ring-2 ring-white">{fmt.number(item.quantity)}</span></span>
                 <div className="min-w-0 flex-1 text-[15px]">
                   <p className="line-clamp-2 font-medium">{item.productName}</p>
                   {item.variant && <p className="text-sm text-muted-foreground">{item.variant}</p>}
@@ -242,7 +262,7 @@ export default function OrderConfirmation() {
         </section>
 
         <div className="mt-4 grid gap-4 md:grid-cols-2">
-          <section className="surface p-4 text-[15px]" aria-labelledby="oc-delivery">
+          <section className="surface rounded-2xl p-5 text-[15px]" aria-labelledby="oc-delivery">
             <h2 id="oc-delivery" className="!text-base">Delivery address</h2>
             <p className="mt-2 font-medium">{order.customerName}</p>
             <p className="text-muted-foreground">{order.customerPhone}</p>
@@ -254,7 +274,7 @@ export default function OrderConfirmation() {
               {[order.address, order.area ? areaLabelEn(order.area) : '', districtLabelEn(order.district)].filter(Boolean).join(', ')}
             </p>
           </section>
-          <section className="surface p-4" aria-labelledby="oc-payment">
+          <section className="surface rounded-2xl bg-[#F6F7F9] p-5" aria-labelledby="oc-payment">
             <h2 id="oc-payment" className="!text-base">{t('track.paymentSummary')}</h2>
             <dl className="mt-2 space-y-1.5 text-[15px]">
               <div className="flex justify-between"><dt className="text-muted-foreground">{t('track.subtotal')}</dt><dd className="tabular-nums">{fmt.price(order.subtotal)}</dd></div>
@@ -279,7 +299,14 @@ export default function OrderConfirmation() {
             </>
           )}
         </div>
-      </div>
+        </div>
+        <aside className="hidden bg-[#F6F7F9] p-8 lg:block" aria-hidden="true">
+          <p className="text-sm font-semibold tracking-tight text-[#121826]">{t('thanks.details')}</p>
+          <p className="mt-2 text-sm leading-relaxed text-muted-foreground">{insideDhaka ? t('thanks.estimateDhaka') : t('thanks.estimateOutside')}</p>
+          <p className="mt-6 text-3xl font-bold tabular-nums text-[#121826]">{fmt.price(order.total)}</p>
+          <p className="mt-1 text-sm text-muted-foreground"><PaymentMethodName method={order.payment} label={paymentLabel} /></p>
+        </aside>
+      </div></div>
     </>
   );
 }

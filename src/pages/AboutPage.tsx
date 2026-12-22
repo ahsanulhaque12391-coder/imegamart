@@ -23,17 +23,17 @@ export default function AboutPage() {
   return (
     <>
       <Helmet>
-        <title>About Us | I Mega Mart</title>
-        <meta name="description" content="About I Mega Mart: an online shop delivering across Bangladesh. Business and contact details." />
+        <title>About I Mega Mart (immbd.com) | I Mega Mart</title>
+        <meta name="description" content="About I Mega Mart (immbd.com): baby and kids products online shop delivering across Bangladesh. Business and contact details." />
         <link rel="canonical" href={`${SITE_ORIGIN}/about`} />
         <meta property="og:title" content="About Us | I Mega Mart" />
         <meta property="og:url" content={`${SITE_ORIGIN}/about`} />
-        <meta property="og:description" content="About I Mega Mart: an online shop delivering across Bangladesh. Business and contact details." />
+        <meta property="og:description" content="About I Mega Mart (immbd.com): baby and kids products online shop delivering across Bangladesh. Business and contact details." />
         <meta property="og:image" content={shareImage} />
         <meta name="twitter:card" content="summary_large_image" />
       </Helmet>
       <PolicyLayout title="About Us">
-        <p>I Mega Mart is an online shop. You order on this website and we deliver to your address anywhere in Bangladesh.</p>
+        <p>I Mega Mart (immbd.com) is a Bangladesh online shop for baby, kids and family products. You order on this website and we deliver to your address anywhere in Bangladesh.</p>
         <section>
           <h2>How we work</h2>
           <ul>

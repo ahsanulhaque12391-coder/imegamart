@@ -856,6 +856,61 @@ return array (
         ),
       ),
     ),
+    'customer_otps' =>
+    array (
+      'create' => 'CREATE TABLE IF NOT EXISTS `customer_otps` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `phone` char(11) NOT NULL,
+  `code_hash` varchar(255) NOT NULL,
+  `attempts` int(11) NOT NULL DEFAULT 0,
+  `expires_at` datetime NOT NULL,
+  `used_at` datetime DEFAULT NULL,
+  `created_ip` varchar(45) DEFAULT NULL,
+  `created_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  KEY `idx_otp_phone` (`phone`,`created_at`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4',
+      'columns' =>
+      array (
+        'id' => 'int(11) NOT NULL AUTO_INCREMENT',
+        'phone' => 'char(11) NOT NULL',
+        'code_hash' => 'varchar(255) NOT NULL',
+        'attempts' => 'int(11) NOT NULL DEFAULT 0',
+        'expires_at' => 'datetime NOT NULL',
+        'used_at' => 'datetime DEFAULT NULL',
+        'created_ip' => 'varchar(45) DEFAULT NULL',
+        'created_at' => 'datetime NOT NULL DEFAULT CURRENT_TIMESTAMP',
+      ),
+      'indexes' =>
+      array (
+        'PRIMARY' =>
+        array (
+          'unique' => true,
+          'columns' =>
+          array (
+            0 => 'id',
+          ),
+          'prefix' =>
+          array (
+            0 => NULL,
+          ),
+        ),
+        'idx_otp_phone' =>
+        array (
+          'unique' => false,
+          'columns' =>
+          array (
+            0 => 'phone',
+            1 => 'created_at',
+          ),
+          'prefix' =>
+          array (
+            0 => NULL,
+            1 => NULL,
+          ),
+        ),
+      ),
+    ),
     'orders' => 
     array (
       'create' => 'CREATE TABLE IF NOT EXISTS `orders` (

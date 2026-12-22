@@ -321,6 +321,7 @@ if ($method === 'GET' && $action === 'detail') {
         'deliveryZone'  => (string) ($o['delivery_zone'] ?? ''),
         'address'       => (string) ($o['address'] ?? ''),
         'notes'         => (string) ($o['notes'] ?? ''),
+        'isTestOrder'   => orderIsTest($o),
         'subtotal'      => (float) $o['subtotal'],
         'delivery'      => (float) $o['delivery'],
         'discount'      => (float) $o['discount'],
@@ -360,7 +361,7 @@ if ($method === 'GET' && $action === 'detail') {
         'permissions' => [
             'confirm' => orderCan($role, 'confirm'), 'dispatch' => orderCan($role, 'dispatch'),
             'edit' => orderCan($role, 'edit'), 'refund' => orderCan($role, 'refund'),
-            'settle' => orderCan($role, 'settle'),
+            'settle' => orderCan($role, 'settle'), 'testPurchase' => $role === 'admin',
         ],
     ]]);
 }
@@ -530,6 +531,33 @@ if ($action === 'bulk') {
         'succeeded' => $succeeded,
         'failed' => count($orderIds) - $succeeded,
         'results' => $results,
+    ]]);
+}
+
+/**
+ * Explicit test-Purchase override (admin only). Test orders never send a
+ * Purchase by themselves; this button sends it once, on purpose, so tracking
+ * can be verified in Meta/TikTok/GA4. Idempotent per platform: a platform
+ * that already received this order's Purchase reports already_sent.
+ */
+if ($method === 'POST' && $action === 'send_test_purchase') {
+    if ($role !== 'admin') {
+        logAndError('Only an admin may send a test Purchase.', 403);
+    }
+    $orderId = sanitize((string) ($data['orderId'] ?? ''), 50);
+    if ($orderId === '') {
+        logAndError('orderId is required', 400);
+    }
+    require_once __DIR__ . '/../utils/server_tracking.php';
+    $actorLabel = (string) ($authUser['email'] ?? 'admin');
+    $result = purchaseDispatchOrder($pdo, $orderId, true, $actorLabel);
+    guardAudit($pdo, $adminId, 'send_test_purchase', $orderId,
+        $result['reason'] . ' ' . json_encode($result['platforms']));
+    jsonResponse(['success' => true, 'data' => [
+        'orderId' => $orderId,
+        'eventId' => $result['event_id'],
+        'reason' => $result['reason'],
+        'platforms' => $result['platforms'],
     ]]);
 }
 

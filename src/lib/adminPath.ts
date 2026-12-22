@@ -53,7 +53,10 @@ export const ADMIN_PATH = '';
 export function getAdminRoutes(basePath?: string) {
   const base = basePath || getAdminPath();
   return {
-    login: `${base}/login`,
+    // The entry path itself is the login page (owner: admin login URL is
+    // just the secret path, no /login suffix). Signed out it shows the
+    // login form; signed in, the dashboard — same URL.
+    login: base,
     forgotPassword: `${base}/forgot-password`,
     resetPassword: `${base}/reset-password`,
     dashboard: base,

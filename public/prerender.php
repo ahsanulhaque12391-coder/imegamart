@@ -100,11 +100,11 @@ if ($isProduct && !empty($productMatch[1])) {
             $jsonLd = [
                 '@context' => 'https://schema.org',
                 '@type' => 'Product',
-                'name' => $p['name'],
-                'description' => $desc,
+                'name' => plain($p['name']),
+                'description' => plain($desc),
                 'image' => !empty($images[0]) ? resolveUrl($images[0], $siteUrl) : $siteLogo,
                 'sku' => $p['sku'] ?: $p['id'],
-                'brand' => ['@type' => 'Brand', 'name' => $p['brand'] ?: $siteName],
+                'brand' => ['@type' => 'Brand', 'name' => plain($p['brand'] ?: $siteName)],
                 'offers' => [
                     '@type' => 'Offer',
                     'price' => number_format($price, 2, '.', ''),
@@ -112,6 +112,27 @@ if ($isProduct && !empty($productMatch[1])) {
                     'availability' => $inStock ? 'https://schema.org/InStock' : 'https://schema.org/OutOfStock',
                     'url' => $meta['url'],
                     'seller' => ['@type' => 'Organization', 'name' => $siteName],
+                    // Same 30-day validity the React ProductJsonLd sends; without
+                    // it Google flags the offer and may drop the price snippet.
+                    'priceValidUntil' => date('Y-m-d', strtotime('+30 days')),
+                    'shippingDetails' => [
+                        '@type' => 'OfferShippingDetails',
+                        'shippingRate' => ['@type' => 'MonetaryAmount', 'value' => 130, 'currency' => 'BDT'],
+                        'shippingDestination' => ['@type' => 'DefinedRegion', 'addressCountry' => 'BD'],
+                        'deliveryTime' => [
+                            '@type' => 'ShippingDeliveryTime',
+                            'handlingTime' => ['@type' => 'QuantitativeValue', 'minValue' => 0, 'maxValue' => 1, 'unitCode' => 'DAY'],
+                            'transitTime' => ['@type' => 'QuantitativeValue', 'minValue' => 2, 'maxValue' => 5, 'unitCode' => 'DAY'],
+                        ],
+                    ],
+                    'hasMerchantReturnPolicy' => [
+                        '@type' => 'MerchantReturnPolicy',
+                        'applicableCountry' => 'BD',
+                        'returnPolicyCategory' => 'https://schema.org/MerchantReturnFiniteReturnWindow',
+                        'merchantReturnDays' => 7,
+                        'returnMethod' => 'https://schema.org/ReturnByMail',
+                        'returnFees' => 'https://schema.org/ReturnFeesCustomerResponsibility',
+                    ],
                 ],
             ];
             if ($p['rating'] && $p['review_count']) {
@@ -181,8 +202,25 @@ echo $html;
 exit;
 
 // ── Helpers ──
+function plain(string $s): string {
+    // Admin save (sanitize()) stores text HTML-escaped, so a stored
+    // description may already hold "kids&#39; toys". Decode first or the
+    // escape below double-encodes it to "kids&amp;#39;" and Google prints
+    // the entity literally in the snippet.
+    // Repeat: re-saving an already-escaped value in admin compounds it
+    // ("kids&amp;#39;"), so decode until stable (capped).
+    for ($i = 0; $i < 3; $i++) {
+        $decoded = html_entity_decode($s, ENT_QUOTES | ENT_HTML5, 'UTF-8');
+        if ($decoded === $s) break;
+        $s = $decoded;
+    }
+    return $s;
+}
+
 function e(string $s): string {
-    return htmlspecialchars($s, ENT_QUOTES | ENT_HTML5, 'UTF-8');
+    // ENT_COMPAT: attributes here are double-quoted, so ' stays plain text
+    // (kids' toys) while & < > " are still escaped.
+    return htmlspecialchars(plain($s), ENT_COMPAT | ENT_HTML5, 'UTF-8');
 }
 
 function mtag(string $property, $content): string {

@@ -9,11 +9,14 @@
 require_once __DIR__ . '/../config.php';
 require_once __DIR__ . '/../middleware/auth.php';
 require_once __DIR__ . '/../middleware/cache.php';
+require_once __DIR__ . '/../utils/private_paths.php';
 
 $admin = requireAdminUser(['admin']);
 $method = $_SERVER['REQUEST_METHOD'];
 
-$backupDir = dirname(dirname(__DIR__)) . '/storage/backups';
+// Outside the web root (private/backups) — never under public_html.
+migrateLegacyPrivateFiles();
+$backupDir = privateBackupsDir();
 
 $backupTables = [
     'categories',
@@ -198,12 +201,7 @@ function formatBytes($bytes) {
     return $bytes . ' B';
 }
 
-// Ensure backup directory exists
-if (!is_dir($backupDir)) {
-    mkdir($backupDir, 0755, true);
-    // Add .htaccess to protect backups
-    file_put_contents($backupDir . '/.htaccess', "Order deny,allow\nDeny from all\n");
-}
+// privateBackupsDir() creates the directory (0700) with a deny-all guard.
 
 // ── GET: List backups or download ──
 if ($method === 'GET') {
@@ -212,7 +210,7 @@ if ($method === 'GET') {
         $filename = basename($_GET['download']); // prevent path traversal
         $filepath = $backupDir . '/' . $filename;
         
-        if (!file_exists($filepath) || !preg_match('/^backup_\d{4}-\d{2}-\d{2}_\d{6}\.(json|sql|zip)$/', $filename)) {
+        if (!file_exists($filepath) || !preg_match('/^backup_\d{4}-\d{2}-\d{2}_\d{6}(_[a-f0-9]{8,32})?\.(json|sql|zip)$/', $filename)) {
             jsonResponse(['error' => 'Backup not found'], 404);
         }
 
@@ -242,7 +240,7 @@ if ($method === 'GET') {
         usort($backups, fn($a, $b) => strtotime($b['created']) - strtotime($a['created']));
     }
     
-    jsonResponse(['success' => true, 'backups' => $backups, 'directory' => '/storage/backups/']);
+    jsonResponse(['success' => true, 'backups' => $backups, 'directory' => 'private/backups (outside web root)']);
 }
 
 // ── POST: Create backup ──
@@ -274,7 +272,8 @@ if ($method === 'POST') {
         jsonResponse(['error' => 'Invalid backup format'], 400);
     }
 
-    $timestamp = date('Y-m-d_His');
+    // Random suffix: the filename must not be guessable from the clock.
+    $timestamp = date('Y-m-d_His') . '_' . bin2hex(random_bytes(8));
     $baseFile = $backupDir . "/backup_{$timestamp}.{$format}";
 
     try {
@@ -307,6 +306,7 @@ if ($method === 'POST') {
             if (filemtime($f) < $cutoff) unlink($f);
         }
 
+        @chmod($finalFile, 0600);
         serverLog("Database backup created: " . basename($finalFile), 'INFO');
 
         jsonResponse([
@@ -324,7 +324,7 @@ if ($method === 'POST') {
 // ── DELETE: Remove backup ──
 if ($method === 'DELETE') {
     $filename = basename($_GET['file'] ?? '');
-    if (!$filename || !preg_match('/^backup_\d{4}-\d{2}-\d{2}_\d{6}\.(json|sql|zip)$/', $filename)) {
+    if (!$filename || !preg_match('/^backup_\d{4}-\d{2}-\d{2}_\d{6}(_[a-f0-9]{8,32})?\.(json|sql|zip)$/', $filename)) {
         jsonResponse(['error' => 'Invalid filename'], 400);
     }
     

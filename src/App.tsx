@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { BrowserRouter, Route, Routes, useLocation, useNavigationType } from 'react-router-dom';
+import { BrowserRouter, Route, Routes, useLocation, useNavigationType, Navigate } from 'react-router-dom';
 import { HelmetProvider } from 'react-helmet-async';
 
 import { CartProvider } from '@/contexts/CartContext';
@@ -8,18 +8,19 @@ import { MobileMenuProvider } from '@/contexts/MobileMenuContext';
 import { CustomerAuthProvider } from '@/contexts/CustomerAuthContext';
 import Header from '@/components/layout/Header';
 const Footer = lazy(() => import('@/components/layout/Footer'));
-import MobileBottomNav from '@/components/layout/MobileBottomNav';
+const MobileBottomNav = lazy(() => import('@/components/layout/MobileBottomNav'));
 const FloatingCart = lazy(() => import('@/components/layout/FloatingCart'));
 const WhatsAppButton = lazy(() => import('@/components/layout/WhatsAppButton'));
 const MobileMenuDrawer = lazy(() => import('@/components/layout/MobileMenuDrawer'));
 const SonnerToaster = lazy(() => import('@/components/ui/sonner').then(m => ({ default: m.Toaster })));
 const Toaster = lazy(() => import('@/components/ui/toaster').then(m => ({ default: m.Toaster })));
-import TrackingScripts from '@/components/TrackingScripts';
+const TrackingScripts = lazy(() => import('@/components/TrackingScripts'));
 import ErrorBoundary from '@/components/ErrorBoundary';
 import { ADMIN_PATH, resolveAdminBase } from '@/lib/adminPath';
 import { useSiteSettingsStore } from '@/lib/siteSettings';
 import { captureClickIds } from '@/lib/clickIds';
-import { getSettings, getProductBySlug, getReviews } from '@/services/api';
+import { getSettings, getProductBySlug, getReviews, getDeliveryCharges, getContactInfo } from '@/services/api';
+import { getPaymentGatewayConfig } from '@/services/paymentConfig';
 import { preloadImage } from '@/components/ui/optimized-image';
 
 // Public pages
@@ -90,6 +91,15 @@ const queryClient = new QueryClient({
 // Both reuse the exact queries the pages make, so nothing is fetched twice.
 if (typeof window !== 'undefined') {
   void getSettings().catch(() => undefined);
+  if (window.location.pathname === '/checkout') {
+    // Checkout's critical data in parallel with the route chunk, not after it:
+    // delivery charges, payment gateways and contact info all derive from the
+    // settings fetch above / one small endpoint, so this costs no extra round
+    // trips and removes the render waterfall on phones.
+    void queryClient.prefetchQuery({ queryKey: ['deliveryCharges'], queryFn: getDeliveryCharges });
+    void queryClient.prefetchQuery({ queryKey: ['contactInfo'], queryFn: getContactInfo });
+    void queryClient.prefetchQuery({ queryKey: ['paymentGateways'], queryFn: getPaymentGatewayConfig });
+  }
   const productSlug = window.location.pathname.match(/^\/product\/([^/?#]+)/)?.[1];
   if (productSlug) {
     // The rating row above the price comes from the reviews list; loading it
@@ -322,10 +332,12 @@ function AppRoutes() {
           page at "/". No confirmed path means no admin routes exist at all. */}
       {adminPath !== '' && (
       <>
-      <Route path={`${adminPath}/login`} element={<AdminLogin />} />
+      {/* Login lives at the entry path itself; the old /login suffix just
+          redirects there so bookmarks land on the one short URL. */}
+      <Route path={`${adminPath}/login`} element={<Navigate to={adminPath} replace />} />
       <Route path={`${adminPath}/forgot-password`} element={<AdminForgotPassword />} />
       <Route path={`${adminPath}/reset-password`} element={<AdminResetPassword />} />
-      <Route path={adminPath} element={<AdminGuard><AdminLayout /></AdminGuard>}>
+      <Route path={adminPath} element={<AdminGuard loginFallback={<AdminLogin />}><AdminLayout /></AdminGuard>}>
         <Route index element={<AdminDashboard />} />
         <Route path="products" element={<AdminProducts />} />
         <Route path="orders" element={<AdminOrders />} />

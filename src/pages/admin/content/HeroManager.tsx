@@ -9,6 +9,7 @@ import type { Review, HeroSlide, PromoBanner } from '@/types';
 import { defaultPromoBanners, mergePromoBanners } from '@/lib/promoBanners';
 import { defaultHomeSections, type HomeSectionConfig, type SectionFilterType } from '@/lib/siteSettings';
 import { useSiteSettings, persistSiteSettings } from '@/lib/siteSettings';
+import BannerSizeGuide from "./BannerSizeGuide";
 import { loadSettings, defaultHeroSlides, defaultTrustItems, defaultContact, defaultDelivery, defaultFlash, ICON_SUGGESTIONS, FILTER_OPTIONS } from "./shared";
 
 export default function HeroManager() {
@@ -130,6 +131,7 @@ export default function HeroManager() {
 
   return (
     <div className="space-y-4">
+      <BannerSizeGuide />
       <div className="flex items-center justify-between">
         <p className="text-sm text-muted-foreground">Manage hero carousel slides on the homepage.</p>
         <Button size="sm" onClick={addSlide}><Plus className="w-3.5 h-3.5 mr-1" /> Add Slide</Button>
@@ -178,8 +180,8 @@ export default function HeroManager() {
                 updateSlide(i, 'image', url);
               }
             }}
-            optimizeOptions={{ maxWidth: 1920, maxSizeMB: 2, quality: 0.95 }}
-            label="Upload hero image (1000 × 400, put the text inside the image)"
+            optimizeOptions={{ maxWidth: 1718, maxSizeMB: 0.35, quality: 0.88 }}
+            label="Upload main banner — 1718 × 916 px (1.88:1), text inside the image"
           />
         </div>
       ))}

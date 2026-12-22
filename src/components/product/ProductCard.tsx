@@ -29,8 +29,8 @@ interface ProductCardProps {
 const IMG_SIZES = '(max-width: 640px) calc((100vw - 44px) / 2), (max-width: 1024px) 33vw, 252px';
 // Bottom action row (FIX-01 §4). The .pcard container query in index.css switches the
 // cart button to icon-only whenever the card is too narrow for both labels.
-const outlineBtn = 'inline-flex items-center justify-center gap-1.5 rounded-lg border border-[#C9CDD4] bg-card text-sm font-semibold text-foreground transition-[background-color,transform] hover:bg-secondary active:scale-[.98] disabled:cursor-not-allowed disabled:text-muted-foreground/50';
-const primaryBtn = 'inline-flex items-center justify-center rounded-lg bg-primary px-3 text-sm font-semibold text-primary-foreground transition-[background-color,transform] hover:bg-primary-hover active:scale-[.98] disabled:bg-secondary disabled:text-muted-foreground disabled:active:scale-100';
+const outlineBtn = 'flex h-[34px] items-center justify-center gap-1 overflow-hidden rounded-lg bg-foreground px-2 text-[10.5px] font-bold leading-none text-background shadow-sm transition hover:bg-black active:scale-[.98] disabled:cursor-not-allowed disabled:opacity-50 sm:h-9 sm:text-[11.5px]';
+const primaryBtn = 'flex h-[34px] items-center justify-center gap-1 overflow-hidden rounded-lg bg-primary px-2 text-[10.5px] font-bold leading-none text-primary-foreground shadow-sm transition hover:bg-primary-hover active:scale-[.98] disabled:bg-secondary disabled:text-muted-foreground sm:h-9 sm:text-[11.5px]';
 
 const ProductCard = forwardRef<HTMLElement, ProductCardProps>(function ProductCard({ product, listId, listName, index }, ref) {
   const { addToCart } = useCart();
@@ -78,36 +78,36 @@ const ProductCard = forwardRef<HTMLElement, ProductCardProps>(function ProductCa
     <>
       <article
         ref={ref}
-        className="pcard group relative flex h-full flex-col overflow-hidden rounded-card border border-border bg-card transition-colors duration-300 hover:border-foreground/30"
+        className="group relative flex h-full min-w-0 flex-col overflow-hidden rounded-2xl border border-gray-200/80 bg-white p-2.5 text-center shadow-[0_2px_10px_rgba(15,23,42,0.04)] transition-all duration-300 hover:-translate-y-0.5 hover:shadow-[0_12px_28px_rgba(15,23,42,0.09)] sm:p-3"
       >
         {/* Full-bleed 1:1 photo (FIX-01 §5): cover, no padding, no box. */}
-        <Link to={href} onClick={handleSelectItem} tabIndex={-1} aria-hidden="true" className="relative block aspect-square overflow-hidden bg-photo">
+        <Link to={href} onClick={handleSelectItem} tabIndex={-1} aria-hidden="true" className="relative block aspect-square shrink-0 overflow-hidden rounded-xl bg-gray-50/70 ring-1 ring-inset ring-black/[0.04]">
           <OptimizedImage
             src={product.images[0]}
             alt={product.name}
-            widths={[320, 480, 640]}
+            widths={[240, 320]}
             sizes={IMG_SIZES}
-            fit="cover"
+            fit="contain"
             fallbackLabel
-            className="absolute inset-0 transition-transform duration-[400ms] ease-out group-hover:scale-[1.03]"
+            className="absolute inset-0 p-2.5 transition-transform duration-500 ease-out group-hover:scale-[1.04]"
           />
           {secondImage && !outOfStock && (
             <OptimizedImage
               src={secondImage}
               alt=""
-              widths={[320, 480, 640]}
-              sizes={IMG_SIZES}
-              fit="cover"
+              widths={[240, 320]}
+              sizes="(max-width: 767px) 1px, (max-width: 1024px) 33vw, 252px"
+              fit="contain"
               placeholder={false}
-              className="absolute inset-0 hidden bg-photo opacity-0 transition-opacity duration-300 group-hover:opacity-100 md:block"
+              className="absolute inset-0 hidden bg-gray-50 p-2.5 opacity-0 transition-opacity duration-300 group-hover:opacity-100 md:block"
             />
           )}
           {outOfStock ? (
-            <span className="absolute left-2.5 top-2.5 rounded-chip bg-foreground/85 px-2 py-0.5 text-xs font-semibold text-background">
+            <span className="absolute left-2 top-2 z-10 rounded-md bg-slate-900 px-2 py-0.5 text-[9.5px] font-bold text-white shadow-sm sm:text-[10.5px]">
               {t('card.outOfStock')}
             </span>
           ) : discount > 0 ? (
-            <span className="absolute left-2.5 top-2.5 rounded-chip bg-accent px-2 py-0.5 text-xs font-semibold text-accent-foreground">
+            <span className="absolute left-2 top-2 z-10 rounded-md bg-primary px-2 py-0.5 text-[9.5px] font-bold tabular-nums text-white shadow-sm sm:text-[10.5px]">
               {t('price.off', { pct: fmt.number(discount) })}
             </span>
           ) : null}
@@ -118,42 +118,42 @@ const ProductCard = forwardRef<HTMLElement, ProductCardProps>(function ProductCa
             type="button"
             onClick={() => setQuickViewOpen(true)}
             aria-label={t('card.quickView', { name: product.name })}
-            className="absolute right-2.5 top-2.5 hidden h-9 w-9 items-center justify-center rounded-full border border-border bg-card text-foreground opacity-0 transition-opacity hover:bg-secondary focus-visible:opacity-100 group-hover:opacity-100 md:inline-flex"
+            className="absolute right-2 top-2 z-10 hidden h-8 w-8 items-center justify-center rounded-full border border-gray-200/80 bg-white/95 text-gray-700 opacity-0 shadow-sm backdrop-blur-sm transition-opacity hover:bg-white focus-visible:opacity-100 group-hover:opacity-100 sm:inline-flex"
           >
             <Eye className="h-4 w-4" aria-hidden="true" />
           </button>
         )}
 
-        <div className="flex flex-1 flex-col gap-1.5 p-3 md:p-3.5">
-          <h3 className="font-body text-[14.5px] font-medium leading-[1.45] tracking-normal text-foreground">
-            <Link to={href} onClick={handleSelectItem} className="line-clamp-2 min-h-[2.9em] hover:text-brand-ink">
+        <div className="flex min-w-0 flex-1 flex-col items-center px-0.5 pt-2.5 text-center">
+          <h3 className="w-full min-w-0 font-body text-[12.5px] font-semibold leading-[1.35] tracking-tight text-gray-900 sm:text-[13.5px]">
+            <Link to={href} onClick={handleSelectItem} className="line-clamp-2 min-h-[2.7em] break-words hover:opacity-80">
               {product.name}
             </Link>
           </h3>
-          <Price price={product.price} originalPrice={product.originalPrice} size="sm" showDiscount={false} className="[&>span:first-child]:text-[17px]" />
+          <Price price={product.price} originalPrice={product.originalPrice} size="sm" showDiscount={false} className="mb-3 mt-1 flex-wrap justify-center gap-1.5 tabular-nums [&>span:first-child]:text-[14px] [&>span:first-child]:font-extrabold sm:[&>span:first-child]:text-[15.5px]" />
           {summary && <RatingInline average={summary.average} count={summary.count} className="text-xs" />}
           {hasMeta && (
-            <p className="flex flex-wrap gap-x-2 gap-y-0.5 text-[13px] text-muted-foreground">
+            <p className="mb-2 flex max-w-full flex-wrap justify-center gap-x-2 gap-y-0.5 text-[11px] text-gray-500">
               {(product.soldCount ?? 0) > 0 && <span>{t('product.soldCount', { count: fmt.number(product.soldCount ?? 0) })}</span>}
               {product.showStockBadge && !outOfStock && <span>{t('product.inStockPcs', { count: fmt.number(product.stock) })}</span>}
             </p>
           )}
 
-          <div className="mt-auto pt-2.5">
+          <div className="mt-auto w-full">
             {outOfStock ? (
-              <button type="button" disabled className={`${primaryBtn} h-11 w-full md:h-10`}>{t('card.outOfStock')}</button>
+              <button type="button" disabled className={`${primaryBtn} w-full`}>{t('card.outOfStock')}</button>
             ) : needsOptions ? (
-              <Link to={href} onClick={handleSelectItem} className={`${outlineBtn} h-11 w-full md:h-10`}>
+              <Link to={href} onClick={handleSelectItem} className={`${outlineBtn} w-full`}>
                 {t('card.chooseOptions')}
               </Link>
             ) : (
-              <div className="pcard-actions">
-                <button type="button" onClick={handleAdd} aria-label={t('card.addToCartAria', { name: product.name })} className={`${outlineBtn} px-2`}>
-                  <ShoppingCart className="h-[18px] w-[18px] shrink-0" strokeWidth={1.75} aria-hidden="true" />
-                  <span className="pcard-add-label whitespace-nowrap">{t('product.addToCart')}</span>
+              <div className="grid w-full grid-cols-2 gap-1.5">
+                <button type="button" onClick={handleAdd} aria-label={t('card.addToCartAria', { name: product.name })} className={outlineBtn}>
+                  <ShoppingCart className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                  <span className="truncate whitespace-nowrap">{t('product.addToCartShort')}</span>
                 </button>
-                <button type="button" onClick={handleBuyNow} aria-label={t('card.buyNowAria', { name: product.name })} className={`${primaryBtn} whitespace-nowrap`}>
-                  {t('product.buyNow')}
+                <button type="button" onClick={handleBuyNow} aria-label={t('card.buyNowAria', { name: product.name })} className={primaryBtn}>
+                  <span className="truncate whitespace-nowrap">{t('product.buyNowShort')}</span>
                 </button>
               </div>
             )}

@@ -10,6 +10,8 @@
 
 // ── Types ──
 
+import { customerEmail, isShopPhone } from '@/lib/shopIdentity';
+
 export interface GA4Item {
   item_id: string;
   item_name: string;
@@ -69,8 +71,24 @@ export function pushDataLayerEvent(
   if (payload.ecommerce) {
     dl.push({ ecommerce: null });
   }
+  // GTM's dataLayer model keeps the last user_data forever: without this,
+  // every later event (PageView included) re-sends the checkout customer's
+  // email/phone, and Meta reports one duplicate identity for all visitors.
+  if (!('user_data' in payload)) {
+    dl.push({ user_data: null });
+  }
 
-  dl.push({ event: eventName, ...(currentEventId && { event_id: currentEventId }), ...payload });
+  dl.push({
+    event: eventName,
+    ...(currentEventId && { event_id: currentEventId }),
+    // Fresh page context on every push: GTM otherwise reads the page_title
+    // persisted from the previous page_view (home title on product/checkout).
+    // A caller that knows the real title (view_item) overrides via payload.
+    page_title: document.title,
+    page_path: window.location.pathname + window.location.search,
+    page_location: window.location.href,
+    ...payload,
+  });
 
   // Debug log in development
   if (import.meta.env.DEV) {
@@ -116,10 +134,14 @@ function buildUserData(form: {
   if (!form.name && !form.phone && !form.email) return undefined;
 
   const nameParts = (form.name || '').trim().split(/\s+/);
+  // The shop's own number/mailbox (test orders, footer) is never a customer
+  // match key; an anonymous visitor sends no em/ph at all.
+  const phoneDigits = (form.phone || '').replace(/[^0-9]/g, '');
+  const email = customerEmail(form.email);
 
   return {
-    ...(form.email && { email: form.email.trim().toLowerCase() }),
-    ...(form.phone && { phone_number: '+88' + form.phone.replace(/[^0-9]/g, '') }),
+    ...(email && { email }),
+    ...(form.phone && !isShopPhone(form.phone) && { phone_number: '+88' + phoneDigits.replace(/^88/, '') }),
     ...(nameParts[0] && { first_name: nameParts[0] }),
     ...(nameParts.length > 1 && { last_name: nameParts.slice(1).join(' ') }),
     ...(form.district && { city: form.district }),
@@ -169,6 +191,9 @@ export function dlSelectItem(
 /** 3. view_item — single product page */
 export function dlViewItem(item: GA4Item, currency = 'BDT') {
   pushDataLayerEvent('view_item', {
+    // Helmet sets the product <title> after this effect; name it explicitly
+    // so the event never carries the previous page's title.
+    page_title: `${item.item_name} | I Mega Mart`,
     ecommerce: {
       currency,
       value: item.price * item.quantity,
@@ -276,6 +301,8 @@ export function dlPurchase(
   pushDataLayerEvent('purchase', {
     ecommerce: {
       transaction_id: transactionId,
+      // Caller passes the order total (goods - discount + delivery), the
+      // same value Meta/TikTok Purchase carries. `shipping` is its own field.
       value,
       currency,
       shipping,

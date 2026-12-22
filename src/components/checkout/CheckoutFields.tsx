@@ -1,6 +1,6 @@
 import { AlertCircle, Banknote, ChevronDown, Copy } from 'lucide-react';
-import { DISTRICTS, findArea, isKnownDistrict, type Area, type DeliveryZone } from '@/lib/areas';
-import AreaCombobox from '@/components/checkout/AreaCombobox';
+import { DISTRICTS, isKnownDistrict, type DeliveryZone } from '@/lib/areas';
+import DeliveryZoneCards from '@/components/checkout/DeliveryZoneCards';
 import { useI18n } from '@/lib/i18n';
 import { useFormat } from '@/lib/format';
 import { cn } from '@/lib/utils';
@@ -15,33 +15,35 @@ import type { PaymentSettings } from '@/lib/siteSettings';
 import { PaymentLogo } from '@/components/payment/PaymentLogo';
 
 export type FieldErrors = Partial<Record<keyof CheckoutDraft, string>>;
-export const FIELD_ORDER: (keyof CheckoutDraft)[] = ['name', 'phone', 'address', 'district', 'area', 'zone'];
+export const FIELD_ORDER: (keyof CheckoutDraft)[] = ['phone', 'email', 'firstName', 'lastName', 'address', 'district', 'phone', 'zone', 'billingAddress'];
 
 /** The longest thana a customer may write for themselves. orders.php stores 120. */
 export const AREA_TEXT_MAX = 80;
 
-/** Same rules as before (and as orders.php): name, BD mobile 01[3-9]XXXXXXXX, district, address. */
+/**
+ * Shopify field structure, our server rules: contact (email or mobile),
+ * first + last name, address, city/district (prices delivery), phone.
+ * Apartment and postal code are optional, exactly as on Shopify.
+ */
 export function validateDelivery(form: CheckoutDraft, t: (k: string) => string): FieldErrors {
   const e: FieldErrors = {};
-  const name = form.name.trim();
-  if (!name || name.length > 100) e.name = t('error.nameRequired');
+  const first = (form.firstName ?? '').trim();
+  const last = (form.lastName ?? '').trim();
+  if (!first && !form.name.trim()) e.firstName = t('error.nameRequired');
+  if (!last && form.name.trim().split(/\s+/).filter(Boolean).length < 2) e.lastName = t('error.lastNameRequired');
   // Same wording the PHP gate returns, so a server rejection reads identically.
   const phoneVerdict = evaluatePhoneField(form.phone, true);
   if (phoneVerdict.verdict !== 'ok') e.phone = phoneVerdict.message || PHONE_FORMAT_MESSAGE;
   const address = form.address.trim();
   if (!address || address.length > 500) e.address = t('error.addressRequired');
-  // The district has to be one we list. It is what orders.php stores and, for
-  // a thana written by hand, it is the only thing that can price the delivery.
-  if (!form.district || !isKnownDistrict(form.district)) e.district = t('error.districtRequired');
-  // The thana may be a row we recognise OR a place the customer wrote. What it
-  // may not be is blank, or a single stray character.
-  const area = form.area.trim();
-  const known = findArea(area);
-  if (!area) e.area = t('error.areaRequired');
-  else if (known && form.district && known.districtBn !== form.district) e.area = t('error.areaRequired');
-  else if (!known && (area.length < 2 || area.length > AREA_TEXT_MAX)) e.area = t('error.areaRequired');
-  // zone auto-derived from district/area; server (orders.php) is authoritative.
-  if (form.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim())) e.email = t('checkout.emailOptional');
+  // The city/district has to be one we list: it is what orders.php stores and
+  // the only thing that prices the delivery zone.
+  if (!form.district || !isKnownDistrict(form.district)) e.district = t('error.cityRequired');
+  if (!form.zone) e.zone = t('error.zoneRequired');
+  if (form.billingSame === false && !(form.billingAddress ?? '').trim()) {
+    e.billingAddress = t('error.billingAddressRequired');
+  }
+  if (form.email?.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim())) e.email = t('error.emailInvalid');
   return e;
 }
 
@@ -71,142 +73,233 @@ interface DeliveryFieldsProps {
   form: CheckoutDraft;
   errors: FieldErrors;
   onChange: (field: keyof CheckoutDraft, value: string) => void;
+  onToggle: (field: 'marketing' | 'saveInfo' | 'billingSame', value: boolean) => void;
   onFocus?: () => void;
   /** Fired when the phone field loses focus, so a complete entry can be judged. */
   onPhoneBlur?: () => void;
-  /** A district was chosen, which re-scopes the thana list below it. */
+  /** A city/district was chosen, which auto-selects the shipping zone. */
   onDistrictChange: (districtBn: string) => void;
-  /** A thana was chosen from the list: sets area, district and the zone. */
-  onAreaSelect: (area: Area) => void;
-  /** A thana we do not list, written by the customer. '' clears the field. */
-  onAreaFreeText: (text: string) => void;
-  /** The customer overrode the auto-detected zone. */
+  /** The customer overrode the auto-detected shipping zone. */
   onZoneChange: (zone: DeliveryZone) => void;
-  /** Live rates, so each zone card shows what it actually costs. */
+  /** Live rates, so each shipping card shows what it actually costs. */
   deliveryCharges?: { insideDhaka: number; outsideDhaka: number } | null;
   /** Zones the server would not charge for this address. */
   disabledZones?: DeliveryZone[];
 }
 
+function TextField({ id, label, value, onChange, onFocus, onBlur, error, type = 'text', autoComplete, inputMode, maxLength, required, className }: {
+  id: string; label: string; value: string;
+  onChange: (v: string) => void; onFocus?: () => void; onBlur?: () => void;
+  error?: string; type?: string; autoComplete?: string; inputMode?: 'tel' | 'email' | 'numeric';
+  maxLength?: number; required?: boolean; className?: string;
+}) {
+  return (
+    <div className={className}>
+      <div className="mfield">
+        <input
+          id={id} name={id} type={type} autoComplete={autoComplete} inputMode={inputMode}
+          enterKeyHint="next" maxLength={maxLength} placeholder=" "
+          value={value} onChange={(e) => onChange(e.target.value)} onFocus={onFocus} onBlur={onBlur}
+          aria-required={required || undefined} aria-invalid={error ? true : undefined}
+          aria-describedby={error ? `${id}-error` : undefined}
+          className="mfield-control"
+        />
+        <label htmlFor={id} className="mfield-label">{label}</label>
+      </div>
+      <FieldError id={`${id}-error`} message={error} />
+    </div>
+  );
+}
+
+function CitySelect({ id, label, value, onChange, onFocus, error, placeholder }: {
+  id: string; label: string; value: string;
+  onChange: (districtBn: string) => void; onFocus?: () => void; error?: string; placeholder: string;
+}) {
+  return (
+    <div>
+      <div className="mfield mfield--filled">
+        <select
+          id={id} name={id} autoComplete="address-level1"
+          value={value} onChange={(e) => onChange(e.target.value)} onFocus={onFocus}
+          aria-required="true" aria-invalid={error ? true : undefined}
+          aria-describedby={error ? `${id}-error` : undefined}
+          className="mfield-control appearance-none pr-10"
+        >
+          <option value="">{placeholder}</option>
+          {DISTRICTS.map((d) => (
+            <option key={d.bn} value={d.bn}>{d.en}</option>
+          ))}
+        </select>
+        <label htmlFor={id} className="mfield-label">{label}</label>
+        <ChevronDown
+          className="pointer-events-none absolute right-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
+          aria-hidden="true"
+        />
+      </div>
+      <FieldError id={`${id}-error`} message={error} />
+    </div>
+  );
+}
+
+function CheckRow({ id, label, checked, onChange }: {
+  id: string; label: string; checked: boolean; onChange: (v: boolean) => void;
+}) {
+  return (
+    <label htmlFor={id} className="flex cursor-pointer items-center gap-2.5 text-[15px] text-foreground">
+      <input id={id} type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)}
+        className="h-5 w-5 shrink-0 rounded accent-[#121826]" />
+      <span>{label}</span>
+    </label>
+  );
+}
+
+const sectionTitle = 'mb-3 text-lg font-semibold tracking-tight text-[#121826]';
+
+/**
+ * The Shopify checkout, field for field, in Bangla: Contact (email or mobile
+ * + marketing opt-in) → Delivery (country, first/last name, address,
+ * apartment optional, city + postal code optional, phone, save-info) →
+ * Shipping method radio cards → Billing address same/different.
+ * Payment sits between Shipping and Billing in the page, as on Shopify.
+ * There is deliberately no landmark/thana field — Alloy does not have one.
+ */
 export function DeliveryFields({
-  idPrefix, form, errors, onChange, onFocus, onPhoneBlur,
-  onDistrictChange, onAreaSelect, onAreaFreeText, onZoneChange, deliveryCharges, disabledZones,
+  idPrefix, form, errors, onChange, onToggle, onFocus, onPhoneBlur,
+  onDistrictChange, onZoneChange, deliveryCharges, disabledZones,
 }: DeliveryFieldsProps) {
   const { t } = useI18n();
   const id = (f: string) => `${idPrefix}-${f}`;
-  const errorId = (f: keyof CheckoutDraft) => (errors[f] ? id(`${f}-error`) : undefined);
 
   return (
-    <div className="grid gap-3 sm:grid-cols-2">
-      <div className="sm:col-span-2">
-        <div className="mfield">
-          <input
-            id={id('name')} name="name" autoComplete="name" enterKeyHint="next" maxLength={100}
-            placeholder=" "
-            value={form.name} onChange={(e) => onChange('name', e.target.value)} onFocus={onFocus}
-            aria-required="true" aria-invalid={errors.name ? true : undefined} aria-describedby={errorId('name')}
-            className="mfield-control"
-          />
-          <label htmlFor={id('name')} className="mfield-label">{t('checkout.nameLabel')}</label>
+    <div className="space-y-7">
+      {/* ── Contact ─────────────────────────────────────────────────── */}
+      <section aria-labelledby={id('contact-title')}>
+        <h2 id={id('contact-title')} className={sectionTitle}>{t('checkout.contactTitle')}</h2>
+        <div className="grid gap-3">
+          <TextField id={id('phone')} label={t('checkout.phoneLabel')} value={form.phone}
+            onChange={(v) => onChange('phone', v)} onFocus={onFocus} onBlur={onPhoneBlur} error={errors.phone}
+            type="tel" autoComplete="tel" inputMode="tel" maxLength={20} required />
+          <TextField id={id('email')} label={t('checkout.emailOptional')} value={form.email ?? ''}
+            onChange={(v) => onChange('email', v)} onFocus={onFocus} error={errors.email}
+            type="email" autoComplete="email" inputMode="email" maxLength={120} />
+          <CheckRow id={id('marketing')} label={t('checkout.marketing')}
+            checked={form.marketing === true} onChange={(v) => onToggle('marketing', v)} />
         </div>
-        <FieldError id={id('name-error')} message={errors.name} />
-      </div>
+      </section>
 
-      <div className="sm:col-span-2">
-        <div className="mfield">
-          <input
-            id={id('phone')} name="tel" type="tel" inputMode="tel" autoComplete="tel" enterKeyHint="next" maxLength={20}
-            placeholder=" "
-            value={form.phone} onChange={(e) => onChange('phone', e.target.value)} onFocus={onFocus}
-            onBlur={onPhoneBlur}
-            aria-required="true" aria-invalid={errors.phone ? true : undefined} aria-describedby={errorId('phone')}
-            className="mfield-control tabular-nums"
-          />
-          <label htmlFor={id('phone')} className="mfield-label">{t('checkout.phoneLabel')}</label>
+      {/* ── Delivery ────────────────────────────────────────────────── */}
+      <section aria-labelledby={id('delivery-title')}>
+        <h2 id={id('delivery-title')} className={sectionTitle}>{t('checkout.deliveryTitle')}</h2>
+        <div className="grid grid-cols-2 gap-3">
+          <div className="col-span-2">
+            <div className="mfield mfield--filled">
+              <select id={id('country')} name="country" autoComplete="country-name" value="Bangladesh"
+                onChange={() => {}} onFocus={onFocus} className="mfield-control appearance-none pr-10">
+                <option value="Bangladesh">{t('checkout.bangladesh')}</option>
+              </select>
+              <label htmlFor={id('country')} className="mfield-label">{t('checkout.countryLabel')}</label>
+              <ChevronDown className="pointer-events-none absolute right-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
+            </div>
+          </div>
+          <TextField id={id('firstName')} label={t('checkout.firstName')} value={form.firstName ?? ''}
+            onChange={(v) => onChange('firstName', v)} onFocus={onFocus} error={errors.firstName}
+            autoComplete="given-name" maxLength={60} required />
+          <TextField id={id('lastName')} label={t('checkout.lastName')} value={form.lastName ?? ''}
+            onChange={(v) => onChange('lastName', v)} onFocus={onFocus} error={errors.lastName}
+            autoComplete="family-name" maxLength={60} required />
+          <TextField id={id('address')} label={t('checkout.addressShopify')} value={form.address}
+            onChange={(v) => onChange('address', v)} onFocus={onFocus} error={errors.address}
+            autoComplete="street-address" maxLength={500} required className="col-span-2" />
+          <TextField id={id('apartment')} label={t('checkout.apartment')} value={form.apartment ?? ''}
+            onChange={(v) => onChange('apartment', v)} onFocus={onFocus}
+            autoComplete="address-line2" maxLength={120} className="col-span-2" />
+          <CitySelect id={id('district')} label={t('checkout.cityLabel')} value={form.district}
+            onChange={onDistrictChange} onFocus={onFocus} error={errors.district}
+            placeholder={t('checkout.districtPlaceholder')} />
+          <TextField id={id('postalCode')} label={t('checkout.postalCode')} value={form.postalCode ?? ''}
+            onChange={(v) => onChange('postalCode', v)} onFocus={onFocus}
+            autoComplete="postal-code" inputMode="numeric" maxLength={10} />
+          <div className="col-span-2">
+            <CheckRow id={id('saveInfo')} label={t('checkout.saveInfo')}
+              checked={form.saveInfo === true} onChange={(v) => onToggle('saveInfo', v)} />
+          </div>
         </div>
-        <FieldError id={id('phone-error')} message={errors.phone} />
-      </div>
+      </section>
 
-      <div className="sm:col-span-2">
-        <div className="mfield mfield--tall">
-          <textarea
-            id={id('address')} name="street-address" autoComplete="street-address" rows={3} maxLength={500}
-            placeholder=" "
-            value={form.address} onChange={(e) => onChange('address', e.target.value)} onFocus={onFocus}
-            aria-required="true" aria-invalid={errors.address ? true : undefined} aria-describedby={errorId('address')}
-            className="mfield-control resize-y"
-          />
-          <label htmlFor={id('address')} className="mfield-label">{t('checkout.addressLabel')}</label>
-        </div>
-        <FieldError id={id('address-error')} message={errors.address} />
-      </div>
-
-      <div>
-        <div className="mfield">
-          <input id={id('email')} name="email" type="email" autoComplete="email" maxLength={120} placeholder=" "
-            value={form.email ?? ''} onChange={(e) => onChange('email', e.target.value)} onFocus={onFocus} className="mfield-control" />
-          <label htmlFor={id('email')} className="mfield-label">{t('checkout.emailOptional')}</label>
-        </div>
-        <FieldError id={id('email-error')} message={errors.email} />
-      </div>
-      <div>
-        <div className="mfield">
-          <input id={id('landmark')} name="landmark" maxLength={120} placeholder=" "
-            value={form.landmark ?? ''} onChange={(e) => onChange('landmark', e.target.value)} onFocus={onFocus} className="mfield-control" />
-          <label htmlFor={id('landmark')} className="mfield-label">{t('checkout.landmark')}</label>
-        </div>
-      </div>
-
-      {/* District first, because it is what narrows the thana list under it —
-          and, for a thana the customer writes themselves, it is the only thing
-          left that can price the delivery. */}
-      <div>
-        <div className="mfield mfield--filled">
-          <select
-            id={id('district')} name="district" autoComplete="address-level1"
-            value={form.district} onChange={(e) => onDistrictChange(e.target.value)} onFocus={onFocus}
-            aria-required="true" aria-invalid={errors.district ? true : undefined} aria-describedby={errorId('district')}
-            className="mfield-control appearance-none pr-10"
-          >
-            <option value="">{t('checkout.districtPlaceholder')}</option>
-            {DISTRICTS.map((d) => (
-              <option key={d.bn} value={d.bn}>{d.en}</option>
-            ))}
-          </select>
-          <label htmlFor={id('district')} className="mfield-label">{t('checkout.districtLabel')}</label>
-          {/* appearance-none took the native arrow with it; drawn here so it
-              follows the theme the way a background image could not. */}
-          <ChevronDown
-            className="pointer-events-none absolute right-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
-            aria-hidden="true"
-          />
-        </div>
-        <FieldError id={id('district-error')} message={errors.district} />
-      </div>
-
-      <div>
-        <AreaCombobox
-          id={id('area')}
-          label={t('checkout.areaLabel')}
-          district={form.district}
-          value={form.area}
-          onSelect={onAreaSelect}
-          onFreeText={onAreaFreeText}
-          onFocus={onFocus}
-          invalid={Boolean(errors.area)}
-          describedBy={errorId('area')}
+      {/* ── Shipping method ─────────────────────────────────────────── */}
+      <section aria-labelledby={id('shipping-title')}>
+        <h2 id={id('shipping-title')} className={sectionTitle}>{t('checkout.shippingMethod')}</h2>
+        <DeliveryZoneCards
+          idPrefix={idPrefix} areaId={form.area} value={form.zone} onChange={onZoneChange}
+          charges={deliveryCharges} disabledZones={disabledZones}
+          invalid={Boolean(errors.zone)} describedBy={errors.zone ? id('zone-error') : undefined}
         />
-        <FieldError id={id('area-error')} message={errors.area} />
-      </div>
-
-      {form.zone && (
-        <div className="sm:col-span-2">
-          <p className="rounded-lg bg-secondary px-4 py-3 text-sm text-muted-foreground" role="status">
-            {t('checkout.zoneAuto')} · {form.zone === 'inside_dhaka' ? t('checkout.deliveryEstimateDhaka') : t('checkout.deliveryEstimateOutside')}
+        <FieldError id={id('zone-error')} message={errors.zone} />
+        {form.zone && (
+          <p className="mt-2 text-sm text-muted-foreground" role="status">
+            {form.zone === 'inside_dhaka' ? t('checkout.deliveryEstimateDhaka') : t('checkout.deliveryEstimateOutside')}
           </p>
+        )}
+      </section>
+    </div>
+  );
+}
+
+/** Billing address: same as shipping, or a different address (Shopify-style). */
+export function BillingFields({ idPrefix, form, errors, onChange, onToggle, onFocus }: {
+  idPrefix: string; form: CheckoutDraft; errors: FieldErrors;
+  onChange: (field: keyof CheckoutDraft, value: string) => void;
+  onToggle: (field: 'billingSame', value: boolean) => void;
+  onFocus?: () => void;
+}) {
+  const { t } = useI18n();
+  const id = (f: string) => `${idPrefix}-${f}`;
+  const same = form.billingSame !== false;
+  return (
+    <section aria-labelledby={id('billing-title')}>
+      <h2 id={id('billing-title')} className={sectionTitle}>{t('checkout.billingTitle')}</h2>
+      <div className="mgroup" role="radiogroup" aria-label={t('checkout.billingTitle')}>
+        <label className={cn('mgroup-row', same && 'mgroup-row-on')}>
+          <input type="radio" name={id('billing')} checked={same} onChange={() => onToggle('billingSame', true)}
+            className="h-5 w-5 shrink-0 accent-foreground" />
+          <span className="flex-1 text-[15px] font-medium">{t('checkout.billingSame')}</span>
+        </label>
+        <label className={cn('mgroup-row', !same && 'mgroup-row-on')}>
+          <input type="radio" name={id('billing')} checked={!same} onChange={() => onToggle('billingSame', false)}
+            className="h-5 w-5 shrink-0 accent-foreground" />
+          <span className="flex-1 text-[15px] font-medium">{t('checkout.billingDifferent')}</span>
+        </label>
+      </div>
+      {!same && (
+        <div className="mt-3 grid grid-cols-2 gap-3 rounded-b-xl border border-t-0 border-border bg-[#F6F7F9] p-4">
+          <div className="col-span-2">
+            <div className="mfield mfield--filled">
+              <select id={id('billingCountry')} name="billing-country" value="Bangladesh" onChange={() => {}}
+                className="mfield-control appearance-none pr-10">
+                <option value="Bangladesh">{t('checkout.bangladesh')}</option>
+              </select>
+              <label htmlFor={id('billingCountry')} className="mfield-label">{t('checkout.countryLabel')}</label>
+              <ChevronDown className="pointer-events-none absolute right-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
+            </div>
+          </div>
+          <TextField id={id('billingAddress')} label={t('checkout.addressShopify')} value={form.billingAddress ?? ''}
+            onChange={(v) => onChange('billingAddress', v)} onFocus={onFocus} error={errors.billingAddress}
+            autoComplete="billing street-address" maxLength={500} required className="col-span-2" />
+          <TextField id={id('billingApartment')} label={t('checkout.apartment')} value={form.billingApartment ?? ''}
+            onChange={(v) => onChange('billingApartment', v)} onFocus={onFocus}
+            maxLength={120} className="col-span-2" />
+          <CitySelect id={id('billingCity')} label={t('checkout.cityLabel')} value={form.billingCity ?? ''}
+            onChange={(v) => onChange('billingCity', v)} onFocus={onFocus}
+            placeholder={t('checkout.districtPlaceholder')} />
+          <TextField id={id('billingPostalCode')} label={t('checkout.postalCode')} value={form.billingPostalCode ?? ''}
+            onChange={(v) => onChange('billingPostalCode', v)} onFocus={onFocus}
+            inputMode="numeric" maxLength={10} />
+          <TextField id={id('billingPhone')} label={t('checkout.phoneLabel')} value={form.billingPhone ?? ''}
+            onChange={(v) => onChange('billingPhone', v)} onFocus={onFocus}
+            type="tel" inputMode="tel" maxLength={20} className="col-span-2" />
         </div>
       )}
-    </div>
+    </section>
   );
 }
 
@@ -324,7 +417,7 @@ export function OrderTotals(props: OrderTotalsProps) {
   const fmt = useFormat();
   const { includesDelivery, amount } = payableAmount(props);
 
-  const deliveryLabel = zone ? (zone === 'inside_dhaka' ? t('checkout.deliveryDhaka') : t('checkout.deliveryOutside')) : t('checkout.delivery');
+  const deliveryLabel = t('checkout.shippingLabel');
   const deliveryValue = !zone
     ? t('checkout.deliveryPending')
     : !deliveryKnown || delivery === null
@@ -333,7 +426,7 @@ export function OrderTotals(props: OrderTotalsProps) {
 
   return (
     <dl className={cn('space-y-2 text-[15px]', className)}>
-      <div className="flex justify-between gap-4"><dt className="text-muted-foreground">{t('checkout.subtotal')}</dt><dd className="font-medium tabular-nums">{fmt.price(subtotal)}</dd></div>
+      <div className="flex justify-between gap-4"><dt className="text-muted-foreground">{t('checkout.subtotalLabel')}</dt><dd className="font-medium tabular-nums">{fmt.price(subtotal)}</dd></div>
       {discount > 0 && (
         <div className="flex justify-between gap-4 text-success"><dt>{t('checkout.discount')}</dt><dd className="font-medium tabular-nums">−{fmt.price(discount)}</dd></div>
       )}
@@ -342,8 +435,8 @@ export function OrderTotals(props: OrderTotalsProps) {
         <dd className={cn('text-right font-medium', typeof delivery === 'number' && zone && deliveryKnown ? 'tabular-nums' : 'text-muted-foreground')}>{deliveryValue}</dd>
       </div>
       <div className="flex items-baseline justify-between gap-4 border-t border-border pt-3">
-        <dt className="font-semibold text-foreground">{includesDelivery ? t('checkout.total') : t('checkout.totalExclDelivery')}</dt>
-        <dd className="text-xl font-bold tabular-nums text-foreground">{fmt.price(amount)}</dd>
+        <dt className="font-semibold text-foreground">{includesDelivery ? t('checkout.totalLabel') : t('checkout.totalExclDelivery')}</dt>
+        <dd className="text-xl font-bold tabular-nums text-foreground"><span className="mr-1 text-xs font-medium text-muted-foreground">BDT</span>{fmt.price(amount)}</dd>
       </div>
     </dl>
   );

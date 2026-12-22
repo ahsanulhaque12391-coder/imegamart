@@ -122,7 +122,7 @@ if ($action === 'login') {
 
     // Generate secure token
     $token = bin2hex(random_bytes(32));
-    $expiry = date('Y-m-d H:i:s', strtotime('+24 hours'));
+    $expiry = date('Y-m-d H:i:s', time() + IM_ADMIN_SESSION_SECONDS); // max 5h continuous, then auto-logout
 
     // Store token
     $tokenData = json_encode([
@@ -136,14 +136,15 @@ if ($action === 'login') {
     $stmt = $pdo->prepare("INSERT INTO site_settings (setting_key, setting_value) VALUES (?, ?) ON DUPLICATE KEY UPDATE setting_value = ?");
     $stmt->execute(["auth_token_$token", $tokenData, $tokenData]);
 
-    // Cache token for fast verification (23h TTL)
+    // Cache token for fast verification (never past the 5h session cap)
     cacheSet("auth:token:$token", [
         'valid' => true,
         'userId' => (int)$user['id'],
         'role' => $user['role'],
         'email' => $user['email'],
         'name' => $user['name'],
-    ], 82800);
+        'expiry' => $expiry,
+    ], IM_ADMIN_SESSION_SECONDS);
 
     // Clean expired tokens (housekeeping)
     try {
@@ -157,7 +158,7 @@ if ($action === 'login') {
     // C1 stage 3: token is delivered only via the httpOnly cookie, no longer in JSON.
     jsonResponse([
         'success' => true,
-        'user' => ['id' => (int)$user['id'], 'email' => $user['email'], 'name' => $user['name'], 'role' => $user['role']],
+        'user' => ['id' => (int)$user['id'], 'email' => $user['email'], 'name' => $user['name'], 'role' => $user['role']], 'expiresAt' => strtotime($expiry) * 1000,
     ]);
 }
 
@@ -169,9 +170,13 @@ if ($action === 'verify') {
 
     // Check cache first
     $cached = cacheGet("auth:token:$token");
-    if ($cached !== null) {
+    $cacheExpiry = is_array($cached) ? strtotime((string) ($cached['expiry'] ?? '')) : false;
+    // Cache hit only while unexpired and inside the 5h cap; a legacy cached
+    // session with >5h left must fall through to the DB so it gets clamped.
+    if ($cached !== null && (!empty($cached['valid']) ? ($cacheExpiry && $cacheExpiry > time() && $cacheExpiry - time() <= IM_ADMIN_SESSION_SECONDS) : true)) {
         jsonResponse([
             'valid' => $cached['valid'],
+            'expiresAt' => $cacheExpiry ? $cacheExpiry * 1000 : null,
             'userId' => $cached['userId'] ?? null,
             'role' => $cached['role'] ?? 'admin',
             'email' => $cached['email'] ?? null,
@@ -212,16 +217,18 @@ if ($action === 'verify') {
         jsonResponse(['valid' => false, 'error' => 'Account unavailable'], 401);
     }
 
+    $tokenData['expiry'] = renewAdminSessionIfNeeded($pdo, $token, $tokenData);
     // Cache valid result
-    $ttl = min(82800, strtotime($tokenData['expiry']) - time());
+    $ttl = min(IM_ADMIN_SESSION_SECONDS, strtotime($tokenData['expiry']) - time());
     cacheSet("auth:token:$token", [
         'valid' => true,
         'userId' => (int)$user['id'],
         'role' => $user['role'],
         'email' => $user['email'],
         'name' => $user['name'],
+        'expiry' => $tokenData['expiry'],
     ], $ttl);
-    jsonResponse(['valid' => true, 'userId' => (int)$user['id'], 'role' => $user['role'], 'email' => $user['email'], 'name' => $user['name']]);
+    jsonResponse(['valid' => true, 'userId' => (int)$user['id'], 'role' => $user['role'], 'email' => $user['email'], 'name' => $user['name'], 'expiresAt' => strtotime($tokenData['expiry']) * 1000]);
 }
 
 // ─── Change Password ───

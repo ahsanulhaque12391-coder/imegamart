@@ -25,6 +25,8 @@ if (!defined('CSRF_ENFORCE')) {
 }
 
 const IM_ADMIN_COOKIE = 'im_admin_token';
+/** Admin session: max 5 hours continuous from login, then auto-logout. No sliding renewal. */
+const IM_ADMIN_SESSION_SECONDS = 60 * 60 * 5;
 const IM_CUSTOMER_COOKIE = 'im_customer_token';
 const IM_CSRF_COOKIE = 'im_csrf';
 
@@ -59,9 +61,32 @@ function csrfForToken(string $token): string {
 }
 
 // ── Admin session cookie + CSRF token ──
-function setAdminAuthCookie(string $token): void {
-    setSessionCookie(IM_ADMIN_COOKIE, $token, 60 * 60 * 24, true);        // 24h, httpOnly
-    setSessionCookie(IM_CSRF_COOKIE, csrfForToken($token), 60 * 60 * 24, false); // readable by SPA
+function setAdminAuthCookie(string $token, ?int $seconds = null): void {
+    $seconds = max(1, min(IM_ADMIN_SESSION_SECONDS, $seconds ?? IM_ADMIN_SESSION_SECONDS));
+    setSessionCookie(IM_ADMIN_COOKIE, $token, $seconds, true);        // max 5h, httpOnly
+    setSessionCookie(IM_CSRF_COOKIE, csrfForToken($token), $seconds, false); // readable by SPA
+}
+
+/**
+ * No sliding renewal: a session dies at most 5 hours after login, however
+ * actively the panel is used. The only adjustment is clamping a legacy
+ * session issued under the old 30-day rule down to 5 hours from its first
+ * use after this change, so no pre-existing session outlives the new cap.
+ * Returns the (possibly clamped) expiry string.
+ */
+function renewAdminSessionIfNeeded(PDO $pdo, string $token, array $tokenData): string {
+    $expiry = (string) ($tokenData['expiry'] ?? '');
+    $remaining = strtotime($expiry) - time();
+    if ($remaining <= IM_ADMIN_SESSION_SECONDS) {
+        return $expiry; // includes already-expired; caller rejects those
+    }
+    $newExpiry = date('Y-m-d H:i:s', time() + IM_ADMIN_SESSION_SECONDS);
+    $tokenData['expiry'] = $newExpiry;
+    $json = json_encode($tokenData);
+    $pdo->prepare("UPDATE site_settings SET setting_value = ? WHERE setting_key = ?")
+        ->execute([$json, "auth_token_$token"]);
+    setAdminAuthCookie($token, IM_ADMIN_SESSION_SECONDS);
+    return $newExpiry;
 }
 
 function clearAdminAuthCookie(): void {

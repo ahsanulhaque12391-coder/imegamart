@@ -1,12 +1,15 @@
 import { Children, forwardRef, useImperativeHandle, useRef, type ReactNode } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { useI18n } from '@/lib/i18n';
+import { useAutoAdvanceRow } from '@/hooks/useAutoAdvanceRow';
 
 export interface ProductRowHandle { scroll: (dir: 1 | -1) => void }
 
-/** Horizontally scrolling product row; touch users swipe, desktop uses the arrows in the section header. */
+/** Horizontally scrolling product row; touch users swipe, desktop uses the arrows in the section header.
+ *  Gentle auto-advance: slides one product at a time, pauses on hover/touch (useAutoAdvanceRow). */
 const ProductRow = forwardRef<ProductRowHandle, { children: ReactNode; label: string }>(function ProductRow({ children, label }, ref) {
   const listRef = useRef<HTMLUListElement>(null);
+  const autoHandlers = useAutoAdvanceRow(listRef);
   useImperativeHandle(ref, () => ({
     scroll: (dir) => {
       const el = listRef.current;
@@ -15,10 +18,10 @@ const ProductRow = forwardRef<ProductRowHandle, { children: ReactNode; label: st
   }), []);
 
   return (
-    <ul ref={listRef} aria-label={label} className="-mx-4 flex snap-x gap-2.5 overflow-x-auto scroll-px-4 px-4 pb-2 scrollbar-hide md:mx-0 md:gap-4 md:scroll-px-0 md:px-0">
-      {/* Mobile: 42% basis = 2 full cards + a deliberate peek of the next, any phone width. */}
+    <ul ref={listRef} aria-label={label} {...autoHandlers} className="-mx-4 flex snap-x gap-2.5 overflow-x-auto scroll-px-4 px-4 pb-2 scrollbar-hide md:mx-0 md:gap-4 md:scroll-px-0 md:px-0">
+      {/* Mobile: exactly 2 cards per row (gap 10px), swipe for more. */}
       {Children.map(children, (child) => (
-        <li className="w-[42%] shrink-0 snap-start sm:w-[200px] lg:w-[232px]">{child}</li>
+        <li className="w-[calc(50%-5px)] shrink-0 snap-start sm:w-[200px] lg:w-[232px]">{child}</li>
       ))}
     </ul>
   );

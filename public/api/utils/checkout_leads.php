@@ -776,6 +776,22 @@ function orderRiskReasons(PDO $pdo, array $order): array
     return $reasons;
 }
 
+
+/**
+ * Customer email for the owner's Telegram alert, exactly as stored or null.
+ * Not telegramNeutralize(): that swaps lookalikes for "@"/"." and would
+ * corrupt the address. orders.php validates it on the way in; re-asserting
+ * the charset here means a legacy row still cannot inject anything.
+ */
+function telegramCustomerEmail($raw): ?string
+{
+    $value = trim((string) $raw);
+    if ($value === '' || mb_strlen($value) > 190) {
+        return null;
+    }
+    return preg_match('/^[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}$/', $value) === 1 ? $value : null;
+}
+
 /** New-order alert; any $reasons turn it into a "check before confirming" warning. */
 function orderPlacedMessage(PDO $pdo, array $order, array $reasons): string
 {
@@ -787,6 +803,10 @@ function orderPlacedMessage(PDO $pdo, array $order, array $reasons): string
         'মোবাইল: ' . preg_replace('/\D/', '', (string) $order['customer_phone']),
         'ঠিকানা: ' . telegramNeutralize(html_entity_decode(trim($order['address'] . ', ' . $order['district'], ', '), ENT_QUOTES | ENT_HTML5, 'UTF-8'), 160),
     ];
+    $email = telegramCustomerEmail($order['customer_email'] ?? null);
+    if ($email !== null) {
+        $parts[] = 'ইমেইল: ' . $email;
+    }
     if (!empty($order['notes'])) {
         $parts[] = 'নোট: ' . telegramNeutralize(html_entity_decode((string) $order['notes'], ENT_QUOTES | ENT_HTML5, 'UTF-8'), 200);
     }
@@ -830,6 +850,11 @@ function orderConfirmedMessage(PDO $pdo, string $orderId, ?string $leadRef): ?st
         'মোট: ' . telegramMoney((float) $order['total']),
         'পেমেন্ট: ' . (TELEGRAM_PAYMENT_LABELS[$method] ?? telegramNeutralize($method, 20)) . ' — ' . $status,
     ];
+
+    $email = telegramCustomerEmail($order['customer_email'] ?? null);
+    if ($email !== null) {
+        array_splice($parts, 4, 0, ['ইমেইল: ' . $email]);
+    }
 
     // MFS send-money evidence. These payments are verified by hand in the
     // wallet app, so the alert is not actionable without them — and an MFS

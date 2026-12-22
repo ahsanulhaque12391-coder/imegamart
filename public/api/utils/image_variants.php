@@ -24,7 +24,7 @@
  *   plain old URL keeps working (the query is ignored by the web server).
  */
 
-const IMG_DERIVATIVE_WIDTHS = [240, 320, 480, 960, 1280]; // 1280: the desktop hero slot is 1248px
+const IMG_DERIVATIVE_WIDTHS = [240, 320, 480, 720, 960, 1280]; // 1280: the desktop hero slot is 1248px
 const IMG_LOSSY_QUALITY = 72; // 75–80 band: a 320px card photo lands near 15–25 KB
 const IMG_MAX_PIXELS = 24000000; // ~96 MB of decoded truecolor; keeps shared hosting safe
 

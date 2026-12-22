@@ -78,9 +78,9 @@ if ($forceReset && hash_equals($requiredKey, $providedKey)) {
 
 function columnExists(PDO $pdo, string $table, string $column): bool {
     try {
-        $stmt = $pdo->prepare("SHOW COLUMNS FROM `$table` LIKE ?");
-        $stmt->execute([$column]);
-        return (bool)$stmt->fetch();
+        $stmt = $pdo->prepare('SELECT 1 FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND COLUMN_NAME = ?');
+        $stmt->execute([$table, $column]);
+        return (bool)$stmt->fetchColumn();
     } catch (PDOException $e) {
         return false;
     }

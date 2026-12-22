@@ -1,4 +1,4 @@
-import { forwardRef, useMemo } from 'react';
+import { forwardRef, useMemo, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import { Star, BadgeCheck } from 'lucide-react';
 import { useReviews } from '@/hooks/useSettings';
@@ -6,12 +6,15 @@ import { useProducts } from '@/hooks/useProducts';
 import { useI18n } from '@/lib/i18n';
 import SectionHeader from '@/components/common/SectionHeader';
 import type { Review } from '@/types';
+import { useAutoAdvanceRow } from '@/hooks/useAutoAdvanceRow';
 
 /** Recent approved product reviews (from reviews.php) — never invented testimonials. */
 const CustomerReviews = forwardRef<HTMLElement>(function CustomerReviews(_, ref) {
   const { data: reviews = [] } = useReviews();
   const { data: products = [] } = useProducts();
   const { t } = useI18n();
+  const listRef = useRef<HTMLUListElement>(null);
+  const autoHandlers = useAutoAdvanceRow(listRef, 4600);
 
   const top = useMemo(() => [...reviews]
     .filter((r) => r.comment.trim())
@@ -24,7 +27,7 @@ const CustomerReviews = forwardRef<HTMLElement>(function CustomerReviews(_, ref)
   return (
     <section ref={ref} className="container section" aria-labelledby="home-reviews">
       <SectionHeader id="home-reviews" title={t('home.reviewsTitle')} description={t('home.reviewsSubtitle')} />
-      <ul className="-mx-4 flex snap-x snap-mandatory gap-4 overflow-x-auto px-4 pb-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden md:mx-0 md:grid md:grid-cols-3 md:overflow-visible md:px-0">
+      <ul ref={listRef} {...autoHandlers} className="-mx-4 flex snap-x snap-mandatory gap-4 overflow-x-auto px-4 pb-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden md:mx-0 md:grid md:grid-cols-3 md:overflow-visible md:px-0">
         {top.map((r) => {
           const product = productOf(r);
           return (

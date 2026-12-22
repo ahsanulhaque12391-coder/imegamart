@@ -28,6 +28,113 @@ function settingsPublicKeys(): array
     ];
 }
 
+/**
+ * Replace base64 image data URIs anywhere inside a settings value with
+ * files under /uploads/settings/, returning the cleaned value in the same
+ * shape it arrived (JSON string stays a JSON string).
+ *
+ * $storedRaw is the currently stored row: a data URI that fails conversion
+ * but already exists there is preserved (legacy cleanup must not be
+ * blocked); a new unconvertible one is a 422.
+ */
+function settingsConvertDataUris($value, string $storedRaw)
+{
+    $wasString = is_string($value);
+    $decoded = $wasString ? json_decode($value, true) : $value;
+    if (!is_array($decoded)) {
+        // Not structured data we can walk; only reject a bare new data URI.
+        if ($wasString && preg_match('/^data:image\/[a-z0-9.+-]+;base64,/i', trim($value))
+            && strpos($storedRaw, trim($value)) === false
+            && strpos(str_replace('\\/', '/', $storedRaw), trim($value)) === false) {
+            $url = settingsStoreDataUri(trim($value));
+            if ($url === null) {
+                logAndError('Banner image could not be stored as a file. Upload the image file instead so it is saved under /uploads/.', 422);
+            }
+            return $url;
+        }
+        return $value;
+    }
+
+    $seen = []; // data URI => stored URL, so repeats convert once
+    $walk = function ($node) use (&$walk, &$seen, $storedRaw) {
+        if (is_array($node)) {
+            foreach ($node as $k => $v) {
+                $node[$k] = $walk($v);
+            }
+            return $node;
+        }
+        if (!is_string($node) || !preg_match('/^data:image\/[a-z0-9.+-]+;base64,/i', trim($node))) {
+            return $node;
+        }
+        $uri = trim($node);
+        if (isset($seen[$uri])) {
+            return $seen[$uri];
+        }
+        $url = settingsStoreDataUri($uri);
+        if ($url === null) {
+            // Stored JSON may escape slashes (data:image\/png), so compare
+            // against both the raw and the unescaped stored value.
+            if (strpos($storedRaw, $uri) !== false
+                || strpos(str_replace('\\/', '/', $storedRaw), $uri) !== false) {
+                return $seen[$uri] = $node; // legacy value: keep, don't block cleanup
+            }
+            logAndError('Banner image could not be stored as a file (invalid or over 5MB). Upload the image file instead so it is saved under /uploads/.', 422);
+        }
+        return $seen[$uri] = $url;
+    };
+
+    $cleaned = $walk($decoded);
+    return $wasString ? json_encode($cleaned, JSON_UNESCAPED_UNICODE) : $cleaned;
+}
+
+/**
+ * Write one base64 image data URI to /uploads/settings/ and return its URL,
+ * or null when it is not a valid image of an allowed type within 5MB.
+ * The filename is content-addressed, so re-saving the same image reuses
+ * the same file instead of piling up copies.
+ */
+function settingsStoreDataUri(string $uri): ?string
+{
+    if (!preg_match('/^data:image\/(jpeg|png|webp|gif);base64,([A-Za-z0-9+\/=\s]+)$/i', $uri, $m)) {
+        return null;
+    }
+    $bytes = base64_decode(preg_replace('/\s+/', '', $m[2]), true);
+    if ($bytes === false || $bytes === '' || strlen($bytes) > 5 * 1024 * 1024) {
+        return null;
+    }
+    // Verify the actual content, not the claimed type (same rule as upload.php).
+    $info = @getimagesizefromstring($bytes);
+    $extByMime = ['image/jpeg' => 'jpg', 'image/png' => 'png', 'image/webp' => 'webp', 'image/gif' => 'gif'];
+    if ($info === false || !isset($extByMime[$info['mime'] ?? ''])) {
+        return null;
+    }
+    $dir = dirname(__DIR__) . '/uploads/settings/';
+    if (!is_dir($dir) && !@mkdir($dir, 0755, true)) {
+        return null;
+    }
+    if (!is_file($dir . '.htaccess')) {
+        @file_put_contents($dir . '.htaccess', "Options -Indexes\n<FilesMatch \"\\.(php|phar|phtml|php[0-9])$\">\n  Order allow,deny\n  Deny from all\n</FilesMatch>\n");
+    }
+    $filename = 'banner-' . substr(sha1($bytes), 0, 16) . '.' . $extByMime[$info['mime']];
+    $path = $dir . $filename;
+    if (!is_file($path) && @file_put_contents($path, $bytes, LOCK_EX) === false) {
+        return null;
+    }
+    // Responsive derivatives + descriptor URL, same pipeline as uploads.
+    require_once __DIR__ . '/utils/image_variants.php';
+    if (function_exists('imgLosslessSupported') && imgLosslessSupported()) {
+        try {
+            $variants = imgBuildVariants($path);
+            if (($variants['status'] ?? '') === 'converted') {
+                return imgDeliveryUrl('/uploads/settings', $variants) ?? '/uploads/settings/' . $filename;
+            }
+        } catch (Throwable $e) {
+            serverLog('Settings banner variant build failed (original kept): ' . $e->getMessage(), 'WARNING');
+        }
+    }
+    return '/uploads/settings/' . $filename;
+}
+
 // Cache keys carry a version so entries written before secrets were stripped are never served again.
 define('SETTINGS_CACHE_PREFIX', 'settings:v2:');
 
@@ -157,14 +264,24 @@ if ($method === 'POST') {
         }
     }
 
-    // Banner/hero images must be uploaded files (/uploads/...), never
-    // base64 data URIs inside settings: one base64 banner made every
-    // page load download ~260KB of settings JSON and could not cache.
-    if (in_array($key, ['hero_slides', 'hero_side_banner', 'promo_banners'], true)) {
-        $probe = is_string($value) ? $value : (string) json_encode($value);
-        if (preg_match('/data:image\/[a-z0-9.+-]+;base64,[A-Za-z0-9+\/=]{10000,}/i', $probe)) {
-            logAndError('Banner image is embedded as base64. Upload the image file instead so it is saved under /uploads/ and can be cached.', 422);
-        }
+    // Banner/hero images must end up as uploaded files (/uploads/...), never
+    // base64 data URIs inside settings: one base64 banner made every page
+    // load download ~260KB of settings JSON and could not cache.
+    //
+    // Do NOT simply reject a payload that contains base64: rows saved before
+    // this guard already hold data URIs, and the admin form re-sends the
+    // whole list on every save — rejecting trapped those rows forever (even
+    // deleting a banner or replacing its image failed, because the OTHER
+    // banners' base64 was still in the payload). Instead, convert each data
+    // URI to a real file under /uploads/settings/ and store the URL, so any
+    // save — cleanup included — permanently removes the bloat. A data URI
+    // that cannot be converted is only rejected when it is NEW; one already
+    // in the stored row is kept as-is so cleanup of the rest still proceeds.
+    if (in_array($key, ['hero_slides', 'hero_side_banner', 'promo_banners', 'site_branding'], true)) {
+        $stmt = $pdo->prepare("SELECT setting_value FROM site_settings WHERE setting_key = ?");
+        $stmt->execute([$key]);
+        $storedRaw = (string) ($stmt->fetchColumn() ?: '');
+        $value = settingsConvertDataUris($value, $storedRaw);
     }
 
     $encoded = is_string($value) ? $value : json_encode($value, JSON_UNESCAPED_UNICODE);

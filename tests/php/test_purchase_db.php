@@ -149,3 +149,16 @@ T::same('test_order', $test['reason'], 'the reason names the test order');
 T::same(false, purchaseEligibility(['status' => 'confirmed', 'payment' => 'cod', 'customer_name' => 'Rahim', 'notes' => 'TEST ORDER - do not ship'])['eligible'], 'the mark in the notes counts too');
 T::same(true, purchaseEligibility(['status' => 'confirmed', 'payment' => 'cod', 'customer_name' => 'Testa Rahman'])['eligible'], 'a name that merely starts with "Test" is a real customer');
 T::same(null, purchaseEventFor($pdo, ['order_id' => 'IMTESTORD', 'status' => 'confirmed', 'payment' => 'cod', 'customer_name' => 'Test order'], $amounts), 'no event id is minted for a test order');
+
+T::group('purchase: admin test override mints once, and only for test orders');
+$override = purchaseEventFor($pdo, ['order_id' => 'IMTESTORD', 'status' => 'confirmed', 'payment' => 'cod', 'customer_name' => 'Test order'], $amounts, true);
+T::ok($override !== null, 'the override mints an event for a test order');
+T::same('test_override', $override['eligibility'], 'the row records the override');
+T::same($override['event_id'], purchaseEventFor($pdo, ['order_id' => 'IMTESTORD', 'status' => 'confirmed', 'payment' => 'cod', 'customer_name' => 'Test order'], $amounts, true)['event_id'], 'a second override reuses the same event');
+T::same(null, purchaseEventFor($pdo, ['order_id' => 'IMTESTCXL', 'status' => 'cancelled', 'payment' => 'cod', 'customer_name' => 'Test order'], $amounts, true), 'the override never revives a cancelled order');
+
+T::group('purchase: a released failure can be re-claimed, a sent copy cannot');
+T::same(true, purchaseClaimDispatch($pdo, 'IMPUR0001', 'tiktok', 'server'), 'the released tiktok copy is re-claimed for retry');
+purchaseRecordDispatch($pdo, 'IMPUR0001', 'tiktok', 'sent', 'accepted', '', 'server');
+T::same(false, purchaseClaimDispatch($pdo, 'IMPUR0001', 'tiktok', 'server'), 'once sent, no re-claim');
+T::same(false, purchaseClaimDispatch($pdo, 'IMPUR0001', 'meta', 'server'), 'the sent meta copy is never re-claimed');

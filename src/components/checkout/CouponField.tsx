@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Tag, Loader2, X } from 'lucide-react';
+import { Loader2, X } from 'lucide-react';
 import { useCart } from '@/contexts/CartContext';
 import { useI18n } from '@/lib/i18n';
 import { useFormat } from '@/lib/format';
@@ -19,7 +19,7 @@ export default function CouponField({ idPrefix }: { idPrefix: string }) {
   const { appliedCoupon, couponDiscount, applyCoupon, removeCoupon } = useCart();
   const { t } = useI18n();
   const fmt = useFormat();
-  const [open, setOpen] = useState(false);
+  const [, setOpen] = useState(false);
   const [code, setCode] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -59,36 +59,22 @@ export default function CouponField({ idPrefix }: { idPrefix: string }) {
     );
   }
 
-  if (!open) {
-    return (
-      <button
-        type="button"
-        onClick={() => setOpen(true)}
-        className="flex w-full items-center justify-center gap-2 rounded-card border border-dashed border-border p-3.5 text-[15px] font-medium text-foreground transition-colors hover:bg-accent/30"
-      >
-        <Tag className="h-4 w-4" aria-hidden="true" />
-        {t('checkout.couponPrompt')}
-      </button>
-    );
-  }
-
   return (
-    <div className="rounded-card border border-border p-3.5">
-      <label htmlFor={inputId} className="field-label">{t('checkout.couponPrompt')}</label>
-      <div className="mt-1.5 flex gap-2">
+    <div>
+      <div className="flex gap-2">
         <input
           id={inputId}
           type="text"
           autoComplete="off"
           autoCapitalize="characters"
-          placeholder={t('checkout.couponPlaceholder')}
+          placeholder={t('checkout.discountCode')}
           value={code}
           onChange={(e) => { setCode(e.target.value); setError(''); }}
           // Enter must apply the coupon, not submit the order behind it.
           onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); void apply(); } }}
           aria-invalid={error ? true : undefined}
           aria-describedby={error ? errorId : undefined}
-          className="field-control flex-1 uppercase"
+          className="mfield-control min-h-12 flex-1 uppercase" aria-label={t('checkout.discountCode')}
         />
         <Button type="button" variant="primaryOutline" onClick={() => void apply()} disabled={busy || !code.trim()}>
           {busy && <Loader2 className="animate-spin" aria-hidden="true" />}

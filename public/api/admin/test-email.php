@@ -51,6 +51,6 @@ $sent = sendEmail($to, 'SMTP Test - ' . date('H:i:s'), $htmlBody, $fromEmail, $f
 
 jsonResponse([
     'success' => $sent,
-    'message' => $sent ? "Test email sent to {$to}. Check inbox/spam." : "SMTP send failed. Check server logs at /logs/server.log",
+    'message' => $sent ? "Test email sent to {$to}. Check inbox/spam." : "SMTP send failed. Check server logs in private/logs/server.log",
     'config' => $config,
 ]);

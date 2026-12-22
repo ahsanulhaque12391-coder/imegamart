@@ -136,8 +136,19 @@ if (!$known) {
             'property="og:title"' => $title, 'name="twitter:title"' => $title, 'property="og:image:alt"' => $title,
             'property="og:image"' => $img, 'name="twitter:image"' => $img, 'property="og:type"' => 'product',
         ], fn ($v) => $v !== '');
-        // double_encode off: names are stored HTML-escaped by the admin save.
-        $esc = fn ($v) => htmlspecialchars($v, ENT_QUOTES, 'UTF-8', false);
+        // Names/descriptions are stored HTML-escaped by the admin save
+        // ("kids&#39; toys"): decode first, then escape once with ENT_COMPAT
+        // so ' stays plain in the double-quoted attribute and no entity is
+        // double-encoded for Google to print literally.
+        $esc = function ($v) {
+            // Decode until stable: re-saving in admin compounds escaping.
+            for ($i = 0; $i < 3; $i++) {
+                $decoded = html_entity_decode($v, ENT_QUOTES | ENT_HTML5, 'UTF-8');
+                if ($decoded === $v) break;
+                $v = $decoded;
+            }
+            return htmlspecialchars($v, ENT_COMPAT | ENT_HTML5, 'UTF-8');
+        };
         $html = preg_replace_callback('#(<meta ((?:name|property)="[^"]+") data-rh="true" content=")[^"]*#',
             fn ($m) => isset($tags[$m[2]]) ? $m[1] . $esc($tags[$m[2]]) : $m[0], $html) ?? $html;
         $html = preg_replace_callback('#<title>[^<]*</title>#', fn () => '<title>' . $esc($title . ' | I Mega Mart') . '</title>', $html, 1) ?? $html;

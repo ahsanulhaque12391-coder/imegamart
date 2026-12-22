@@ -15,6 +15,7 @@ import { getCourierConfig, fetchCourierConfig } from '@/lib/courierConfig';
 import { updateOrder, deleteOrder } from '@/services/api';
 import { PaymentMethodName } from '@/components/payment/PaymentLogo';
 import OrderDetailPanel from './orders/OrderDetailPanel';
+import ConfirmDialog, { type ConfirmRequest } from '@/components/admin/ConfirmDialog';
 import OrderCard, { RiskBadge, fulfilmentTone, taka, type Risk } from './orders/OrderCard';
 import { loadTrust, TrustBadge, type Trust } from './orders/CustomerTrust';
 import {
@@ -57,6 +58,7 @@ export default function AdminOrders() {
   const [bulkBusy, setBulkBusy] = useState(false);
   const [bulkResult, setBulkResult] = useState<BulkResult | null>(null);
   const [detailId, setDetailId] = useState<string | null>(null);
+  const [confirmReq, setConfirmReq] = useState<ConfirmRequest | null>(null);
   const [exporting, setExporting] = useState(false);
   const [searchText, setSearchText] = useState(params.get('search') ?? '');
   const [risk, setRisk] = useState<Record<string, Risk>>({});
@@ -152,9 +154,17 @@ export default function AdminOrders() {
   const rows = data?.rows ?? [];
   const allOnPageSelected = rows.length > 0 && rows.every((r) => selected.has(r.orderId));
 
-  const handleDeleteCancelled = async () => {
+  const handleDeleteCancelled = () => {
     const n = data?.statusCounts?.cancelled ?? 0;
-    if (purging || !window.confirm(`Permanently delete ALL cancelled orders${n ? ` (${n})` : ''}? This cannot be undone.`)) return;
+    if (purging) return;
+    setConfirmReq({
+      title: `Permanently delete ALL cancelled orders${n ? ` (${n})` : ''}?`,
+      body: 'This cannot be undone.', confirmLabel: 'Delete all', destructive: true,
+      onConfirm: () => void purgeCancelled(),
+    });
+  };
+
+  const purgeCancelled = async () => {
     setPurging(true);
     try {
       const { deleted } = await deleteCancelledOrders();
@@ -190,9 +200,14 @@ export default function AdminOrders() {
     }
   };
 
-  const handleBulk = async () => {
+  const handleBulk = () => {
     if (selected.size === 0 || bulkBusy) return;
-    if (bulkTo === 'cancelled' && !window.confirm(`Cancel ${selected.size} orders?`)) return;
+    if (bulkTo === 'cancelled') {
+      setConfirmReq({ title: `Cancel ${selected.size} orders?`, confirmLabel: 'Cancel orders', destructive: true, onConfirm: () => void runBulk() });
+    } else void runBulk();
+  };
+
+  const runBulk = async () => {
     setBulkBusy(true);
     try {
       const result = await bulkUpdateOrders([...selected], 'fulfilment', bulkTo, bulkReason.trim() || 'bulk action');
@@ -209,8 +224,15 @@ export default function AdminOrders() {
   };
 
   /** One-tap status change from an order card. */
-  const handleStep = async (orderId: string, rowVersion: number, to: Fulfilment) => {
-    if (to === 'cancelled' && !window.confirm(`Cancel order ${orderId}?`)) return;
+  const handleStep = (orderId: string, rowVersion: number, to: Fulfilment) => {
+    if (to === 'cancelled') {
+      setConfirmReq({ title: `Cancel order ${orderId}?`, confirmLabel: 'Cancelled', destructive: true, onConfirm: () => void runStep(orderId, rowVersion, to) });
+      return;
+    }
+    void runStep(orderId, rowVersion, to);
+  };
+
+  const runStep = async (orderId: string, rowVersion: number, to: Fulfilment) => {
     setStepBusy((b) => ({ ...b, [orderId]: to }));
     try {
       await updateOrderState({ orderId, dimension: 'fulfilment', to, rowVersion, reason: 'quick action' });
@@ -280,16 +302,21 @@ export default function AdminOrders() {
   };
 
   const handleDelete = async (orderId: string): Promise<boolean> => {
-    if (!window.confirm(`Delete order ${orderId}? Its stock will be returned.`)) return false;
-    try {
-      await deleteOrder(orderId);
-      toast.success(`Order ${orderId} deleted`);
-      setReload((n) => n + 1);
-      return true;
-    } catch (err) {
-      toast.error('Could not delete: ' + getErrorMessage(err));
-      return false;
-    }
+    setConfirmReq({
+      title: `Delete order ${orderId}?`, body: 'Its stock will be returned.',
+      confirmLabel: 'Delete order', destructive: true,
+      onConfirm: async () => {
+        try {
+          await deleteOrder(orderId);
+          toast.success(`Order ${orderId} deleted`);
+          setDetailId(null);
+          setReload((n) => n + 1);
+        } catch (err) {
+          toast.error('Could not delete: ' + getErrorMessage(err));
+        }
+      },
+    });
+    return false;
   };
 
   const sortValue = `${params.get('sort') || 'created_at'}:${params.get('dir') || 'desc'}`;
@@ -660,6 +687,7 @@ export default function AdminOrders() {
           onChanged={() => setReload((n) => n + 1)}
         />
       )}
+      <ConfirmDialog request={confirmReq} onClose={() => setConfirmReq(null)} />
     </div>
   );
 }

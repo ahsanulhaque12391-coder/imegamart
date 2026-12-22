@@ -8,21 +8,23 @@
          React's 380px copy then counted as a NEW, larger LCP. Same geometry from
          the first paint on. -->
     <style>body{margin:0}
-    /* Boot shell geometry = real layout (CLS): mobile header 56+44+10+1=111px,
-       hero pt-16; desktop 32+72+44+2=150px, hero pt-24. Container padding 16px,
-       max-widths mirror Tailwind container breakpoints. */
-    .boot-head{height:111px;background:#fff;border-bottom:1px solid #E5E7EB}
-    .boot-wrap{margin:0 auto;padding:16px 16px 0}
-    @media(min-width:640px){.boot-wrap{max-width:640px}}
-    @media(min-width:768px){.boot-head{height:150px}.boot-wrap{max-width:768px;padding-top:24px}}
-    @media(min-width:1024px){.boot-wrap{max-width:1024px}}
-    @media(min-width:1280px){.boot-wrap{max-width:1280px}}
-    @media(min-width:1536px){.boot-wrap{max-width:1320px}}</style>
+    /* Boot shell geometry = real layout (CLS): phone header 56px, hero pt-16 px-12;
+       md utility 36 + main 66 + category 54 = 156px. Hero max-w-7xl. */
+    .boot-head{height:56px;background:#fff;border-bottom:1px solid #f3f4f6}
+    .boot-wrap{margin:0 auto;max-width:1280px;padding:16px 12px 0}
+    @media(min-width:640px){.boot-wrap{padding:20px 24px 0}}
+    @media(min-width:768px){.boot-head{height:156px}}
+    @media(min-width:1024px){.boot-head{height:156px}.boot-wrap{padding-left:32px;padding-right:32px}}
+    /* Skip link: hidden by THIS inline CSS, not Tailwind's sr-only — the app
+       stylesheet loads later, so on hard refresh the unstyled link flashed
+       at the top-left. Visible only when keyboard-focused. */
+    .skip-link{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);clip-path:inset(50%);white-space:nowrap;border:0}
+    .skip-link:focus{position:absolute;z-index:999;top:8px;left:8px;width:auto;height:auto;padding:8px 16px;margin:0;overflow:visible;clip:auto;clip-path:none;white-space:normal;background:#fff;color:#000;border-radius:8px;box-shadow:0 4px 16px rgba(0,0,0,.18);font:600 14px system-ui,sans-serif;text-decoration:none}
+    </style>
     <!-- Google Tag Manager, in the page source so it starts before the app bundle and
          pixel checkers can see it. The id comes from VITE_GTM_ID at build time; with no
          id nothing loads and TrackingScripts falls back to the Admin -> Tracking id.
-         Consent is granted: the shop has no cookie banner and its privacy policy
-         names these tags. -->
+         Consent default is granted (no banner — owner decision 2026-12-22); privacy policy names these tags. -->
     <script>
       // Test and dev hosts (e2e on 127.0.0.1, vite on localhost) must never send to the
       // real GTM container or Meta pixel: one e2e run once pushed ~3,200 fake events.
@@ -123,7 +125,10 @@
         if (uid) am.external_id = decodeURIComponent(uid);
         try {
           var known = JSON.parse(localStorage.getItem("imm_match") || "{}");
-          ["ph", "em", "fn", "ln"].forEach(function (k) { if (/^[a-f0-9]{64}$/.test(known[k] || "")) am[k] = known[k]; });
+          // Never the shop's own phone/mailbox hash (test orders / footer):
+          // that is Meta's duplicate email/phone diagnostic.
+          var shopHashes = ["301b651097d113413197836a70e2b02af6746df7d04469ba539717854533cd11", "9b041198745bd0cbd56dd8850e9c4c4fcbccc83278aae2d4ca3a482608701212", "93a1b2df5cfa42db266408c4cc76018a163beacc262917831df2e309e2b52933", "2fc727172a1a91e3a08194ebe9c4f36a1aa8de9982e7b9ad8b24c15fbcecaa04", "d7bfc4863d3501998d2d4d800d934f12832da4a79e8c21f3547c0970c7b36d8b", "58956ce322e9b42e2be38bc7294b384df66ebffeab4666a216045b7b67bb0c00", "b2f32371abd36013bb092329da6aa80e0d924bad9efd9132043b466e18792108", "cd314097a8a85ec5404f1b624d227caaf592b7cb461b2f3f95e28c5705cfe0b5"];
+          ["ph", "em", "fn", "ln"].forEach(function (k) { if (/^[a-f0-9]{64}$/.test(known[k] || "") && shopHashes.indexOf(known[k]) === -1) am[k] = known[k]; });
         } catch (e) {}
         // The id is written literally (as in Meta's own snippet); some checkers only read that form.
         fbq('init', '%VITE_META_PIXEL_ID%', am);
@@ -151,21 +156,22 @@
     <!-- X-Frame-Options must be set via HTTP header (.htaccess), NOT meta tag -->
     <meta name="referrer" content="strict-origin-when-cross-origin" />
     <title>Baby Walker, Bouncer &amp; Kids Toys in Bangladesh | I Mega Mart</title>
-    <meta name="description" data-rh="true" content="Buy baby walkers, musical bouncers and kids' toys online in Bangladesh at I Mega Mart. Cash on delivery, 7-day returns and delivery nationwide." />
+    <meta name="description" data-rh="true" content="I Mega Mart (immbd.com) — buy baby walkers, musical bouncers and kids toys online in Bangladesh. Cash on delivery, 7-day returns and delivery nationwide." />
     <meta name="author" content="I Mega Mart" />
     <meta name="keywords" content="baby walker, baby bouncer, kids toys, online shop, Bangladesh, cash on delivery, I Mega Mart, immbd" />
     <meta property="og:title" data-rh="true" content="Baby Walker, Bouncer &amp; Kids Toys in Bangladesh | I Mega Mart" />
-    <meta property="og:description" data-rh="true" content="Baby walkers, bouncers and kids' toys in Bangladesh. Cash on delivery nationwide." />
+    <meta property="og:description" data-rh="true" content="Baby walkers, bouncers and kids toys in Bangladesh. Cash on delivery nationwide." />
     <meta property="og:type" data-rh="true" content="website" />
     <meta property="og:url" data-rh="true" content="__SITE_ORIGIN__" />
     <meta property="og:locale" data-rh="true" content="en_US" />
     <meta property="og:site_name" data-rh="true" content="I Mega Mart" />
     <meta property="og:image" data-rh="true" content="__SITE_ORIGIN__/brand/og-image-v2.png" />
-    <meta property="og:image:alt" data-rh="true" content="I Mega Mart — Online Shop in Bangladesh" />
+    <meta property="og:image:alt" data-rh="true" content="I Mega Mart (immbd.com) — Online Shop in Bangladesh" />
     <meta name="twitter:card" data-rh="true" content="summary_large_image" />
     <meta name="twitter:title" data-rh="true" content="Baby Walker, Bouncer &amp; Kids Toys in Bangladesh | I Mega Mart" />
-    <meta name="twitter:description" data-rh="true" content="Baby walkers, bouncers and kids' toys in Bangladesh. Cash on delivery nationwide." />
+    <meta name="twitter:description" data-rh="true" content="Baby walkers, bouncers and kids toys in Bangladesh. Cash on delivery nationwide." />
     <meta name="twitter:image" data-rh="true" content="__SITE_ORIGIN__/brand/og-image-v2.png" />
+    <script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@type": "Organization", "@id": "https://immbd.com/#organization", "name": "I Mega Mart", "alternateName": ["immbd", "immbd.com", "I Mega Mart Bangladesh", "আই মেগা মার্ট"], "url": "https://immbd.com", "logo": "https://immbd.com/brand/icon-512.png", "description": "I Mega Mart (immbd.com) — baby, kids and family products online shop in Bangladesh with cash on delivery nationwide.", "sameAs": ["https://www.tiktok.com/@imegamart"]}, {"@type": "WebSite", "@id": "https://immbd.com/#website", "name": "I Mega Mart", "alternateName": ["immbd", "immbd.com"], "url": "https://immbd.com", "publisher": {"@id": "https://immbd.com/#organization"}, "potentialAction": {"@type": "SearchAction", "target": "https://immbd.com/shop?search={search_term_string}", "query-input": "required name=search_term_string"}}]}</script>
     <link rel="canonical" data-rh="true" href="__SITE_ORIGIN__" />
     <link rel="icon" href="/brand/favicon.svg" type="image/svg+xml" />
     <link rel="icon" type="image/png" sizes="32x32" href="/brand/favicon-32.png" />
@@ -196,9 +202,15 @@
           // becomes the LCP at commit time — 1-2 s later on a phone.
           window.__immHeroPaint = new Promise(function (res) { window.__immHeroPainted = res; setTimeout(res, 2000); });
           var settle = function () { if (window.__immHeroPainted) window.__immHeroPainted(); };
-          var prods = bootFetch("/api/products.php");
+          // Checkout: the catalogue only feeds Buy-Now resolution + upsell;
+          // fetching it in <head> competed with the checkout chunk/CSS/fonts.
+          // CheckoutPage arms its catalogue query after idle/interaction
+          // (immediately for Buy Now). Other pages keep the early fetch.
+          var prods = location.pathname === "/checkout" ? Promise.resolve(null) : bootFetch("/api/products.php");
           window.__imBootProducts = prods;
-          window.__imBootCategories = bootFetch("/api/categories.php");
+          // Checkout never shows categories; fetching them there only competed
+          // with the checkout chunk/CSS on a phone connection.
+          window.__imBootCategories = location.pathname === "/checkout" ? Promise.resolve(null) : bootFetch("/api/categories.php");
           // Only the home page has a shell hero to wait for. Every other path
           // (product pages from ads!) used to sit on the 2 s cap before React rendered.
           if (location.pathname !== "/") {
@@ -387,21 +399,22 @@
     <!-- Self-hosted fonts (public/fonts): no Google Fonts requests. -->
     <link rel="preload" href="/fonts/Inter-400-latin.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="preload" href="/fonts/Montserrat-700-latin.woff2" as="font" type="font/woff2" crossorigin />
-    <link rel="preload" href="/fonts/HindSiliguri-400-bengali.woff2" as="font" type="font/woff2" crossorigin />
+    <!-- Hind Siliguri Bengali (71 KB) is NOT preloaded: storefront is English-only
+         (src/lib/i18n.ts); fonts.css swap-loads it only if Bengali text renders. -->
     <link href="/fonts/fonts.css" rel="stylesheet" media="print" onload="this.media='all'" />
     <noscript><link href="/fonts/fonts.css" rel="stylesheet" /></noscript>
   </head>
   <body>
     <noscript><img height="1" width="1" style="display:none" alt="" src="https://www.facebook.com/tr?id=%VITE_META_PIXEL_ID%&ev=PageView&noscript=1" /></noscript>
-    <a href="#main-content" class="sr-only focus:not-sr-only focus:absolute focus:z-[999] focus:top-2 focus:left-2 focus:bg-white focus:text-black focus:px-4 focus:py-2 focus:rounded-lg focus:shadow-lg">Skip to main content</a>
+    <a href="#main-content" class="skip-link">Skip to main content</a>
     <!-- Paint-first shell: the browser shows this the moment HTML+CSS arrive,
          instead of a white screen until the React bundle finishes executing.
          React's first render replaces the whole #root, and since this shell is
          removed (not moved) that replacement adds nothing to CLS. -->
-    <div id="root"><div aria-hidden="true" style="min-height:100vh;background:#F5F6F8">
+    <div id="root"><div aria-hidden="true" style="min-height:100vh;background:#F8F9FA">
       <div class="boot-head"></div>
       <div class="boot-wrap">
-        <div id="boot-hero" style="aspect-ratio:5/2;border-radius:20px;background:#EEF0F3;overflow:hidden"></div>
+        <div id="boot-hero" style="aspect-ratio:1718/916;border-radius:12px;background:#EEF0F3;overflow:hidden"></div>
         <div style="margin-top:20px;height:24px;width:176px;border-radius:8px;background:#EEF0F3"></div>
         <div style="margin-top:14px;display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px">
           <div style="aspect-ratio:3/4;border-radius:20px;background:#EEF0F3"></div>
@@ -411,6 +424,55 @@
         </div>
       </div>
     </div></div>
+    <script>
+      // Checkout gets its own paint-first shell: the home hero skeleton meant
+      // the meaningful checkout paint waited for the whole bundle (mobile LCP
+      // 6.8s). Same geometry as the real page (header, title, summary card,
+      // form fields) so React's swap shifts nothing.
+      if (location.pathname === "/checkout") {
+        var root = document.getElementById("root");
+        if (root) {
+          // Real text, not grey bars: LCP is the largest text block, and the
+          // old skeleton's only text was the 30px title — so LCP waited for
+          // React (bundle + CSS + route chunk) at ~6s on a throttled phone.
+          // The cart lives in localStorage, so the shell can paint the same
+          // empty state / order summary React will paint, at first paint.
+          var esc = function (v) { return String(v == null ? "" : v).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); };
+          var items = [];
+          try {
+            var parsed = JSON.parse(localStorage.getItem("imegamart_cart") || "[]");
+            if (Array.isArray(parsed)) items = parsed.filter(function (i) { return i && i.product && typeof i.product.name === "string" && typeof i.product.price === "number" && i.quantity > 0; });
+          } catch (e) { items = []; }
+          var buyNow = /[?&]mode=buynow(?:&|$)/.test(location.search);
+          var head = '<div aria-hidden="true" style="min-height:100vh;background:#F8F9FA">'
+            + '<div class="boot-head"></div>'
+            + '<div class="boot-wrap" style="max-width:1152px">'
+            + '<p style="margin:8px 0 20px;font-size:28px;line-height:1.2;font-weight:800;color:#121826">Checkout</p>';
+          if (!items.length && !buyNow) {
+            root.innerHTML = head
+              + '<div style="border:1px solid #E5E7EB;border-radius:16px;background:#fff;padding:32px;text-align:center">'
+              + '<p style="margin:0;font-size:18px;line-height:1.4;font-weight:600;color:#121826">Your cart is empty</p>'
+              + '<p style="margin:4px 0 0;font-size:14px;line-height:1.5;color:#5B6270">Add products to your cart to place an order.</p>'
+              + '<p style="margin:20px auto 0;width:110px;padding:10px 0;border-radius:10px;background:#D71A28;color:#fff;font-size:14px;font-weight:600">Shop</p>'
+              + '</div></div></div>';
+          } else {
+            var lines = items.slice(0, 4).map(function (i) {
+              return '<p style="margin:0 0 10px;font-size:16px;line-height:1.45;color:#121826">' + esc(i.product.name) + ' <span style="color:#5B6270">× ' + esc(i.quantity) + ' — ৳' + esc(Math.round(i.product.price * i.quantity).toLocaleString("en-US")) + '</span></p>';
+            }).join("");
+            var subtotal = items.reduce(function (sum, i) { return sum + i.product.price * i.quantity; }, 0);
+            root.innerHTML = head
+              + '<div style="border:1px solid #E5E7EB;border-radius:16px;background:#F6F7F9;padding:20px;margin-bottom:24px">'
+              + (lines || '<div style="height:20px;width:55%;border-radius:6px;background:#E8EBEF"></div>')
+              + (subtotal ? '<p style="margin:14px 0 0;font-size:18px;font-weight:700;color:#121826">Subtotal ৳' + esc(Math.round(subtotal).toLocaleString("en-US")) + '</p>' : '')
+              + '</div>'
+              + '<div style="height:52px;border-radius:12px;background:#EEF0F3;margin-bottom:14px"></div>'
+              + '<div style="height:52px;border-radius:12px;background:#EEF0F3;margin-bottom:14px"></div>'
+              + '<div style="height:52px;border-radius:12px;background:#EEF0F3"></div>'
+              + '</div></div>';
+          }
+        }
+      }
+    </script>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

@@ -75,6 +75,7 @@ export interface OrderPermissions {
   bulk: boolean;
   edit?: boolean;
   delete?: boolean;
+  testPurchase?: boolean;
 }
 
 export interface OrderList {
@@ -112,6 +113,7 @@ export interface OrderDetail {
   deliveryZone: string;
   address: string;
   notes: string;
+  isTestOrder?: boolean;
   subtotal: number;
   delivery: number;
   discount: number;
@@ -234,6 +236,18 @@ export function bulkUpdateOrders(orderIds: string[], dimension: 'fulfilment', to
 /** Permanently removes every cancelled order (admin only); returns how many went. */
 export function deleteCancelledOrders(): Promise<{ deleted: number }> {
   return post<{ deleted: number }>({ action: 'delete_cancelled' });
+}
+
+export interface TestPurchaseResult {
+  orderId: string;
+  eventId: string;
+  reason: string;
+  platforms: Record<string, string>;
+}
+
+/** Admin-only override: send this test order's Purchase once to Meta/TikTok/GA4. */
+export function sendTestPurchase(orderId: string): Promise<TestPurchaseResult> {
+  return post<TestPurchaseResult>({ action: 'send_test_purchase', orderId });
 }
 
 // ── Labels ────────────────────────────────────────────────────────────────

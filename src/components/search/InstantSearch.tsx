@@ -17,9 +17,10 @@ interface InstantSearchProps {
   placeholder: string;
   autoFocus?: boolean;
   className?: string;
+  shape?: 'bar' | 'pill';
 }
 
-export default function InstantSearch({ value, onChange, onSubmit, onClose, inputId, placeholder, autoFocus, className }: InstantSearchProps) {
+export default function InstantSearch({ value, onChange, onSubmit, onClose, inputId, placeholder, autoFocus, className, shape = 'bar' }: InstantSearchProps) {
   const { data: allProducts = [], isPending: productsPending, isError: productsError } = useProducts();
   const [open, setOpen] = useState(false);
   const wrapperRef = useRef<HTMLDivElement>(null);
@@ -96,7 +97,9 @@ export default function InstantSearch({ value, onChange, onSubmit, onClose, inpu
     >
       <form onSubmit={handleSubmit} role="search" aria-label={t('search.label')}>
         <label htmlFor={inputId} className="sr-only">{t('search.label')}</label>
-        <div className="relative flex">
+        <div className={shape === 'pill'
+          ? 'relative flex items-center overflow-hidden rounded-full border border-gray-200 bg-gray-50 pr-1 transition-all focus-within:border-primary focus-within:bg-white'
+          : 'relative flex h-10 w-full items-center rounded-lg border border-gray-200 bg-gray-50/90 pl-3.5 pr-1 transition-all focus-within:border-primary focus-within:bg-white focus-within:ring-2 focus-within:ring-primary/15'}>
           <input
             id={inputId}
             type="search"
@@ -107,28 +110,24 @@ export default function InstantSearch({ value, onChange, onSubmit, onClose, inpu
             placeholder={placeholder}
             autoFocus={autoFocus}
             autoComplete="off"
-            // aria-expanded is not allowed on a searchbox (axe aria-allowed-attr);
-            // aria-controls is global and carries the relationship on its own.
             aria-controls={showPanel ? panelId : undefined}
-            className="h-11 min-w-0 flex-1 rounded-l-lg border border-r-0 border-border bg-background pl-4 pr-11 text-base text-foreground placeholder:text-muted-foreground focus:border-brand-ink focus:outline-none focus:ring-[3px] focus:ring-inset focus:ring-primary/15 md:h-12 [&::-webkit-search-cancel-button]:hidden"
+            className={shape === 'pill'
+              ? 'h-11 min-w-0 flex-1 border-none bg-transparent px-4 pr-10 text-base text-gray-800 outline-none placeholder:text-gray-400 focus:ring-0 [&::-webkit-search-cancel-button]:hidden'
+              : 'h-full min-w-0 flex-1 border-none bg-transparent pr-9 text-sm text-gray-800 outline-none placeholder:text-gray-400 focus:ring-0 [&::-webkit-search-cancel-button]:hidden'}
           />
-          <button
-            type="submit"
-            aria-label={t('search.submit')}
-            className="inline-flex h-11 w-12 shrink-0 items-center justify-center rounded-r-lg bg-primary text-primary-foreground transition-colors hover:bg-primary-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 md:h-12 md:w-14"
-          >
-            <Search className="h-5 w-5" strokeWidth={2} aria-hidden="true" />
-          </button>
           {value && (
-            <button
-              type="button"
-              onClick={() => { onChange(''); setOpen(false); }}
-              className="absolute right-[52px] top-1/2 inline-flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-chip text-muted-foreground hover:bg-border hover:text-foreground md:right-[60px]"
-              aria-label={t('search.clear')}
-            >
+            <button type="button" onClick={() => { onChange(''); setOpen(false); }}
+              className={`absolute top-1/2 inline-flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-md text-gray-400 hover:bg-gray-100 hover:text-gray-700 ${shape === 'pill' ? 'right-11' : 'right-12'}`}
+              aria-label={t('search.clear')}>
               <X className="h-4 w-4" aria-hidden="true" />
             </button>
           )}
+          <button type="submit" aria-label={t('search.submit')}
+            className={shape === 'pill'
+              ? 'grid h-9 w-9 shrink-0 place-items-center rounded-full bg-primary text-white'
+              : 'grid h-8 shrink-0 place-items-center rounded-[6px] bg-primary px-3.5 text-white transition hover:brightness-95'}>
+            <Search className={shape === 'pill' ? 'h-[18px] w-[18px]' : 'h-[17px] w-[17px]'} aria-hidden="true" />
+          </button>
         </div>
       </form>
 

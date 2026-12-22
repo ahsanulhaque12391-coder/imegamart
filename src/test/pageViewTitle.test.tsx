@@ -11,6 +11,7 @@ describe('page_view title', () => {
     localStorage.clear();
     localStorage.setItem('imegamart_tracking', JSON.stringify({ gtmId: 'GTM-TEST', gtmEnabled: true }));
     (window as unknown as { dataLayer: Entry[] }).dataLayer = [];
+    vi.stubGlobal('requestIdleCallback', (cb: () => void) => { cb(); return 1; });
     vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(new Response('{}'))));
     document.title = 'Home page';
   });

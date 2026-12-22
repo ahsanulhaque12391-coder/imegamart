@@ -47,12 +47,26 @@ const ProductSection = forwardRef<HTMLElement, ProductSectionProps>(function Pro
   const heading = stripEmoji(title);
   const headingId = `section-${listId || 'products'}-${products[0]?.id ?? 'x'}`;
 
-  // view_item_list fires once per section mount (the ref guards against re-renders).
+  // view_item_list only when the section actually enters the viewport, once:
+  // firing on mount counted below-fold sections nobody saw.
+  const sectionEl = useRef<HTMLElement | null>(null);
   useEffect(() => {
-    if (products.length > 0 && !tracked.current) {
+    const el = sectionEl.current;
+    if (!el || products.length === 0 || tracked.current) return;
+    if (!('IntersectionObserver' in window)) {
       trackViewItemList(listId, title, products.slice(0, 12));
       tracked.current = true;
+      return;
     }
+    const io = new IntersectionObserver((entries) => {
+      if (entries.some((e) => e.isIntersecting) && !tracked.current) {
+        tracked.current = true;
+        trackViewItemList(listId, title, products.slice(0, 12));
+        io.disconnect();
+      }
+    }, { rootMargin: '100px' });
+    io.observe(el);
+    return () => io.disconnect();
   }, [products, listId, title]);
 
   const limited = maxProducts ? products.slice(0, maxProducts) : products;
@@ -64,19 +78,14 @@ const ProductSection = forwardRef<HTMLElement, ProductSectionProps>(function Pro
   else if (paginationMode === 'numbered') style = 'numbered';
 
   return (
-    <section ref={ref} className="container section" aria-labelledby={headingId}>
+    <section ref={(el) => { sectionEl.current = el; if (typeof ref === "function") ref(el); else if (ref) (ref as { current: HTMLElement | null }).current = el; }} className="mx-auto max-w-7xl px-4 py-6 sm:px-6 sm:py-8 lg:px-8" aria-labelledby={headingId}>
       <SectionHeader
         id={headingId}
         title={heading}
         action={viewAllLink && !hideShowAll ? { href: viewAllLink, label: t('common.viewAll') } : undefined}
-        controls={scrollable && limited.length > 1 ? <RowArrows onPrev={() => row.current?.scroll(-1)} onNext={() => row.current?.scroll(1)} /> : undefined}
+        controls={undefined}
       />
-      {scrollable ? (
-        <ProductRow ref={row} label={heading}>
-          {limited.map((p, idx) => <ProductCard key={p.id} product={p} listId={listId} listName={title} index={idx} />)}
-        </ProductRow>
-      ) : (
-        <ProductGrid
+      <ProductGrid
           products={limited}
           pageSize={resolvedInitial}
           initialCount={resolvedInitial}
@@ -87,7 +96,6 @@ const ProductSection = forwardRef<HTMLElement, ProductSectionProps>(function Pro
           gridClassName={buildGridClass(colsMobile, colsTablet, colsDesktop)}
           disablePagination={paginationMode === 'none'}
         />
-      )}
     </section>
   );
 });

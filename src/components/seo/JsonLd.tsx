@@ -14,8 +14,11 @@ export function WebsiteJsonLd({ name, url, description }: WebsiteJsonLdProps) {
   const data = {
     '@context': 'https://schema.org',
     '@type': 'WebSite',
+    '@id': `${url}/#website`,
     name,
+    alternateName: ['immbd', 'immbd.com', 'I Mega Mart Bangladesh'],
     url,
+    publisher: { '@id': `${url}/#organization` },
     description,
     potentialAction: {
       '@type': 'SearchAction',
@@ -123,16 +126,21 @@ export function OrganizationJsonLd() {
 
   const sameAs = [
     ...(settings.socialLinks || []).filter((s) => s.enabled && s.url.trim()).map((s) => s.url.trim()),
-    contact?.facebook, contact?.instagram, contact?.youtube,
+    contact?.facebook, contact?.instagram, contact?.youtube, 'https://www.tiktok.com/@imegamart',
   ].filter((v, i, arr): v is string => Boolean(v) && arr.indexOf(v) === i);
 
   const data: Record<string, unknown> = {
     '@context': 'https://schema.org',
     '@type': 'Organization',
+    '@id': `${SITE_ORIGIN}/#organization`,
     name: 'I Mega Mart',
+    alternateName: ['immbd', 'immbd.com', 'I Mega Mart Bangladesh', 'আই মেগা মার্ট'],
     url: SITE_ORIGIN,
     logo,
+    description: 'I Mega Mart (immbd.com) — baby, kids and family products online shop in Bangladesh with cash on delivery nationwide.',
   };
+  if (contact?.email) data.email = contact.email;
+  if (contact?.address) data.address = { '@type': 'PostalAddress', streetAddress: contact.address, addressCountry: 'BD' };
   if (contact?.phone) {
     data.contactPoint = {
       '@type': 'ContactPoint',

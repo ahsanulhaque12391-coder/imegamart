@@ -6,7 +6,7 @@
  * the same configuration as web requests regardless of cron's working dir:
  *
  *   IMEGAMART_ENV_FILE=/home/USER/private/.env /usr/local/bin/php \
- *     /home/USER/public_html/../bin/sms_worker.php >> /home/USER/logs/sms_worker.log 2>&1
+ *     /home/USER/public_html/../bin/sms_worker.php >> /home/USER/private/logs/sms_worker.log 2>&1
  *
  * Usage:
  *   php bin/sms_worker.php              dispatch due messages

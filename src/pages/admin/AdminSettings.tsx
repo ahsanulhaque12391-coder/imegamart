@@ -14,14 +14,15 @@ import BrandingTab from "./settings/BrandingTab";
 import PaymentTab from "./settings/PaymentTab";
 import TrackingTab from "./settings/TrackingTab";
 import AlertsTab from "./settings/AlertsTab";
+import SecurityTab from "./settings/SecurityTab";
 
 export default function AdminSettings() {
   const [showPassword, setShowPassword] = useState(false);
   // The open tab lives in ?tab= so a refresh, the back button or a shared link keeps it.
   const [params, setParams] = useSearchParams();
-  type Tab = 'general' | 'branding' | 'payment' | 'tracking' | 'alerts' | 'sync';
+  type Tab = 'general' | 'branding' | 'payment' | 'tracking' | 'alerts' | 'sync' | 'security';
   const tabParam = params.get('tab') as Tab;
-  const activeTab: Tab = ['branding', 'payment', 'tracking', 'alerts', 'sync'].includes(tabParam) ? tabParam : 'general';
+  const activeTab: Tab = ['branding', 'payment', 'tracking', 'alerts', 'sync', 'security'].includes(tabParam) ? tabParam : 'general';
   const setActiveTab = (tab: Tab) => setParams({ tab }, { replace: true });
   const [tracking, setTracking] = useState<TrackingConfigAdmin>(adminDefaults);
   const [branding, setBranding] = useState<SiteSettings>(getSiteSettings);
@@ -132,6 +133,7 @@ export default function AdminSettings() {
     { key: 'tracking' as const, label: 'Tracking', icon: BarChart3 },
     { key: 'alerts' as const, label: 'Alerts', icon: Bell },
     { key: 'sync' as const, label: 'Google Sheets', icon: Sheet },
+    { key: 'security' as const, label: 'Security / 2FA', icon: Shield },
   ];
 
   return (
@@ -356,6 +358,7 @@ export default function AdminSettings() {
       {activeTab === 'payment' && <PaymentTab branding={branding} setBranding={setBranding} saving={saving} onSave={handleSavePayment} />}
       {activeTab === 'tracking' && <TrackingTab tracking={tracking} setTracking={setTracking} saving={saving} onSave={handleSaveTracking} />}
       {activeTab === 'alerts' && <AlertsTab />}
+      {activeTab === 'security' && <SecurityTab />}
 
       {/* ─── Google Sheets Sync ─── */}
       {activeTab === 'sync' && (

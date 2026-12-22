@@ -76,16 +76,17 @@ $userData = [];
 $rawUser = $input['user_data'] ?? [];
 
 // Email: accept pre-hashed 'em' or raw 'email'
-if (!empty($rawUser['em']) && strlen($rawUser['em']) === 64) {
+if (!empty($rawUser['em']) && strlen($rawUser['em']) === 64 && !trackingIsShopEmailHash((string) $rawUser['em'])) {
     $userData['em'] = [$rawUser['em']];
-} elseif (!empty($rawUser['email'])) {
+} elseif (!empty($rawUser['email']) && trackingCustomerEmail($rawUser['email']) !== '') {
     $userData['em'] = [hash('sha256', strtolower(trim($rawUser['email'])))];
 }
 
-// Phone: accept pre-hashed 'ph' or raw 'phone'
-if (!empty($rawUser['ph']) && strlen($rawUser['ph']) === 64) {
+// Phone: accept pre-hashed 'ph' or raw 'phone'. The shop's own numbers are
+// never a customer match key (test orders carry them as customer phone).
+if (!empty($rawUser['ph']) && strlen($rawUser['ph']) === 64 && !trackingIsShopPhoneHash((string) $rawUser['ph'])) {
     $userData['ph'] = [$rawUser['ph']];
-} elseif (!empty($rawUser['phone'])) {
+} elseif (!empty($rawUser['phone']) && !trackingIsShopPhone($rawUser['phone'])) {
     $phone = preg_replace('/[^0-9]/', '', $rawUser['phone']);
     // Strip all leading 88 prefixes to prevent double-prefix
     while (strlen($phone) > 11 && substr($phone, 0, 2) === '88') {
@@ -152,6 +153,7 @@ if (empty($userData['external_id']) && $fpc !== '') {
 // in this browser, so every page view of a known buyer matches, not only checkout.
 if ($fpc !== '') {
     foreach (trackingKnownCustomer($pdo, $fpc) as $key => $hash) {
+        if ($key === 'ph_tt') continue; // TikTok-format hash; Meta rejects unknown keys
         if (empty($userData[$key])) $userData[$key] = [$hash];
     }
 }

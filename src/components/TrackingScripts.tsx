@@ -46,21 +46,21 @@ export default function TrackingScripts() {
    * CAPI runs either way, from our own first-party cookies and the server's
    * own IP and user-agent, so conversions are still attributable.
    */
-  const initializeTracking = useCallback((granted: boolean) => {
+  const initializeTracking = useCallback(() => {
+    // No consent banner (owner decision 2026-12-22): consent default is
+    // granted, exactly as live before Step 5; privacy policy discloses tags.
+    const granted = true;
     const config = getTrackingConfig();
 
     // ── 1. Ensure dataLayer exists early ──
     window.dataLayer = window.dataLayer || [];
 
     // ── 2. Consent state, declared before GTM loads ──
-    const state = granted ? 'granted' : 'denied';
+    const cs = { ad_storage: 'granted', ad_user_data: 'granted', ad_personalization: 'granted', analytics_storage: 'granted' } as const;
     pushDataLayerEvent('consent', {
       consent: {
-        ad_storage: state,
-        ad_user_data: state,
-        ad_personalization: state,
-        analytics_storage: state,
-        personalization_storage: state,
+        ...cs,
+        personalization_storage: cs.ad_personalization,
         // Needed to run the site at all, so never withheld.
         functionality_storage: 'granted',
         security_storage: 'granted',
@@ -79,12 +79,7 @@ export default function TrackingScripts() {
         }
       : window.gtag!;
     window.gtag = gtag as typeof window.gtag;
-    (gtag as (...args: unknown[]) => void)('consent', firstRun ? 'default' : 'update', {
-      ad_storage: state,
-      ad_user_data: state,
-      ad_personalization: state,
-      analytics_storage: state,
-    });
+    (gtag as (...args: unknown[]) => void)('consent', firstRun ? 'default' : 'update', cs);
 
     // Test/dev hosts never load third-party tags (index.html sets __immLive).
     const live = (window as { __immLive?: boolean }).__immLive !== false;
@@ -102,7 +97,12 @@ export default function TrackingScripts() {
 
     // ── 5. Google Tag Manager (supports server-side container) ──
     if (live && config.gtmEnabled && config.gtmId) {
-      if (!document.getElementById('gtm-script')) {
+      // index.html already queued this container (its script element carries
+      // id=gtm-script); Tag Gateway may also rewrite the request to the
+      // first-party /8bil/ path. Either way, never inject a second copy.
+      const gtmAlready = document.getElementById('gtm-script')
+        || document.querySelector(`script[src*="gtm.js?id=${config.gtmId}"]`);
+      if (!gtmAlready) {
         // Use server-side GTM URL if configured, otherwise default Google
         const gtmHost = config.gtmServerUrl
           ? config.gtmServerUrl.replace(/\/$/, '')
@@ -133,8 +133,12 @@ export default function TrackingScripts() {
     }
 
     // ── 5. Google Analytics 4 (gtag.js) ──
-    if (live && config.ga4Enabled && config.ga4Id) {
-      if (!document.getElementById('ga4-script')) {
+    // Only when GTM is off: GTM's Google tag already configures this GA4 id,
+    // and a second direct gtag config made Enhanced Measurement fire its
+    // history page_view twice per route change.
+    if (live && config.ga4Enabled && config.ga4Id && !(config.gtmEnabled && config.gtmId)) {
+      if (!document.getElementById('ga4-script')
+        && !document.querySelector(`script[src*="gtag/js?id=${config.ga4Id}"]`)) {
         const gtagScript = document.createElement('script');
         gtagScript.id = 'ga4-script';
         gtagScript.async = true;
@@ -188,7 +192,16 @@ export default function TrackingScripts() {
     // event_id, so it doubled the Pageview we send per route with the server copy.
     const whenIdle = (window as unknown as { __immWhenIdle?: (fn: () => void) => void }).__immWhenIdle || ((fn: () => void) => fn());
     if (live && granted && config.tiktokPixelEnabled && config.tiktokPixelId) {
-      whenIdle(() => { if (!document.getElementById('tt-pixel-script')) {
+      // Same interaction/7s gate as GTM and Meta: events queue in the head
+      // stub and the server relay sends its copy immediately, so nothing is
+      // lost; the 111 KiB library stays off the phone critical path. The GTM
+      // TikTok tag also calls ttq.load for this pixel — PageSpeed showed
+      // events.js twice — so skip if either route already loaded it.
+      whenIdle(() => {
+        const ttq = (window as unknown as { ttq?: { _i?: Record<string, unknown> } }).ttq;
+        if (ttq?._i?.[config.tiktokPixelId]) return;
+        if (document.querySelector('script[src*="analytics.tiktok.com/i18n/pixel/events.js"]')) return;
+        if (!document.getElementById('tt-pixel-script')) {
         const script = document.createElement('script');
         script.id = 'tt-pixel-script';
         script.innerHTML = `
@@ -221,7 +234,7 @@ export default function TrackingScripts() {
       } });
     }
     // Same consent as Google gets. Clarity requires an explicit signal for EEA/UK visitors.
-    w.clarity?.('consentv2', { ad_Storage: state, analytics_Storage: state });
+    w.clarity?.('consentv2', { ad_Storage: cs.ad_storage, analytics_Storage: cs.analytics_storage });
 
     if (import.meta.env.DEV) {
       console.log('%c[Tracking] Initialized', 'color:#10b981;font-weight:bold', {
@@ -238,8 +251,7 @@ export default function TrackingScripts() {
   }, []);
 
   // ── Start measuring ────────────────────────────────────────────────────────
-  // The owner removed the cookie banner (2026-10-15): every visitor is
-  // measured, and the privacy policy says so.
+  // No consent banner (owner decision 2026-12-22): tracking runs as before.
   useEffect(() => {
     const start = () => {
       // First-party identity cookies, set by the server so Safari cannot cut
@@ -252,7 +264,7 @@ export default function TrackingScripts() {
 
       const cachedConfig = getTrackingConfig();
       if (anythingConfigured(cachedConfig)) {
-        initializeTracking(true);
+        initializeTracking();
       }
 
       // Refresh the config from the API. Re-initialise if anything that matters
@@ -261,7 +273,7 @@ export default function TrackingScripts() {
         if (!anythingConfigured(freshConfig)) return;
         const last = applied.current;
         if (!last || last.ids !== configKey(freshConfig)) {
-          initializeTracking(true);
+          initializeTracking();
         }
       }).catch(() => {});
     };
@@ -299,6 +311,13 @@ export default function TrackingScripts() {
     // page's title. Send it when the title changes, after 1.5 s at most, or
     // when the visitor navigates on first — whichever comes first.
     const pagePath = location.pathname + location.search;
+    const isFirstRoute = eventId === headId;
+    const fallbackTitle = () => {
+      const seg = location.pathname.split('/').filter(Boolean);
+      if (!seg.length) return document.title;
+      const name = seg[seg.length - 1].replace(/[-_]+/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
+      return `${name} | I Mega Mart`;
+    };
     const pageLocation = window.location.href;
     const titleBefore = document.title;
     let pageViewSent = false;
@@ -310,12 +329,11 @@ export default function TrackingScripts() {
       pushDataLayerEvent('page_view', {
         event_id: eventId, // GTM's Meta PageView tag dedups against the CAPI PageView below
         page_path: pagePath,
-        page_title: document.title,
+        page_title: isFirstRoute || document.title !== titleBefore ? document.title : fallbackTitle(),
         page_location: pageLocation,
       });
-      if (config.ga4Enabled && config.ga4Id && typeof window.gtag === 'function') {
-        window.gtag('event', 'page_view', { page_path: pagePath, page_title: document.title, page_location: pageLocation });
-      }
+      // No direct gtag page_view: GTM's GA4 tag sends the dataLayer one above,
+      // and GA4 Enhanced Measurement must have history page-views OFF (account setting).
     };
     const titleObserver = new MutationObserver(() => {
       if (document.title !== titleBefore) sendPageView();
@@ -323,10 +341,10 @@ export default function TrackingScripts() {
     titleObserver.observe(document.head, { subtree: true, childList: true, characterData: true });
     const titleTimer = window.setTimeout(sendPageView, 1500);
 
-    // FB Pixel PageView
-    if (config.fbPixelEnabled && config.fbPixelId && typeof window.fbq === 'function') {
-      window.fbq('track', 'PageView', {}, testOpts);
-    }
+    // No direct fbq PageView here: index.html sends the first (same eventId),
+    // GTM's Meta tag sends route-change ones from the dataLayer push above.
+    // A third copy here was the extra browser route in Events Manager.
+    void testOpts;
 
     // TikTok PageView
     if (config.tiktokPixelEnabled && config.tiktokPixelId && typeof window.ttq !== 'undefined') {

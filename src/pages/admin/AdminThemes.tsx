@@ -170,7 +170,7 @@ export default function AdminThemes() {
       </p>
 
       {/* ─── Theme Presets ─── */}
-      <div className="grid gap-4 md:grid-cols-3">
+      <div className="grid gap-4 md:max-w-sm">
         {Object.values(THEME_PRESETS).map(theme => {
           const isActive = activeId === theme.id && !previewId;
           const isPreviewing = previewId === theme.id;

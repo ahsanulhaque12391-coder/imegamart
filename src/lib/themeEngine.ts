@@ -1,6 +1,6 @@
 /**
  * Theme Engine — Dynamic CSS variable-based theming
- * Supports 3 presets + full admin customization
+ * Default red preset only + full admin customization
  */
 
 export interface ThemeColors {
@@ -40,7 +40,7 @@ export interface ThemeConfig {
   productCardStyle: 'default' | 'minimal' | 'overlay';
 }
 
-// ─── 3 Professional Presets ───
+// ─── Default preset (red) ───
 
 export const THEME_PRESETS: Record<string, ThemeConfig> = {
   modern_minimal: {
@@ -51,7 +51,7 @@ export const THEME_PRESETS: Record<string, ThemeConfig> = {
     descriptionBn: 'Clean white, soft colours, focus on product photos',
     // Storefront default — mirrors the tokens in src/index.css.
     colors: {
-      background: '220 18% 97%',
+      background: '210 17% 98%',
       foreground: '222 36% 11%',
       card: '0 0% 100%',
       cardForeground: '222 36% 11%',
@@ -59,9 +59,9 @@ export const THEME_PRESETS: Record<string, ThemeConfig> = {
       primaryForeground: '0 0% 100%',
       primaryHover: '356 79% 42%',
       brandInk: '356 80% 39%',
-      secondary: '220 18% 97%',
+      secondary: '210 17% 98%',
       secondaryForeground: '222 36% 11%',
-      muted: '220 18% 97%',
+      muted: '210 17% 98%',
       mutedForeground: '220 10% 40%',
       accent: '356 80% 96%',
       accentForeground: '356 80% 39%',
@@ -78,67 +78,7 @@ export const THEME_PRESETS: Record<string, ThemeConfig> = {
     productCardStyle: 'default',
   },
 
-  classy_premium: {
-    id: 'classy_premium',
-    name: 'Classy Premium',
-    nameBn: 'Classy Premium',
-    description: 'Dark luxury feel with elegant fonts, smooth animations, premium product showcase',
-    descriptionBn: 'Dark luxury feel, elegant fonts, premium product showcase',
-    colors: {
-      background: '220 20% 4%',
-      foreground: '40 10% 92%',
-      card: '220 18% 8%',
-      cardForeground: '40 10% 92%',
-      primary: '38 92% 50%',
-      primaryForeground: '220 20% 4%',
-      secondary: '220 15% 12%',
-      secondaryForeground: '40 10% 85%',
-      muted: '220 15% 12%',
-      mutedForeground: '220 8% 55%',
-      accent: '38 92% 50%',
-      accentForeground: '220 20% 4%',
-      border: '220 15% 16%',
-      ring: '38 92% 50%',
-      radius: '0.75rem',
-    },
-    fontHeading: "'Playfair Display', serif",
-    fontBody: "'DM Sans', sans-serif",
-    cardStyle: 'soft',
-    buttonStyle: 'pill',
-    headerStyle: 'large',
-    productCardStyle: 'overlay',
-  },
 
-  mobile_compact: {
-    id: 'mobile_compact',
-    name: 'Mobile-First Compact',
-    nameBn: 'Mobile-First Compact',
-    description: 'Fully mobile-optimized, fast navigation, thumb-friendly UI, sticky cart',
-    descriptionBn: 'Fully mobile optimised, fast navigation, thumb-friendly',
-    colors: {
-      background: '0 0% 99%',
-      foreground: '222 20% 12%',
-      card: '0 0% 100%',
-      cardForeground: '222 20% 12%',
-      primary: '214 100% 50%',
-      primaryForeground: '0 0% 100%',
-      secondary: '214 20% 95%',
-      secondaryForeground: '222 20% 12%',
-      muted: '214 15% 95%',
-      mutedForeground: '222 10% 45%',
-      accent: '142 76% 36%',
-      accentForeground: '0 0% 100%',
-      border: '214 15% 90%',
-      ring: '214 100% 50%',
-      radius: '0.625rem',
-    },
-    fontHeading: "'Inter', sans-serif",
-    fontBody: "'Inter', sans-serif",
-    cardStyle: 'rounded',
-    buttonStyle: 'rounded',
-    headerStyle: 'compact',
-    productCardStyle: 'minimal',
-  },
 };
 
 // ─── CSS Variable Mapping ───
@@ -254,7 +194,8 @@ const THEME_STORAGE_KEY = 'immbd_active_theme';
 
 export function getStoredThemeId(): string {
   try {
-    return localStorage.getItem(THEME_STORAGE_KEY) || 'modern_minimal';
+    const stored = localStorage.getItem(THEME_STORAGE_KEY);
+    return stored && THEME_PRESETS[stored] ? stored : 'modern_minimal';
   } catch {
     return 'modern_minimal';
   }

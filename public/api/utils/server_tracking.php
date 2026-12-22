@@ -55,6 +55,55 @@ function normalizePhoneForTracking($raw) {
     return '88' . $digits;
 }
 
+/** The shop's own numbers. They appear as "customer phone" on test orders and
+ *  must never be sent as a customer match key, or Meta/TikTok learn the shop
+ *  itself as the buyer (duplicate-phone diagnostic, 2026-12-21). */
+const SHOP_TRACKING_PHONES = ['8801775242690', '8801318736644'];
+
+function trackingIsShopPhone($raw): bool
+{
+    $normalized = normalizePhoneForTracking((string) $raw);
+    return $normalized !== '' && in_array($normalized, SHOP_TRACKING_PHONES, true);
+}
+
+/** True when a pre-hashed phone (Meta digits-only, or TikTok +E.164) is the shop's. */
+function trackingIsShopPhoneHash(string $hash): bool
+{
+    foreach (SHOP_TRACKING_PHONES as $phone) {
+        if (hash_equals(hash('sha256', $phone), $hash) || hash_equals(hash('sha256', '+' . $phone), $hash)) {
+            return true;
+        }
+    }
+    return false;
+}
+
+/** The shop's own mailboxes. Any @immbd.com address is the shop, not a
+ *  customer: test orders and Meta AAM scraping the footer put it on events,
+ *  which is the duplicate-email diagnostic (96% of PageView, 2026-12-22). */
+const SHOP_TRACKING_EMAILS = ['hello@immbd.com', 'support@immbd.com', 'order@immbd.com', 'info@immbd.com'];
+
+function trackingIsShopEmail($raw): bool
+{
+    $email = strtolower(trim((string) $raw));
+    return $email !== '' && (str_ends_with($email, '@immbd.com') || in_array($email, SHOP_TRACKING_EMAILS, true));
+}
+
+function trackingIsShopEmailHash(string $hash): bool
+{
+    foreach (SHOP_TRACKING_EMAILS as $email) {
+        if (hash_equals(hash('sha256', $email), $hash)) return true;
+    }
+    return false;
+}
+
+/** A plausible customer email, or '' — anonymous/shop/invalid sends no em. */
+function trackingCustomerEmail($raw): string
+{
+    $email = strtolower(trim((string) $raw));
+    if ($email === '' || trackingIsShopEmail($email)) return '';
+    return filter_var($email, FILTER_VALIDATE_EMAIL) ? $email : '';
+}
+
 /**
  * Hashed match keys (ph, fn, ln, ct, em) from the most recent order placed in
  * the browser with this _imm_uid visitor id, or [] for a visitor who never ordered.
@@ -62,11 +111,14 @@ function normalizePhoneForTracking($raw) {
  */
 function trackingKnownCustomer(PDO $pdo, string $visitorId): array
 {
+    // Only a real first-party visitor id may unlock a customer's match keys;
+    // a blank/shared id would hand one buyer's em/ph to every visitor.
+    if (!preg_match('/^[A-Za-z0-9._-]{8,64}$/', $visitorId)) return [];
     try {
         $stmt = $pdo->prepare(
             "SELECT o.*
                FROM purchase_context c JOIN orders o ON o.order_id = c.order_id
-              WHERE c.visitor_id = ? ORDER BY c.created_at DESC LIMIT 1"
+              WHERE c.visitor_id = ? AND NOT " . ORDER_TEST_SQL . " AND LOWER(COALESCE(o.status,'')) NOT IN ('cancelled','rejected','blocked','failed','refunded','test') ORDER BY c.created_at DESC LIMIT 1"
         );
         $stmt->execute([$visitorId]);
         $row = $stmt->fetch(PDO::FETCH_ASSOC);
@@ -78,13 +130,13 @@ function trackingKnownCustomer(PDO $pdo, string $visitorId): array
     }
     $keys = [];
     $phone = normalizePhoneForTracking((string) $row['customer_phone']);
-    if ($phone !== '') $keys['ph'] = hash('sha256', $phone);
+    if ($phone !== '' && !trackingIsShopPhone($row['customer_phone'])) { $keys['ph'] = hash('sha256', $phone); $keys['ph_tt'] = hash('sha256', '+' . $phone); }
     $parts = preg_split('/\s+/', trim((string) $row['customer_name'])) ?: [];
     if (($parts[0] ?? '') !== '') $keys['fn'] = hash('sha256', mb_strtolower($parts[0]));
     if (count($parts) > 1) $keys['ln'] = hash('sha256', mb_strtolower(implode(' ', array_slice($parts, 1))));
     $city = trackingCityKey((string) $row['district']);
     if ($city !== '') $keys['ct'] = hash('sha256', $city);
-    $email = strtolower(trim((string) ($row['customer_email'] ?? '')));
+    $email = trackingCustomerEmail($row['customer_email'] ?? '');
     if ($email !== '') $keys['em'] = hash('sha256', $email);
     return $keys;
 }
@@ -94,7 +146,7 @@ function trackingKnownCustomer(PDO $pdo, string $visitorId): array
  */
 function buildTrackingPayload($eventName, $eventId, $orderData) {
     $phone = normalizePhoneForTracking($orderData['customer_phone'] ?? '');
-    $email = strtolower(trim($orderData['customer_email'] ?? ''));
+    $email = trackingCustomerEmail($orderData['customer_email'] ?? '');
     $name = trim($orderData['customer_name'] ?? '');
     $district = trackingCityKey((string) ($orderData['district'] ?? ''));
 
@@ -129,7 +181,7 @@ function buildTrackingPayload($eventName, $eventId, $orderData) {
     if ($ttclid !== '') $userData['ttclid'] = $ttclid;
 
     if ($email) $userData['em'] = hash('sha256', $email);
-    if ($phone) $userData['ph'] = hash('sha256', $phone);
+    if ($phone && !trackingIsShopPhone($orderData['customer_phone'] ?? '')) $userData['ph'] = hash('sha256', $phone);
     if ($district) $userData['ct'] = hash('sha256', $district);
 
     if ($name) {
@@ -190,7 +242,7 @@ function fireToFacebookCAPI($payload, array $orderData = [], ?PDO $pdo = null) {
         $cfg = json_decode($row['setting_value'], true);
         $pixelId = $cfg['fbPixelId'] ?? '';
         $accessToken = $cfg['fbAccessToken'] ?? '';
-        if (!$pixelId || !$accessToken) return null;
+        if (empty($cfg['fbPixelEnabled']) || !$pixelId || !$accessToken) return null;
 
         $userData = $payload['user_data'];
         // Wrap array fields for FB format
@@ -257,7 +309,7 @@ function fireToTikTokCAPI($payload, array $orderData = [], ?PDO $pdo = null) {
         $cfg = json_decode($row['setting_value'], true);
         $pixelId = $cfg['tiktokPixelId'] ?? '';
         $accessToken = $cfg['tiktokAccessToken'] ?? '';
-        if (!$pixelId || !$accessToken) return null;
+        if (empty($cfg['tiktokPixelEnabled']) || !$pixelId || !$accessToken) return null;
 
         $eventMap = [
             'Purchase' => 'Purchase', // this account's Events Manager lists Purchase, not CompletePayment
@@ -277,7 +329,7 @@ function fireToTikTokCAPI($payload, array $orderData = [], ?PDO $pdo = null) {
         if (!empty($userData['em'])) $ttUser['email'] = is_array($userData['em']) ? $userData['em'][0] : $userData['em'];
         // TikTok hashes E.164 WITH the plus sign; the Meta hash in $userData['ph'] is digits only.
         $ttPhone = normalizePhoneForTracking($orderData['customer_phone'] ?? '');
-        if ($ttPhone !== '') $ttUser['phone'] = hash('sha256', '+' . $ttPhone);
+        if ($ttPhone !== '' && !trackingIsShopPhone($orderData['customer_phone'] ?? '')) $ttUser['phone'] = hash('sha256', '+' . $ttPhone);
         if (!empty($userData['external_id'])) $ttUser['external_id'] = $userData['external_id'];
 
         $properties = [];
@@ -354,8 +406,8 @@ function fireToGA4MP($payload, array $orderData = [], ?PDO $pdo = null) {
         $cfg = json_decode((string) $stmt->fetchColumn(), true) ?: [];
         $measurementId = trim((string) ($cfg['ga4Id'] ?? ''));
         $secret = trim((string) ($cfg['ga4ApiSecret'] ?? ''));
-        if ($measurementId === '' || $secret === '') {
-            serverLog('GA4 purchase skipped for order ' . ($orderData['order_id'] ?? '?') . ': ga4Id or ga4ApiSecret not set in Admin -> Tracking', 'WARN');
+        if (empty($cfg['ga4Enabled']) || $measurementId === '' || $secret === '') {
+            serverLog('GA4 purchase skipped for order ' . ($orderData['order_id'] ?? '?') . ': GA4 toggle off or ga4Id/ga4ApiSecret not set in Admin -> Tracking', 'WARN');
             return null;
         }
 
@@ -378,9 +430,10 @@ function fireToGA4MP($payload, array $orderData = [], ?PDO $pdo = null) {
             'name' => 'purchase',
             'params' => [
                 'transaction_id' => (string) ($orderData['order_id'] ?? ''),
-                // GA4 purchase value is the item subtotal less the coupon discount
-                // (what the goods really earned); shipping is its own field.
-                'value' => max(0, (float) ($orderData['items_value'] ?? $orderData['total'] ?? 0) - (float) ($orderData['discount'] ?? 0)),
+                // GA4 value = order total the customer paid (goods - discount
+                // + delivery), same as Meta/TikTok Purchase. Was items-only:
+                // a ৳410 order reported ৳350. Shipping stays its own field.
+                'value' => max(0, (float) ($orderData['total'] ?? ((float) ($orderData['items_value'] ?? 0) - (float) ($orderData['discount'] ?? 0) + (float) ($orderData['shipping'] ?? 0)))),
                 'shipping' => (float) ($orderData['shipping'] ?? 0),
                 'currency' => 'BDT',
                 'items' => $items,
@@ -429,25 +482,38 @@ function fireToGA4MP($payload, array $orderData = [], ?PDO $pdo = null) {
  * platform that is not configured yet is released, so it can be sent later.
  * Returns the event id, or '' when the order is not (yet) a purchase.
  */
-function purchaseOnOrderConfirmed(PDO $pdo, string $orderId): string
+function purchaseDispatchOrder(PDO $pdo, string $orderId, bool $allowTestOrder = false, string $actor = ''): array
 {
+    $result = ['event_id' => '', 'reason' => '', 'platforms' => []];
     $stmt = $pdo->prepare('SELECT * FROM orders WHERE order_id = ? LIMIT 1');
     $stmt->execute([$orderId]);
     $order = $stmt->fetch(PDO::FETCH_ASSOC);
+    if (!$order) {
+        $result['reason'] = 'order_not_found';
+        serverLog("Purchase not sent: order=$orderId reason=order_not_found", 'WARN');
+        return $result;
+    }
     // A paid-but-unconfirmed order is still waiting for the admin's call.
-    if (!$order || strtolower((string) $order['status']) === 'pending') {
-        return '';
+    if (strtolower((string) $order['status']) === 'pending') {
+        $result['reason'] = 'pending_confirmation';
+        serverLog("Purchase not sent: order=$orderId reason=pending_confirmation", 'WARN');
+        return $result;
     }
     $purchase = purchaseEventFor($pdo, $order, [
         'items_value' => (float) $order['subtotal'],
         'shipping' => (float) $order['delivery'],
         'discount' => (float) ($order['discount'] ?? 0),
         'order_total' => (float) $order['total'],
-    ]);
+    ], $allowTestOrder);
     if ($purchase === null) {
-        return '';
+        $result['reason'] = purchaseEligibility($order)['reason'];
+        serverLog("Purchase not sent: order=$orderId reason=" . $result['reason']
+            . ($allowTestOrder ? ' (test override requested by ' . ($actor !== '' ? $actor : 'admin') . ')' : ''), 'WARN');
+        return $result;
     }
     $eventId = (string) $purchase['event_id'];
+    $result['event_id'] = $eventId;
+    $result['reason'] = (string) ($purchase['eligibility'] ?? '');
 
     $items = $pdo->prepare('SELECT product_id, product_name, quantity, price FROM order_items WHERE order_id = ?');
     $items->execute([(int) $order['id']]);
@@ -470,20 +536,39 @@ function purchaseOnOrderConfirmed(PDO $pdo, string $orderId): string
         $data[$field] = (string) ($context[$field] ?? '');
     }
     $payload = buildTrackingPayload('Purchase', $eventId, $data);
+    $before = purchaseDispatchStatuses($pdo, $orderId);
 
     foreach (['meta' => 'fireToFacebookCAPI', 'tiktok' => 'fireToTikTokCAPI', 'ga4' => 'fireToGA4MP'] as $platform => $send) {
         if (!purchaseClaimDispatch($pdo, $orderId, $platform, 'server')) {
+            $status = $before[$platform]['status'] ?? 'sending';
+            $result['platforms'][$platform] = $status === 'sent' ? 'already_sent' : $status;
             continue;
         }
         $sent = $send($payload, $data, $pdo);
         if ($sent === null) {
-            // Not configured: drop the claim so a later confirmation can still send it.
+            // Not configured / toggle off: drop the claim so a later send can still happen.
             $pdo->prepare("DELETE FROM purchase_event_dispatch WHERE order_id = ? AND platform = ? AND source = 'server'")
                 ->execute([$orderId, $platform]);
+            $result['platforms'][$platform] = 'not_configured';
+            serverLog("Purchase skipped: order=$orderId platform=$platform reason=not_configured_or_toggle_off", 'WARN');
+        } elseif ($sent) {
+            purchaseRecordDispatch($pdo, $orderId, $platform, 'sent', 'accepted', '', 'server');
+            $result['platforms'][$platform] = 'sent';
         } else {
-            purchaseRecordDispatch($pdo, $orderId, $platform, $sent ? 'sent' : 'failed', $sent ? 'accepted' : 'http_error', '', 'server');
+            purchaseRecordDispatch($pdo, $orderId, $platform, 'failed', 'http_error', '', 'server');
+            // Release for a bounded retry: re-confirming or the admin button resends.
+            purchaseReleaseDispatch($pdo, $orderId, $platform, 'server');
+            $result['platforms'][$platform] = 'failed_retryable';
+            serverLog("Purchase dispatch failed (retryable): order=$orderId platform=$platform", 'ERROR');
         }
     }
-    serverLog("Purchase sent on confirmation: order=$orderId, event_id=$eventId");
-    return $eventId;
+    serverLog("Purchase dispatch: order=$orderId, event_id=$eventId, reason=" . $result['reason']
+        . ', platforms=' . json_encode($result['platforms'])
+        . ($allowTestOrder ? ', test_override_by=' . ($actor !== '' ? $actor : 'admin') : ''));
+    return $result;
+}
+
+function purchaseOnOrderConfirmed(PDO $pdo, string $orderId): string
+{
+    return purchaseDispatchOrder($pdo, $orderId)['event_id'];
 }

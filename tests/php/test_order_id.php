@@ -1,17 +1,24 @@
 <?php
 require_once __DIR__ . '/../../public/api/utils/order_pricing.php';
 
-T::group('order id: short, readable and unique');
+T::group('order number: sequential from 26400, unique, never reused');
 $pdo = new PDO('sqlite::memory:');
 $pdo->exec('CREATE TABLE orders (order_id TEXT)');
-$seen = [];
-for ($i = 0; $i < 200; $i++) {
-    $id = generateUniqueOrderId($pdo);
-    $seen[$id] = true;
-    $pdo->prepare('INSERT INTO orders (order_id) VALUES (?)')->execute([$id]);
-}
-T::same(200, count($seen), '200 ids are all different');
-T::same(1, preg_match('/^IM[2-9A-HJKMNP-Z]{6}$/', $id), "IM + 6 unambiguous characters ($id)");
+$pdo->exec('CREATE TABLE site_settings (setting_key TEXT PRIMARY KEY, setting_value TEXT)');
+// Legacy IM ids do not disturb the sequence.
+$pdo->exec("INSERT INTO orders (order_id) VALUES ('IMNKYD6K')");
+T::same('26400', generateUniqueOrderId($pdo), 'first new order is 26400');
+$pdo->exec("INSERT INTO orders (order_id) VALUES ('26400')");
+T::same('26401', generateUniqueOrderId($pdo), 'next order increments');
+$pdo->exec("INSERT INTO orders (order_id) VALUES ('26401')");
+// Counter behind existing numeric orders (restore/manual edit): jump past.
+$pdo->exec("INSERT INTO orders (order_id) VALUES ('26500')");
+T::same('26501', generateUniqueOrderId($pdo), 'jumps past highest existing number');
+// Rolled-back allocation returns its number (callers allocate in-transaction).
+$pdo->beginTransaction();
+$burned = generateUniqueOrderId($pdo);
+$pdo->rollBack();
+T::same($burned, generateUniqueOrderId($pdo), 'rollback does not burn a number');
 
 T::group('delivery zone: the thana decides, a dearer customer pick is honoured, a cheaper one never');
 T::same('outside_dhaka', resolveDeliveryZone('savar-dhaka', 'ঢাকা', 'inside_dhaka'), 'Savar picked as inside is still charged outside');

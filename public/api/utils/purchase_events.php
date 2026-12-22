@@ -220,7 +220,7 @@ function purchaseEligibility(array $order): array
  *
  * @return array|null {event_id, occurred_at, items_value, shipping, discount, order_total, currency}
  */
-function purchaseEventFor(PDO $pdo, array $order, array $amounts = []): ?array
+function purchaseEventFor(PDO $pdo, array $order, array $amounts = [], bool $allowTestOrder = false): ?array
 {
     purchaseEventsSchema($pdo);
 
@@ -230,6 +230,11 @@ function purchaseEventFor(PDO $pdo, array $order, array $amounts = []): ?array
     }
 
     $verdict = purchaseEligibility($order);
+    // Admin test-purchase override: bypass ONLY the test-order mark, never a
+    // cancelled/blocked/unverified order. The minted row records the override.
+    if (!$verdict['eligible'] && $allowTestOrder && $verdict['reason'] === 'test_order') {
+        $verdict = ['eligible' => true, 'reason' => 'test_override'];
+    }
     if (!$verdict['eligible']) {
         return null;
     }
@@ -300,10 +305,20 @@ function purchaseClaimDispatch(PDO $pdo, string $orderId, string $platform, stri
         $stmt->execute([$orderId, $platform, $source]);
         return true;
     } catch (PDOException $e) {
-        if ($e->getCode() === '23000') {
-            return false;   // already claimed
+        if ($e->getCode() !== '23000') {
+            throw $e;
         }
-        throw $e;
+        // Already claimed. A copy that FAILED (or was released for retry) may
+        // be re-claimed within the attempt budget; a sent/sending copy may not.
+        // The conditional UPDATE is the lock: only one reclaimer wins.
+        $retry = $pdo->prepare(
+            "UPDATE purchase_event_dispatch
+                SET status = 'sending', attempts = attempts + 1, first_sent_at = COALESCE(first_sent_at, NOW())
+              WHERE order_id = ? AND platform = ? AND source = ?
+                AND status IN ('retry', 'failed') AND attempts < 5"
+        );
+        $retry->execute([$orderId, $platform, $source]);
+        return $retry->rowCount() === 1;
     }
 }
 
@@ -334,6 +349,22 @@ function purchaseReleaseDispatch(PDO $pdo, string $orderId, string $platform, st
     } catch (PDOException $e) {
         /* non-fatal */
     }
+}
+
+/** Current dispatch rows for one order, keyed by platform (server source). */
+function purchaseDispatchStatuses(PDO $pdo, string $orderId): array
+{
+    purchaseEventsSchema($pdo);
+    $stmt = $pdo->prepare(
+        "SELECT platform, status, attempts FROM purchase_event_dispatch
+          WHERE order_id = ? AND source = 'server'"
+    );
+    $stmt->execute([$orderId]);
+    $out = [];
+    foreach ($stmt->fetchAll() as $row) {
+        $out[(string) $row['platform']] = ['status' => (string) $row['status'], 'attempts' => (int) $row['attempts']];
+    }
+    return $out;
 }
 
 /** Redacted diagnostics for the admin panel. */

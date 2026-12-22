@@ -312,7 +312,9 @@ if ($method === 'GET') {
         $p['faqs'] = json_decode($p['faqs'] ?? '[]', true) ?: [];
         $p['boxContents'] = json_decode($p['box_contents'] ?? '[]', true) ?: [];
         $p['allowPreorder'] = (bool) ($p['allow_preorder'] ?? 0);
-        $p['sold_count'] = (int) ($p['sold_base'] ?? 0) + ($soldByProduct[(string) $p['id']] ?? 0);
+        // Public sold count = real shop orders only; admin-entered sold_base is
+        // unverifiable social proof and must not inflate it (audit 2026-12-20).
+        $p['sold_count'] = $soldByProduct[(string) $p['id']] ?? 0;
         // Lower-case slugs: the lookup is case-insensitive, so old mixed-case
         // links keep working while every canonical/sitemap URL is the same.
         $p['slug'] = strtolower((string) $p['slug']);

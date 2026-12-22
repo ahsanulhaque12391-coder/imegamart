@@ -19,14 +19,14 @@ import { PaymentMethodName } from '@/components/payment/PaymentLogo';
 import { useCart } from '@/contexts/CartContext';
 import ProductCard from '@/components/product/ProductCard';
 import ProductMediaGallery from '@/components/product/ProductMediaGallery';
-import ReviewForm from '@/components/product/ReviewForm';
+const ReviewForm = lazy(() => import('@/components/product/ReviewForm'));
 import { setBuyNowItem } from '@/lib/buyNowItem';
 import Price from '@/components/common/Price';
 import RatingInline from '@/components/common/RatingInline';
 import QuantityStepper from '@/components/common/QuantityStepper';
 import Countdown from '@/components/common/Countdown';
 import StatusNotice from '@/components/common/StatusNotice';
-import ProductRow from '@/components/home/ProductRow';
+const ProductRow = lazy(() => import('@/components/home/ProductRow'));
 import { Button } from '@/components/ui/button';
 import { ProductJsonLd, BreadcrumbJsonLd, FaqJsonLd } from '@/components/seo/JsonLd';
 import { trackViewContent, trackAddToCart, trackContact } from '@/lib/pixelEvents';
@@ -38,6 +38,25 @@ import { useFormat } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { Accordion, AccordionItem, AccordionTrigger, AccordionContent } from '@/components/ui/accordion';
 import type { Review } from '@/types';
+
+/**
+ * Admin save stores text HTML-escaped, so a stored SEO description can hold
+ * "kids&#39; toys". Helmet sets the attribute verbatim, and Google then
+ * prints the entity literally — decode to plain text first. A <textarea>
+ * decodes entities without executing markup.
+ */
+function decodeMetaText(value: string): string {
+  if (!value || !value.includes('&')) return value;
+  const el = document.createElement('textarea');
+  let out = value;
+  // Decode until stable: re-saving in admin compounds escaping ("&amp;#39;").
+  for (let i = 0; i < 3 && out.includes('&'); i++) {
+    el.innerHTML = out;
+    if (el.value === out) break;
+    out = el.value;
+  }
+  return out;
+}
 
 function ProductSkeleton() {
   return (
@@ -114,7 +133,7 @@ export default function ProductPage() {
   }, [selectedColor, variants]);
 
   const related = useMemo(
-    () => (product ? allProducts.filter((p) => p.categorySlug === product.categorySlug && p.id !== product.id).slice(0, 8) : []),
+    () => (product?.categorySlug ? allProducts.filter((p) => p.id !== product.id && p.categorySlug === product.categorySlug && (!p.category || !product.category || p.category === product.category)).slice(0, 8) : []),
     [product, allProducts],
   );
 
@@ -169,8 +188,8 @@ export default function ProductPage() {
   }
 
   const productUrl = `${SITE_ORIGIN}/product/${product.slug}`;
-  const metaDescription = product.seoDescription || product.shortDescription || product.description.slice(0, 155);
-  const metaTitle = product.seoTitle || product.name;
+  const metaDescription = decodeMetaText(product.seoDescription || product.shortDescription || product.description).slice(0, 155);
+  const metaTitle = decodeMetaText(product.seoTitle || product.name);
   const variantLabel = [selectedSize, selectedColor].filter(Boolean).join('/') || undefined;
   const inStock = (size?: string, color?: string) => variants.some((v) => (!size || v.size === size) && (!color || v.color === color) && v.stock > 0);
   // Clicking the chosen option again keeps it (it used to deselect, which reset the photo and blocked add to cart).
@@ -451,19 +470,19 @@ export default function ProductPage() {
               )}
             </div>
 
-            <dl className="divide-y divide-border rounded-card border border-border text-[15px]">
+            <div className="divide-y divide-border rounded-card border border-border text-[15px]">
               <div className="flex gap-3 p-4">
                 <Truck className="mt-0.5 h-5 w-5 shrink-0 text-muted-foreground" aria-hidden="true" />
                 <div className="min-w-0 flex-1">
-                  <dt className="font-semibold">{t('product.deliveryTitle')}</dt>
+                  <p className="font-semibold">{t('product.deliveryTitle')}</p>
                   {delivery ? (
-                    <dd className="mt-1 space-y-0.5 text-foreground/85">
+                    <div className="mt-1 space-y-0.5 text-foreground/85">
                       <p className="flex justify-between gap-3"><span>{t('product.deliveryInside')}</span><span className="font-medium tabular-nums">{fmt.price(delivery.insideDhaka)}</span></p>
                       <p className="flex justify-between gap-3"><span>{t('product.deliveryOutside')}</span><span className="font-medium tabular-nums">{fmt.price(delivery.outsideDhaka)}</span></p>
                       {delivery.freeDeliveryMinAmount && <p className="text-sm text-muted-foreground">{t('product.freeDelivery', { amount: fmt.price(delivery.freeDeliveryMinAmount) })}</p>}
-                    </dd>
+                    </div>
                   ) : (
-                    <dd className="mt-1 text-muted-foreground">{t('product.deliveryAtCheckout')}</dd>
+                    <p className="mt-1 text-muted-foreground">{t('product.deliveryAtCheckout')}</p>
                   )}
                 </div>
               </div>
@@ -471,22 +490,22 @@ export default function ProductPage() {
                 <div className="flex gap-3 p-4">
                   <CreditCard className="mt-0.5 h-5 w-5 shrink-0 text-muted-foreground" aria-hidden="true" />
                   <div>
-                    <dt className="font-semibold">{t('checkout.paymentMethod')}</dt>
-                    <dd className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-2 text-foreground/85">{methods.map((m) => <PaymentMethodName key={m} method={m} label={paymentMethodLabel(m, t('checkout.cod'))} />)}</dd>
+                    <p className="font-semibold">{t('checkout.paymentMethod')}</p>
+                    <div className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-2 text-foreground/85">{methods.map((m) => <PaymentMethodName key={m} method={m} label={paymentMethodLabel(m, t('checkout.cod'))} />)}</div>
                   </div>
                 </div>
               )}
               <div className="flex gap-3 p-4">
                 <RotateCcw className="mt-0.5 h-5 w-5 shrink-0 text-muted-foreground" aria-hidden="true" />
                 <div>
-                  <dt className="font-semibold">{t('product.returnsTitle')}</dt>
-                  <dd className="mt-1 text-foreground/85">
+                  <p className="font-semibold">{t('product.returnsTitle')}</p>
+                  <p className="mt-1 text-foreground/85">
                     {t('product.returnsText')}{' '}
                     <Link to="/return-policy" className="tap-safe inline-flex min-h-6 items-center font-medium text-foreground underline underline-offset-4 hover:text-brand-ink">{t('product.returnPolicyLink')}</Link>
-                  </dd>
+                  </p>
                 </div>
               </div>
-            </dl>
+            </div>
           </div>
         </div>
 
@@ -568,7 +587,7 @@ export default function ProductPage() {
             ) : (
               <p className="rounded-card border border-dashed border-border p-4 text-[15px] text-muted-foreground">{t('product.noReviews')}</p>
             )}
-            <ReviewForm productId={product.id} />
+            <Suspense fallback={null}><ReviewForm productId={product.id} /></Suspense>
           </section>
         </div>
 
@@ -584,18 +603,18 @@ export default function ProductPage() {
         {related.length > 0 && (
           <section className="mt-12" aria-labelledby="pdp-related">
             <h2 id="pdp-related" className="mb-4 text-xl font-bold md:text-2xl">{t('product.related')}</h2>
-            <ProductRow label={t('product.related')}>
+            <Suspense fallback={null}><ProductRow label={t('product.related')}>
               {related.map((p, i) => <ProductCard key={p.id} product={p} listId="related_products" listName="Related Products" index={i} />)}
-            </ProductRow>
+            </ProductRow></Suspense>
           </section>
         )}
 
         {recent.length > 0 && (
           <section className="mt-12" aria-labelledby="pdp-recent">
             <h2 id="pdp-recent" className="mb-4 text-xl font-bold md:text-2xl">{t('product.recentlyViewed')}</h2>
-            <ProductRow label={t('product.recentlyViewed')}>
+            <Suspense fallback={null}><ProductRow label={t('product.recentlyViewed')}>
               {recent.map((p, i) => <ProductCard key={p.id} product={p} listId="recently_viewed" listName="Recently viewed" index={i} />)}
-            </ProductRow>
+            </ProductRow></Suspense>
           </section>
         )}
       </div>

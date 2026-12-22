@@ -6,11 +6,12 @@ import { toast } from 'sonner';
 import { adminLogout, getAdminSession } from '@/lib/adminAuth';
 import { authFetch } from '@/lib/apiFetch';
 import { getSiteSettings, useSiteSettingsStore } from '@/lib/siteSettings';
+import { useAdminPwaManifest } from '@/lib/adminPwa';
 import {
   LayoutDashboard, Package, ShoppingCart, FolderOpen, Ticket,
   Truck, ShieldAlert, FileText, Settings, LogOut, Menu, X,
   Activity, HardDrive, CreditCard, ScrollText, Palette, MessageSquare, Mail,
-  ChevronLeft, ShieldCheck, Inbox, Database, Wallet,
+  ChevronLeft, ShieldCheck, Inbox, Database, Wallet, Flame, ExternalLink,
 } from 'lucide-react';
 // Brand tile mark (public/brand) replaces the old bundled admin-logo.png.
 const adminLogo = '/brand/imm-app-icon.svg';
@@ -20,6 +21,12 @@ function useAdminRoutes() {
   return useMemo(() => getAdminRoutes(adminPath), [adminPath]);
 }
 
+/**
+ * Admin shell in the new storefront's language: #f8f9fa ground with a pink
+ * glow, white rounded cards, red-gradient active states. Phones get a left
+ * drawer plus a bottom bar (Dashboard · Orders · Products · Content · Menu)
+ * so the panel works as a home-screen shortcut; see useAdminPwaManifest.
+ */
 export default function AdminLayout() {
   const location = useLocation();
   const navigate = useNavigate();
@@ -29,6 +36,7 @@ export default function AdminLayout() {
   const [collapsed, setCollapsed] = useState(false);
   const role = session?.role || 'admin';
   const routes = useAdminRoutes();
+  useAdminPwaManifest();
 
   const navItems = useMemo(() => [
     { group: '', label: 'Dashboard', icon: LayoutDashboard, href: routes.dashboard },
@@ -98,98 +106,134 @@ export default function AdminLayout() {
     return location.pathname.startsWith(href);
   };
 
+  const currentLabel = visibleNavItems.find((item) => isActive(item.href))?.label || 'Admin';
+  const bottomItems = [
+    { label: 'Dashboard', icon: LayoutDashboard, href: routes.dashboard },
+    { label: 'Orders', icon: ShoppingCart, href: routes.orders },
+    { label: 'Products', icon: Package, href: routes.products },
+    { label: 'Content', icon: FileText, href: routes.content },
+  ].filter((item) => visibleNavItems.some((v) => v.href === item.href));
+
   return (
     <>
       <Helmet>
+        <title>{currentLabel} | {settings.siteName} Admin</title>
         <meta name="robots" content="noindex, nofollow" />
       </Helmet>
-      <div className="flex h-screen bg-secondary/15">
-        {/* Sidebar */}
-        <aside className={`fixed inset-y-0 left-0 z-50 bg-background/95 backdrop-blur-2xl border-r border-border/10 flex flex-col transition-all duration-500 ease-out md:relative ${
+      <div className="relative flex h-[100dvh] bg-[#f8f9fa]">
+        <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 h-64 bg-[radial-gradient(60%_100%_at_50%_0%,rgba(215,26,40,0.10),transparent)]" />
+        {/* Sidebar / left drawer */}
+        <aside className={`fixed inset-y-0 left-0 z-50 flex w-[85%] max-w-[288px] flex-col border-r border-gray-100 bg-white shadow-2xl transition-transform duration-300 ease-out md:relative md:shadow-none ${
           sidebarOpen ? 'translate-x-0' : '-translate-x-full'
-        } md:translate-x-0 ${collapsed ? 'w-[68px]' : 'w-64'}`}>
-          {/* Logo */}
-          <div className={`flex items-center ${collapsed ? 'justify-center' : 'justify-between'} px-4 py-4 border-b border-border/10`}>
-            {!collapsed && (
-              <div className="flex items-center gap-2.5">
-                <img src={adminLogo} alt="Admin" className="w-8 h-8 rounded-xl object-contain shrink-0" />
-                <span className="font-heading font-bold text-sm tracking-tight">Admin</span>
-              </div>
-            )}
-            {collapsed && (
-              <img src={adminLogo} alt="Admin" className="w-8 h-8 rounded-xl object-contain" />
-            )}
-            <button type="button" onClick={() => setSidebarOpen(false)} aria-label="Close menu" className="md:hidden p-1.5 rounded-xl hover:bg-secondary/50 transition-all duration-500">
-              <X className="w-4 h-4" />
+        } md:translate-x-0 ${collapsed ? 'md:w-[72px]' : 'md:w-64'}`}>
+          <div className={`flex h-16 shrink-0 items-center border-b border-gray-100 px-4 ${collapsed ? 'md:justify-center' : 'justify-between'}`}>
+            <div className="flex min-w-0 items-center gap-2.5">
+              <img src={adminLogo} alt="" className="h-9 w-9 shrink-0 rounded-xl object-contain" />
+              {!collapsed && (
+                <span className="min-w-0 leading-tight">
+                  <span className="block truncate font-heading text-sm font-bold tracking-tight">{settings.siteName}</span>
+                  <span className="block text-[11px] font-semibold uppercase tracking-wider text-primary">Admin Panel</span>
+                </span>
+              )}
+            </div>
+            <button type="button" onClick={() => setSidebarOpen(false)} aria-label="Close menu"
+              className="rounded-full p-2 text-gray-500 transition hover:bg-gray-100 md:hidden">
+              <X className="h-5 w-5" />
             </button>
           </div>
 
-          {/* Nav */}
-          <nav className="flex-1 p-2 space-y-0.5 overflow-y-auto">
+          <nav className="flex-1 space-y-0.5 overflow-y-auto overscroll-contain p-2.5" aria-label="Admin">
             {visibleNavItems.map((item, i) => (
               <Fragment key={item.href}>
-              {item.group && item.group !== visibleNavItems[i - 1]?.group && (
-                collapsed
-                  ? <hr className="my-1.5 border-border/40" />
-                  : <p className="px-3 pt-3 pb-1 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground/70">{item.group}</p>
-              )}
-              <Link
-                to={item.href}
-                onClick={() => setSidebarOpen(false)}
-                title={collapsed ? item.label : undefined}
-                className={`flex items-center gap-2.5 ${collapsed ? 'justify-center px-2' : 'px-3'} py-2.5 rounded-xl text-[13px] font-medium transition-all duration-500 ${
-                  isActive(item.href)
-                    ? 'bg-primary text-primary-foreground shadow-sm'
-                    : 'text-muted-foreground hover:bg-secondary/50 hover:text-foreground'
-                }`}
-              >
-                <item.icon className="w-4 h-4 shrink-0" />
-                {!collapsed && item.label}
-              </Link>
+                {item.group && item.group !== visibleNavItems[i - 1]?.group && (
+                  collapsed
+                    ? <hr className="my-2 hidden border-gray-100 md:block" />
+                    : <p className="px-3 pb-1 pt-3.5 text-[10.5px] font-bold uppercase tracking-wider text-gray-400">{item.group}</p>
+                )}
+                <Link
+                  to={item.href}
+                  onClick={() => setSidebarOpen(false)}
+                  title={collapsed ? item.label : undefined}
+                  aria-current={isActive(item.href) ? 'page' : undefined}
+                  className={`flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-[13.5px] font-semibold transition-colors ${collapsed ? 'md:justify-center md:px-2' : ''} ${
+                    isActive(item.href)
+                      ? 'bg-gradient-to-r from-[#a8131e] to-primary text-white shadow-[0_6px_16px_-4px_rgba(215,26,40,.45)]'
+                      : 'text-gray-600 hover:bg-[#fdeef0] hover:text-primary'
+                  }`}
+                >
+                  <item.icon className="h-[18px] w-[18px] shrink-0" strokeWidth={isActive(item.href) ? 2.1 : 1.8} aria-hidden="true" />
+                  <span className={collapsed ? 'md:hidden' : 'truncate'}>{item.label}</span>
+                </Link>
               </Fragment>
             ))}
           </nav>
 
-          {/* Collapse toggle (desktop) */}
-          <div className="hidden md:block px-2 py-2 border-t border-border/10">
-            <button onClick={() => setCollapsed(!collapsed)}
-              className="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-xl text-xs text-muted-foreground/50 hover:bg-secondary/50 transition-all duration-500">
-              <ChevronLeft className={`w-3.5 h-3.5 transition-transform duration-500 ${collapsed ? 'rotate-180' : ''}`} />
+          <div className="hidden shrink-0 border-t border-gray-100 p-2.5 md:block">
+            <button type="button" onClick={() => setCollapsed(!collapsed)}
+              className="flex w-full items-center justify-center gap-2 rounded-xl px-3 py-2 text-xs font-medium text-gray-400 transition hover:bg-gray-50 hover:text-gray-600">
+              <ChevronLeft className={`h-4 w-4 transition-transform ${collapsed ? 'rotate-180' : ''}`} />
               {!collapsed && <span>Collapse</span>}
             </button>
           </div>
 
-          {/* User */}
-          <div className={`p-3 border-t border-border/10 ${collapsed ? 'px-2' : ''}`}>
+          <div className="shrink-0 border-t border-gray-100 p-3">
             {!collapsed && (
-              <>
-                <div className="text-[11px] text-muted-foreground/40 mb-0.5 px-3 truncate">{session?.email}</div>
-                <div className="text-[9px] uppercase tracking-[0.25em] text-primary/60 px-3 mb-2">{role}</div>
-              </>
+              <div className="px-2 pb-2">
+                <div className="truncate text-[12px] font-medium text-gray-700">{session?.email}</div>
+                <div className="text-[10px] font-bold uppercase tracking-[0.18em] text-primary/70">{role}</div>
+              </div>
             )}
-            <button onClick={handleLogout}
-              title={collapsed ? 'Logout' : undefined}
-              className={`flex items-center gap-2.5 ${collapsed ? 'justify-center px-2' : 'px-3'} py-2.5 rounded-xl text-[13px] font-medium text-destructive/60 hover:bg-destructive/5 hover:text-destructive transition-all duration-500 w-full`}>
-              <LogOut className="w-4 h-4 shrink-0" />
-              {!collapsed && 'Logout'}
+            <button type="button" onClick={handleLogout} title={collapsed ? 'Logout' : undefined}
+              className={`flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-[13.5px] font-semibold text-gray-600 transition hover:bg-red-50 hover:text-destructive ${collapsed ? 'md:justify-center md:px-2' : ''}`}>
+              <LogOut className="h-[18px] w-[18px] shrink-0" aria-hidden="true" />
+              <span className={collapsed ? 'md:hidden' : ''}>Logout</span>
             </button>
           </div>
         </aside>
 
-        {/* Mobile overlay */}
-        {sidebarOpen && <div className="fixed inset-0 z-40 bg-foreground/20 backdrop-blur-sm md:hidden" onClick={() => setSidebarOpen(false)} />}
+        {sidebarOpen && <div className="fixed inset-0 z-40 bg-black/50 backdrop-blur-sm md:hidden" onClick={() => setSidebarOpen(false)} aria-hidden="true" />}
 
         {/* Main */}
-        <div className="flex-1 flex flex-col min-w-0">
-          <header className="h-14 md:h-16 border-b border-border/10 bg-background/80 backdrop-blur-2xl flex items-center px-4 md:px-6 gap-3 shrink-0">
-            <button type="button" onClick={() => setSidebarOpen(true)} aria-label="Open menu" className="md:hidden p-2 rounded-xl hover:bg-secondary/50 transition-all duration-500">
-              <Menu className="w-5 h-5" />
+        <div className="relative flex min-w-0 flex-1 flex-col">
+          <header className="flex h-14 shrink-0 items-center gap-2 border-b border-gray-100 bg-white/85 px-3 backdrop-blur-xl sm:px-4 md:h-16 md:px-6">
+            <button type="button" onClick={() => setSidebarOpen(true)} aria-label="Open menu"
+              className="rounded-xl p-2 text-gray-700 transition hover:bg-[#fdeef0] hover:text-primary md:hidden">
+              <Menu className="h-6 w-6" strokeWidth={1.8} />
             </button>
-            <h1 className="!text-sm !mb-0 font-heading font-bold truncate tracking-tight">{settings.siteName} Admin</h1>
+            <h1 className="!mb-0 min-w-0 flex-1 truncate font-heading !text-[15px] font-bold tracking-tight md:!text-base">
+              {currentLabel}
+            </h1>
+            <a href={settings.hotOffer.link || '/shop?offer=1'} target="_blank" rel="noopener noreferrer"
+              className="hidden h-9 shrink-0 items-center gap-1.5 rounded-lg bg-gradient-to-r from-[#a8131e] to-primary px-3 text-xs font-bold text-white shadow-[0_6px_16px_-4px_rgba(215,26,40,.45)] transition hover:brightness-105 sm:inline-flex">
+              <Flame className="h-4 w-4" aria-hidden="true" /> Hot Offer
+            </a>
+            <a href="/" target="_blank" rel="noopener noreferrer"
+              className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg border border-gray-200 bg-white px-3 text-xs font-semibold text-gray-700 transition hover:border-primary hover:text-primary">
+              <ExternalLink className="h-4 w-4" aria-hidden="true" />
+              <span className="hidden sm:inline">View site</span>
+            </a>
           </header>
-          <main className="flex-1 overflow-y-auto p-4 md:p-6 lg:p-8">
+          <main className="min-w-0 flex-1 overflow-y-auto overscroll-contain p-4 pb-24 sm:p-5 md:p-6 md:pb-8 lg:p-8">
             <Outlet />
           </main>
+
+          {/* Phone bottom bar */}
+          <nav aria-label="Admin quick navigation"
+            className="fixed inset-x-0 bottom-0 z-40 grid rounded-t-3xl border-t border-gray-100 bg-white/95 pb-[env(safe-area-inset-bottom)] shadow-[0_-6px_24px_rgba(15,23,42,0.08)] backdrop-blur-xl md:hidden"
+            style={{ gridTemplateColumns: `repeat(${bottomItems.length + 1}, minmax(0, 1fr))` }}>
+            {bottomItems.map((item) => (
+              <Link key={item.href} to={item.href} aria-current={isActive(item.href) ? 'page' : undefined}
+                className={`flex min-w-0 flex-col items-center justify-center gap-1 px-1 pb-2 pt-2.5 ${isActive(item.href) ? 'text-primary' : 'text-slate-500'}`}>
+                <item.icon className="h-[21px] w-[21px]" strokeWidth={isActive(item.href) ? 2.1 : 1.8} aria-hidden="true" />
+                <span className={`text-[10.5px] leading-none ${isActive(item.href) ? 'font-bold' : 'font-medium'}`}>{item.label}</span>
+              </Link>
+            ))}
+            <button type="button" onClick={() => setSidebarOpen(true)}
+              className="flex min-w-0 flex-col items-center justify-center gap-1 px-1 pb-2 pt-2.5 text-slate-500">
+              <Menu className="h-[21px] w-[21px]" strokeWidth={1.8} aria-hidden="true" />
+              <span className="text-[10.5px] font-medium leading-none">Menu</span>
+            </button>
+          </nav>
         </div>
       </div>
     </>

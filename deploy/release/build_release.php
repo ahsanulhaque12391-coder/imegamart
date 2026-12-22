@@ -219,11 +219,14 @@ $noScripts = "# Uploaded media only: no directory listings, never execute a scri
     . "</FilesMatch>\n";
 putFile("$tree/public_html/uploads/.htaccess", $noScripts);
 putFile("$tree/public_html/uploads/products/.htaccess", $noScripts);
+// Backups/logs live in private/ outside the document root (Phase-1 fix).
+// Only deny-all guards ship in the old web-root locations so legacy URLs
+// stay 403; no backup or log file is ever created under public_html again.
 putFile("$tree/public_html/storage/.htaccess", $denyAll);
 putFile("$tree/public_html/storage/backups/.htaccess", $denyAll);
-if (!is_file("$tree/public_html/logs/.htaccess")) {
-    putFile("$tree/public_html/logs/.htaccess", $denyAll);
-}
+putFile("$tree/public_html/logs/.htaccess", $denyAll);
+putFile("$tree/private/backups/.htaccess", $denyAll);
+putFile("$tree/private/logs/.htaccess", $denyAll);
 
 // 4. Private configuration — outside the document root. .env.example is always blank.
 if ($filled === null) {

@@ -27,7 +27,7 @@ const DB_BROWSER_LARGE_TABLE = 200000;
 /** Every module's own schema function, in the order database/migrate.php has always run them. */
 function schemaModuleSteps(): array
 {
-    foreach (['guard_schema', 'admin_schema', 'admin_mfa', 'reset_tokens', 'order_workflow', 'purchase_events', 'bkash_binding', 'telegram_schema'] as $file) {
+    foreach (['guard_schema', 'admin_schema', 'admin_mfa', 'reset_tokens', 'order_workflow', 'purchase_events', 'bkash_binding', 'telegram_schema', 'customer_otp'] as $file) {
         require_once __DIR__ . "/$file.php";
     }
     return [
@@ -38,6 +38,7 @@ function schemaModuleSteps(): array
         'order workflow + timeline'       => static function (PDO $pdo): void { orderWorkflowSchema($pdo); },
         'purchase events'                 => static function (PDO $pdo): void { purchaseEventsSchema($pdo); },
         'bKash gateway transactions'      => static function (PDO $pdo): void { bkashTransactionsSchema($pdo); },
+        'customer login OTP'              => static function (PDO $pdo): void { otpSchema($pdo); },
         'checkout leads + Telegram'       => static function (PDO $pdo): void {
             foreach (telegramSchemaApply($pdo) as $r) {
                 if (($r['status'] ?? '') !== 'OK') {

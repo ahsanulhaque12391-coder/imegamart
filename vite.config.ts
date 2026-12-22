@@ -55,6 +55,25 @@ export default defineConfig(() => ({
     // Vite copies public/ verbatim, which would otherwise ship api/config.local.php
     // — and its production credentials — inside every build.
     stripSecrets(),
+    {
+      // The checkout route chunk is lazy, so the browser only discovered it
+      // after the main bundle executed — on a throttled phone that serialised
+      // ~50 KB of checkout code behind ~360 KB of app code. Inject the hashed
+      // chunk names; index.html preloads them only on /checkout (and on /cart
+      // after idle, where checkout is the next tap), never on home/product.
+      name: "checkout-chunk-preload",
+      transformIndexHtml: {
+        order: "post" as const,
+        handler(html: string, ctx: { bundle?: Record<string, { fileName: string }> }) {
+          const wanted = Object.values(ctx.bundle ?? {})
+            .map((f) => f.fileName)
+            .filter((n) => /assets\/(CheckoutPage|CheckoutFields)-[^/]+\.js$/.test(n));
+          if (!wanted.length) return html;
+          const script = `<script>(function(){var p=location.pathname;if(p!=="/checkout"&&p!=="/cart")return;var add=function(){${JSON.stringify(wanted)}.forEach(function(h){var l=document.createElement("link");l.rel="modulepreload";l.href="/"+h;document.head.appendChild(l);});};if(p==="/checkout")add();else if("requestIdleCallback" in window)requestIdleCallback(add,{timeout:3000});else setTimeout(add,1500);})();</script>`;
+          return html.replace("</head>", script + "</head>");
+        },
+      },
+    },
   ],
   resolve: {
     alias: {

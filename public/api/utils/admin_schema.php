@@ -2,9 +2,12 @@
 
 function adminSchemaColumnExists(PDO $pdo, string $table, string $column): bool {
     try {
-        $stmt = $pdo->prepare("SHOW COLUMNS FROM `$table` LIKE ?");
-        $stmt->execute([$column]);
-        return (bool)$stmt->fetch();
+        // SHOW COLUMNS ... LIKE ? cannot bind a parameter under native
+        // prepares, so it always failed and every request retried the
+        // ALTER, flooding the log with duplicate-column errors.
+        $stmt = $pdo->prepare('SELECT 1 FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND COLUMN_NAME = ?');
+        $stmt->execute([$table, $column]);
+        return (bool)$stmt->fetchColumn();
     } catch (PDOException $e) {
         return false;
     }
@@ -79,7 +82,9 @@ function ensureAdminSchema(PDO $pdo): void {
             $pdo->exec("ALTER TABLE admin_users ADD COLUMN is_active TINYINT(1) DEFAULT 1 AFTER name");
         }
     } catch (PDOException $e) {
-        serverLog('Admin schema is_active ensure failed: ' . $e->getMessage(), 'ERROR');
+        if ((int)($e->errorInfo[1] ?? 0) !== 1060) {
+            serverLog('Admin schema is_active ensure failed: ' . $e->getMessage(), 'ERROR');
+        }
     }
 
     try {

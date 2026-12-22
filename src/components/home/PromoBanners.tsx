@@ -9,8 +9,8 @@ export default function PromoBanners() {
   if (active.length === 0) return null;
 
   return (
-    <section className="container section">
-      <div className={`grid gap-4 ${active.length > 1 ? 'md:grid-cols-2' : ''}`}>
+    <section className="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8">
+      <div className="flex flex-col gap-6">
         {active.map((banner) => {
           const hasText = Boolean(banner.eyebrow || banner.title || banner.subtitle || banner.ctaText);
           // No-text banner = artwork with baked-in text/logo: show the WHOLE
@@ -23,7 +23,7 @@ export default function PromoBanners() {
             key={banner.id}
             to={banner.ctaLink || '/shop'}
             style={naturalAspect ? { aspectRatio: naturalAspect } : undefined}
-            className={`group relative block w-full overflow-hidden rounded-card ${hasText ? 'aspect-[2/1] md:aspect-[4.5/1] bg-photo' : `${naturalAspect ? '' : 'aspect-[3.85/1]'} bg-[#f6e7d8]`}`}
+            className={`group relative block w-full overflow-hidden rounded-2xl shadow-sm transition-shadow hover:shadow-md ${hasText ? 'aspect-[2/1] md:aspect-[4.5/1] bg-photo' : `${naturalAspect ? '' : 'aspect-[3.85/1]'} bg-[#f6e7d8]`}`}
           >
             <OptimizedImage src={banner.image} alt={(banner.alt || banner.title || 'I Mega Mart banner').replace(/^\s*alt\s*=\s*["']?/i, '').replace(/["']\s*$/, '')} widths={[640, 960, 1280]} sizes="(max-width: 768px) 100vw, 1280px" fit={hasText ? 'cover' : 'contain'} className="absolute inset-0" />
             {hasText && <div className="absolute inset-0 bg-foreground/55" aria-hidden="true" />}
