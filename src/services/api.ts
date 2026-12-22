@@ -864,7 +864,7 @@ export async function adminLogout(): Promise<void> {
   try { await apiCall('auth.php', { method: 'POST', body: JSON.stringify({ action: 'logout' }) }); } catch (e) { console.error('[App] Error:', e); }
 }
 
-export async function changePassword(currentPassword: string, newPassword: string): Promise<ApiMutationResult> {
+export async function changePassword(currentPassword: string, newPassword: string): Promise<ApiMutationResult & { sessionsEnded?: number }> {
   return apiCall('auth.php', { method: 'POST', body: JSON.stringify({ action: 'change_password', currentPassword, newPassword }) });
 }
 

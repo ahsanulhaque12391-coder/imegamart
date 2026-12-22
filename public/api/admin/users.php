@@ -44,24 +44,6 @@ function validateAdminPassword(string $password): void {
     }
 }
 
-function revokeAdminUserTokens(PDO $pdo, int $userId): void {
-    try {
-        $tokens = $pdo->query("SELECT setting_key, setting_value FROM site_settings WHERE setting_key LIKE 'auth_token_%'")->fetchAll();
-        foreach ($tokens as $token) {
-            $tokenData = json_decode($token['setting_value'], true);
-            if ($tokenData && isset($tokenData['userId']) && (int)$tokenData['userId'] === $userId) {
-                $pdo->prepare("DELETE FROM site_settings WHERE setting_key = ?")->execute([$token['setting_key']]);
-                $rawToken = substr($token['setting_key'], strlen('auth_token_'));
-                if ($rawToken) {
-                    cacheDelete("auth:token:$rawToken");
-                }
-            }
-        }
-    } catch (PDOException $e) {
-        serverLog('Admin token revoke failed: ' . $e->getMessage(), 'ERROR');
-    }
-}
-
 if ($effectiveMethod === 'GET') {
     $stmt = $pdo->query("SELECT au.id, au.name, au.email, COALESCE(au.is_active, 1) AS is_active, au.created_at, COALESCE(aur.role, 'admin') AS role
         FROM admin_users au
@@ -178,7 +160,7 @@ if ($effectiveMethod === 'PUT') {
         }
 
         $pdo->commit();
-        revokeAdminUserTokens($pdo, $userId);
+        revokeAdminSessions($pdo, $userId);
 
         serverLog("Admin user updated: {$email} ({$role}) by user ID {$authUser['id']}", 'INFO');
         jsonResponse(['success' => true, 'message' => 'Admin user updated successfully']);
@@ -213,7 +195,7 @@ if ($method === 'DELETE' || ($method === 'POST' && $action === 'delete')) {
             jsonResponse(['success' => false, 'error' => 'Admin user not found'], 404);
         }
 
-        revokeAdminUserTokens($pdo, $userId);
+        revokeAdminSessions($pdo, $userId);
 
         $pdo->prepare("DELETE FROM admin_user_roles WHERE user_id = ?")->execute([$userId]);
         $pdo->prepare("DELETE FROM admin_users WHERE id = ?")->execute([$userId]);

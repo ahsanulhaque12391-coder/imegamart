@@ -16,7 +16,7 @@ import { updateOrder, deleteOrder } from '@/services/api';
 import { PaymentMethodName } from '@/components/payment/PaymentLogo';
 import OrderDetailPanel from './orders/OrderDetailPanel';
 import ConfirmDialog, { type ConfirmRequest } from '@/components/admin/ConfirmDialog';
-import OrderCard, { RiskBadge, fulfilmentTone, taka, type Risk } from './orders/OrderCard';
+import OrderCard, { RiskBadge, SameTxnWarning, fulfilmentTone, taka, type Risk } from './orders/OrderCard';
 import { loadTrust, TrustBadge, type Trust } from './orders/CustomerTrust';
 import {
   listOrders, bulkUpdateOrders, updateOrderState, deleteCancelledOrders,
@@ -67,7 +67,6 @@ export default function AdminOrders() {
   const [stepBusy, setStepBusy] = useState<Record<string, string>>({});
   const [showFilters, setShowFilters] = useState(false);
   const [courierConfig, setCourierConfig] = useState(getCourierConfig());
-  const canManage = hasAdminRole('admin', 'moderator');
 
   const page = Math.max(1, Number(params.get('page') || 1) || 1);
   const perPage = PER_PAGE.includes(Number(params.get('perPage'))) ? Number(params.get('perPage')) : 24;
@@ -635,6 +634,7 @@ export default function AdminOrders() {
                   <td className="px-3 py-2.5">
                     <PaymentMethodName method={order.payment} codLabel="COD" className="text-xs font-medium" />
                     <span className="mt-0.5 block text-[11px] text-muted-foreground">{PAYMENT_STATUS_LABELS[order.paymentStatus] ?? order.paymentStatus}</span>
+                    <SameTxnWarning orders={order.sameTxn} />
                   </td>
                   <td className="px-3 py-2.5">
                     <span className={`rounded-full px-2 py-0.5 text-[11px] font-medium ${fulfilmentTone[order.fulfilment]}`}>{FULFILMENT_LABELS[order.fulfilment]}</span>
@@ -679,7 +679,7 @@ export default function AdminOrders() {
       {detailId && (
         <OrderDetailPanel
           orderId={detailId}
-          canDelete={canManage}
+          canDelete={hasAdminRole('admin')}
           couriers={{ pathao: courierConfig.pathao.enabled, steadfast: courierConfig.steadfast.enabled, redx: courierConfig.redx.enabled }}
           onSendToCourier={handleSendToCourier}
           onDelete={handleDelete}

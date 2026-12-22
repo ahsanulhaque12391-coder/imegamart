@@ -409,6 +409,35 @@ function orderListFilter(PDO $pdo, array $q): array
 }
 
 /**
+ * The other orders placed with the same TxnID. One payment pays for one order,
+ * so a repeat has to be seen before anyone confirms it.
+ *
+ * @param array<int|string, string> $txnByOrder order number => TxnID
+ * @return array<int|string, list<array{orderId: string, fulfilment: string}>> only the orders that have a twin
+ */
+function otherOrdersWithTxn(PDO $pdo, array $txnByOrder): array
+{
+    $txnByOrder = array_map('strtoupper', array_filter($txnByOrder));
+    if (!$txnByOrder) {
+        return [];
+    }
+    $txns = array_values(array_unique($txnByOrder));
+    $stmt = $pdo->prepare('SELECT order_id, status, UPPER(payment_txn_id) AS txn FROM orders
+        WHERE payment_txn_id IN (' . implode(',', array_fill(0, count($txns), '?')) . ') ORDER BY id');
+    $stmt->execute($txns);
+    $found = $stmt->fetchAll(PDO::FETCH_ASSOC);
+    $others = [];
+    foreach ($txnByOrder as $orderId => $txn) {
+        foreach ($found as $o) {
+            if ($o['txn'] === $txn && $o['order_id'] !== (string) $orderId) {
+                $others[$orderId][] = ['orderId' => $o['order_id'], 'fulfilment' => fulfilmentState((string) $o['status'])];
+            }
+        }
+    }
+    return $others;
+}
+
+/**
  * Render a stored (database-clock) timestamp as Asia/Dhaka wall-clock time —
  * the exact inverse of the conversion orderDateRange() applies.
  */

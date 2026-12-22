@@ -6,6 +6,7 @@ import { PaymentMethodName } from '@/components/payment/PaymentLogo';
 import ConfirmDialog, { type ConfirmRequest } from '@/components/admin/ConfirmDialog';
 import { getErrorMessage } from '@/lib/errors';
 import { areaLabelBn } from '@/lib/areas';
+import { SameTxnWarning } from './OrderCard';
 import { useI18n } from '@/lib/i18n';
 import {
   getOrderDetail, getOrderTimeline, updateOrderState, sendTestPurchase, resendPurchase, OrderActionError,
@@ -228,6 +229,7 @@ export default function OrderDetailPanel({ orderId, canDelete, couriers, onSendT
               )}
               {detail.paymentPhone && <p className="text-sm">Sender: <span className="tabular-nums">{detail.paymentPhone}</span></p>}
               {detail.paymentTxnId && <p className="text-sm">TxnID: <span className="font-mono">{detail.paymentTxnId}</span></p>}
+              <SameTxnWarning orders={detail.sameTxn} />
               {detail.notes && <p className="rounded-md bg-secondary/60 p-2 text-xs">{detail.notes}</p>}
               <label className="block text-xs font-medium text-muted-foreground" htmlFor="od-payment-status">Payment status</label>
               <select id="od-payment-status" value={detail.paymentStatus} disabled={Boolean(busy) || !perms?.edit}

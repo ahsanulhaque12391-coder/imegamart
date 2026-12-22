@@ -55,6 +55,33 @@ function markAdminPasswordResetsUsedByEmail(PDO $pdo, string $email): void {
     $stmt->execute([$normalizedEmail]);
 }
 
+/**
+ * Sign an admin out on every device: after a new password, a changed role or a
+ * disabled account. $keepToken is the session that made the change, if it may stay.
+ * Best effort: a problem here never undoes the change itself.
+ *
+ * @return int sessions ended
+ */
+function revokeAdminSessions(PDO $pdo, int $userId, string $keepToken = ''): int {
+    $ended = 0;
+    try {
+        $tokens = $pdo->query("SELECT setting_key, setting_value FROM site_settings WHERE setting_key LIKE 'auth\\_token\\_%'")->fetchAll();
+        foreach ($tokens as $row) {
+            $token = substr($row['setting_key'], strlen('auth_token_'));
+            $session = json_decode((string) $row['setting_value'], true);
+            if ((int) ($session['userId'] ?? 0) !== $userId || $token === $keepToken) {
+                continue;
+            }
+            $pdo->prepare('DELETE FROM site_settings WHERE setting_key = ?')->execute([$row['setting_key']]);
+            cacheDelete("auth:token:$token");
+            $ended++;
+        }
+    } catch (Throwable $e) {
+        serverLog('Ending admin sessions failed: ' . $e->getMessage(), 'ERROR');
+    }
+    return $ended;
+}
+
 function ensureAdminSchema(PDO $pdo): void {
     static $done = false;
 

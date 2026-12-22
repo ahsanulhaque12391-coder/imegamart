@@ -11,6 +11,12 @@ export type Fulfilment =
   | 'received' | 'confirmed' | 'processing' | 'ready_to_ship'
   | 'dispatched' | 'delivered' | 'cancelled' | 'returned';
 
+/** Another order placed with the same TxnID. */
+export interface SameTxnOrder {
+  orderId: string;
+  fulfilment: Fulfilment;
+}
+
 export interface OrderRow {
   id: number;
   orderId: string;
@@ -24,6 +30,7 @@ export interface OrderRow {
   total: number;
   payment: string;
   paymentStatus: string;
+  sameTxn?: SameTxnOrder[];
   settlement: string;
   fulfilment: Fulfilment;
   status: string;
@@ -125,6 +132,7 @@ export interface OrderDetail {
   payment: string;
   paymentPhone: string;
   paymentTxnId: string;
+  sameTxn?: SameTxnOrder[];
   paymentStatus: string;
   /** 'manual' or 'paypulse' — decides which payment actions are allowed. */
   verificationMethod: 'manual' | 'paypulse';

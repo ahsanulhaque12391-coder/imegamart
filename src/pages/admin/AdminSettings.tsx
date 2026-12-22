@@ -180,8 +180,8 @@ export default function AdminSettings() {
               if (!/[A-Za-z]/.test(newPass) || !/[0-9]/.test(newPass)) { toast({ title: 'Password must contain both letters and numbers', variant: 'destructive' }); return; }
               setChangingPass(true);
               try {
-                await changePassword(currentPass, newPass);
-                toast({ title: '✅ Password updated' });
+                const { sessionsEnded } = await changePassword(currentPass, newPass);
+                toast({ title: '✅ Password updated', description: sessionsEnded ? `Signed out on ${sessionsEnded} other device${sessionsEnded > 1 ? 's' : ''}.` : undefined });
                 setCurrentPass(''); setNewPass(''); setConfirmPass('');
               } catch (err) {
                 toast({ title: 'Password change failed', description: getErrorMessage(err), variant: 'destructive' });

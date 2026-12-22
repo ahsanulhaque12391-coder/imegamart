@@ -777,7 +777,7 @@ if ($method === 'PUT') {
 // returned order gave its stock back already, and a parcel on its way (or
 // delivered) is not on the shelf.
 if ($method === 'DELETE') {
-    requireAdmin(['admin', 'moderator']);
+    requireAdmin(['admin']);
     $orderId = sanitize($_GET['id'] ?? '', 50);
     if (!$orderId) logAndError('Order id is required', 400);
 

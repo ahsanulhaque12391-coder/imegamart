@@ -865,6 +865,10 @@ function orderConfirmedMessage(PDO $pdo, string $orderId, ?string $leadRef): ?st
         $txn = telegramMfsValue($order['payment_txn_id'] ?? null, '/^[A-Z0-9]{6,20}$/');
         $parts[] = 'প্রেরকের নম্বর: ' . ($sender ?? '⚠️ দেওয়া হয়নি');
         $parts[] = 'ট্রানজেকশন আইডি: ' . ($txn ?? '⚠️ দেওয়া হয়নি');
+        $sameTxn = otherOrdersWithTxn($pdo, [$order['order_id'] => (string) $txn])[$order['order_id']] ?? [];
+        if ($sameTxn) {
+            $parts[] = '⚠️ একই ট্রানজেকশন আইডি অন্য অর্ডারেও আছে: ' . implode(', ', array_column($sameTxn, 'orderId')) . '। টাকা মিলিয়ে না দেখে পাঠাবেন না।';
+        }
         if ($sender === null || $txn === null) {
             $parts[] = '⚠️ যাচাইয়ের তথ্য অসম্পূর্ণ — পাঠানোর আগে গ্রাহকের সাথে কথা বলুন।';
         } elseif (!$paid) {

@@ -310,8 +310,10 @@ if ($action === 'change_password') {
         logAndError('Failed to update password. Please try again.', 500);
     }
 
-    serverLog("Password changed successfully for user ID: $userId");
-    jsonResponse(['success' => true, 'message' => 'Password updated successfully']);
+    // Whoever else is signed in with this account has to enter the new password.
+    $ended = revokeAdminSessions($pdo, $userId, $token);
+    serverLog("Password changed successfully for user ID: $userId ($ended other sessions ended)");
+    jsonResponse(['success' => true, 'message' => 'Password updated successfully', 'sessionsEnded' => $ended]);
 }
 
 // ─── Logout ───

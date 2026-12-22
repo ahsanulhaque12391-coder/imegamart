@@ -52,7 +52,7 @@ if ($method === 'POST') {
     
     switch ($action) {
         case 'save_settings':
-            requireAdmin(['admin', 'moderator']);
+            requireAdmin(['admin']);
             $courierName = sanitize($data['courier_name'] ?? '', 50);
             $credentials = $data['credentials'] ?? [];
             $enabled = (bool)($data['enabled'] ?? false);

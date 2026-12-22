@@ -114,7 +114,8 @@ if ($method === 'POST') {
 
     switch ($action) {
         case 'save_settings':
-            requireAdmin(['admin', 'moderator']);
+            // Admin only: whoever can change these decides whose bKash number customers pay to.
+            requireAdmin(['admin']);
 
             $gateway = sanitize($data['gateway_name'] ?? '', 50);
             $credentials = is_array($data['credentials'] ?? null) ? $data['credentials'] : [];

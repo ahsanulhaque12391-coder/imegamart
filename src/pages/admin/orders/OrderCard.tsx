@@ -4,7 +4,7 @@ import { PaymentMethodName } from '@/components/payment/PaymentLogo';
 import { TrustBadge, type Trust } from './CustomerTrust';
 import {
   FULFILMENT_LABELS, PAYMENT_STATUS_LABELS, SETTLEMENT_LABELS,
-  type Fulfilment, type OrderRow,
+  type Fulfilment, type OrderRow, type SameTxnOrder,
 } from './ordersApi';
 
 export const taka = (n: number) => `৳${Number(n || 0).toLocaleString('en-IN')}`;
@@ -49,6 +49,16 @@ interface Props {
   onSelect: (checked: boolean) => void;
   onStep: (to: Fulfilment) => void;
   onOpen: () => void;
+}
+
+/** One payment pays for one order, so a TxnID that another order has too is shown before anyone confirms. */
+export function SameTxnWarning({ orders }: { orders?: SameTxnOrder[] }) {
+  if (!orders?.length) return null;
+  return (
+    <p className="rounded-md bg-destructive/10 px-2 py-1.5 text-xs font-medium text-destructive">
+      Same TxnID as order {orders.map((o) => `${o.orderId} (${FULFILMENT_LABELS[o.fulfilment]})`).join(', ')}. Check the payment before you confirm.
+    </p>
+  );
 }
 
 /** One order as its own card: who, what, how much, how paid, and the next step. */
@@ -114,6 +124,7 @@ export default function OrderCard({ order, date, trust, risk, selectable, select
             </>
           )}
         </dl>
+        <SameTxnWarning orders={order.sameTxn} />
       </div>
 
       <footer className="flex flex-wrap items-center gap-1.5 border-t px-3 py-2">

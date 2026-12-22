@@ -52,24 +52,6 @@ function getActiveAdminByEmail(PDO $pdo, string $email): ?array {
     return $user;
 }
 
-function invalidateAdminSessions(PDO $pdo, int $userId): void {
-    try {
-        $tokens = $pdo->query("SELECT setting_key, setting_value FROM site_settings WHERE setting_key LIKE 'auth_token_%'")->fetchAll();
-        foreach ($tokens as $token) {
-            $tokenData = json_decode($token['setting_value'], true);
-            if ($tokenData && isset($tokenData['userId']) && (int)$tokenData['userId'] === $userId) {
-                $pdo->prepare("DELETE FROM site_settings WHERE setting_key = ?")->execute([$token['setting_key']]);
-                $rawToken = substr($token['setting_key'], strlen('auth_token_'));
-                if ($rawToken) {
-                    cacheDelete("auth:token:$rawToken");
-                }
-            }
-        }
-    } catch (Throwable $e) {
-        serverLog('Legacy forgot-password token cleanup failed: ' . $e->getMessage(), 'ERROR');
-    }
-}
-
 $data = getInput();
 $action = strtolower(trim((string)($data['action'] ?? '')));
 
@@ -298,7 +280,7 @@ if ($action === 'reset_password') {
         jsonResponse(['error' => 'Unable to reset password right now. Please try again shortly.'], 500);
     }
 
-    invalidateAdminSessions($pdo, (int)$user['id']);
+    revokeAdminSessions($pdo, (int)$user['id']);
 
     try {
         $pdo->exec("DELETE FROM admin_password_resets WHERE created_at < DATE_SUB(NOW(), INTERVAL 24 HOUR)");

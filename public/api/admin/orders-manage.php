@@ -142,15 +142,17 @@ if ($method === 'GET' && ($action === '' || $action === 'list')) {
 
     $listStmt = $pdo->prepare(
         "SELECT id, order_id, customer_name, customer_phone, customer_email, district,
-                subtotal, delivery, discount, total, payment, payment_status, settlement_status,
+                subtotal, delivery, discount, total, payment, payment_txn_id, payment_status, settlement_status,
                 status, courier_name, tracking_number, assigned_to, row_version,
                 created_at, confirmed_at, paid_at, dispatched_at, delivered_at, settled_at
            FROM orders WHERE $whereSql $orderSql LIMIT $perPage OFFSET $offset"
     );
     $listStmt->execute($params);
+    $found = $listStmt->fetchAll();
+    $sameTxn = otherOrdersWithTxn($pdo, array_column($found, 'payment_txn_id', 'order_id'));
 
     $dbOffset = dbClockOffset($pdo);
-    $rows = array_map(static function (array $r) use ($dbOffset): array {
+    $rows = array_map(static function (array $r) use ($dbOffset, $sameTxn): array {
         return [
             // Every timestamp as Asia/Dhaka wall-clock time, for display.
             'dhaka' => [
@@ -172,6 +174,7 @@ if ($method === 'GET' && ($action === '' || $action === 'list')) {
             'discount'      => (float) $r['discount'],
             'total'         => (float) $r['total'],
             'payment'       => (string) $r['payment'],
+            'sameTxn'       => $sameTxn[$r['order_id']] ?? [],
             'paymentStatus' => (string) $r['payment_status'],
             'settlement'    => (string) $r['settlement_status'],
             'fulfilment'    => fulfilmentState((string) $r['status']),
@@ -188,7 +191,7 @@ if ($method === 'GET' && ($action === '' || $action === 'list')) {
             'settledAt'     => $r['settled_at'],
             'nextFulfilment' => FULFILMENT_TRANSITIONS[fulfilmentState((string) $r['status'])] ?? [],
         ];
-    }, $listStmt->fetchAll());
+    }, $found);
 
     // What each order on this page contains, for the order cards — one query per page.
     if ($rows) {
@@ -343,6 +346,7 @@ if ($method === 'GET' && $action === 'detail') {
         'payment'       => (string) $o['payment'],
         'paymentPhone'  => (string) ($o['payment_phone'] ?? ''),
         'paymentTxnId'  => (string) ($o['payment_txn_id'] ?? ''),
+        'sameTxn'       => otherOrdersWithTxn($pdo, [$orderId => (string) ($o['payment_txn_id'] ?? '')])[$orderId] ?? [],
         'paymentStatus' => (string) $o['payment_status'],
         // Whether this order is settled by hand or by PayPulse. It decides
         // which actions the admin is allowed to take on it, so it has to be

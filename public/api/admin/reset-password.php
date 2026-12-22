@@ -86,21 +86,7 @@ try {
     jsonResponse(['error' => 'Unable to reset password right now. Please try again shortly.'], 500);
 }
 
-// Invalidate active sessions (force re-login) — only for this user's tokens
-try {
-    // Find and delete only this user's tokens
-    $tokens = $pdo->query("SELECT setting_key, setting_value FROM site_settings WHERE setting_key LIKE 'auth_token_%'")->fetchAll();
-    foreach ($tokens as $t) {
-        $td = json_decode($t['setting_value'], true);
-        if ($td && isset($td['userId']) && $td['userId'] == $user['id']) {
-            $pdo->prepare("DELETE FROM site_settings WHERE setting_key = ?")->execute([$t['setting_key']]);
-            $tokenKey = substr($t['setting_key'], strlen('auth_token_'));
-            if ($tokenKey) {
-                cacheDelete("auth:token:$tokenKey");
-            }
-        }
-    }
-} catch (\Exception $e) { /* cleanup is best-effort */ }
+revokeAdminSessions($pdo, (int)$user['id']);
 
 // Clean up old reset records (older than 24h)
 try {
