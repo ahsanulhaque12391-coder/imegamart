@@ -257,8 +257,10 @@ function PublicLayout({ children, loader = <PageLoader /> }: { children: React.R
         </ErrorBoundary>
       </main>
       <div className="contents print:hidden">
-        {/* Each late part has its own boundary; without one it holds back the whole layout. */}
-        <Suspense fallback={null}><Footer /></Suspense>
+        {/* Each late part has its own boundary; without one it holds back the whole layout.
+            The footer's place is kept while it loads: below the fold, so nobody sees it, but a
+            page that fits the screen would count as "scrolled 90%" (see index.html, #root). */}
+        <Suspense fallback={<div className="min-h-[50dvh]" />}><Footer /></Suspense>
         <Suspense fallback={null}><MobileBottomNav /></Suspense>
         {deferred && <Suspense fallback={null}><MobileMenuDrawer /></Suspense>}
         {deferred && <Suspense fallback={null}><FloatingCart /></Suspense>}

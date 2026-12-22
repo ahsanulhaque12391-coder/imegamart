@@ -36,3 +36,27 @@ test('other pages run the boot script too but preload no hero', async ({ page })
   expect(errors).toEqual([]);
   await expect(page.locator('link[rel="preload"][as="image"]')).toHaveCount(0);
 });
+
+test('a page that is still loading is taller than the screen', async ({ page }) => {
+  // Google's tag starts with the page and asks at the load event how much of it is on screen.
+  // If what stands there until the shop is drawn fits the screen, every visit counts as "scrolled 90%".
+  const onScreen = () => page.evaluate(() => window.innerHeight / document.documentElement.scrollHeight);
+  const paths = ['/', '/shop', '/product/premium-wireless-earbuds', '/checkout', '/cart', '/track-order'];
+  await page.setViewportSize({ width: page.viewportSize()!.width, height: 1000 });
+
+  const app = /\/assets\/index-[^/]*\.js$/;
+  await page.route(app, (route) => route.abort());
+  for (const path of paths) {
+    await page.goto(path);
+    expect(await onScreen(), `${path}: before the app runs`).toBeLessThan(0.8);
+  }
+  await page.unroute(app);
+
+  // The app runs, but the page itself and the footer (chunks named after their component) never arrive.
+  await page.route(/\/assets\/[A-Z][^/]*\.js$/, () => { /* no answer */ });
+  for (const path of paths) {
+    await page.goto(path, { waitUntil: 'commit' });
+    await page.locator('#main-content').waitFor({ state: 'attached' });
+    expect(await onScreen(), `${path}: while its parts are loading`).toBeLessThan(0.8);
+  }
+});
