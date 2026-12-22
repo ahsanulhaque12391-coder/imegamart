@@ -67,16 +67,15 @@ test('box contents render above the specification table, and not at all when emp
   await expect(page.getByRole('heading', { name: /বক্সে যা থাকছে|What's in the box/ })).toHaveCount(0);
 });
 
-test('Order on WhatsApp carries the product, SKU, price and link', async ({ page }) => {
+test('a question on WhatsApp names the product and links to it', async ({ page }) => {
   await page.goto(`/product/${WITH_CONTENT}`);
-  const link = page.getByRole('link', { name: /হোয়াটসঅ্যাপে অর্ডার করুন|Order on WhatsApp/ });
+  const link = page.getByRole('link', { name: 'Ask a question about this product' });
   await expect(link).toBeVisible();
 
   const href = await link.getAttribute('href');
-  expect(href).toContain('wa.me/');
+  expect(href).toContain('wa.me/8801555000000');
   const text = decodeURIComponent(new URL(href!).searchParams.get('text') || '');
   expect(text).toContain('মেটাল আর্ম ডেস্ক ল্যাম্প');
-  expect(text).toContain('IM-DL-102');
   expect(text).toContain(`/product/${WITH_CONTENT}`);
   // Opens WhatsApp, never navigates the shop away from the product.
   await expect(link).toHaveAttribute('target', '_blank');

@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { fillDelivery, orderButton } from './checkout';
 
 /**
  * Phase 4: ad-click attribution, live viewer count, and pre-order.
@@ -45,15 +46,8 @@ test('a completed order carries the click ids to the server', async ({ page, req
   await page.getByRole('button', { name: 'Buy Now', exact: true }).click();
   await expect(page).toHaveURL(/\/checkout\?mode=buynow/);
 
-  await page.getByLabel('Full name', { exact: true }).fill('টেস্ট গ্রাহক');
-  await page.getByLabel('Mobile number', { exact: true }).fill('01715839274');
-  await page.getByLabel('Full address', { exact: true }).fill('বাসা ১২, রোড ৩');
-  await page.getByLabel('District', { exact: true }).selectOption('ঢাকা');
-  const area = page.getByLabel('Thana / area', { exact: true });
-  await area.click();
-  await area.fill('dhanmondi');
-  await page.getByRole('option', { name: /^Dhanmondi$/ }).first().click();
-  await page.getByRole('button', { name: 'Place order' }).first().click();
+  await fillDelivery(page);
+  await orderButton(page).click();
   await expect(page).toHaveURL(/order-confirmed/);
 
   const orders = await (await request.get('/__mock/orders')).json();
@@ -65,15 +59,8 @@ test('a completed order carries the click ids to the server', async ({ page, req
 test('an order with no ad click sends no click ids at all', async ({ page, request }) => {
   await page.goto(`/product/${IN_STOCK}`);
   await page.getByRole('button', { name: 'Buy Now', exact: true }).click();
-  await page.getByLabel('Full name', { exact: true }).fill('টেস্ট গ্রাহক');
-  await page.getByLabel('Mobile number', { exact: true }).fill('01715839274');
-  await page.getByLabel('Full address', { exact: true }).fill('বাসা ১২, রোড ৩');
-  await page.getByLabel('District', { exact: true }).selectOption('ঢাকা');
-  const area = page.getByLabel('Thana / area', { exact: true });
-  await area.click();
-  await area.fill('dhanmondi');
-  await page.getByRole('option', { name: /^Dhanmondi$/ }).first().click();
-  await page.getByRole('button', { name: 'Place order' }).first().click();
+  await fillDelivery(page);
+  await orderButton(page).click();
   await expect(page).toHaveURL(/order-confirmed/);
 
   const orders = await (await request.get('/__mock/orders')).json();
@@ -112,15 +99,8 @@ test('an out-of-stock product open for pre-order sells, with the wait stated', a
 
   await cta.click();
   await expect(page).toHaveURL(/\/checkout\?mode=buynow/);
-  await page.getByLabel('Full name', { exact: true }).fill('টেস্ট গ্রাহক');
-  await page.getByLabel('Mobile number', { exact: true }).fill('01715839274');
-  await page.getByLabel('Full address', { exact: true }).fill('বাসা ১২, রোড ৩');
-  await page.getByLabel('District', { exact: true }).selectOption('ঢাকা');
-  const area = page.getByLabel('Thana / area', { exact: true });
-  await area.click();
-  await area.fill('dhanmondi');
-  await page.getByRole('option', { name: /^Dhanmondi$/ }).first().click();
-  await page.getByRole('button', { name: 'Place order' }).first().click();
+  await fillDelivery(page);
+  await orderButton(page).click();
 
   // The server applies the same exemption, so the order is really created.
   await expect(page).toHaveURL(/order-confirmed/);

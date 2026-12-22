@@ -57,22 +57,24 @@ test.beforeEach(async ({ page, request }) => {
 test('every visitor is measured: there is no cookie banner to answer', async ({ page }) => {
   // The owner removed the banner on 2026-10-15; the privacy policy discloses the tags.
   await page.goto('/');
-  await expect.poll(() => hasScript(page, 'gtm-script')).toBe(true);
-  // Test hosts (127.0.0.1) never load the real pixels, so e2e runs send nothing to Meta/TikTok.
-  expect(await hasScript(page, 'fb-pixel-script')).toBe(false);
-  expect(await hasScript(page, 'tt-pixel-script')).toBe(false);
-  expect(await consentState(page)).toMatchObject({
+  // Said after the page has settled, a moment after index.html's own tag is there.
+  await expect.poll(() => consentState(page)).toMatchObject({
     ad_storage: 'granted',
     ad_user_data: 'granted',
     analytics_storage: 'granted',
   });
+  expect(await hasScript(page, 'gtm-script')).toBe(true);
+  // Test hosts (127.0.0.1) never load the real pixels, so e2e runs send nothing to Meta/TikTok.
+  expect(await hasScript(page, 'fb-pixel-script')).toBe(false);
+  expect(await hasScript(page, 'tt-pixel-script')).toBe(false);
   await expect(page.getByRole('button', { name: 'Accept' })).toHaveCount(0);
 });
 
 test('the advertising cookies come from the server, so Safari cannot cut them to 7 days', async ({ page, context }) => {
   // Arrive the way an ad click does.
   await page.goto('/?fbclid=IwAR_e2e_click&ttclid=E.C.P.e2e');
-  await expect.poll(async () => (await context.cookies()).some((c) => c.name === '_imm_uid')).toBe(true);
+  // index.html writes a visitor id of its own first; _fbp only ever comes from the server.
+  await expect.poll(async () => (await context.cookies()).some((c) => c.name === '_fbp')).toBe(true);
 
   const cookies = await context.cookies();
   const byName = Object.fromEntries(cookies.map((c) => [c.name, c]));

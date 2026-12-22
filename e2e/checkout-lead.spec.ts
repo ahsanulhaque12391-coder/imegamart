@@ -1,8 +1,9 @@
 import { test, expect, type Page, type Request } from '@playwright/test';
+import { fillDelivery, orderButton } from './checkout';
 
 /**
- * Automatic checkout-draft capture in the real UI, against the mock API. There
- * is no checkbox in any checkout; a minimal draft is saved after the fields are
+ * Automatic checkout-draft capture in the real UI, against the mock API. No
+ * checkbox asks about it; a minimal draft is saved after the fields are
  * completed (not per keystroke), details that turn invalid are forgotten, and
  * a failing draft save never affects the order.
  */
@@ -33,27 +34,17 @@ async function toCheckout(page: Page) {
   await page.goto('/checkout');
 }
 
-async function fillContact(page: Page, scope: Page | ReturnType<Page['getByRole']> = page) {
-  await scope.getByLabel('Full name', { exact: true }).fill('টেস্ট গ্রাহক');
-  await scope.getByLabel('Mobile number', { exact: true }).fill('01712845630');
-  // District first: it is what scopes the thana list, and the thana field
-  // stays disabled until it is answered.
-  await scope.getByLabel('District', { exact: true }).selectOption('ঢাকা');
-  const areaInput = scope.getByLabel('Thana / area', { exact: true });
-  await areaInput.click();
-  await areaInput.fill('dhanmondi');
-  await scope.getByRole('option', { name: /^Dhanmondi$/ }).first().click();
-  await scope.getByLabel('Full address', { exact: true }).fill('বাসা ১২, রোড ৩, ধানমন্ডি');
-  await scope.getByLabel('Full address', { exact: true }).blur();
+async function fillForm(page: Page) {
+  await fillDelivery(page, { phone: '01712845630' });
+  await page.getByLabel('Address', { exact: true }).blur();
 }
 
-test('no checkbox; one debounced minimal draft is saved automatically and the order carries its reference', async ({ page }) => {
+test('nothing asks for consent; one debounced minimal draft is saved automatically and the order carries its reference', async ({ page }) => {
   const seen = draftRequests(page);
   await toCheckout(page);
   await expect(page.getByText(OLD_LABEL)).toHaveCount(0);
   await expect(page.getByText(OLD_HINT)).toHaveCount(0);
-  await expect(page.locator('input[type=checkbox]')).toHaveCount(0);
-  await fillContact(page);
+  await fillForm(page);
   await expect.poll(() => seen.length, { timeout: 5000 }).toBe(1);
   await page.waitForTimeout(1500);
   expect(seen).toHaveLength(1);
@@ -64,7 +55,7 @@ test('no checkbox; one debounced minimal draft is saved automatically and the or
   expect(JSON.stringify(body)).not.toContain('ধানমন্ডি');
 
   const orderRequest = page.waitForRequest((r) => r.url().includes('/api/orders.php') && r.method() === 'POST');
-  await page.getByRole('button', { name: 'Place order' }).first().click();
+  await orderButton(page).click();
   expect((await orderRequest).postDataJSON()).toMatchObject({ checkoutAttemptRef: MOCK_REF });
   await expect(page).toHaveURL(/order-confirmed/);
   await page.waitForTimeout(1000);
@@ -74,8 +65,8 @@ test('no checkbox; one debounced minimal draft is saved automatically and the or
 test('partial input sends nothing, and nothing is sent per keystroke', async ({ page }) => {
   const seen = draftRequests(page);
   await toCheckout(page);
-  const name = page.getByLabel('Full name', { exact: true });
-  await name.pressSequentially('টেস্ট গ্রাহক', { delay: 30 });
+  await page.getByLabel('First name', { exact: true }).pressSequentially('টেস্ট', { delay: 30 });
+  await page.getByLabel('Last name', { exact: true }).pressSequentially('গ্রাহক', { delay: 30 });
   await page.getByLabel('Mobile number', { exact: true }).pressSequentially('01712', { delay: 30 });
   await page.getByLabel('Mobile number', { exact: true }).blur();
   await page.waitForTimeout(1500);
@@ -85,7 +76,7 @@ test('partial input sends nothing, and nothing is sent per keystroke', async ({ 
 test('replacing the number with an invalid one tells the server to forget the details', async ({ page }) => {
   const seen = draftRequests(page);
   await toCheckout(page);
-  await fillContact(page);
+  await fillForm(page);
   await expect.poll(() => seen.length, { timeout: 5000 }).toBe(1);
   const phone = page.getByLabel('Mobile number', { exact: true });
   await phone.fill('0171');
@@ -100,15 +91,15 @@ test('replacing the number with an invalid one tells the server to forget the de
 test('a failing draft save never affects the order', async ({ page }) => {
   await page.route('**/api/checkout-draft.php', (route) => route.fulfill({ status: 500, body: 'down' }));
   await toCheckout(page);
-  await fillContact(page);
+  await fillForm(page);
   await page.waitForTimeout(1200);
   const orderRequest = page.waitForRequest((r) => r.url().includes('/api/orders.php') && r.method() === 'POST');
-  await page.getByRole('button', { name: 'Place order' }).first().click();
+  await orderButton(page).click();
   expect((await orderRequest).postDataJSON()).not.toHaveProperty('checkoutAttemptRef');
   await expect(page).toHaveURL(/order-confirmed/);
 });
 
-test('Buy Now has no checkbox either and saves as buy_now', async ({ page }) => {
+test('Buy Now asks nothing either and saves as buy_now', async ({ page }) => {
   const seen = draftRequests(page);
   await page.goto('/product/led-desk-lamp');
   await page.getByRole('button', { name: 'Buy Now', exact: true }).click();
@@ -116,8 +107,7 @@ test('Buy Now has no checkbox either and saves as buy_now', async ({ page }) => 
   // navigation rather than living inside a dialog.
   await expect(page).toHaveURL(/\/checkout\?mode=buynow/);
   await expect(page.getByText(OLD_LABEL)).toHaveCount(0);
-  await expect(page.locator('#checkout-form input[type=checkbox]')).toHaveCount(0);
-  await fillContact(page);
+  await fillForm(page);
   await expect.poll(() => seen.length, { timeout: 5000 }).toBe(1);
   expect(bodyOf(seen[0])).toMatchObject({ action: 'save', mode: 'automatic', source: 'buy_now' });
 });

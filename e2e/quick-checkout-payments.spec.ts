@@ -1,4 +1,5 @@
 import { test, expect, type Page, type Locator } from '@playwright/test';
+import { areaCard, fillDelivery, orderButton } from './checkout';
 
 /**
  * Buy Now payment selection against the mock API — no real payments. Fixtures:
@@ -18,17 +19,6 @@ async function openBuyNow(page: Page, slug = 'led-desk-lamp') {
   const form = page.locator('#checkout-form');
   await expect(form).toBeVisible();
   return form;
-}
-
-async function fillDelivery(page: Page) {
-  await page.getByLabel('Full name', { exact: true }).fill('টেস্ট গ্রাহক');
-  await page.getByLabel('Mobile number', { exact: true }).fill('01715839274');
-  await page.getByLabel('Full address', { exact: true }).fill('বাসা ১২, রোড ৩, ধানমন্ডি');
-  await page.getByLabel('District', { exact: true }).selectOption('ঢাকা');
-  const area = page.getByLabel('Thana / area', { exact: true });
-  await area.click();
-  await area.fill('dhanmondi');
-  await page.getByRole('option', { name: /^Dhanmondi$/ }).first().click();
 }
 
 const radio = (scope: Page | Locator, id: string) => scope.locator(`input[name="co-payment"][value="${id}"]`);
@@ -65,16 +55,15 @@ test('all four wallets are shown with their logos; the whole card selects; unava
   await form.getByRole('img', { name: 'upay logo' }).click();
   await expect(radio(form, 'upay')).toBeChecked();
   await expect(form.getByText('01800000000')).toBeVisible();
-  // The sheet used to label its CTA per wallet; the unified checkout keeps one
-  // confirm button (now carrying the total) with the method selected above it.
-  await expect(page.getByRole('button', { name: 'Place order' }).first()).toBeVisible();
+  // One order button, whatever the method; with a wallet it says "Place order" and the amount.
+  await expect(orderButton(page)).toHaveText(`Place order · ৳1,150`);
 
   // An unavailable card cannot steal the selection.
   await form.getByText('Nagad', { exact: true }).click({ force: true });
   await expect(radio(form, 'upay')).toBeChecked();
 
   if (!isMobile) {
-    // Keyboard order follows the DOM (cod, bKash, Nagad, Rocket, upay). The
+    // Keyboard order follows the DOM (methods in use first, Nagad last). The
     // guarantee under test is that the unavailable card is skipped, not where
     // the group wraps.
     await radio(form, 'bkash').check();
@@ -98,9 +87,9 @@ test('switching methods keeps every field; wallet evidence is checked inline; on
   await expect(form.locator('#co-payment-phone')).toHaveCount(0);
   await radio(form, 'upay').check();
   await expect(form.locator('#co-payment-phone')).toHaveValue('01812345678');
-  await expect(page.getByLabel('Full name', { exact: true })).toHaveValue('টেস্ট গ্রাহক');
+  await expect(page.getByLabel('First name', { exact: true })).toHaveValue('টেস্ট');
 
-  const action = page.getByRole('button', { name: 'Place order' }).first();
+  const action = orderButton(page);
   await action.click();
   await expect(form.locator('#co-payment-txn')).toBeFocused();
   expect(await (await request.get('/__mock/orders')).json()).toHaveLength(0);
@@ -119,18 +108,18 @@ test('switching methods keeps every field; wallet evidence is checked inline; on
   expect(await page.evaluate(() => ((window as unknown as { dataLayer?: { event?: string }[] }).dataLayer || []).filter((e) => e?.event === 'order_placed').length)).toBe(1);
 });
 
-test('a reload keeps the chosen method, the thana and what was typed', async ({ page }) => {
-  const form = await openBuyNow(page);
-  await page.getByLabel('Full name', { exact: true }).fill('রহিম');
+test('a reload keeps the delivery area and what was typed', async ({ page }) => {
+  await openBuyNow(page);
   await fillDelivery(page);
-  await radio(form, 'rocket').check();
+  await areaCard(page, 'Dhaka sub-area').check();
 
   // The route survives a reload — the whole point of not being a modal.
   await page.reload();
   await expect(page).toHaveURL(/\/checkout\?mode=buynow/);
-  await expect(page.getByLabel('Full name', { exact: true })).toHaveValue('টেস্ট গ্রাহক');
-  await expect(page.getByLabel('District', { exact: true })).toHaveValue('ঢাকা');
-  await expect(page.getByLabel('Thana / area', { exact: true })).toHaveValue('Dhanmondi');
+  await expect(page.getByLabel('First name', { exact: true })).toHaveValue('টেস্ট');
+  await expect(page.getByLabel('Address', { exact: true })).toHaveValue('বাসা ১২, রোড ৩, ধানমন্ডি');
+  await expect(page.getByLabel('City / District', { exact: true })).toHaveValue('ঢাকা');
+  await expect(areaCard(page, 'Dhaka sub-area')).toBeChecked();
   await expect(page.locator('aside li')).toHaveCount(1);
 });
 
@@ -143,7 +132,8 @@ test('layout: no sideways scroll, 16px inputs, a reachable 44px+ action', async 
   const sizes = await form.locator('input:not([type=radio]):not([type=checkbox]):not([tabindex="-1"]), select, textarea')
     .evaluateAll((els) => els.map((e) => parseFloat(getComputedStyle(e).fontSize)));
   expect(Math.min(...sizes)).toBeGreaterThanOrEqual(16);
-  const action = page.getByRole('button', { name: 'Place order' }).first();
+  const action = orderButton(page);
+  await action.scrollIntoViewIfNeeded(); // on a wide screen it closes the form; on a phone it is always in the bottom bar
   await expect(action).toBeInViewport();
   expect((await action.boundingBox())!.height).toBeGreaterThanOrEqual(44);
 });
