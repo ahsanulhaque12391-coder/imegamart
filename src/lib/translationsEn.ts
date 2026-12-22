@@ -516,6 +516,8 @@ export const translationsEn: Record<string, string> = {
   "track.total": "Total",
   "track.cod": "Cash on delivery",
   "track.printInvoice": "Print invoice",
+  "track.hiddenNote": "To protect you, the name, address and payment details are partly hidden here.",
+  "track.showAll": "Log in by SMS to see everything",
   "track.invoice": "Invoice",
   "track.orderDate": "Order date",
   "track.coupon": "Coupon",

@@ -314,7 +314,9 @@ async function handleApi(req, res, url) {
     if (oid) {
       const o = mine.find((x) => x.orderId === oid);
       if (!o) return send(res, 404, { error: 'Order not found. Check the order ID and phone number.' });
-      return send(res, 200, { success: true, order: shape(o) });
+      // Mirrors trackOrderPublicDetail(): nobody is signed in here, so the name is masked and the district left out.
+      const masked = { customerName: o.customerName.replace(/(\S)\S*/gu, '$1•••'), customerPhone: o.phone, district: '' };
+      return send(res, 200, { success: true, order: { ...shape(o), ...masked }, verified: false });
     }
     if (!mine.length) return send(res, 404, { error: 'No orders found for this phone number.' });
     // Mirrors track-order.php: a phone alone gets a summary, never name/address/payment or the order id.

@@ -1,16 +1,17 @@
 <?php
 /**
- * The customer's own view of an order: shared by the public tracking page
- * (order id + phone) and the logged-in account page (SMS-verified phone).
+ * The customer's own view of an order, in two versions: trackOrderDetail() for
+ * a phone verified by SMS (account page, and tracking while signed in) and
+ * trackOrderPublicDetail() for anyone who types an order number and a phone.
  */
 
 /**
  * Everything the customer typed on the checkout form, read back to them.
  *
- * The caller has already proved they hold the phone the order was placed with
- * (order reference + phone, or an SMS login), so this is the customer reading
- * their own submission — the delivery address they entered, the thana they
- * picked, the wallet number and transaction id they sent.
+ * Only for a caller who has proved they hold the phone the order was placed
+ * with (SMS login), so this is the customer reading their own submission — the
+ * delivery address they entered, the thana they picked, the wallet number and
+ * transaction id they sent.
  *
  * Nothing internal is included: no notes, no ad click ids, no settlement
  * state, no row version, no courier cost.
@@ -55,6 +56,30 @@ function trackOrderDetail(array $order, array $items): array
         'deliveredAt' => $order['delivered_at'] ?? null,
         'items' => $items,
     ];
+}
+
+/**
+ * The same order for someone who has only typed its number and a phone.
+ *
+ * Order numbers run 26400, 26401, 26402…, so anybody who knows a customer's
+ * phone can find the number by trying. That pair therefore shows what is
+ * needed to follow a parcel, and nothing that says who lives where.
+ */
+function trackOrderPublicDetail(array $order, array $items): array
+{
+    $detail = trackOrderDetail($order, $items);
+    $ending = static fn (string $value, int $keep): string => $value === '' ? '' : '•••' . mb_substr($value, -$keep);
+
+    return array_merge($detail, [
+        // Enough for the customer to recognise their own order: "র••• উ•••".
+        'customerName' => (string) preg_replace('/(\S)\S*/u', '$1•••', (string) $detail['customerName']),
+        'customerEmail' => '',
+        'address' => '',
+        'deliveryArea' => '',
+        'district' => '',
+        'paymentPhone' => $ending($detail['paymentPhone'], 3),
+        'paymentTxnId' => $ending($detail['paymentTxnId'], 4),
+    ]);
 }
 
 /**

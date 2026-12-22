@@ -1,9 +1,9 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { paymentMethodLabel } from '@/lib/paymentMethods';
 import { PaymentMethodName } from '@/components/payment/PaymentLogo';
 import { Helmet } from 'react-helmet-async';
-import { useSearchParams } from 'react-router-dom';
-import { Search, Package, Truck, CheckCircle, Clock, XCircle, MapPin, CreditCard, Loader2, Printer } from 'lucide-react';
+import { Link, useLocation, useSearchParams } from 'react-router-dom';
+import { Search, Package, Truck, CheckCircle, Clock, XCircle, MapPin, CreditCard, Loader2, Printer, ShieldCheck } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { FieldError } from '@/components/checkout/CheckoutFields';
 import PolicyLayout from '@/components/common/PolicyLayout';
@@ -14,6 +14,7 @@ import { cn } from '@/lib/utils';
 import { normalizeBdPhone } from '@/lib/checkoutDraft';
 import { SITE_ORIGIN } from '@/lib/siteOrigin';
 
+/** Without an SMS login the server masks the name and leaves e-mail, address and district empty. */
 interface TrackedOrder {
   orderId: string;
   customerName: string;
@@ -69,15 +70,19 @@ export default function TrackOrderPage() {
   const { t, lang } = useI18n();
   const fmt = useFormat();
   const [searchParams] = useSearchParams();
+  // Set by the login page when it sends the customer back here.
+  const signedInPhone = (useLocation().state as { phone?: string } | null)?.phone ?? '';
   const [orderId, setOrderId] = useState(searchParams.get('oid') || '');
-  const [phone, setPhone] = useState('');
+  const [phone, setPhone] = useState(signedInPhone);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [order, setOrder] = useState<TrackedOrder | null>(null);
+  /** The server knows this phone is the visitor's own (SMS login), so nothing is hidden. */
+  const [verified, setVerified] = useState(false);
   const [orders, setOrders] = useState<TrackedOrderSummary[]>([]);
 
   // Server rules: track-order.php validates the number; phone alone gives a summary
-  // list, order ID + phone gives the full order.
+  // list, order ID + phone gives the order.
   const lookup = async (clean: string, oid: string, keepList = false) => {
     setLoading(true); setError(''); setOrder(null);
     if (!keepList) setOrders([]);
@@ -87,7 +92,7 @@ export default function TrackOrderPage() {
       const res = await fetch(`/api/track-order.php?${params}`);
       const data = await res.json().catch(() => ({}));
       if (!res.ok || !data.success) setError(data.error || t('track.notFound'));
-      else if (data.order) { setOrder(data.order); setOrders([]); }
+      else if (data.order) { setOrder(data.order); setVerified(data.verified === true); setOrders([]); }
       else if (data.orders) setOrders(data.orders);
     } catch {
       setError(t('track.serverError'));
@@ -103,6 +108,12 @@ export default function TrackOrderPage() {
     if (!clean) { setError(t('track.phoneRequired')); return; }
     await lookup(clean, orderId.trim());
   };
+
+  // Back from the SMS login: show the order that was being looked at, now in full.
+  useEffect(() => {
+    if (signedInPhone && orderId) void lookup(signedInPhone, orderId);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, on arrival
+  }, []);
 
   const currentStep = order ? (STATUS_STEPS[order.status] ?? 0) : 0;
   const isCancelled = order?.status === 'cancelled' || order?.status === 'returned';
@@ -228,13 +239,24 @@ export default function TrackOrderPage() {
                 {order.customerEmail && <p className="break-all text-muted-foreground">{order.customerEmail}</p>}
                 {order.address && <p className="mt-1 text-muted-foreground">{order.address}</p>}
                 <p className="text-muted-foreground">
-                  {[areaLabelEn(order.deliveryArea), districtLabelEn(order.district)].filter(Boolean).join(', ')}
-                  {order.deliveryZoneLabel && <span className="text-sm"> · {order.deliveryZoneLabel}</span>}
+                  {[[areaLabelEn(order.deliveryArea), districtLabelEn(order.district)].filter(Boolean).join(', '), order.deliveryZoneLabel].filter(Boolean).join(' · ')}
                 </p>
                 <p className="mt-1 text-sm text-muted-foreground">{t('track.orderDate')}: {new Date(order.createdAt).toLocaleDateString(dateLang, { year: 'numeric', month: 'long', day: 'numeric' })}</p>
               </div>
             </div>
-            <Button variant="outline" className="print:hidden" onClick={() => window.print()}><Printer aria-hidden="true" />{t('track.printInvoice')}</Button>
+            {verified ? (
+              <Button variant="outline" className="print:hidden" onClick={() => window.print()}><Printer aria-hidden="true" />{t('track.printInvoice')}</Button>
+            ) : (
+              <div className="surface flex flex-col items-start gap-3 p-4 text-[15px] sm:flex-row sm:items-center sm:justify-between">
+                <p className="flex items-start gap-3">
+                  <ShieldCheck className="mt-0.5 h-5 w-5 shrink-0 text-success" aria-hidden="true" />
+                  <span className="text-muted-foreground">{t('track.hiddenNote')}</span>
+                </p>
+                <Button variant="outline" asChild className="shrink-0">
+                  <Link to="/login" state={{ from: `/track-order?oid=${encodeURIComponent(order.orderId)}`, phone: order.customerPhone }}>{t('track.showAll')}</Link>
+                </Button>
+              </div>
+            )}
           </section>
         )}
 

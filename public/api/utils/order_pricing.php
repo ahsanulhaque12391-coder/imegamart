@@ -156,8 +156,8 @@ const ORDER_NUMBER_SETTING_KEY = 'order_number_next';
  * instead of leaving a gap at the start of the sequence. The UNIQUE index
  * on orders.order_id is the backstop.
  *
- * Predictable numbers are safe here because every customer-facing lookup
- * (track-order) also requires the order's phone number.
+ * Anybody can guess the next number, so the number (even with the phone)
+ * must never open personal details: see trackOrderPublicDetail().
  */
 function generateUniqueOrderId(PDO $pdo): string {
     $isMysql = $pdo->getAttribute(PDO::ATTR_DRIVER_NAME) === 'mysql';

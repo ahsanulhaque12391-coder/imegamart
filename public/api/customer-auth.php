@@ -6,7 +6,7 @@
 require_once __DIR__ . '/config.php';
 require_once __DIR__ . '/middleware/rate_limit.php';
 require_once __DIR__ . '/middleware/cache.php';
-require_once __DIR__ . '/utils/cookies.php';
+require_once __DIR__ . '/utils/customer_session.php';
 
 $pdo = getDB();
 $method = $_SERVER['REQUEST_METHOD'];
@@ -137,30 +137,6 @@ $action = $data['action'] ?? '';
  * matched to it. Every session records the phone it was verified with; a
  * session without one (from the old email login) is no longer accepted.
  */
-
-/** Live session for this request, or null. */
-function customerSession(PDO $pdo, array $data): ?array
-{
-    $token = (string) ($data['token'] ?? '');
-    if ($token === '') $token = (string) getCookieToken(IM_CUSTOMER_COOKIE); // C1: cookie fallback
-    if (strlen($token) !== 64) return null;
-
-    $stmt = $pdo->prepare("SELECT setting_value FROM site_settings WHERE setting_key = ?");
-    $stmt->execute(["customer_token_$token"]);
-    $row = $stmt->fetch();
-    if (!$row) return null;
-
-    $tokenData = json_decode((string) $row['setting_value'], true);
-    $valid = is_array($tokenData)
-        && ($tokenData['type'] ?? '') === 'customer'
-        && strtotime((string) ($tokenData['expiry'] ?? '')) >= time()
-        && preg_match('/^01[3-9]\d{8}$/', (string) ($tokenData['phone'] ?? ''));
-    if (!$valid) {
-        $pdo->prepare("DELETE FROM site_settings WHERE setting_key = ?")->execute(["customer_token_$token"]);
-        return null;
-    }
-    return $tokenData;
-}
 
 function customerPublic(array $customer, string $phone): array
 {

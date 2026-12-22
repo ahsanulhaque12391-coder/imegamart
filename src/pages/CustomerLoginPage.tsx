@@ -1,7 +1,7 @@
 import { Helmet } from 'react-helmet-async';
 import { useEffect, useState } from 'react';
 import { getErrorMessage } from '@/lib/errors';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { useCustomerAuth } from '@/contexts/CustomerAuthContext';
 import { toast } from 'sonner';
 import { Loader2, ArrowLeft } from 'lucide-react';
@@ -13,8 +13,10 @@ import { normalizeBdPhone, BD_MOBILE_RE } from '@/lib/checkoutDraft';
 export default function CustomerLoginPage() {
   const { sendOtp, verifyOtp } = useCustomerAuth();
   const navigate = useNavigate();
+  /** The page that sent the customer here, and the number they had typed there. */
+  const cameFrom = useLocation().state as { from?: string; phone?: string } | null;
   const [step, setStep] = useState<'phone' | 'code'>('phone');
-  const [phone, setPhone] = useState('');
+  const [phone, setPhone] = useState(cameFrom?.phone ?? '');
   const [code, setCode] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
@@ -48,8 +50,9 @@ export default function CustomerLoginPage() {
     try {
       const isNew = await verifyOtp(clean, code);
       toast.success('Logged in');
-      // A first login has no name yet; the profile page asks for it.
-      navigate(isNew ? '/profile' : '/');
+      // Otherwise home — except a first login, which has no name yet: the profile page asks for it.
+      if (cameFrom?.from) navigate(cameFrom.from, { replace: true, state: { phone: clean } });
+      else navigate(isNew ? '/profile' : '/');
       return;
     } catch (err) { setError(getErrorMessage(err)); setCode(''); }
     setLoading(false);

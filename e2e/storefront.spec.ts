@@ -594,5 +594,12 @@ test.describe('shopping flows', () => {
     await page.getByRole('button', { name: 'Find order' }).click();
     await expect(page.getByText('Status: Pending')).toBeVisible();
     await expect(page.getByText(price(2490 + 70)).first()).toBeVisible();
+    // Order numbers can be guessed, so the details stay masked until an SMS login.
+    await expect(page.getByText('টেস্ট গ্রাহক')).toHaveCount(0);
+    await expect(page.getByText('ট••• গ•••')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Print invoice' })).toHaveCount(0);
+    await page.getByRole('link', { name: 'Log in by SMS to see everything' }).click();
+    await expect(page).toHaveURL(/\/login/);
+    await expect(page.getByLabel('Mobile number')).toHaveValue('01712845630');
   });
 });

@@ -516,6 +516,8 @@ export const translationsBn: Record<string, string> = {
   "track.total": "মোট",
   "track.cod": "ক্যাশ অন ডেলিভারি",
   "track.printInvoice": "ইনভয়েস প্রিন্ট করুন",
+  "track.hiddenNote": "আপনার নিরাপত্তার জন্য নাম, ঠিকানা ও পেমেন্টের তথ্য এখানে আংশিক লুকানো আছে।",
+  "track.showAll": "সব দেখতে SMS কোড দিয়ে লগ ইন করুন",
   "track.invoice": "ইনভয়েস",
   "track.orderDate": "অর্ডারের তারিখ",
   "track.coupon": "কুপন",
