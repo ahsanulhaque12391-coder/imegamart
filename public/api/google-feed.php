@@ -6,6 +6,7 @@
  */
 require_once __DIR__ . '/config.php';
 require_once __DIR__ . '/utils/order_pricing.php';
+require_once __DIR__ . '/utils/feed.php';
 
 header('Content-Type: application/xml; charset=utf-8');
 header('Cache-Control: public, max-age=3600');
@@ -57,10 +58,10 @@ foreach ($products as $p) {
     $attrs = json_decode($p['attributes'] ?? '[]', true) ?: [];
     // Lower-case like products.php and the sitemap, so the feed link is the page's canonical URL.
     $productUrl = $siteUrl . '/product/' . rawurlencode(strtolower((string) $p['slug']));
-    $p['category'] = html_entity_decode((string) ($p['category'] ?? ''), ENT_QUOTES | ENT_HTML5, 'UTF-8');
-
-    $description = strip_tags($p['short_description'] ?: $p['description'] ?: $p['name']);
-    $description = mb_substr(trim(preg_replace('/\s+/', ' ', $description)), 0, 5000);
+    foreach (['name', 'brand', 'category', 'short_description', 'description'] as $field) {
+        $p[$field] = feedText($p[$field]);
+    }
+    $description = mb_substr(preg_replace('/\s+/', ' ', $p['short_description'] ?: $p['description'] ?: $p['name']), 0, 5000);
 
     $availability = ((int)$p['stock'] > 0) ? 'in_stock' : 'out_of_stock';
     $price = number_format((float)$p['price'], 2, '.', '') . ' ' . $currency;
@@ -97,23 +98,7 @@ foreach ($products as $p) {
     if (!empty($variants) && is_array($variants)) {
         foreach ($variants as $vi => $variant) {
             $variantId = $p['id'] . '-' . ($vi + 1);
-            $variantTitle = $p['name'];
-            $varColor = $color;
-            $varSize = $size;
-
-            if (!empty($variant['options']) && is_array($variant['options'])) {
-                $labels = [];
-                foreach ($variant['options'] as $opt) {
-                    $optName = strtolower($opt['name'] ?? '');
-                    $optVal = $opt['value'] ?? '';
-                    $labels[] = $optVal;
-                    if (in_array($optName, ['color', 'colour', 'রঙ'])) $varColor = $optVal;
-                    if (in_array($optName, ['size', 'সাইজ'])) $varSize = $optVal;
-                }
-                $variantTitle .= ' — ' . implode(', ', $labels);
-            } elseif (!empty($variant['name'])) {
-                $variantTitle .= ' — ' . $variant['name'];
-            }
+            $shown = feedVariant($p['name'], $images, $variant);
 
             $varPrice = $price;
             $varSalePrice = $salePrice;
@@ -128,10 +113,10 @@ foreach ($products as $p) {
             $xml .= writeItem([
                 'id' => $variantId,
                 'item_group_id' => $p['id'],
-                'title' => $variantTitle,
+                'title' => $shown['title'],
                 'description' => $description,
                 'link' => $productUrl,
-                'images' => $images,
+                'images' => $shown['images'],
                 'availability' => $varStock > 0 ? 'in_stock' : 'out_of_stock',
                 'price' => $varPrice,
                 'sale_price' => $varSalePrice,
@@ -142,8 +127,8 @@ foreach ($products as $p) {
                 'google_product_category' => $googleCat,
                 'product_type' => $p['category'],
                 'condition' => 'new',
-                'color' => $varColor,
-                'size' => $varSize,
+                'color' => $shown['color'] ?: $color,
+                'size' => $shown['size'] ?: $size,
                 'material' => $material,
                 'pattern' => $pattern,
                 'gender' => $gender,

@@ -5,6 +5,7 @@
  * URL: /api/product-feed.xml or /api/product-feed.php
  */
 require_once __DIR__ . '/config.php';
+require_once __DIR__ . '/utils/feed.php';
 
 // Override JSON content type
 header('Content-Type: application/xml; charset=utf-8');
@@ -49,8 +50,10 @@ foreach ($products as $p) {
     $images = json_decode($p['images'] ?? '[]', true) ?: [];
     $variants = json_decode($p['variants'] ?? 'null', true);
     $productUrl = $siteUrl . '/product/' . $p['slug'];
-    $description = strip_tags($p['short_description'] ?: $p['description'] ?: $p['name']);
-    $description = mb_substr($description, 0, 5000);
+    foreach (['name', 'brand', 'category', 'short_description', 'description'] as $field) {
+        $p[$field] = feedText($p[$field]);
+    }
+    $description = mb_substr($p['short_description'] ?: $p['description'] ?: $p['name'], 0, 5000);
     $availability = ((int)$p['stock'] > 0) ? 'in stock' : 'out of stock';
     $condition = 'new';
     $price = number_format((float)$p['price'], 2, '.', '') . ' ' . $currency;
@@ -65,17 +68,7 @@ foreach ($products as $p) {
     if (!empty($variants) && is_array($variants)) {
         foreach ($variants as $vi => $variant) {
             $variantId = $p['id'] . '-' . ($vi + 1);
-            $variantTitle = $p['name'];
-            $variantLabels = [];
-
-            if (!empty($variant['options']) && is_array($variant['options'])) {
-                foreach ($variant['options'] as $opt) {
-                    $variantLabels[] = ($opt['name'] ?? '') . ': ' . ($opt['value'] ?? '');
-                }
-                $variantTitle .= ' — ' . implode(', ', $variantLabels);
-            } elseif (!empty($variant['name'])) {
-                $variantTitle .= ' — ' . $variant['name'];
-            }
+            $shown = feedVariant($p['name'], $images, $variant);
 
             $varPrice = $price;
             $varSalePrice = $salePrice;
@@ -91,15 +84,15 @@ foreach ($products as $p) {
             $xml .= "  <item>\n";
             $xml .= "    <g:id>" . xmlEscape($variantId) . "</g:id>\n";
             $xml .= "    <g:item_group_id>" . xmlEscape($p['id']) . "</g:item_group_id>\n";
-            $xml .= "    <g:title>" . xmlEscape($variantTitle) . "</g:title>\n";
+            $xml .= "    <g:title>" . xmlEscape($shown['title']) . "</g:title>\n";
             $xml .= "    <g:description>" . xmlEscape($description) . "</g:description>\n";
             $xml .= "    <g:link>" . xmlEscape($productUrl) . "</g:link>\n";
-            if (!empty($images[0])) {
-                $xml .= "    <g:image_link>" . xmlEscape(resolveUrl($images[0], $siteUrl)) . "</g:image_link>\n";
-                for ($i = 1; $i < min(count($images), 10); $i++) {
-                    $xml .= "    <g:additional_image_link>" . xmlEscape(resolveUrl($images[$i], $siteUrl)) . "</g:additional_image_link>\n";
-                }
+            foreach (array_slice($shown['images'], 0, 10) as $i => $image) {
+                $tag = $i === 0 ? 'image_link' : 'additional_image_link';
+                $xml .= "    <g:$tag>" . xmlEscape(resolveUrl($image, $siteUrl)) . "</g:$tag>\n";
             }
+            if ($shown['color'] !== '') $xml .= "    <g:color>" . xmlEscape($shown['color']) . "</g:color>\n";
+            if ($shown['size'] !== '') $xml .= "    <g:size>" . xmlEscape($shown['size']) . "</g:size>\n";
             $xml .= "    <g:availability>" . $varAvail . "</g:availability>\n";
             $xml .= "    <g:price>" . xmlEscape($varPrice) . "</g:price>\n";
             if ($varSalePrice) {
