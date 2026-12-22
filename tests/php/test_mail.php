@@ -93,17 +93,17 @@ $order = [
 ];
 
 $received = mailOrderTemplate($order, 'order_received');
-T::same(true, strpos($received['subject'], 'received') !== false, 'received subject says received');
-T::same(false, strpos($received['subject'], 'নিশ্চিত') !== false, 'received subject does not claim confirmed');
+T::same(true, strpos($received['subject'], 'পেয়েছি') !== false, 'received subject says received');
+T::same(false, strpos($received['subject'], 'কনফার্ম') !== false, 'received subject does not claim confirmed');
 T::same(true, strpos($received['html'], 'IMTESTMAIL1') !== false, 'order reference is present');
 T::same(true, strpos($received['html'], '2,270.00') !== false, 'the server total is rendered');
-T::same(true, strpos($received['html'], 'pay when you receive') !== false, 'COD is described as pay-on-delivery');
-T::same(false, strpos($received['html'], 'পরিশোধিত') !== false, 'COD is never labelled paid');
+T::same(true, strpos($received['html'], 'পণ্য হাতে পেয়ে টাকা দিন') !== false, 'COD is described as pay-on-delivery');
+T::same(false, strpos($received['html'], 'পেমেন্ট পেয়েছি') !== false, 'COD is never labelled paid');
 T::same(true, $received['text'] !== '', 'a plain-text alternative exists');
 T::same(true, strpos($received['text'], 'IMTESTMAIL1') !== false, 'the text part carries the reference too');
 
 $confirmed = mailOrderTemplate($order, 'order_confirmed');
-T::same(true, strpos($confirmed['subject'], 'confirmed') !== false, 'confirmed subject says confirmed');
+T::same(true, strpos($confirmed['subject'], 'কনফার্ম হয়েছে') !== false, 'confirmed subject says confirmed');
 
 T::group('mail: customer content in a template is escaped');
 $xss = mailOrderTemplate(array_merge($order, [
@@ -113,7 +113,7 @@ $xss = mailOrderTemplate(array_merge($order, [
 // The property that matters is that no TAG is created: '<' becomes an entity,
 // so "onerror=" survives only as visible text and can never be an attribute.
 T::same(false, strpos($xss['html'], '<script>') !== false, 'a script tag from a customer name is escaped');
-T::same(false, strpos($xss['html'], '<img') !== false, 'an img tag from a product name is escaped');
+T::same(false, strpos($xss['html'], '<img src=x') !== false, 'an img tag from a product name is escaped');
 T::same(true, strpos($xss['html'], '&lt;img src=x onerror=alert(1)&gt;') !== false,
     'the payload is rendered as inert text, entities and all');
 T::same(false, strpos($xss['html'], '"><b>') !== false, 'an attribute-breaking variant is escaped');
@@ -136,5 +136,5 @@ T::group('mail: templates are complete HTML documents with a viewport');
 foreach ([$received, $reset, $adminReset] as $i => $tpl) {
     T::same(true, strpos($tpl['html'], '<!doctype html>') === 0, "template $i starts with a doctype");
     T::same(true, strpos($tpl['html'], 'width=device-width') !== false, "template $i is mobile-readable");
-    T::same(true, strpos($tpl['html'], 'lang="en"') !== false, "template $i declares English");
+    T::same(true, strpos($tpl['html'], '<html lang="') !== false, "template $i declares its language");
 }

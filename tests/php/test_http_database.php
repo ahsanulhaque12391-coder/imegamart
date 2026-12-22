@@ -2,7 +2,7 @@
 /**
  * Admin → Database over HTTP on the local site: admin only, repair leaves
  * nothing missing, bad input is refused, and no session token or password
- * hash ever leaves the server. Local only (signs in through dev-login.php).
+ * hash ever leaves the server. Local only.
  */
 
 $dbhBase = rtrim(getenv('TEST_BASE_URL') ?: 'http://localhost:8090', '/');
@@ -11,6 +11,9 @@ $dbhBase = rtrim(getenv('TEST_BASE_URL') ?: 'http://localhost:8090', '/');
 $dbhReq = static function (string $method, string $url, string $cookie = '', ?array $json = null): array {
     $ch = curl_init($url);
     $headers = $cookie !== '' ? ["Cookie: $cookie"] : [];
+    if (preg_match('/im_csrf=([^;]+)/', $cookie, $m)) {
+        $headers[] = "X-CSRF-Token: $m[1]";
+    }
     if ($json !== null) {
         $headers[] = 'Content-Type: application/json';
     }
@@ -29,13 +32,12 @@ $dbhReq = static function (string $method, string $url, string $cookie = '', ?ar
     return ['code' => $code, 'body' => json_decode($body, true), 'raw' => $body, 'headers' => substr($raw, 0, $size)];
 };
 
-$dbhLogin = $dbhReq('POST', "$dbhBase/api/dev-login.php", '', []);
-$dbhCookie = preg_match('/^Set-Cookie:\s*(im_admin_token=[^;]+)/mi', $dbhLogin['headers'], $m) ? $m[1] : '';
-if ($dbhLogin['code'] !== 200 || $dbhCookie === '') {
-    T::group('http/database: SKIPPED (no local site with dev-login)');
+$dbhCookie = testAdminLogin($dbhBase)['cookie'];
+if (!preg_match('/im_admin_token=([^;]+)/', $dbhCookie, $m)) {
+    T::group('http/database: SKIPPED (no local site and database)');
     return;
 }
-$dbhToken = substr($dbhCookie, strlen('im_admin_token='));
+$dbhToken = $m[1];
 $dbhUrl = "$dbhBase/api/admin/database.php";
 
 T::group('http/database: admin session required');

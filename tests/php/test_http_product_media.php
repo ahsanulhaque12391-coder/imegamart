@@ -3,7 +3,7 @@
  * Product videos over HTTP against the local site: products.php validates what
  * an admin saves, serves canonical values, and makes browsers revalidate
  * instead of reusing a pre-save copy (the root cause of "the video does not
- * stay saved"). Local only: it signs in through dev-login.php.
+ * stay saved"). Local only.
  */
 
 $pmBase = rtrim(getenv('TEST_BASE_URL') ?: 'http://localhost:8090', '/');
@@ -48,23 +48,17 @@ if ($probe['code'] !== 200 || empty($probe['body']['data'][0])) {
     T::group('http/media: SKIPPED (no local site with product led-desk-lamp at ' . $pmBase . ')');
     return;
 }
-$login = $pmRequest('POST', "$pmBase/api/dev-login.php", []);
-$cookie = '';
-foreach ($login['headers']['set-cookie'] ?? [] as $c) {
-    if (strpos($c, 'im_admin_token=') === 0) {
-        $cookie = explode(';', $c)[0];
-    }
-}
-if ($login['code'] !== 200 || $cookie === '') {
-    T::group('http/media: SKIPPED (dev-login is not enabled on this site)');
+['cookie' => $cookie, 'csrf' => $csrf] = testAdminLogin($pmBase);
+if ($cookie === '') {
+    T::group('http/media: SKIPPED (no local database to sign in with)');
     return;
 }
 
 $productId = (int) $probe['body']['data'][0]['id'];
 $original = $probe['body']['data'][0]['media'];
-$save = static function (array $media, bool $signedIn = true) use ($pmRequest, $pmBase, $productId, $cookie): array {
+$save = static function (array $media, bool $signedIn = true) use ($pmRequest, $pmBase, $productId, $cookie, $csrf): array {
     return $pmRequest('POST', "$pmBase/api/products.php", ['id' => $productId, '_method' => 'PUT', 'media' => $media],
-        $signedIn ? ["Cookie: $cookie"] : []);
+        $signedIn ? ["Cookie: $cookie", "X-CSRF-Token: $csrf"] : []);
 };
 $read = static function (array $headers = []) use ($pmRequest, $pmBase): array {
     return $pmRequest('GET', "$pmBase/api/products.php?slug=led-desk-lamp", null, $headers);

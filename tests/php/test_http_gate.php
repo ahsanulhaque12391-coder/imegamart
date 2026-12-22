@@ -116,8 +116,8 @@ T::group('http: a direct API call cannot bypass phone validation');
 foreach (['0121223333333', '013333333333', '0171234567', 'abcdefghijk'] as $bad) {
     $res = httpPostJson($base . '/api/orders.php', $orderBody($bad));
     T::same(422, $res['code'], "direct POST with '$bad' is rejected with 422");
-    T::same('সঠিক ১১ সংখ্যার মোবাইল নম্বর দিন।', $res['body']['error'] ?? '',
-        "'$bad' returns the required Bangla correction message");
+    T::same('Enter a valid 11-digit mobile number.', $res['body']['error'] ?? '',
+        "'$bad' says how to correct it");
     T::same('phone', $res['body']['field'] ?? '', "'$bad' names the phone field");
     T::same(false, ($res['body']['success'] ?? null) === true, "'$bad' never reports success");
     T::same(false, isset($res['body']['orderId']), "'$bad' creates no order id");
@@ -126,8 +126,8 @@ foreach (['0121223333333', '013333333333', '0171234567', 'abcdefghijk'] as $bad)
 T::group('http: a configured suspicious pattern is blocked server-side');
 $res = httpPostJson($base . '/api/orders.php', $orderBody('01711111111'));
 T::same(422, $res['code'], 'the documented suspicious example is rejected');
-T::same('এই নম্বরটি দিয়ে অর্ডার করা যাচ্ছে না। নম্বরটি যাচাই করুন বা সহায়তার জন্য যোগাযোগ করুন।',
-    $res['body']['error'] ?? '', 'it returns the required Bangla warning');
+T::same('Orders cannot be placed with this number. Please check it or contact us for help.',
+    $res['body']['error'] ?? '', 'it says the number cannot be used');
 T::same(false, isset($res['body']['orderId']), 'no order is created');
 
 T::group('http: the preflight endpoint never leaks why a number is blocked');
@@ -142,8 +142,8 @@ T::same('ok', $checkOk['body']['verdict'] ?? '', 'an ordinary number passes pref
 
 $checkBad = httpPostJson($base . '/api/phone-check.php', ['phone' => '013333333333']);
 T::same('invalid', $checkBad['body']['verdict'] ?? '', 'a malformed number is reported invalid');
-T::same('সঠিক ১১ সংখ্যার মোবাইল নম্বর দিন।', $checkBad['body']['message'] ?? '',
-    'preflight uses the same Bangla wording as the order gate');
+T::same('Enter a valid 11-digit mobile number.', $checkBad['body']['message'] ?? '',
+    'preflight uses the same words as the order gate');
 
 T::group('http: admin endpoints reject unauthenticated access');
 foreach (['/api/admin/order-guard.php?view=review', '/api/admin/sms.php?view=status'] as $path) {
@@ -282,8 +282,8 @@ if ($probe !== null) {
     $blocked = httpPostJson($base . '/api/bkash/create.php', ['order_id' => 'IMGATEBK1', 'customer_phone' => '01712845630']);
     T::same(422, $blocked['code'], 'an order with a pattern-blocked phone gets no session');
     T::same('phone_blocked', $blocked['body']['code'] ?? '', 'even when the request claims a clean number');
-    T::same('এই নম্বরটি দিয়ে অর্ডার করা যাচ্ছে না। নম্বরটি যাচাই করুন বা সহায়তার জন্য যোগাযোগ করুন।',
-        $blocked['body']['error'] ?? '', 'with the required Bangla warning');
+    T::same('Orders cannot be placed with this number. Please check it or contact us for help.',
+        $blocked['body']['error'] ?? '', 'with the same words as the order gate');
     $blocked2 = httpPostJson($base . '/api/courier/payment.php', ['action' => 'create_payment', 'order_id' => 'IMGATEBK1']);
     T::same('phone_blocked', $blocked2['body']['code'] ?? '', 'the second path gates the order\'s phone too');
 
@@ -339,7 +339,7 @@ foreach (['not-an-email', 'a@', '@b.com', "a@b.com\r\nBcc: x@y.com"] as $badEmai
     T::same(422, $bad['code'], 'a malformed email is rejected with 422');
     T::same('invalid_email', $bad['body']['code'] ?? '', 'the code names the email');
     T::same('email', $bad['body']['field'] ?? '', 'the field is named so the UI can show it inline');
-    T::same(true, strpos((string) ($bad['body']['error'] ?? ''), 'ইমেইল') !== false, 'the message is in Bangla');
+    T::same(true, strpos((string) ($bad['body']['error'] ?? ''), 'email address is not valid') !== false, 'the message says what is wrong');
 }
 
 // Valid email: order created AND the email queued on its own channel.

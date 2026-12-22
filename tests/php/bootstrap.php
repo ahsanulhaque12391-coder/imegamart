@@ -153,6 +153,54 @@ function testLocalWalletOn(?PDO $local, string $method): callable
     };
 }
 
+/**
+ * Sign in to the LOCAL site's admin through its real login, so the site needs no endpoint
+ * that lets anybody in. The account has a password made up for that one request and gets its
+ * own back straight after.
+ *
+ * @param string|null $email null: the first admin of the site
+ * @return array{cookie:string, csrf:string} empty strings without a local site and database
+ */
+function testAdminLogin(string $base, ?string $email = null): array
+{
+    $none = ['cookie' => '', 'csrf' => ''];
+    if (!preg_match('#^https?://(localhost|127\.0\.0\.1)(:\d+)?$#', $base)) {
+        return $none;
+    }
+    try {
+        $db = new PDO('mysql:host=127.0.0.1;dbname=imegamart_local;charset=utf8mb4', 'root', '', [
+            PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
+        ]);
+        $find = $db->prepare("SELECT u.id, u.email, u.password_hash FROM admin_users u LEFT JOIN admin_user_roles r ON r.user_id = u.id
+            WHERE u.is_active = 1 AND (u.email = ? OR (? IS NULL AND COALESCE(r.role, 'admin') = 'admin')) ORDER BY u.id LIMIT 1");
+        $find->execute([$email, $email]);
+        $user = $find->fetch();
+        if (!$user) {
+            return $none;
+        }
+        $password = bin2hex(random_bytes(12));
+        $set = $db->prepare('UPDATE admin_users SET password_hash = ? WHERE id = ?');
+        $set->execute([password_hash($password, PASSWORD_BCRYPT), $user['id']]);
+    } catch (PDOException $e) {
+        return $none;
+    }
+    array_map('unlink', glob(sys_get_temp_dir() . '/rate_limits/*.json') ?: []);
+    $ch = curl_init("$base/api/auth.php");
+    curl_setopt_array($ch, [
+        CURLOPT_POST => true, CURLOPT_RETURNTRANSFER => true, CURLOPT_HEADER => true, CURLOPT_TIMEOUT => 20,
+        CURLOPT_HTTPHEADER => ['Content-Type: application/json'],
+        CURLOPT_POSTFIELDS => json_encode(['action' => 'login', 'email' => $user['email'], 'password' => $password]),
+    ]);
+    $answer = (string) curl_exec($ch);
+    curl_close($ch);
+    $set->execute([$user['password_hash'], $user['id']]);
+    preg_match_all('/^Set-Cookie:\s*(im_admin_token|im_csrf)=([^;\s]+)/mi', $answer, $m);
+    $cookies = array_combine($m[1], $m[2]);
+    return isset($cookies['im_admin_token'], $cookies['im_csrf'])
+        ? ['cookie' => "im_admin_token={$cookies['im_admin_token']}; im_csrf={$cookies['im_csrf']}", 'csrf' => $cookies['im_csrf']]
+        : $none;
+}
+
 /** Fixture tables: the guard/SMS schema plus the minimum shop tables we touch. */
 function testResetSchema(PDO $pdo): void
 {

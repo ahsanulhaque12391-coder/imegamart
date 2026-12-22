@@ -24,6 +24,9 @@ $cdRequest = static function (string $method, string $path, $payload = null, arr
     }
     if ($cookie !== '') {
         $opts[CURLOPT_COOKIE] = $cookie;
+        if (preg_match('/im_csrf=([^;]+)/', $cookie, $m)) {
+            $opts[CURLOPT_HTTPHEADER][] = "X-CSRF-Token: $m[1]";
+        }
     }
     curl_setopt_array($ch, $opts);
     $response = (string) curl_exec($ch);
@@ -147,9 +150,8 @@ T::group('http/checkout-draft: admin APIs require authentication and never expos
 T::same(401, $cdRequest('GET', '/api/admin/leads.php')['code'], 'Leads requires sign-in');
 T::same(401, $cdRequest('GET', '/api/admin/telegram.php')['code'], 'Telegram status requires sign-in');
 T::same(401, $cdRequest('POST', '/api/admin/telegram.php', ['action' => 'test', 'alias' => 'OWNER', 'nonce' => str_repeat('a', 32)])['code'], 'a test send requires sign-in');
-$login = $cdRequest('POST', '/api/dev-login.php', []);
-$adminCookie = 'im_admin_token=' . ($login['cookies']['im_admin_token'] ?? '');
-if (($login['cookies']['im_admin_token'] ?? '') !== '') {
+$adminCookie = testAdminLogin($cdBase)['cookie'];
+if ($adminCookie !== '') {
     $status = $cdRequest('GET', '/api/admin/telegram.php?view=status', null, [], $adminCookie);
     T::same(200, $status['code'], 'an admin can read Telegram status');
     T::ok(!preg_match('~\d{5,15}:[A-Za-z0-9_-]{30,}~', $status['raw']) && stripos($status['raw'], '_TOKEN=') === false, 'the status response contains no token');
@@ -164,7 +166,7 @@ if (($login['cookies']['im_admin_token'] ?? '') !== '') {
     T::same(['awaiting_confirmation', 'ডেস্ক ল্যাম্প'], [$leadRow['state'] ?? null, isset($leadRow['items'][0]['name']) ? 'ডেস্ক ল্যাম্প' : null],
         'the Leads list shows the draft with catalogue-resolved products');
 } else {
-    T::group('http/checkout-draft: admin checks SKIPPED (dev login unavailable on this site)');
+    T::group('http/checkout-draft: admin checks SKIPPED (no admin on this site)');
 }
 
 // Local cleanup of exactly the synthetic drafts this suite created.

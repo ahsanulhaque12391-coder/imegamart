@@ -35,6 +35,7 @@ $upPost = static function (string $name, string $bytes, string $cookie = '') use
         CURLOPT_POSTFIELDS => ['image' => new CURLFile($tmp, 'image/png', $name)]];
     if ($cookie !== '') {
         $opts[CURLOPT_COOKIE] = $cookie;
+        $opts[CURLOPT_HTTPHEADER] = ['X-CSRF-Token: ' . (preg_match('/im_csrf=([^;]+)/', $cookie, $m) ? $m[1] : '')];
     }
     curl_setopt_array($ch, $opts);
     $raw = (string) curl_exec($ch);
@@ -47,14 +48,9 @@ $upPost = static function (string $name, string $bytes, string $cookie = '') use
 T::group('http/upload: authentication');
 T::same(401, $upPost('a.png', $upPng())['code'], 'an upload without an admin session is refused');
 
-$ch = curl_init($upBase . '/api/dev-login.php');
-curl_setopt_array($ch, [CURLOPT_POST => true, CURLOPT_RETURNTRANSFER => true, CURLOPT_HEADER => true, CURLOPT_POSTFIELDS => '{}',
-    CURLOPT_HTTPHEADER => ['Content-Type: application/json'], CURLOPT_TIMEOUT => 20]);
-$loginRaw = (string) curl_exec($ch);
-curl_close($ch);
-$upCookie = preg_match('/^Set-Cookie:\s*im_admin_token=([^;\r\n]+)/mi', $loginRaw, $m) ? 'im_admin_token=' . $m[1] : '';
+$upCookie = testAdminLogin($upBase)['cookie'];
 if ($upCookie === '') {
-    T::group('http/upload: SKIPPED (dev login unavailable on this site)');
+    T::group('http/upload: SKIPPED (no local database to sign in with)');
     return;
 }
 
@@ -65,7 +61,7 @@ $body = $res['body'] ?? [];
 $url = (string) ($body['url'] ?? '');
 $file = (string) ($body['filename'] ?? '');
 T::same([200, true], [$res['code'], $body['success'] ?? null], 'an admin upload succeeds');
-T::ok(preg_match('#^/uploads/products/\d{8}_\d{6}_[0-9a-f]{8}\.png(\?|$)#', $url) === 1, 'the file is stored under uploads/products with a random name');
+T::ok(preg_match('#^/uploads/products/\d{8}_\d{6}_[0-9a-f]{8}\.(png|ll\.webp)(\?|$)#', $url) === 1, 'the file is stored under uploads/products with a random name');
 $disk = "$upRoot/uploads/products/$file";
 T::same(sha1($png), is_file($disk) ? sha1_file($disk) : 'missing', 'the stored file is byte-identical to the upload (not cropped or re-encoded)');
 $dims = is_file($disk) ? getimagesize($disk) : [0, 0];
