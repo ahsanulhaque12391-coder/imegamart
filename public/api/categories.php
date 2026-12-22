@@ -88,7 +88,12 @@ if ($method === 'GET') {
         ORDER BY c.sort_order ASC
     ");
     $categories = $stmt->fetchAll();
-    
+    // Names saved through sanitize() hold entities ("&amp;"); the storefront renders plain text.
+    foreach ($categories as &$category) {
+        $category['name'] = html_entity_decode((string) $category['name'], ENT_QUOTES | ENT_HTML5, 'UTF-8');
+    }
+    unset($category);
+
     // Cache for 5 minutes (categories rarely change)
     cacheSet($cacheKey, $categories, 300);
     header('Cache-Control: public, max-age=300');

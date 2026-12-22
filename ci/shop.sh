@@ -1,6 +1,7 @@
 #!/bin/bash
 # The shop on this machine as a customer and as the owner see it: three orders, every page at five widths, pictures.
 R=$PWD/results/shop; mkdir -p "$R"
+sudo apt-get install -y -qq fonts-noto-core > /dev/null 2>&1 || { sudo apt-get update -qq; sudo apt-get install -y -qq fonts-noto-core > /dev/null; }  # a phone has a Bangla system font; it draws the taka sign
 npm ci --no-audit --no-fund > /dev/null 2>&1
 cat > /tmp/login.php <<'P'
 <?php require $argv[1] . '/tests/php/bootstrap.php'; echo json_encode(testAdminLogin('http://127.0.0.1'));

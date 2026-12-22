@@ -27,10 +27,9 @@ interface ProductCardProps {
 }
 
 const IMG_SIZES = '(max-width: 640px) calc((100vw - 44px) / 2), (max-width: 1024px) 33vw, 252px';
-// Bottom action row (FIX-01 §4). The .pcard container query in index.css switches the
-// cart button to icon-only whenever the card is too narrow for both labels.
-const outlineBtn = 'flex h-[34px] items-center justify-center gap-1 overflow-hidden rounded-lg bg-foreground px-2 text-[10.5px] font-bold leading-none text-background shadow-sm transition hover:bg-black active:scale-[.98] disabled:cursor-not-allowed disabled:opacity-50 sm:h-9 sm:text-[11.5px]';
-const primaryBtn = 'flex h-[34px] items-center justify-center gap-1 overflow-hidden rounded-lg bg-primary px-2 text-[10.5px] font-bold leading-none text-primary-foreground shadow-sm transition hover:bg-primary-hover active:scale-[.98] disabled:bg-secondary disabled:text-muted-foreground sm:h-9 sm:text-[11.5px]';
+// Bottom action row (FIX-01 §4). With 4px at the sides "Cart" still fits beside its icon on a 320px phone.
+const outlineBtn = 'flex h-[34px] items-center justify-center gap-1 overflow-hidden rounded-lg bg-foreground px-1 text-[10.5px] font-bold leading-none text-background shadow-sm transition hover:bg-black active:scale-[.98] disabled:cursor-not-allowed disabled:opacity-50 sm:h-9 sm:text-[11.5px]';
+const primaryBtn = 'flex h-[34px] items-center justify-center gap-1 overflow-hidden rounded-lg bg-primary px-1 text-[10.5px] font-bold leading-none text-primary-foreground shadow-sm transition hover:bg-primary-hover active:scale-[.98] disabled:bg-secondary disabled:text-muted-foreground sm:h-9 sm:text-[11.5px]';
 
 const ProductCard = forwardRef<HTMLElement, ProductCardProps>(function ProductCard({ product, listId, listName, index }, ref) {
   const { addToCart } = useCart();

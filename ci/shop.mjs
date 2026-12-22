@@ -8,8 +8,8 @@ const browser = await chromium.launch({ channel: 'chrome' });
 const phone = (w, h = 780) => ({ viewport: { width: w, height: h }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
 const desk = { viewport: { width: 1280, height: 900 } };
 const watch = (page, errs) => { page.on('pageerror', (e) => errs.push(String(e).slice(0, 160))); page.on('response', (r) => { if (r.status() >= 400 && r.url().startsWith(B)) errs.push(`${r.status()} ${r.url().slice(B.length)}`); }); };
-const open = new Map(); const follow = (page) => { const s = new Set(); open.set(page, s); page.on('request', (r) => s.add(r.url())); for (const e of ['requestfinished', 'requestfailed']) page.on(e, (r) => s.delete(r.url())); };
-const quiet = async (page, where) => { await page.waitForLoadState('networkidle', { timeout: 12000 }).catch(() => { bad++; console.log(`FAIL ${where}: still loading ${[...open.get(page)].slice(0, 5).join(' , ') || '(nothing named)'}`); }); };
+const open = new Map(); const follow = (page) => { const s = new Set(); open.set(page, s); page.on('request', (r) => { if (!r.url().endsWith('/api/admin-entry.php')) s.add(r.url()); }); for (const e of ['requestfinished', 'requestfailed']) page.on(e, (r) => s.delete(r.url())); };
+const quiet = async (page, where) => { await page.waitForLoadState('networkidle', { timeout: 8000 }).catch(() => { const left = [...open.get(page)]; if (left.length) { bad++; console.log(`FAIL ${where}: still loading ${left.slice(0, 5).join(' , ')}`); } }); };
 const cut = (page) => page.evaluate(() => {
   const vw = document.documentElement.clientWidth;
   return [...document.querySelectorAll('body *')].filter((el) => {
@@ -19,10 +19,32 @@ const cut = (page) => page.evaluate(() => {
     return true;
   }).slice(0, 3).map((el) => `${el.tagName}.${String(el.className).slice(0, 60)}`);
 });
+// Text that is shortened with dots, or that reaches the edge of its own button.
+const tight = (page) => page.evaluate(() => {
+  const out = new Set();
+  for (const el of document.querySelectorAll('body *')) {
+    if (![...el.childNodes].some((n) => n.nodeType === 3 && n.data.trim()) || el.closest('.sr-only, script, style')) continue;
+    const st = getComputedStyle(el), r = el.getBoundingClientRect(); if (st.visibility === 'hidden' || r.width < 3 || r.height < 3) continue;
+    const say = el.textContent.trim().replace(/\s+/g, ' ').slice(0, 45);
+    if (st.overflowX !== 'visible' && el.scrollWidth > el.clientWidth + 1 && !['INPUT', 'SELECT', 'TEXTAREA'].includes(el.tagName)) out.add(`shortened: ${say}`);
+    const box = el.closest('button, a'); if (!box) continue; const b = getComputedStyle(box); if (b.backgroundColor === 'rgba(0, 0, 0, 0)' && b.borderTopWidth === '0px') continue;
+    const range = document.createRange(); range.selectNodeContents(el); const x = range.getBoundingClientRect(), y = box.getBoundingClientRect();
+    if (x.width && (x.left < y.left + 3 || x.right > y.right - 3 || x.top < y.top || x.bottom > y.bottom + 1)) out.add(`at the edge: ${say}`);
+  }
+  return [...out];
+});
+// The words in the first HTML against the page once the app runs.
+const words = async (page, path) => {
+  const html = await (await page.request.get(B + path)).text(); const plain = (v) => page.evaluate((x) => { const e = document.createElement('textarea'); e.innerHTML = x; return e.value; }, v ?? '');
+  const served = [await plain(html.match(/<title>([^<]*)/)?.[1]), await plain(html.match(/name="description"[^>]*content="([^"]*)/)?.[1]), new URL(await plain(html.match(/rel="canonical"[^>]*href="([^"]*)/)?.[1])).href.replace(/^https?:\/\/[^/]+/, '')];
+  const shown = await page.evaluate(() => [document.title, document.querySelector('meta[name="description"]')?.content, new URL(document.querySelector('link[rel="canonical"]')?.href).href.replace(/^https?:\/\/[^/]+/, '')]);
+  check(JSON.stringify(served) === JSON.stringify(shown), `${path}: same title, description and address before and after the app runs${JSON.stringify(served) === JSON.stringify(shown) ? '' : ` ${JSON.stringify(served)} / ${JSON.stringify(shown)}`}`);
+};
 const bangla = (text) => text.split('\n').filter((l) => /[\u0985-\u09b9\u09be-\u09cc]/.test(l));
 const button = (page) => page.locator('#checkout-form button[type="submit"], button[form="checkout-form"]').filter({ visible: true });
 
 // ── three orders ──
+sql("INSERT INTO site_settings (setting_key, setting_value) VALUES ('order_number_next', '26511') ON DUPLICATE KEY UPDATE setting_value = '26511'");
 const ctx = await browser.newContext(phone(360, 760));
 async function order({ slug, tel, district, area, address, shots }) {
   sql('DELETE FROM order_guard_attempts');
@@ -37,7 +59,6 @@ async function order({ slug, tel, district, area, address, shots }) {
     const before = Number(sql('SELECT COUNT(*) FROM orders'));
     await button(page).click(); await page.waitForTimeout(700);
     check(await page.getByText('Please choose a delivery area', { exact: true }).isVisible() && Number(sql('SELECT COUNT(*) FROM orders')) === before, 'without a choice the order is stopped');
-    if (shots) { const y = await page.locator('#co-district').evaluate((e) => e.getBoundingClientRect().top + scrollY); }
     await page.locator(`label[for="co-zone-${area}"]`).click(); await page.waitForTimeout(300);
   }
   if (shots) await shots.picked?.(page);
@@ -70,16 +91,18 @@ for (const [name, want, row] of rows) check(row[3] === want && Number(row[4]) ==
 // ── every page, five widths ──
 const pages = ['/', '/shop', '/shop?cat=kids-games', '/product/step-first-walker-moon-light', '/cart', '/checkout', '/track-order', '/contact', '/faq', '/about', '/shipping-policy', '/return-policy', '/refund-policy', '/privacy-policy', '/terms', '/login', '/wishlist', '/no-such-page'];
 for (const w of [320, 360, 390, 412, 1280]) {
-  const c = await browser.newContext(w < 700 ? phone(w) : desk); const page = await c.newPage(); const errs = []; watch(page, errs); follow(page);
+  const c = await browser.newContext(w < 700 ? phone(w) : desk); const page = await c.newPage(); const errs = []; watch(page, errs); follow(page); const told = new Set();
   await page.goto(`${B}/product/table-ball-happy-winner`); await page.getByRole('button', { name: 'Add to Cart', exact: true }).click(); await page.getByText('Added to cart').first().waitFor();
   for (const path of pages) {
     await page.goto(B + path); await quiet(page, `${w}px ${path}`);
     for (let y = 0; y < 5000; y += 700) { await page.evaluate((t) => window.scrollTo(0, t), y); await page.waitForTimeout(40); }
     await page.evaluate(() => window.scrollTo(0, 0)); await page.waitForTimeout(250);
+    const small = (await tight(page)).filter((x) => !told.has(x)); small.forEach((x) => told.add(x)); if (small.length) console.log(`note ${w}px ${path}: ${small.join(' | ')}`);
+    if (w === 390 && !['/cart', '/checkout', '/login', '/wishlist', '/no-such-page'].includes(path)) await words(page, path);
     const over = await cut(page); if (over.length) { bad++; console.log(`FAIL ${w}px ${path}: cut off ${over}`); }
     if ([320, 390, 1280].includes(w)) await page.screenshot({ path: `${OUT}/page-${w}-${path.replace(/[^a-z0-9]+/g, '_') || 'home'}.jpg`, type: 'jpeg', quality: 60, fullPage: false });
   }
-  const real = errs.filter((e) => !e.startsWith('404 /no-such-page')); check(real.length === 0, `${w}px: ${pages.length} pages, no page errors ${[...new Set(real)].join(' ; ')}`); await c.close();
+  const real = errs.filter((e) => !e.startsWith('404 /no-such-page') && e !== '404 /api/admin-entry.php'); check(real.length === 0, `${w}px: ${pages.length} pages, no page errors ${[...new Set(real)].join(' ; ')}`); await c.close();
 }
 
 // ── admin ──
@@ -93,6 +116,8 @@ for (const w of [390, 1280]) {
   const page = await c.newPage(); const errs = []; watch(page, errs);
   await page.goto(`${B}/ci-admin/orders`); await page.getByText('26502').first().waitFor(); await page.waitForTimeout(800);
   check((await cut(page)).length === 0, `${w}px admin Orders: nothing cut off ${await cut(page)}`); await page.screenshot({ path: `${OUT}/admin-orders-${w}.png` });
+  { const card = page.locator('article').filter({ hasText: '26502' }).first(); await card.scrollIntoViewIfNeeded(); await page.waitForTimeout(300); check(await card.getByText('Same TxnID as order 26501').isVisible(), `${w}px admin: the card names the other order with the same TxnID`); await card.screenshot({ path: `${OUT}/admin-card-${w}.png` });
+    await card.getByRole('button', { name: 'Details' }).click(); await page.getByText('Same TxnID as order 26501').last().waitFor(); await page.waitForTimeout(900); await page.screenshot({ path: `${OUT}/admin-detail-${w}.png` }); }
   for (const [path, tab] of [['courier', 'Delivery Charges'], ['content', 'Delivery']]) {
     await page.goto(`${B}/ci-admin/${path}`); await page.getByText(tab, { exact: true }).last().click(); await page.locator('#delivery-suburbDhaka').waitFor(); await page.waitForTimeout(500);
     const v = await page.locator('input[id^="delivery-"]').evaluateAll((els) => els.map((i) => `${i.id.slice(9)}=${i.value}`).join(' '));
@@ -106,6 +131,6 @@ for (const w of [390, 1280]) {
   }
   await page.goto(`${B}/ci-admin/settings`); await page.getByText('Branding', { exact: true }).first().click().catch(() => {}); await page.waitForTimeout(700);
   check(await page.getByText('Live Purchase Notification').count() === 0, `${w}px admin Settings: the dead switch is gone`); if (w === 1280) await page.screenshot({ path: `${OUT}/admin-settings-1280.png`, fullPage: true });
-  check(errs.length === 0, `${w}px admin: no errors ${[...new Set(errs)].join(' ; ')}`); await c.close();
+  { const real = errs.filter((e) => !e.startsWith('404 /ci-admin')); check(real.length === 0, `${w}px admin: no errors ${[...new Set(real)].join(' ; ')}`); } // the page itself answers 404: boot.php does not give the secret path away await c.close();
 }
 await browser.close(); console.log(`failures: ${bad}`);

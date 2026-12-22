@@ -24,7 +24,7 @@ $setting->execute(['delivery_charges', json_encode(['insideDhaka' => 60, 'outsid
 
 $setting->execute(['site_branding', json_encode(['siteName' => 'I Mega Mart', 'whatsappEnabled' => true, 'payment' => ['bkashNumber' => '01555000000', 'nagadNumber' => '', 'rocketNumber' => '', 'upayNumber' => '',
     'bkashChargePercent' => 0, 'nagadChargeFlat' => 0, 'rocketChargePercent' => 0, 'upayChargePercent' => 0]])]);
-$setting->execute(['contact_info', json_encode(['phone' => '01555-000000', 'email' => 'shop@example.test', 'address' => 'Dhaka', 'whatsapp' => '8801555000000'])]);
+$setting->execute(['contact_info', json_encode(['phone' => '01775-242690', 'email' => 'hello@immbd.com', 'address' => 'Dhaka', 'whatsapp' => '8801318736644'])]);
 
 $product = $pdo->prepare('INSERT INTO products (id, name, slug, short_description, description, price, original_price, images, category, category_slug, category_id, stock, sku, variants)
     VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)');
