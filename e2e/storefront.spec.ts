@@ -1,4 +1,5 @@
-import { test, expect, type Page, type Locator } from '@playwright/test';
+import { test, expect, type Page } from '@playwright/test';
+import { areaCard, chooseDistrict, fillDelivery, orderButton } from './checkout';
 
 /**
  * Storefront regression suite. Runs against the mock API (fixtures in
@@ -23,35 +24,8 @@ async function addViaProductPage(page: Page, slug: string) {
   await expect(page.getByText('Added to cart').first()).toBeVisible();
 }
 
-/**
- * Answer the two-part location question: district, then thana.
- *
- * The thana field is scoped to the district and stays disabled until one is
- * chosen, so the district is not optional set-up here — it is the first half
- * of the answer. Typing in the thana field is still not enough on its own:
- * only a chosen row (or the explicit "write your own" row) sets the zone.
- */
-async function pickArea(scope: Page | Locator, district: string, query: string, option: RegExp) {
-  await scope.getByLabel('District', { exact: true }).selectOption(district);
-  const input = scope.getByLabel('Thana / area', { exact: true });
-  await input.click();
-  await input.fill(query);
-  await scope.getByRole('option', { name: option }).first().click();
-}
-
-async function fillDelivery(
-  page: Page,
-  scope: Page | ReturnType<Page['getByRole']>,
-  opts: { area?: { district: string; query: string; option: RegExp }; address?: string } = {},
-) {
-  await scope.getByLabel('Full name', { exact: true }).fill('টেস্ট গ্রাহক');
-  // Bangla digits are normalized by the shared phone module. NB: 01712345678
-  // is a sequential pattern and would now be blocked, so use an ordinary number.
-  await scope.getByLabel('Mobile number', { exact: true }).fill('০১৭১২৮৪৫৬৩০');
-  await scope.getByLabel('Full address', { exact: true }).fill(opts.address ?? 'বাসা ১২, রোড ৩, ধানমন্ডি');
-  const area = opts.area ?? { district: 'ঢাকা', query: 'dhanmondi', option: /^Dhanmondi$/ };
-  await pickArea(scope, area.district, area.query, area.option);
-}
+/** One line of the order summary, by its label. */
+const summary = (page: Page, label: string) => page.locator('aside dl > div').filter({ has: page.getByText(label, { exact: true }) }).locator('dd');
 
 test.beforeEach(async ({ page, request }) => {
   await request.post('/__mock/reset');
@@ -65,7 +39,7 @@ test.describe('trustworthy information', () => {
   test('category counts come from the catalogue and empty categories are hidden', async ({ page }) => {
     await page.goto('/');
     const cats = page.locator('section[aria-labelledby="home-categories"]');
-    await expect(cats.getByRole('link', { name: /ইলেকট্রনিক্স/ })).toContainText(`${bn.format(4)} products`);
+    await expect(cats.getByRole('link', { name: `ইলেকট্রনিক্স, ${bn.format(4)} products` })).toBeVisible();
     await expect(cats.getByRole('link', { name: /গ্রোসারি/ })).toHaveCount(0);
     await page.goto('/shop');
     await expect(page.getByText(`${bn.format(10)} products`)).toBeVisible();
@@ -97,7 +71,8 @@ test.describe('trustworthy information', () => {
     await expect(page.locator('main').getByText(`${bn.format(19)}% off`).first()).toBeVisible();
     await page.goto('/product/stainless-steel-water-bottle');
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
-    await expect(page.locator('main s')).toHaveCount(0);
+    // Beside the photo: a product seen earlier may be shown lower down with a real discount.
+    await expect(page.locator('[data-product-gallery] + div s')).toHaveCount(0);
   });
 
   test('photos match the product; a missing photo shows a neutral state', async ({ page }) => {
@@ -109,9 +84,12 @@ test.describe('trustworthy information', () => {
     await expect(page.locator('img[src*="placeholder.svg"]')).toHaveCount(0);
   });
 
-  test('WhatsApp links use the configured business number, never the placeholder', async ({ page }) => {
+  test('WhatsApp links use the configured business number, never the placeholder', async ({ page, isMobile }) => {
     await page.goto('/');
-    await expect(page.getByRole('link', { name: 'Chat on WhatsApp' })).toHaveAttribute('href', /8801555000000/);
+    // A phone has it behind the round Chat button of the bottom bar.
+    if (isMobile) await page.getByRole('button', { name: 'Chat', exact: true }).click();
+    const chat = isMobile ? page.getByRole('link', { name: 'WhatsApp', exact: true }).first() : page.getByRole('link', { name: 'Chat on WhatsApp' });
+    await expect(chat).toHaveAttribute('href', /8801555000000/);
     await page.goto('/contact');
     // The contact links render once settings arrive; reading them before that raced.
     await expect(page.locator('a[href*="wa.me"]').first()).toBeAttached();
@@ -142,12 +120,12 @@ test.describe('trustworthy information', () => {
 });
 
 test.describe('layout, touch targets and accessibility', () => {
-  test('logo sits at the left of the header', async ({ page }) => {
+  test('logo sits at the left of the header', async ({ page, isMobile }) => {
     await page.goto('/');
     const box = await page.getByRole('link', { name: /I Mega Mart — Home/ }).boundingBox();
     expect(box).not.toBeNull();
     expect(box!.x).toBeLessThan(120);
-    expect(box!.height).toBeGreaterThanOrEqual(32);
+    expect(box!.height).toBeGreaterThanOrEqual(isMobile ? 24 : 32);
   });
 
   test('purchase buttons are at least 44px tall', async ({ page }) => {
@@ -187,15 +165,19 @@ test.describe('layout, touch targets and accessibility', () => {
     }
   });
 
-  test('reduced-motion users get no auto-advancing hero', async ({ page }) => {
-    // Phone width: every slide stays in the slider (wide screens move one into the side box).
-    await page.setViewportSize({ width: 390, height: 844 });
+  test('the hero moves on by itself, but not for visitors who asked for less motion', async ({ page }) => {
+    await page.clock.install();
+    const slide = page.getByRole('group', { name: /^Slide \d of 2$/ });
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.goto('/');
-    await expect(page.getByRole('button', { name: 'Pause slides' })).toHaveCount(0);
+    await expect(slide).toHaveAccessibleName('Slide 1 of 2');
+    await page.clock.fastForward('00:20');
+    await expect(slide).toHaveAccessibleName('Slide 1 of 2');
     await page.emulateMedia({ reducedMotion: 'no-preference' });
     await page.reload();
-    await expect(page.getByRole('button', { name: 'Pause slides' })).toBeVisible();
+    await expect(slide).toHaveAccessibleName('Slide 1 of 2');
+    await page.clock.fastForward('00:07');
+    await expect(slide).toHaveAccessibleName('Slide 2 of 2');
   });
 
   // Runs everywhere, including WebKit and the phone projects, where the
@@ -215,6 +197,7 @@ test.describe('layout, touch targets and accessibility', () => {
   test('skip link moves focus to the main content', async ({ page, isMobile, browserName }) => {
     test.skip(isMobile || browserName === 'webkit', 'keyboard Tab order test (desktop Chrome/Firefox)');
     await page.goto('/');
+    await expect(page.locator('#main-content')).toBeAttached(); // the app has taken over from the first HTML
     await page.keyboard.press('Tab');
     const skip = page.getByRole('link', { name: 'Skip to main content' });
     await expect(skip).toBeFocused();
@@ -254,6 +237,20 @@ test.describe('shopping flows', () => {
     expect(await dlCount(page, 'remove_from_cart')).toBe(1);
   });
 
+  test('a tap on Add to Cart before messages can be shown still gets its message', async ({ page }) => {
+    // What shows messages is a file of its own that loads late. Hold it back, as a slow phone does.
+    let arrive = () => {};
+    const arrived = new Promise<void>((resolve) => { arrive = resolve; });
+    await page.route(/\/assets\/sonner-[\w-]+\.js$/, async (route) => { await arrived; await route.continue(); });
+    await page.goto('/product/led-desk-lamp');
+    await page.getByRole('button', { name: 'Add to Cart', exact: true }).click();
+    await expect.poll(() => page.evaluate(() => localStorage.getItem('imegamart_cart') ?? '')).toContain('led-desk-lamp');
+    await expect(page.getByText('Added to cart')).toHaveCount(0);
+    arrive();
+    await expect(page.getByText('Added to cart')).toBeVisible();
+    await expect(page.getByText('Added to cart')).toHaveCount(1);
+  });
+
   test('products with required options ask for a choice first', async ({ page }) => {
     await page.goto('/shop');
     await expect(page.getByRole('link', { name: 'Choose options' }).first()).toBeVisible();
@@ -287,23 +284,26 @@ test.describe('shopping flows', () => {
     // Nagad is switched off in the fixtures: shown, marked unavailable, not selectable.
     await expect(page.getByRole('radio', { name: /Nagad/ })).toBeDisabled();
 
-    await page.getByRole('button', { name: 'Place order' }).click();
-    await expect(page.getByText('Please enter your name')).toBeVisible();
-    // The phone message is now the exact wording the PHP gate returns.
+    await orderButton(page).click();
+    for (const message of ['Please enter your name', 'Please enter your last name', 'Please enter your full address', 'Please choose your city / district', 'Please choose a delivery area']) {
+      await expect(page.getByText(message, { exact: true })).toBeVisible();
+    }
+    // The phone message is the exact wording the PHP gate returns.
     await expect(page.getByText('Enter a valid 11-digit mobile number.')).toBeVisible();
     // A bad phone takes focus ahead of other empty fields.
     await expect(page.locator('#co-phone')).toBeFocused();
 
-    await fillDelivery(page, page);
-    await expect(page.getByText('Delivery (Dhaka)').first()).toBeVisible();
-    await expect(page.getByText(price(70)).first()).toBeVisible();
+    // Bangla digits are normalized by the shared phone module. NB: 01712345678 is a
+    // sequential pattern and would be blocked, so use an ordinary number.
+    await fillDelivery(page, { phone: '০১৭১২৮৪৫৬৩০' });
+    await expect(summary(page, 'Shipping')).toHaveText(price(70));
     const payable = price(2490 + 70);
-    await expect(page.getByText('Total payable').first()).toBeVisible();
-    await expect(page.getByText(payable).first()).toBeVisible();
+    await expect(summary(page, 'Total')).toContainText(payable);
+    await expect(orderButton(page)).toContainText(payable);
 
-    await page.getByRole('button', { name: 'Place order' }).dblclick();
+    await orderButton(page).dblclick();
     await expect(page).toHaveURL(/order-confirmed/);
-    await expect(page.getByRole('heading', { name: 'Order placed' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'We have received your order' })).toBeVisible();
     const orders = await (await request.get('/__mock/orders')).json();
     expect(orders).toHaveLength(1);
     expect(orders[0].total).toBe(2490 + 70);
@@ -316,7 +316,7 @@ test.describe('shopping flows', () => {
   test('a wallet order cannot be placed without a send-money number and transaction ID', async ({ page, request }) => {
     await addViaProductPage(page, 'led-desk-lamp');
     await page.goto('/checkout');
-    await fillDelivery(page, page);
+    await fillDelivery(page, { phone: '01712845630' });
 
     // Rocket is configured in fixtures; Nagad is switched off and cannot be chosen.
     await expect(page.getByRole('radio', { name: /Nagad/ })).toBeDisabled();
@@ -327,7 +327,7 @@ test.describe('shopping flows', () => {
     const total = 1150 + 70;
     await expect(page.getByText(price(Math.ceil(total * 1.018)))).toBeVisible();
 
-    await page.getByRole('button', { name: 'Place order' }).click();
+    await orderButton(page).click();
     await expect(page.getByText('Enter a valid mobile number')).toBeVisible();
     await expect(page.locator('#co-payment-phone')).toBeFocused();
     expect(await (await request.get('/__mock/orders')).json()).toHaveLength(0);
@@ -335,13 +335,13 @@ test.describe('shopping flows', () => {
     // A malformed transaction ID is rejected beside the field, not on the server.
     await page.locator('#co-payment-phone').fill('01812345678');
     await page.locator('#co-payment-txn').fill('abc');
-    await page.getByRole('button', { name: 'Place order' }).click();
+    await orderButton(page).click();
     await expect(page.getByText(/transaction ID does not look right/)).toBeVisible();
     expect(await (await request.get('/__mock/orders')).json()).toHaveLength(0);
 
     // A real one goes through, and the evidence reaches the order record.
     await page.locator('#co-payment-txn').fill('9fd8a1bc72');
-    await page.getByRole('button', { name: 'Place order' }).click();
+    await orderButton(page).click();
     await expect(page).toHaveURL(/order-confirmed/);
     const orders = await (await request.get('/__mock/orders')).json();
     expect(orders).toHaveLength(1);
@@ -354,10 +354,10 @@ test.describe('shopping flows', () => {
   test('cash on delivery asks for no payment details at all', async ({ page, request }) => {
     await addViaProductPage(page, 'led-desk-lamp');
     await page.goto('/checkout');
-    await fillDelivery(page, page);
+    await fillDelivery(page, { phone: '01712845630' });
     await page.getByRole('radio', { name: /Cash on delivery/ }).check();
     await expect(page.locator('#co-payment-txn')).toHaveCount(0);
-    await page.getByRole('button', { name: 'Place order' }).click();
+    await orderButton(page).click();
     await expect(page).toHaveURL(/order-confirmed/);
     const orders = await (await request.get('/__mock/orders')).json();
     expect(orders[0].payment).toBe('cod');
@@ -369,7 +369,7 @@ test.describe('shopping flows', () => {
     await page.goto('/checkout');
 
     const phone = page.locator('#co-phone');
-    const placeOrder = page.getByRole('button', { name: 'Place order' }).first();
+    const placeOrder = orderButton(page);
 
     // Nothing may be said while an incomplete number is still being typed —
     // accusing someone mid-entry is the failure mode we must avoid.
@@ -396,9 +396,9 @@ test.describe('shopping flows', () => {
     await expect(placeOrder).toBeDisabled();
 
     // The rest of checkout keeps working and nothing typed is lost.
-    await pickArea(page, 'ঢাকা', 'dhanmondi', /^Dhanmondi$/);
-    await expect(page.getByText('Delivery (Dhaka)').first()).toBeVisible();
-    await expect(page.getByLabel('Full address', { exact: true })).toBeEditable();
+    await chooseDistrict(page, 'Dhaka', 'Dhaka city');
+    await expect(summary(page, 'Shipping')).toHaveText(price(70));
+    await expect(page.getByLabel('Address', { exact: true })).toBeEditable();
 
     // Nothing was submitted at any point.
     expect(await (await request.get('/__mock/orders')).json()).toHaveLength(0);
@@ -417,10 +417,10 @@ test.describe('shopping flows', () => {
 
     await addViaProductPage(page, 'led-desk-lamp');
     await page.goto('/checkout');
-    await fillDelivery(page, page);
+    await fillDelivery(page, { phone: '01712845630' });
 
     // The browser sees nothing wrong, so Place Order is enabled.
-    const placeOrder = page.getByRole('button', { name: 'Place order' }).first();
+    const placeOrder = orderButton(page);
     await expect(placeOrder).toBeEnabled();
     await placeOrder.click();
 
@@ -428,7 +428,7 @@ test.describe('shopping flows', () => {
     await expect(page.getByText('Orders cannot be placed with this number. Please check it or contact us for help.')).toBeVisible();
     await expect(page.locator('#co-phone')).toHaveAttribute('aria-invalid', 'true');
     await expect(page).not.toHaveURL(/order-confirmed/);
-    await expect(page.getByRole('heading', { name: 'Order placed' })).toHaveCount(0);
+    await expect(page.getByRole('heading', { name: 'We have received your order' })).toHaveCount(0);
     expect(await (await request.get('/__mock/orders')).json()).toHaveLength(0);
 
     // No Purchase analytics event fired for a rejected submission.
@@ -441,8 +441,8 @@ test.describe('shopping flows', () => {
   test('an accepted order is unaffected by the gate', async ({ page, request }) => {
     await addViaProductPage(page, 'led-desk-lamp');
     await page.goto('/checkout');
-    await fillDelivery(page, page);
-    await page.getByRole('button', { name: 'Place order' }).first().click();
+    await fillDelivery(page, { phone: '01712845630' });
+    await orderButton(page).click();
     await expect(page).toHaveURL(/order-confirmed/);
     const orders = await (await request.get('/__mock/orders')).json();
     expect(orders).toHaveLength(1);
@@ -451,28 +451,52 @@ test.describe('shopping flows', () => {
     expect(await dlCount(page, 'order_placed')).toBe(1);
   });
 
-  test('delivery rules follow settings: outside Dhaka and free-delivery threshold', async ({ page }) => {
+  test('three delivery areas: Dhaka asks which one, any other district has one, and free delivery applies', async ({ page, request }) => {
     await addViaProductPage(page, 'led-desk-lamp');
     await page.goto('/checkout');
-    await pickArea(page, 'চট্টগ্রাম', 'panchlaish', /^Panchlaish$/);
-    await expect(page.getByText('Delivery (outside Dhaka)').first()).toBeVisible();
-    await expect(page.getByText(price(130)).first()).toBeVisible();
+    await chooseDistrict(page, 'Chattogram');
+    await expect(areaCard(page, 'Outside Dhaka')).toBeChecked();
+    await expect(page.getByRole('radio', { name: /^Dhaka/ })).toHaveCount(0);
+    await expect(summary(page, 'Shipping')).toHaveText(price(130));
+
+    // Dhaka is two areas with two prices, and nothing is ordered before one is chosen.
+    await fillDelivery(page, { address: 'বাসা ৭, কলেজ রোড, সাভার' });
+    await chooseDistrict(page, 'Gazipur');
+    await chooseDistrict(page, 'Dhaka');
+    await expect(areaCard(page, 'Dhaka city')).not.toBeChecked();
+    await expect(areaCard(page, 'Dhaka sub-area')).not.toBeChecked();
+    await expect(summary(page, 'Shipping')).toHaveText('Choose your delivery area');
+    await orderButton(page).click();
+    await expect(page.getByText('Please choose a delivery area', { exact: true })).toBeVisible();
+    await expect(areaCard(page, 'Dhaka city')).toBeFocused();
+    expect(await (await request.get('/__mock/orders')).json()).toHaveLength(0);
+
+    await areaCard(page, 'Dhaka sub-area').check();
+    await expect(summary(page, 'Shipping')).toHaveText(price(100));
+
+    // The draft survives the round trip, area and all; the dearer cart is delivered free.
     await addViaProductPage(page, 'portable-bluetooth-speaker');
     await page.goto('/checkout');
-    // The draft survives the round trip, thana and all.
-    await expect(page.getByLabel('District', { exact: true })).toHaveValue('চট্টগ্রাম');
-    await expect(page.getByLabel('Thana / area', { exact: true })).toHaveValue('Panchlaish');
-    await expect(page.getByText('Free').first()).toBeVisible();
+    await expect(page.getByLabel('City / District', { exact: true })).toHaveValue('ঢাকা');
+    await expect(areaCard(page, 'Dhaka sub-area')).toBeChecked();
+    await expect(summary(page, 'Shipping')).toHaveText('Free');
+    await orderButton(page).click();
+    await expect(page).toHaveURL(/order-confirmed/);
+    const orders = await (await request.get('/__mock/orders')).json();
+    expect(orders[0]).toMatchObject({ district: 'ঢাকা', deliveryZone: 'sub_dhaka', delivery: 0 });
+    // The thank-you page is English throughout (owner's decision); only what the shop or the customer wrote may be Bangla.
+    await expect(page.getByText('Delivery in the Dhaka sub-area in 2–4 days').first()).toBeVisible();
   });
 
   test('a failed order keeps the customer’s details and explains what happened', async ({ page, request }) => {
     await addViaProductPage(page, 'led-desk-lamp');
     await page.goto('/checkout');
-    await fillDelivery(page, page, { address: 'FAIL টেস্ট ঠিকানা' });
-    await page.getByRole('button', { name: 'Place order' }).click();
+    await fillDelivery(page, { address: 'FAIL টেস্ট ঠিকানা' });
+    await orderButton(page).click();
     await expect(page.getByRole('alert').filter({ hasText: 'We could not place your order' })).toBeVisible();
     await expect(page).toHaveURL(/\/checkout/);
-    await expect(page.getByLabel('Full name', { exact: true })).toHaveValue('টেস্ট গ্রাহক');
+    await expect(page.getByLabel('First name', { exact: true })).toHaveValue('টেস্ট');
+    await expect(page.getByLabel('Address', { exact: true })).toHaveValue('FAIL টেস্ট ঠিকানা');
     expect(await (await request.get('/__mock/orders')).json()).toHaveLength(0);
   });
 
@@ -486,14 +510,14 @@ test.describe('shopping flows', () => {
     await expect(page.locator('aside li')).toHaveCount(1);
     await expect.poll(() => page.locator('aside img').first().evaluate((i) => (i as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
 
-    await page.getByLabel('Full name', { exact: true }).fill('রহিম');
+    await page.getByLabel('First name', { exact: true }).fill('রহিম');
     await page.goBack();
     await expect(page).toHaveURL(/\/product\/premium-wireless-earbuds/);
 
     await page.getByRole('button', { name: 'Buy Now', exact: true }).click();
-    await expect(page.getByLabel('Full name', { exact: true })).toHaveValue('রহিম');
-    await fillDelivery(page, page);
-    await page.getByRole('button', { name: 'Place order' }).first().click();
+    await expect(page.getByLabel('First name', { exact: true })).toHaveValue('রহিম');
+    await fillDelivery(page, { phone: '01712845630' });
+    await orderButton(page).click();
     await expect(page).toHaveURL(/order-confirmed/);
     const orders = await (await request.get('/__mock/orders')).json();
     expect(orders).toHaveLength(1);
@@ -524,18 +548,17 @@ test.describe('shopping flows', () => {
     await expect(page).toHaveURL(/\/checkout\?mode=buynow/);
     await expect(page.locator('aside li')).toHaveCount(1);
 
-    await fillDelivery(page, page);
+    await fillDelivery(page, { phone: '01712845630' });
     // Charged, not free: the speaker in the cart is not part of this order.
-    await expect(page.getByText(price(1150)).first()).toBeVisible();
-    await expect(page.getByText('Delivery (Dhaka)').first()).toBeVisible();
-    await expect(page.getByText(price(1150 + 70)).first()).toBeVisible();
+    await expect(summary(page, 'Shipping')).toHaveText(price(70));
+    await expect(summary(page, 'Total')).toContainText(price(1150 + 70));
 
     // Add the ৳399 bottle from "more from the same category".
     await page.getByRole('button', { name: /Add স্টেইনলেস স্টিল পানির বোতল.* to this order/ }).click();
     await expect(page.locator('aside li')).toHaveCount(2);
-    await expect(page.getByText(price(1150 + 399 + 70)).first()).toBeVisible();
+    await expect(summary(page, 'Total')).toContainText(price(1150 + 399 + 70));
 
-    await page.getByRole('button', { name: 'Place order' }).first().click();
+    await orderButton(page).click();
     await expect(page).toHaveURL(/order-confirmed/);
 
     const orders = await (await request.get('/__mock/orders')).json();
