@@ -34,8 +34,8 @@ const one = async (w, h, latency, path) => {
     await page.waitForTimeout(2500 + latency * 3);
     const t = await page.evaluate(() => window.__t), hit = t.find((x) => x.what === 'gtm.scrollDepth'), load = t.find((x) => x.what === 'gtm.load');
     // reading this page to its real end must still count, once
-    const n = t.length; for (const part of [0.35, 0.7, 1, 1]) { await page.evaluate((x) => window.scrollTo({ top: document.documentElement.scrollHeight * x, behavior: 'instant' }), part); await page.waitForTimeout(450); }
-    await page.waitForTimeout(500); const end = (await page.evaluate((k) => window.__t.slice(k), n)).filter((x) => x.what === 'gtm.scrollDepth').length;
+    const n = t.length; await page.evaluate(async () => { const end = () => document.documentElement.scrollHeight - innerHeight; for (let i = 0; i < 90 && scrollY < end() - 2; i++) { window.scrollTo({ top: Math.min(end(), scrollY + Math.max(30, end() / 14)), behavior: 'instant' }); await new Promise((r) => setTimeout(r, 90)); } });
+    await page.waitForTimeout(900); const end = (await page.evaluate((k) => window.__t.slice(k), n)).filter((x) => x.what === 'gtm.scrollDepth').length;
     return { w, h, latency, path, ready, hit, load, end };
   } catch (e) { return { w, h, latency, path, error: e.message.split('\n')[0].slice(0, 140) }; } finally { await c.close(); }
 };
