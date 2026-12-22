@@ -51,6 +51,14 @@ const FULFILMENT_TRANSITIONS = [
     'returned'      => [],
 ];
 
+/**
+ * SQL for "the shop phoned the customer and confirmed the order". Only these
+ * count as sales, in every figure the admin shows: an order nobody confirmed
+ * yet may be fake, and a cancelled or returned one is no sale any more.
+ * The same moment sends the Purchase to Meta, TikTok and GA4.
+ */
+const ORDER_CONFIRMED_SQL = "status IN ('confirmed','processing','packing','ready','ready_to_ship','shipped','dispatched','delivered')";
+
 const PAYMENT_STATES = ['pending', 'paid', 'failed', 'partially_refunded', 'refunded'];
 
 /** COD settlement is about money reaching the merchant, not about delivery. */

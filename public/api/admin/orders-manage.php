@@ -60,8 +60,8 @@ if ($method === 'GET' && ($action === '' || $action === 'list')) {
                 COALESCE(SUM(total), 0)     AS placed_value,
                 COALESCE(SUM(CASE WHEN payment_status = 'paid' THEN total ELSE 0 END), 0) AS paid_value,
                 COALESCE(SUM(CASE WHEN payment_status IN ('refunded','partially_refunded') THEN total ELSE 0 END), 0) AS refunded_value,
-                COALESCE(SUM(CASE WHEN payment = 'cod' AND payment_status <> 'paid'
-                                   AND status NOT IN ('cancelled','returned') THEN total ELSE 0 END), 0) AS pending_cod,
+                COALESCE(SUM(CASE WHEN payment = 'cod' AND payment_status <> 'paid' AND settlement_status <> 'settled_to_merchant'
+                                   AND " . ORDER_CONFIRMED_SQL . " AND NOT " . ORDER_TEST_SQL . " THEN total ELSE 0 END), 0) AS pending_cod,
                 COALESCE(SUM(CASE WHEN settlement_status = 'settled_to_merchant' THEN total ELSE 0 END), 0) AS settled_value
            FROM orders WHERE $whereSql"
     );
@@ -77,8 +77,9 @@ if ($method === 'GET' && ($action === '' || $action === 'list')) {
      * record, so folding it in would invent a margin. The discount is taken
      * off revenue, because it is money genuinely not received.
      *
-     * Cancelled and returned orders are excluded — no goods were sold — and so
-     * are the shop's own test orders (ORDER_TEST_SQL).
+     * Only confirmed orders count (ORDER_CONFIRMED_SQL): an order nobody
+     * phoned yet, a cancelled or a returned one sold no goods. The shop's own
+     * test orders (ORDER_TEST_SQL) are left out too.
      *
      * A line's cost is the snapshot frozen at order time (orders.php); a line
      * placed before the product had a cost price falls back to the product's
@@ -104,7 +105,7 @@ if ($method === 'GET' && ($action === '' || $action === 'list')) {
                        SUM(CASE WHEN COALESCE(oi.cost_price, (SELECT p.cost_price FROM products p WHERE p.id = oi.product_id)) IS NULL THEN 1 ELSE 0 END) AS missing
                   FROM orders o
                   JOIN order_items oi ON oi.order_id = o.id
-                 WHERE $whereSql AND o.status NOT IN ('cancelled','returned') AND NOT " . ORDER_TEST_SQL . "
+                 WHERE $whereSql AND o." . ORDER_CONFIRMED_SQL . " AND NOT " . ORDER_TEST_SQL . "
                  GROUP BY o.id
              ) t"
         );
@@ -229,7 +230,7 @@ if ($method === 'GET' && ($action === '' || $action === 'list')) {
             'refundedValue'   => (float) ($summary['refunded_value'] ?? 0),
             'pendingCod'      => (float) ($summary['pending_cod'] ?? 0),
             'settledToMerchant' => (float) ($summary['settled_value'] ?? 0),
-            'definition' => 'placedValue = sum of order totals in range. pendingCod is NOT revenue. '
+            'definition' => 'placedValue = sum of order totals in range. pendingCod = confirmed COD orders whose money has not reached the shop; it is NOT revenue. '
                 . 'settledToMerchant counts only money actually settled, never dispatch or delivery.',
         ],
         'profit' => [
@@ -239,8 +240,8 @@ if ($method === 'GET' && ($action === '' || $action === 'list')) {
             'grossProfit'       => $profit['gross'],
             'ordersCosted'      => $profit['orders_costed'],
             'ordersMissingCost' => $profit['orders_missing_cost'],
-            'definition' => 'grossProfit = (item prices - discount) - item costs, for orders that are '
-                . 'neither cancelled, returned nor test orders. Delivery is excluded on BOTH sides: the shop does not '
+            'definition' => 'grossProfit = (item prices - discount) - item costs, for confirmed orders only: '
+                . 'not waiting for confirmation, cancelled, returned or test orders. Delivery is excluded on BOTH sides: the shop does not '
                 . 'record what the courier charges it. A line without a cost snapshot uses the current product cost price; orders with any item that has neither are '
                 . 'left out entirely and counted in ordersMissingCost.',
         ],
@@ -257,38 +258,43 @@ if ($method === 'GET' && ($action === '' || $action === 'list')) {
 }
 
 // ─────────────────────────────── GET: dashboard ─────────────────────────────
-// Over EVERY order, not a page of them. Revenue = order totals, leaving out
-// cancelled and returned orders and the shop's own test orders, which stay in
-// the table untouched. Days are Asia/Dhaka days.
+// Over EVERY order, not a page of them. Revenue = the totals of confirmed
+// orders; those still waiting for the shop's call are shown beside it, never in
+// it. Test orders are in no figure. Days are Asia/Dhaka days, by order date.
 if ($method === 'GET' && $action === 'dashboard') {
-    $sale = "status NOT IN ('cancelled','returned') AND NOT " . ORDER_TEST_SQL;
-    $totals = $pdo->query(
-        "SELECT COUNT(*) AS orders, COALESCE(SUM(status = 'pending'), 0) AS pending,
-                COALESCE(SUM(CASE WHEN $sale THEN total ELSE 0 END), 0) AS revenue
-           FROM orders"
-    )->fetch() ?: [];
+    // One word per order: sale, waiting or closed (cancelled, returned, refused).
+    $kind = "CASE WHEN " . ORDER_CONFIRMED_SQL . " THEN 'sale' WHEN status IN ('pending','received') THEN 'waiting' ELSE 'closed' END";
+    $real = 'NOT ' . ORDER_TEST_SQL;
+    $totals = ['sale' => ['n' => 0, 'value' => 0.0], 'waiting' => ['n' => 0, 'value' => 0.0], 'closed' => ['n' => 0, 'value' => 0.0]];
+    foreach ($pdo->query("SELECT $kind AS kind, COUNT(*) AS n, SUM(total) AS value FROM orders WHERE $real GROUP BY kind")->fetchAll() as $r) {
+        $totals[$r['kind']] = ['n' => (int) $r['n'], 'value' => round((float) $r['value'], 2)];
+    }
 
-    $range = orderDateRange($pdo, 'last7');
-    $stmt = $pdo->prepare("SELECT created_at, total FROM orders WHERE created_at >= ? AND created_at < ? AND $sale");
-    $stmt->execute([$range['start'], $range['end']]);
     $days = [];
     $today = new DateTimeImmutable('now', new DateTimeZone(ORDER_TZ));
     for ($i = 6; $i >= 0; $i--) {
-        $days[$today->modify("-$i days")->format('Y-m-d')] = 0.0;
+        $date = $today->modify("-$i days")->format('Y-m-d');
+        $days[$date] = ['date' => $date, 'revenue' => 0.0, 'waiting' => 0.0];
     }
+    $range = orderDateRange($pdo, 'last7');
+    $stmt = $pdo->prepare("SELECT created_at, total, $kind AS kind FROM orders WHERE created_at >= ? AND created_at < ? AND $real");
+    $stmt->execute([$range['start'], $range['end']]);
     $dbOffset = dbClockOffset($pdo);
     foreach ($stmt->fetchAll() as $r) {
         $day = substr(orderDbToDhaka($r['created_at'], $dbOffset), 0, 10);
-        if (isset($days[$day])) {
-            $days[$day] += (float) $r['total'];
+        if (isset($days[$day]) && $r['kind'] !== 'closed') {
+            $days[$day][$r['kind'] === 'sale' ? 'revenue' : 'waiting'] += (float) $r['total'];
         }
     }
 
     jsonResponse(['success' => true, 'data' => [
-        'orderCount' => (int) ($totals['orders'] ?? 0),
-        'pendingCount' => (int) ($totals['pending'] ?? 0),
-        'revenue' => round((float) ($totals['revenue'] ?? 0), 2),
-        'last7' => array_map(static fn(string $date, float $revenue): array => ['date' => $date, 'revenue' => round($revenue, 2)], array_keys($days), $days),
+        'orderCount' => array_sum(array_column($totals, 'n')),
+        'confirmedCount' => $totals['sale']['n'],
+        'revenue' => $totals['sale']['value'],
+        'pendingCount' => $totals['waiting']['n'],
+        'pendingValue' => $totals['waiting']['value'],
+        'closedCount' => $totals['closed']['n'],
+        'last7' => array_values($days),
     ]]);
 }
 

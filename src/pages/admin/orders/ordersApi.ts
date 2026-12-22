@@ -200,12 +200,19 @@ export function listOrders(filters: URLSearchParams): Promise<OrderList> {
 }
 
 /** Dashboard totals over every order; revenue leaves out cancelled, returned and test orders. */
+/** Test orders are in none of these. */
 export interface DashboardStats {
   orderCount: number;
-  pendingCount: number;
+  /** Orders the shop has confirmed, and their value: the only sales. */
+  confirmedCount: number;
   revenue: number;
-  /** The last 7 Asia/Dhaka days, oldest first. */
-  last7: { date: string; revenue: number }[];
+  /** Placed, but nobody phoned the customer yet. */
+  pendingCount: number;
+  pendingValue: number;
+  /** Cancelled or returned. */
+  closedCount: number;
+  /** The last 7 Asia/Dhaka days by order date, oldest first. */
+  last7: { date: string; revenue: number; waiting: number }[];
 }
 
 export function getDashboardStats(): Promise<DashboardStats> {

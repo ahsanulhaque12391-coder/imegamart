@@ -349,7 +349,7 @@ export default function AdminOrders() {
     { label: 'Order value', value: taka(s.placedValue), icon: CircleDollarSign, tone: 'text-violet-600 bg-violet-50' },
     { label: 'Average order', value: taka(s.orderCount ? s.placedValue / s.orderCount : 0), icon: TrendingUp, tone: 'text-sky-600 bg-sky-50' },
     { label: 'Money received', value: taka(s.paidValue), icon: Wallet, tone: 'text-emerald-600 bg-emerald-50', hint: 'Paid orders' },
-    { label: 'COD still to collect', value: taka(s.pendingCod), icon: Truck, tone: 'text-amber-600 bg-amber-50', hint: 'Not income yet' },
+    { label: 'COD still to collect', value: taka(s.pendingCod), icon: Truck, tone: 'text-amber-600 bg-amber-50', hint: 'Confirmed orders, not income yet' },
     { label: 'COD received by shop', value: taka(s.settledToMerchant), icon: Banknote, tone: 'text-teal-600 bg-teal-50' },
     { label: 'Refunded', value: taka(s.refundedValue), icon: RotateCcw, tone: 'text-rose-600 bg-rose-50' },
     { label: 'Delivered', value: String(data?.statusCounts?.delivered ?? 0), icon: PackageCheck, tone: 'text-green-600 bg-green-50', hint: 'Orders in this period' },
@@ -415,7 +415,7 @@ export default function AdminOrders() {
             ))}
           </dl>
           <p className="mt-2 text-[11px] leading-snug text-muted-foreground">
-            Covers {data.profit.ordersCosted} orders. Delivery charges are left out (the site does not know what the courier charges); cancelled and returned orders are excluded.
+            Covers {data.profit.ordersCosted} orders. Delivery charges are left out (the site does not know what the courier charges). Only confirmed orders count: not new, cancelled or returned ones.
           </p>
           {data.profit.ordersMissingCost > 0 && (
             <p className="mt-1.5 flex items-start gap-1.5 text-[11px] font-medium leading-snug text-warning">

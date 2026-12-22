@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { Package, ShoppingCart, DollarSign, Clock, AlertTriangle, Plus, Eye, Loader2, RefreshCw } from 'lucide-react';
 import { adminRoutes } from '@/lib/adminPath';
-import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
+import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Legend, Tooltip, ResponsiveContainer } from 'recharts';
 import { getOrders, getProducts, type ApiOrder } from '@/services/api';
 import { getDashboardStats, type DashboardStats } from '@/pages/admin/orders/ordersApi';
 import type { Product } from '@/types';
@@ -20,6 +20,8 @@ const statusLabels: Record<string, string> = {
   pending: 'Pending', confirmed: 'Confirmed', processing: 'Processing',
   shipped: 'Shipped', delivered: 'Delivered', cancelled: 'Cancelled',
 };
+
+const taka = (n: number) => `৳${n.toLocaleString('en-IN')}`;
 
 export default function AdminDashboard() {
   const [orders, setOrders] = useState<ApiOrder[]>([]);
@@ -46,9 +48,9 @@ export default function AdminDashboard() {
   const lowStock = allProducts.filter(p => p.stock > 0 && p.stock < 5);
   const statValue = (value: (s: DashboardStats) => string) => (loading ? '...' : stats ? value(stats) : '—');
 
-  const revenueData = (stats?.last7 ?? []).map(({ date, revenue }) => ({
+  const revenueData = (stats?.last7 ?? []).map(({ date, revenue, waiting }) => ({
     day: new Date(`${date}T00:00:00`).toLocaleDateString('bn-BD', { day: 'numeric', month: 'short' }),
-    revenue,
+    revenue, waiting,
   }));
 
   const recentOrders = orders.slice(0, 5);
@@ -70,10 +72,10 @@ export default function AdminDashboard() {
       {/* Stats */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         {[
-          { label: 'Total Orders', value: statValue((s) => s.orderCount.toString()), icon: ShoppingCart, color: 'text-blue-600 bg-blue-50' },
-          { label: 'Revenue', value: statValue((s) => `৳${s.revenue.toLocaleString()}`), icon: DollarSign, color: 'text-emerald-600 bg-emerald-50' },
-          { label: 'Products', value: allProducts.length.toString(), icon: Package, color: 'text-purple-600 bg-purple-50' },
-          { label: 'Pending', value: statValue((s) => s.pendingCount.toString()), icon: Clock, color: 'text-amber-600 bg-amber-50' },
+          { label: 'Confirmed sales', value: statValue((s) => taka(s.revenue)), hint: stats && `${stats.confirmedCount} orders`, icon: DollarSign, color: 'text-emerald-600 bg-emerald-50' },
+          { label: 'Waiting for your call', value: statValue((s) => taka(s.pendingValue)), hint: stats && `${stats.pendingCount} orders, not sales yet`, icon: Clock, color: 'text-amber-600 bg-amber-50' },
+          { label: 'All orders', value: statValue((s) => s.orderCount.toString()), hint: stats && `${stats.closedCount} cancelled or returned`, icon: ShoppingCart, color: 'text-blue-600 bg-blue-50' },
+          { label: 'Products', value: allProducts.length.toString(), hint: null, icon: Package, color: 'text-purple-600 bg-purple-50' },
         ].map(stat => (
           <div key={stat.label} className="bg-card border rounded-xl p-4">
             <div className="flex items-center justify-between mb-3">
@@ -83,6 +85,7 @@ export default function AdminDashboard() {
               </div>
             </div>
             <p className="text-xl font-heading font-bold">{stat.value}</p>
+            {stat.hint && <p className="mt-0.5 text-xs text-muted-foreground">{stat.hint}</p>}
           </div>
         ))}
       </div>
@@ -90,14 +93,16 @@ export default function AdminDashboard() {
       {/* Chart + Low Stock */}
       <div className="grid lg:grid-cols-3 gap-4">
         <div className="lg:col-span-2 bg-card border rounded-xl p-4 md:p-5">
-          <h3 className="text-sm font-heading font-semibold mb-4">Revenue (Last 7 Days)</h3>
+          <h3 className="text-sm font-heading font-semibold mb-4">Last 7 days, by order date</h3>
           <ResponsiveContainer width="100%" height={220}>
             <BarChart data={revenueData}>
               <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
               <XAxis dataKey="day" tick={{ fontSize: 11 }} />
               <YAxis tick={{ fontSize: 11 }} />
-              <Tooltip formatter={(v: number) => [`৳${v.toLocaleString()}`, 'Revenue']} />
-              <Bar dataKey="revenue" fill="hsl(var(--primary))" radius={[4, 4, 0, 0]} />
+              <Tooltip formatter={(v: number, name: string) => [taka(v), name]} />
+              <Legend wrapperStyle={{ fontSize: 12 }} formatter={(name: string) => <span className="text-foreground">{name}</span>} />
+              <Bar dataKey="revenue" name="Confirmed sales" stackId="day" fill="hsl(var(--primary))" />
+              <Bar dataKey="waiting" name="Waiting for your call" stackId="day" fill="hsl(var(--muted-foreground) / 0.35)" radius={[4, 4, 0, 0]} />
             </BarChart>
           </ResponsiveContainer>
         </div>

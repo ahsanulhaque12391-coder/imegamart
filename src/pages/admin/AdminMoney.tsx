@@ -176,11 +176,11 @@ export default function AdminMoney() {
             <h3 className="mb-2 text-sm font-semibold">Overview</h3>
             <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
               <Card icon={ShoppingBag} tone="bg-blue-50 text-blue-600" label="Orders" value={String(s.orderCount)} to={link()} />
-              <Card icon={CircleDollarSign} tone="bg-violet-50 text-violet-600" label="Order value" value={taka(s.placedValue)} hint="Everything ordered, before cancellations" />
+              <Card icon={CircleDollarSign} tone="bg-violet-50 text-violet-600" label="Order value" value={taka(s.placedValue)} hint="Everything ordered, confirmed or not" />
               <Card icon={TrendingUp} tone="bg-sky-50 text-sky-600" label="Average order" value={taka(s.orderCount ? s.placedValue / s.orderCount : 0)} />
               <Card icon={PiggyBank} tone={profit?.available && profit.grossProfit < 0 ? 'bg-rose-50 text-rose-600' : 'bg-green-50 text-green-600'}
                 label="Gross profit" value={profit?.available ? taka(profit.grossProfit) : '—'}
-                hint={profit?.available ? (profit.ordersMissingCost ? `${profit.ordersMissingCost} orders lack a cost price` : 'Goods sold − goods cost') : 'Add cost prices to products'} />
+                hint={profit?.available ? (profit.ordersMissingCost ? `${profit.ordersMissingCost} orders lack a cost price` : 'Confirmed orders: goods sold − goods cost') : 'Add cost prices to products'} />
             </div>
             <div className="mt-3 grid grid-cols-2 gap-3 md:grid-cols-4">
               <Card icon={Megaphone} tone="bg-orange-50 text-orange-600" label="Ad spend" value={taka(ads?.total ?? 0)} hint={`${ads?.rows.length ?? 0} entries in this period`} />
@@ -222,7 +222,7 @@ export default function AdminMoney() {
             <h3 className="mb-2 text-sm font-semibold">Cash flow</h3>
             <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
               <Card icon={Wallet} tone="bg-emerald-50 text-emerald-600" label="Money received" value={taka(s.paidValue)} hint="Paid orders" to={link({ paymentStatus: 'paid' })} />
-              <Card icon={Truck} tone="bg-amber-50 text-amber-600" label="COD still to collect" value={taka(s.pendingCod)} hint="Not income until delivered" to={link({ paymentMethod: 'cod', settlement: 'not_collected' })} />
+              <Card icon={Truck} tone="bg-amber-50 text-amber-600" label="COD still to collect" value={taka(s.pendingCod)} hint="Confirmed orders, not income until delivered" to={link({ paymentMethod: 'cod', settlement: 'not_collected' })} />
               <Card icon={Banknote} tone="bg-teal-50 text-teal-600" label="COD received by shop" value={taka(s.settledToMerchant)} to={link({ paymentMethod: 'cod', settlement: 'settled_to_merchant' })} />
               <Card icon={RotateCcw} tone="bg-rose-50 text-rose-600" label="Refunded" value={taka(s.refundedValue)} to={link({ paymentStatus: 'refunded' })} />
             </div>
