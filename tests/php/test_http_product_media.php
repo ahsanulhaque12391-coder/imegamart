@@ -97,5 +97,18 @@ $cleared = $read(["If-None-Match: $etag"]);
 T::same(200, $cleared['code'], 'the old validator no longer matches, so fresh data is sent');
 T::same([], $cleared['body']['data'][0]['media'] ?? null, 'the product has no video');
 
+T::group('http/catalogue: a new product or category is called what the admin typed');
+$signedIn = ["Cookie: $cookie", "X-CSRF-Token: $csrf"];
+$typed = "Kids' Games & Puzzles";
+foreach (['categories', 'products'] as $kind) {
+    $new = $pmRequest('POST', "$pmBase/api/$kind.php", ['name' => $typed, 'slug' => 'names-test', 'price' => 10], $signedIn);
+    T::same(201, $new['code'], "$kind: it is created");
+    $list = $pmRequest('GET', "$pmBase/api/$kind.php" . ($kind === 'products' ? '?slug=names-test' : ''))['body'];
+    $names = array_column($list['data'] ?? $list ?? [], 'name', 'slug');
+    T::same($typed, $names['names-test'] ?? null, "$kind: the shop shows the name with its & and apostrophe");
+    $gone = $pmRequest('POST', "$pmBase/api/$kind.php?id=" . (int) ($new['body']['id'] ?? 0), ['_method' => 'DELETE'], $signedIn);
+    T::same(200, $gone['code'], "$kind: and is removed again");
+}
+
 // Leave the product as it was found.
 $save(is_array($original) ? $original : []);
