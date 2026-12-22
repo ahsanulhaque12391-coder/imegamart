@@ -37,6 +37,7 @@ import { useI18n } from '@/lib/i18n';
 import { useFormat } from '@/lib/format';
 import { zonesForDistrict } from '@/lib/districts';
 import { zoneRate } from '@/lib/deliveryCharge';
+import ProductSkeleton from '@/components/product/ProductSkeleton';
 import { cn } from '@/lib/utils';
 import { Accordion, AccordionItem, AccordionTrigger, AccordionContent } from '@/components/ui/accordion';
 import type { Review } from '@/types';
@@ -58,23 +59,6 @@ function decodeMetaText(value: string): string {
     out = el.value;
   }
   return out;
-}
-
-function ProductSkeleton() {
-  return (
-    <div className="container py-6 md:py-8" aria-hidden="true">
-      <div className="grid gap-6 md:grid-cols-2 md:gap-10">
-        <div className="skeleton aspect-square rounded-card" />
-        <div className="space-y-4">
-          <div className="skeleton h-5 w-28" />
-          <div className="skeleton h-8 w-4/5" />
-          <div className="skeleton h-8 w-40" />
-          <div className="skeleton h-12 w-full" />
-          <div className="skeleton h-32 w-full" />
-        </div>
-      </div>
-    </div>
-  );
 }
 
 export default function ProductPage() {

@@ -14,14 +14,15 @@ const WhatsAppButton = lazy(() => import('@/components/layout/WhatsAppButton'));
 const MobileMenuDrawer = lazy(() => import('@/components/layout/MobileMenuDrawer'));
 const SonnerToaster = lazy(() => import('@/components/ui/sonner').then(m => ({ default: m.Toaster })));
 const Toaster = lazy(() => import('@/components/ui/toaster').then(m => ({ default: m.Toaster })));
-const TrackingScripts = lazy(() => import('@/components/TrackingScripts'));
 import ErrorBoundary from '@/components/ErrorBoundary';
 import { ADMIN_PATH, resolveAdminBase } from '@/lib/adminPath';
 import { useSiteSettingsStore } from '@/lib/siteSettings';
 import { captureClickIds } from '@/lib/clickIds';
 import { getSettings, getProductBySlug, getReviews, getDeliveryCharges, getContactInfo } from '@/services/api';
 import { getPaymentGatewayConfig } from '@/services/paymentConfig';
-import { preloadImage } from '@/components/ui/optimized-image';
+import ProductSkeleton from '@/components/product/ProductSkeleton';
+// Not lazy: it has to be in place before a page reports its own events.
+import TrackingScripts from '@/components/TrackingScripts';
 
 // Public pages
 const HomePage = lazy(() => import('./pages/Index'));
@@ -87,7 +88,7 @@ const queryClient = new QueryClient({
 
 // Start what the first screen needs while the route's code is still loading:
 // the public settings (they name the hero image — consumes the index.html
-// preload) and, on a product URL, that product (its photo is the LCP element).
+// preload) and, on a product URL, that product (boot.php has its photo on screen).
 // Both reuse the exact queries the pages make, so nothing is fetched twice.
 if (typeof window !== 'undefined') {
   void getSettings().catch(() => undefined);
@@ -107,11 +108,7 @@ if (typeof window !== 'undefined') {
     void queryClient.prefetchQuery({ queryKey: ['reviews'], queryFn: getReviews });
     try {
       const slug = decodeURIComponent(productSlug);
-      void queryClient.prefetchQuery({ queryKey: ['product', slug], queryFn: () => getProductBySlug(slug) })
-        .then(() => {
-          const product = queryClient.getQueryData<Awaited<ReturnType<typeof getProductBySlug>>>(['product', slug]);
-          preloadImage(product?.images?.[0], '(max-width: 768px) 100vw, 50vw'); // same sizes as the gallery image
-        });
+      void queryClient.prefetchQuery({ queryKey: ['product', slug], queryFn: () => getProductBySlug(slug) });
     } catch { /* malformed URL: the page handles it */ }
   }
 }
@@ -232,7 +229,7 @@ function useLoadSettings() {
   }, [loaded]);
 }
 
-function PublicLayout({ children }: { children: React.ReactNode }) {
+function PublicLayout({ children, loader = <PageLoader /> }: { children: React.ReactNode; loader?: React.ReactNode }) {
   const { pathname } = useLocation();
   const deferred = useDeferredMount();
   return (
@@ -245,12 +242,13 @@ function PublicLayout({ children }: { children: React.ReactNode }) {
         {/* One boundary per route: a crash in a page keeps the header, footer and
             navigation alive, and moving to another route resets it. */}
         <ErrorBoundary key={pathname}>
-          <Suspense fallback={<PageLoader />}>{children}</Suspense>
+          <Suspense fallback={loader}>{children}</Suspense>
         </ErrorBoundary>
       </main>
       <div className="contents print:hidden">
+        {/* Each late part has its own boundary; without one it holds back the whole layout. */}
         <Suspense fallback={null}><Footer /></Suspense>
-        <MobileBottomNav />
+        <Suspense fallback={null}><MobileBottomNav /></Suspense>
         {deferred && <Suspense fallback={null}><MobileMenuDrawer /></Suspense>}
         {deferred && <Suspense fallback={null}><FloatingCart /></Suspense>}
         {deferred && <Suspense fallback={null}><WhatsAppButton /></Suspense>}
@@ -311,7 +309,7 @@ function AppRoutes() {
       {/* Public routes */}
       <Route path="/" element={<PublicLayout><HomePage /></PublicLayout>} />
       <Route path="/shop" element={<PublicLayout><ShopPage /></PublicLayout>} />
-      <Route path="/product/:slug" element={<PublicLayout><ProductPage /></PublicLayout>} />
+      <Route path="/product/:slug" element={<PublicLayout loader={<ProductSkeleton />}><ProductPage /></PublicLayout>} />
       <Route path="/cart" element={<PublicLayout><CartPage /></PublicLayout>} />
       <Route path="/checkout" element={<PublicLayout><CheckoutPage /></PublicLayout>} />
       <Route path="/contact" element={<PublicLayout><ContactPage /></PublicLayout>} />

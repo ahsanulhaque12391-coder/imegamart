@@ -6,6 +6,7 @@ import YouTubeVideo from '@/components/product/YouTubeVideo';
 import { useI18n } from '@/lib/i18n';
 import { useFormat } from '@/lib/format';
 import { toGalleryVideos, type GalleryVideo } from '@/lib/productMedia';
+import { PHOTO_SIZES, PHOTO_WIDTHS } from '@/lib/productPhoto';
 import { youtubeThumbnailUrl } from '@/lib/youtube';
 
 interface ProductMediaGalleryProps {
@@ -135,8 +136,8 @@ function ProductMediaGallery({ images, media, productName, eager, variantImages 
             src={current.url}
             alt={count > 1 ? `${productName} — ${t('product.imageCount', { n: fmt.number(activeIndex + 1), total: fmt.number(count) })}` : productName}
             priority={eager && activeIndex === 0}
-            widths={[480, 720, 960]}
-            sizes="(max-width: 768px) 100vw, 50vw"
+            widths={PHOTO_WIDTHS}
+            sizes={PHOTO_SIZES}
             fit="cover"
             fallbackLabel
             className="absolute inset-0"

@@ -10,6 +10,8 @@ T::group('boot.php: status, canonical and hero per route');
 
 $brDir = sys_get_temp_dir() . '/boot_routes_' . getmypid();
 @mkdir($brDir . '/api/middleware', 0700, true);
+@mkdir($brDir . '/api/utils', 0700, true);
+copy(__DIR__ . '/../../public/api/utils/image_variants.php', $brDir . '/api/utils/image_variants.php');
 copy(__DIR__ . '/../../public/boot.php', $brDir . '/boot.php');
 copy(__DIR__ . '/../../index.html', $brDir . '/index.html');
 file_put_contents($brDir . '/api/middleware/cache.php', '<?php function cacheGet($k) { return null; } function cacheSet($k, $v, $t = 300) {}');
@@ -37,11 +39,14 @@ function getDB()
                 public function execute($args = []) { $this->arg = $args[0] ?? null; return true; }
                 public function fetchColumn()
                 {
-                    if (strpos($this->sql, 'FROM products') !== false) {
-                        // Case-insensitive, like the live table's collation.
-                        return strcasecmp((string) $this->arg, 'Music-Bouncer') === 0 ? 'Music-Bouncer' : false;
-                    }
                     return json_encode([['isActive' => true, 'image' => '/uploads/hero/a.webp?iw=1600&ih=640&v=640,960']]);
+                }
+                public function fetch($mode = null)
+                {
+                    // Case-insensitive, like the live table's collation.
+                    return strcasecmp((string) $this->arg, 'Music-Bouncer') === 0
+                        ? ['slug' => 'Music-Bouncer', 'name' => 'Kids&#39; Bouncer', 'images' => '["/uploads/p/b.webp?iw=1200&ih=1200&v=480,960"]']
+                        : false;
                 }
             };
         }
@@ -86,8 +91,12 @@ T::same([200, 'https://shop.test/shop', 'https://shop.test/shop'], [$code, $cano
 T::same([200, 'https://shop.test/shop'], [$code, $canon], 'case, trailing slash and query string do not change the page');
 T::ok(strpos($html, 'window.__imBootHero=') === false, 'only home carries the hero');
 
-[$code, $canon] = $brGet('/product/MUSIC-bouncer');
+[$code, $canon, , $html] = $brGet('/product/MUSIC-bouncer');
 T::same([200, 'https://shop.test/product/music-bouncer'], [$code, $canon], 'a product is found in any case and canonicalised to lower case');
+T::ok(strpos($html, "<title>Kids' Bouncer | I Mega Mart</title>") !== false, 'a product page has its own title before the app runs');
+T::ok(strpos($html, '<div class="boot-photo"><div><img src="/uploads/p/b.webp?iw=1200&amp;ih=1200&amp;v=480,960" srcset="/uploads/p/b.w480.webp 480w, /uploads/p/b.w960.webp 960w" sizes="') !== false
+    && strpos($html, 'id="boot-hero"') === false && strpos($html, '</div></div>', strpos($html, 'boot-photo')) !== false, 'and its photo, in place of the home page banner, no larger than the gallery asks for');
+T::ok(strpos($html, 'window.__imBootPhoto={"slug":"music-bouncer"') !== false, 'whose address is left for the app');
 [$code, $canon] = $brGet('/product/no-such-product');
 T::same([404, $brHome], [$code, $canon], 'an unknown product is a 404');
 foreach (['/terms', '/about', '/wishlist', '/compare'] as $brPage) {
@@ -112,9 +121,10 @@ T::ok($code === 200 && strpos($html, '<div id="root">') !== false && strpos($htm
 [$code] = $brGet('/no-such-page', 'exit');
 T::same(404, $code, 'database unreachable: an unknown path is still a 404');
 
-foreach (['/api/middleware/cache.php', '/api/config.php', '/run.php', '/boot.php', '/index.html'] as $brFile) {
+foreach (['/api/middleware/cache.php', '/api/utils/image_variants.php', '/api/config.php', '/run.php', '/boot.php', '/index.html'] as $brFile) {
     @unlink($brDir . $brFile);
 }
 @rmdir($brDir . '/api/middleware');
+@rmdir($brDir . '/api/utils');
 @rmdir($brDir . '/api');
 @rmdir($brDir);

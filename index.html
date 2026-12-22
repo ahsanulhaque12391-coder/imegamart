@@ -10,11 +10,24 @@
     <style>body{margin:0}
     /* Boot shell geometry = real layout (CLS): phone header 56px, hero pt-16 px-12;
        md utility 36 + main 66 + category 54 = 156px. Hero max-w-7xl. */
-    .boot-head{height:56px;background:#fff;border-bottom:1px solid #f3f4f6}
+    .boot-head{box-sizing:content-box;height:56px;background:#fff;border-bottom:1px solid #f3f4f6}
     .boot-wrap{margin:0 auto;max-width:1280px;padding:16px 12px 0}
     @media(min-width:640px){.boot-wrap{padding:20px 24px 0}}
     @media(min-width:768px){.boot-head{height:156px}}
     @media(min-width:1024px){.boot-head{height:156px}.boot-wrap{padding-left:32px;padding-right:32px}}
+    /* Product page (boot.php puts the photo in): the same grid as ProductPage.tsx, so the
+       photo stays where it is when React takes over. */
+    .boot-photo{box-sizing:border-box;display:grid;gap:24px;align-items:start;margin:0 auto;padding:56px 16px 0}
+    .boot-photo div{aspect-ratio:1;border-radius:12px;background:#EDEFF2;overflow:hidden}
+    .boot-photo img{display:block;width:100%;height:100%;object-fit:cover}
+    .boot-photo p{margin:0}
+    .boot-photo i{display:block;height:32px;margin-bottom:16px;border-radius:8px;background:#EEF0F3}
+    .boot-photo i:first-child{width:80%}
+    .boot-photo i:nth-child(2){width:40%}
+    @media(min-width:640px){.boot-photo{max-width:640px;padding:56px 24px 0}}
+    @media(min-width:768px){.boot-photo{max-width:768px;padding-top:66px;grid-template-columns:1fr 1fr;gap:40px}}
+    @media(min-width:1024px){.boot-photo{max-width:1024px;padding:66px 32px 0;grid-template-columns:minmax(0,1fr) 520px}}
+    @media(min-width:1280px){.boot-photo{max-width:1280px;gap:56px}}
     /* Skip link: hidden by THIS inline CSS, not Tailwind's sr-only — the app
        stylesheet loads later, so on hard refresh the unstyled link flashed
        at the top-left. Visible only when keyboard-focused. */
@@ -215,25 +228,6 @@
           // (product pages from ads!) used to sit on the 2 s cap before React rendered.
           if (location.pathname !== "/") {
             settle();
-            // Product pages (ads land here): the photo is the LCP. Start it when the
-            // product list arrives, before the app bundle has parsed. Same srcset/sizes
-            // as the gallery <img>, so the browser reuses the download.
-            var pm = location.pathname.match(/^\/product\/([^/?#]+)/);
-            if (pm) {
-              var slug = null;
-              try { slug = decodeURIComponent(pm[1]); } catch (e) { slug = null; }
-              if (slug) prods.then(function (d) {
-                var list = d && d.data;
-                if (!Array.isArray(list)) return;
-                for (var i = 0; i < list.length; i++) {
-                  var it = list[i];
-                  if (it && it.slug === slug && it.images && it.images[0]) {
-                    preload(String(it.images[0]), "(max-width: 768px) 100vw, 50vw", false);
-                    break;
-                  }
-                }
-              }).catch(none);
-            }
             return;
           }
           function preload(src, sizes, alsoSmallest) {
@@ -413,7 +407,7 @@
          removed (not moved) that replacement adds nothing to CLS. -->
     <div id="root"><div aria-hidden="true" style="min-height:100vh;background:#F8F9FA">
       <div class="boot-head"></div>
-      <div class="boot-wrap">
+      <div class="boot-wrap" id="boot-page">
         <div id="boot-hero" style="aspect-ratio:1718/916;border-radius:12px;background:#EEF0F3;overflow:hidden"></div>
         <div style="margin-top:20px;height:24px;width:176px;border-radius:8px;background:#EEF0F3"></div>
         <div style="margin-top:14px;display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px">
@@ -422,7 +416,7 @@
           <div style="aspect-ratio:3/4;border-radius:20px;background:#EEF0F3"></div>
           <div style="aspect-ratio:3/4;border-radius:20px;background:#EEF0F3"></div>
         </div>
-      </div>
+      </div><!--/boot-page-->
     </div></div>
     <script>
       // Checkout gets its own paint-first shell: the home hero skeleton meant

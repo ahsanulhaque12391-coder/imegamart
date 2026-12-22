@@ -79,31 +79,6 @@ export function describedVariants(src: string): { srcSet?: string; width?: numbe
 }
 
 /**
- * Start downloading the image that will be the largest paint (a hero or the
- * product photo) as soon as its URL is known, instead of when React commits
- * the <img>. The preload uses the same srcset/sizes as the image, so the
- * browser picks the same candidate and reuses the download.
- */
-export function preloadImage(src: string | undefined, sizes: string): void {
-  if (typeof document === 'undefined' || !src || isDataUri(src) || src === PLACEHOLDER_SRC) return;
-  const described = describedVariants(src);
-  const key = described.srcSet ?? src;
-  if (document.head.querySelector(`link[rel="preload"][as="image"][data-key="${CSS.escape(key)}"]`)) return;
-  const link = document.createElement('link');
-  link.rel = 'preload';
-  link.as = 'image';
-  link.setAttribute('data-key', key);
-  link.setAttribute('fetchpriority', 'high');
-  if (described.srcSet) {
-    link.setAttribute('imagesrcset', described.srcSet);
-    link.setAttribute('imagesizes', sizes);
-  } else {
-    link.href = optimizedSrc(src);
-  }
-  document.head.appendChild(link);
-}
-
-/**
  * Smallest known variant of an image — for blurred backdrops, which only need a
  * few dozen pixels. The hero was downloading the full 1920px original twice
  * (once sharp, once just to blur it), ~250KB per slide for a blur.

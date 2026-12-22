@@ -1,9 +1,9 @@
 <?php
 /**
- * Home page entry. Serves index.html with the active hero banner's <link rel=preload>
- * and slide data inlined, so a phone starts downloading the Largest Contentful
- * Paint image while it is still parsing the HTML — not after the settings
- * request has come back (~1 s on 4G). .htaccess routes every SPA path here.
+ * The entry of every shop page (.htaccess routes them here). Serves index.html with
+ * the page's largest picture already in it — the active hero banner on the home page,
+ * the photo on a product page — so a phone downloads and shows it while the app is
+ * still loading, not after the app has asked the server for it (~1 s on 4G).
  *
  * The shell is one file for every route, so this also tells crawlers what the
  * file cannot: a real 404 status for a path the app will show "not found" for,
@@ -12,6 +12,31 @@
  * Fails safe: any error serves the plain index.html, and a product page whose
  * slug could not be checked is served as a page, never as a 404.
  */
+
+/**
+ * The srcset React builds for this picture (src/components/ui/optimized-image.tsx),
+ * so the browser downloads one file for both.
+ *
+ * @return string '' for a picture without sized copies
+ */
+function bootSrcset(string $url, int $maxWidth): string
+{
+    $path = (string) strtok($url, '?');
+    parse_str((string) parse_url($url, PHP_URL_QUERY), $about);
+    $full = (int) ($about['iw'] ?? 0);
+    $widths = array_filter(array_map('intval', explode(',', (string) ($about['v'] ?? ''))), fn ($w) => $w > 0 && $w < $full);
+    if (!$widths || !preg_match('#^(/(?:[^/?\#]+/)*)([^/?\#]+?)(?:\.ll)?\.(?:jpe?g|png|gif|webp)$#i', $path, $m)) {
+        return '';
+    }
+    sort($widths);
+    $set = [];
+    foreach ($widths as $w) {
+        $set[$w] = "$m[1]$m[2].w$w.webp {$w}w";
+    }
+    $set[$full] = "$path {$full}w";
+    return implode(', ', array_filter($set, fn ($w) => $w <= $maxWidth, ARRAY_FILTER_USE_KEY));
+}
+
 $html = @file_get_contents(__DIR__ . '/index.html');
 if ($html === false) {
     http_response_code(500);
@@ -53,6 +78,20 @@ try {
         if ($product) {
             $known = true;
             $route = '/product/' . rawurlencode(strtolower((string) $product['slug']));
+            require_once __DIR__ . '/api/utils/image_variants.php';
+            $photo = imgDescribeStoredUrl((json_decode((string) ($product['images'] ?? ''), true) ?: [])[0] ?? '');
+            if (is_string($photo) && preg_match('#^(/|https://)#', $photo)) {
+                // Largest width and sizes as in src/lib/productPhoto.ts.
+                $set = bootSrcset($photo, 960);
+                $sizes = '(min-width: 1280px) 640px, (min-width: 1024px) 400px, (min-width: 768px) 340px, (min-width: 640px) 592px, calc(100vw - 32px)';
+                $page = '<div class="boot-photo"><div><img src="' . htmlspecialchars($photo, ENT_QUOTES) . '"'
+                    . ($set !== '' ? ' srcset="' . htmlspecialchars($set, ENT_QUOTES) . '" sizes="' . $sizes . '"' : '')
+                    . ' alt="" fetchpriority="high"></div><p><i></i><i></i><i></i></p></div>';
+                $html = preg_replace_callback('#<div class="boot-wrap" id="boot-page">.*?<!--/boot-page-->#s', fn () => $page, $html, 1) ?? $html;
+                // ProductSkeleton keeps showing it until the product has loaded.
+                $inject .= '<script>window.__imBootPhoto=' . json_encode(['slug' => strtolower((string) $product['slug']), 'src' => $photo],
+                    JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) . ';</script>';
+            }
         }
     }
     $slides = $route === '/' ? cacheGet('boot:hero_slides') : [];
@@ -74,30 +113,20 @@ try {
     }
     if ($first) {
         $img = $first['image'];
-        // Same srcset/sizes the boot script and the React <img> build, so the
-        // browser reuses this one download for all three.
-        $q = strpos($img, '?');
-        $path = $q !== false ? substr($img, 0, $q) : $img;
-        parse_str($q !== false ? substr($img, $q + 1) : '', $p);
-        $iw = (int) ($p['iw'] ?? 0);
-        $widths = array_values(array_filter(array_map('intval', explode(',', (string) ($p['v'] ?? ''))), fn ($w) => $w > 0 && $w < $iw));
-        sort($widths);
         $sizes = '(min-width: 1024px) 1248px, 60vw';
-        if ($iw > 0 && $widths && preg_match('#^(/(?:[^/?\#]+/)*)([^/?\#]+?)(?:\.ll)?\.(?:jpe?g|png|gif|webp)$#i', $path, $m)) {
-            $set = [];
-            foreach ($widths as $w) {
-                $set[] = $m[1] . $m[2] . '.w' . $w . '.webp ' . $w . 'w';
-            }
-            $set[] = $path . ' ' . $iw . 'w';
-            $inject .= '<link rel="preload" as="image" fetchpriority="high" imagesrcset="' . htmlspecialchars(implode(', ', $set), ENT_QUOTES) . '" imagesizes="' . $sizes . '">';
+        $set = bootSrcset($img, 1920);
+        $path = (string) strtok($img, '?');
+        parse_str((string) parse_url($img, PHP_URL_QUERY), $about);
+        if ($set !== '') {
+            $inject .= '<link rel="preload" as="image" fetchpriority="high" imagesrcset="' . htmlspecialchars($set, ENT_QUOTES) . '" imagesizes="' . $sizes . '">';
         } elseif (preg_match('#^(/|https://)#', $img)) {
             $inject .= '<link rel="preload" as="image" fetchpriority="high" href="' . htmlspecialchars($img, ENT_QUOTES) . '">';
         }
         $inject .= '<script>window.__imBootHero=' . json_encode($first, JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) . ';</script>';
         // The shell <img> itself, parsed with the HTML: a script-inserted image is
         // sometimes not registered as the LCP candidate by Chrome; a parser one is.
-        $attrs = isset($set)
-            ? 'src="' . htmlspecialchars($path, ENT_QUOTES) . '" srcset="' . htmlspecialchars(implode(', ', $set), ENT_QUOTES) . '" sizes="' . $sizes . '" width="' . $iw . '" height="' . (int) ($p['ih'] ?? 0) . '"'
+        $attrs = $set !== ''
+            ? 'src="' . htmlspecialchars($path, ENT_QUOTES) . '" srcset="' . htmlspecialchars($set, ENT_QUOTES) . '" sizes="' . $sizes . '" width="' . (int) $about['iw'] . '" height="' . (int) ($about['ih'] ?? 0) . '"'
             : (preg_match('#^(/|https://)#', $img) ? 'src="' . htmlspecialchars($img, ENT_QUOTES) . '"' : '');
         if ($attrs !== '') {
             $shellImg = '<img ' . $attrs . ' alt="" fetchpriority="high" decoding="async" style="position:absolute;inset:0;width:100%;height:100%;object-fit:contain">';
