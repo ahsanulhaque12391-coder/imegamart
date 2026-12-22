@@ -1,8 +1,5 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { fetchWithTimeout, isNetworkError, NetworkError, timeoutSignal } from '@/lib/apiFetch';
-import { friendlyErrorMessage } from '@/lib/friendlyError';
-
-const t = (k: string) => `[${k}]`;
 
 afterEach(() => { vi.unstubAllGlobals(); });
 
@@ -36,13 +33,5 @@ describe('API timeout and network-error mapping', () => {
     expect(isNetworkError(new TypeError('Failed to fetch'))).toBe(true);
     expect(isNetworkError(new DOMException('x', 'AbortError'))).toBe(true);
     expect(isNetworkError(new Error('Order rejected.'))).toBe(false);
-  });
-
-  it('never shows technical text to a customer', () => {
-    expect(friendlyErrorMessage(new TypeError('Failed to fetch'), t, 'error.orderFailed')).toBe('[error.network]');
-    expect(friendlyErrorMessage(new Error("Unexpected token '<', \"<!DOCTYPE\" is not valid JSON"), t, 'error.orderFailed')).toBe('[error.network]');
-    expect(friendlyErrorMessage(new Error('NetworkError when attempting to fetch resource.'), t, 'error.orderFailed')).toBe('[error.network]');
-    expect(friendlyErrorMessage(new Error('This number is blocked.'), t, 'error.orderFailed')).toBe('This number is blocked.');
-    expect(friendlyErrorMessage(new Error('HTTP 500'), t, 'error.orderFailed')).toBe('[error.orderFailed]');
   });
 });

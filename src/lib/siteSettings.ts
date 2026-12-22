@@ -110,7 +110,6 @@ export interface SiteSettings {
   hotOffer: HotOfferSettings;
   googleSheetWebhookUrl: string;
   homeSections: HomeSectionConfig[];
-  livePurchaseNotification: boolean;
   paginationStyle: PaginationStyle;
   headerLogo: HeaderLogoSettings;
   socialLinks: SocialLink[];
@@ -171,7 +170,6 @@ const defaults: SiteSettings = {
   hotOffer: defaultHotOffer,
   googleSheetWebhookUrl: '',
   homeSections: defaultHomeSections,
-  livePurchaseNotification: true,
   paginationStyle: 'numbered',
   headerLogo: defaultHeaderLogo,
   socialLinks: [

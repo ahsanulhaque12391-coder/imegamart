@@ -74,8 +74,19 @@ jobs:
         if: always()
         with: { name: "results-e2e-${{ matrix.project }}", path: results, retention-days: 3 }
 
+  nginx:
+    needs: plan
+    if: contains(needs.plan.outputs.jobs, ' nginx ')
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash ci/nginx.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: results-nginx, path: results, retention-days: 3 }
+
   publish:
-    needs: [plan, front, php, e2e]
+    needs: [plan, front, php, e2e, nginx]
     if: always() && needs.front.result != 'cancelled'
     runs-on: ubuntu-24.04
     steps:

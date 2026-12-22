@@ -146,9 +146,13 @@ if ($action === 'login') {
         'expiry' => $expiry,
     ], IM_ADMIN_SESSION_SECONDS);
 
-    // Clean expired tokens (housekeeping)
+    // Clean expired tokens (housekeeping). Compared with PHP's clock, which wrote the expiry: the
+    // database runs on Dhaka time, six hours ahead, so NOW() deleted every session at each
+    // sign-in, the new one too. A password change then answered "Session expired" and could not
+    // find the other devices to sign out.
     try {
-        $pdo->exec("DELETE FROM site_settings WHERE setting_key LIKE 'auth_token_%' AND JSON_EXTRACT(setting_value, '$.expiry') < NOW()");
+        $pdo->prepare("DELETE FROM site_settings WHERE setting_key LIKE 'auth\\_token\\_%' AND JSON_UNQUOTE(JSON_EXTRACT(setting_value, '$.expiry')) < ?")
+            ->execute([date('Y-m-d H:i:s')]);
     } catch (PDOException $e) { /* JSON functions may not be available */ }
 
     // C1: also set httpOnly session cookie + CSRF cookie (dual-mode; JSON token kept for rollout)

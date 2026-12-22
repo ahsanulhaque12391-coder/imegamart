@@ -7,7 +7,7 @@
  *
  * The shell is one file for every route, so this also tells crawlers what the
  * file cannot: a real 404 status for a path the app will show "not found" for,
- * and a canonical that points at the page itself rather than the home page.
+ * and the page's own title, description and canonical rather than the home page's.
  *
  * Fails safe: any error serves the plain index.html, and a product page whose
  * slug could not be checked is served as a page, never as a 404.
@@ -48,9 +48,11 @@ $known = in_array($route, ['/', '/shop', '/cart', '/checkout', '/track-order', '
     '/order-confirmed', '/shipping-policy', '/return-policy', '/refund-policy', '/privacy-policy', '/terms', '/about', '/wishlist', '/compare', '/bkash/callback'], true);
 $siteUrl = 'https://immbd.com';
 $inject = '';
+$head = [];        // title and description of a page that has its own
+$query = '';       // the part of the query string that makes it another page
 // getDB() ends the request itself with a JSON 503 when the database is down, which no
-// catch can stop. A visitor still gets the page: those lookups are only made for "/" and
-// for a product, so the plain shell with a 200 is the answer in both cases.
+// catch can stop. A visitor still gets the page: lookups are only made for "/", a product
+// and a category, so the plain shell with a 200 is the answer in all three cases.
 $plain = $html;
 $served = false;
 ob_start();
@@ -69,6 +71,17 @@ try {
     require_once __DIR__ . '/api/middleware/cache.php';
     if (defined('SITE_DOMAIN') && SITE_DOMAIN !== '*') {
         $siteUrl = rtrim(SITE_DOMAIN, '/');
+    }
+    require_once __DIR__ . '/api/utils/page_head.php';
+    if (isset(PAGE_HEAD[$route])) {
+        $head = array_combine(['title', 'description'], PAGE_HEAD[$route]);
+    }
+    if ($route === '/shop' && is_string($_GET['cat'] ?? null) && $_GET['cat'] !== '') {
+        $category = categoryPageHead(getDB(), $_GET['cat']);
+        if ($category) {
+            $head = $category;
+            $query = $category['query'];
+        }
     }
     if (!$known && preg_match('#^/product/([^/]+)$#', $route, $m)) {
         // The lookup is case-insensitive; the canonical is the lower-case form.
@@ -147,7 +160,7 @@ header('Cache-Control: no-cache');
 if (!$known) {
     http_response_code(404); // the app renders its own "not found" page; crawlers now get the status too
 } elseif ($route !== '/') {
-    $canon = htmlspecialchars($siteUrl . $route, ENT_QUOTES);
+    $canon = htmlspecialchars($siteUrl . $route . $query, ENT_QUOTES);
     $html = preg_replace_callback('#(<link rel="canonical" data-rh="true" href="|<meta property="og:url" data-rh="true" content=")[^"]*#',
         fn ($m) => $m[1] . $canon, $html, 2) ?? $html;
     if (!empty($product)) {
@@ -160,10 +173,16 @@ if (!$known) {
         $imgs = json_decode((string) ($product['images'] ?? ''), true);
         $img = is_array($imgs) && is_string($imgs[0] ?? null) ? (string) strtok($imgs[0], '?') : '';
         $img = str_starts_with($img, '/') ? $siteUrl . $img : (str_starts_with($img, 'https://') ? $img : '');
-        $tags = array_filter([
-            'name="description"' => $desc, 'property="og:description"' => $desc, 'name="twitter:description"' => $desc,
+        $head = ['title' => $title . ' | I Mega Mart', 'description' => $desc, 'tags' => [
             'property="og:title"' => $title, 'name="twitter:title"' => $title, 'property="og:image:alt"' => $title,
             'property="og:image"' => $img, 'name="twitter:image"' => $img, 'property="og:type"' => 'product',
+        ]];
+    }
+    if ($head) {
+        $desc = $head['description'];
+        $tags = array_filter(($head['tags'] ?? []) + [
+            'name="description"' => $desc, 'property="og:description"' => $desc, 'name="twitter:description"' => $desc,
+            'property="og:title"' => $head['title'], 'name="twitter:title"' => $head['title'],
         ], fn ($v) => $v !== '');
         // Names/descriptions are stored HTML-escaped by the admin save
         // ("kids&#39; toys"): decode first, then escape once with ENT_COMPAT
@@ -180,7 +199,7 @@ if (!$known) {
         };
         $html = preg_replace_callback('#(<meta ((?:name|property)="[^"]+") data-rh="true" content=")[^"]*#',
             fn ($m) => isset($tags[$m[2]]) ? $m[1] . $esc($tags[$m[2]]) : $m[0], $html) ?? $html;
-        $html = preg_replace_callback('#<title>[^<]*</title>#', fn () => '<title>' . $esc($title . ' | I Mega Mart') . '</title>', $html, 1) ?? $html;
+        $html = preg_replace_callback('#<title>[^<]*</title>#', fn () => '<title>' . $esc($head['title']) . '</title>', $html, 1) ?? $html;
     }
 }
 if ($inject !== '') {

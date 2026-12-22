@@ -61,7 +61,7 @@ $body = $res['body'] ?? [];
 $url = (string) ($body['url'] ?? '');
 $file = (string) ($body['filename'] ?? '');
 T::same([200, true], [$res['code'], $body['success'] ?? null], 'an admin upload succeeds');
-T::ok(preg_match('#^/uploads/products/\d{8}_\d{6}_[0-9a-f]{8}\.png(\?|$)#', $url) === 1, 'the file is stored under uploads/products with a random name');
+T::ok(preg_match('#^/uploads/products/\d{8}_\d{6}_[0-9a-f]{8}\.(png|ll\.webp)(\?|$)#', $url) === 1, 'the file is stored under uploads/products with a random name');
 $disk = "$upRoot/uploads/products/$file";
 T::same(sha1($png), is_file($disk) ? sha1_file($disk) : 'missing', 'the stored file is byte-identical to the upload (not cropped or re-encoded)');
 $dims = is_file($disk) ? getimagesize($disk) : [0, 0];

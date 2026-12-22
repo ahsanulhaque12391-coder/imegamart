@@ -57,7 +57,8 @@ foreach (['nagad', 'upay', 'rocket'] as $m) {
 $pmSetBranding = static function (array $patch) use ($pmDb, $pmBrandingRow): void {
     $b = json_decode((string) $pmBrandingRow, true) ?: [];
     $b['payment'] = array_merge($b['payment'] ?? [], $patch);
-    $pmDb->prepare("UPDATE site_settings SET setting_value = ? WHERE setting_key = 'site_branding'")->execute([json_encode($b, JSON_UNESCAPED_UNICODE)]);
+    $pmDb->prepare("INSERT INTO site_settings (setting_key, setting_value) VALUES ('site_branding', ?) ON DUPLICATE KEY UPDATE setting_value = VALUES(setting_value)")
+        ->execute([json_encode($b, JSON_UNESCAPED_UNICODE)]);
 };
 $pmSetRow = static function (string $m, int $enabled) use ($pmDb): void {
     $pmDb->prepare("INSERT INTO payment_settings (gateway_name, credentials, is_enabled, mode, payment_type) VALUES (?, '{}', ?, 'live', 'number')
@@ -97,7 +98,11 @@ try {
     T::group('http/payment-methods: COD is unaffected');
     T::same(201, $pmPost($pmOrder('cod'))['code'], 'a COD order still goes through');
 } finally {
-    $pmDb->prepare("UPDATE site_settings SET setting_value = ? WHERE setting_key = 'site_branding'")->execute([$pmBrandingRow]);
+    if ($pmBrandingRow === false) {
+        $pmDb->exec("DELETE FROM site_settings WHERE setting_key = 'site_branding'");
+    } else {
+        $pmDb->prepare("UPDATE site_settings SET setting_value = ? WHERE setting_key = 'site_branding'")->execute([$pmBrandingRow]);
+    }
     foreach ($pmRows as $m => $saved) {
         if ($saved === null) {
             $pmDb->prepare('DELETE FROM payment_settings WHERE gateway_name = ?')->execute([$m]);

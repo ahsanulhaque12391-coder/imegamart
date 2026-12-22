@@ -176,7 +176,6 @@ export const settings = {
     whatsappEnabled: true,
     heroOverlay: { enabled: true, blurLevel: 'sm', bgOpacity: 20 },
     homeSections,
-    livePurchaseNotification: true,
     paginationStyle: 'numbered',
     headerLogo: { heightMobile: 44, heightDesktop: 48, paddingY: 0, maxWidthMobile: 180, maxWidthDesktop: 220 },
     socialLinks: [{ platform: 'facebook', url: '', enabled: false }],

@@ -41,6 +41,15 @@ $list = static function (array $q) use ($omReq, $omBase, $omCookie): array {
 };
 
 T::group('http/orders-manage: pagination reaches every order, not just the newest 50');
+// A shop with few orders is given enough for three pages; they are removed again at the end.
+$omDb = new PDO('mysql:host=127.0.0.1;dbname=imegamart_local;charset=utf8mb4', 'root', '', [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
+$omFill = $omDb->prepare("INSERT INTO orders (order_id, customer_name, customer_phone, district, address, subtotal, delivery, total, payment, status, created_at)
+    VALUES (?, 'Page Filler', '01712845698', 'ঢাকা', 'House 1', 300, 60, 360, 'cod', ?, '2026-01-01 10:00:00')");
+$omItem = $omDb->prepare("INSERT INTO order_items (order_id, product_id, product_name, quantity, price, total) VALUES (?, 102, 'Page Filler', 1, 300, 300)");
+for ($i = (int) ($list([])['total'] ?? 0); $i <= 55; $i++) {
+    $omFill->execute(["OMFILL$i", ['pending', 'confirmed', 'delivered', 'cancelled'][$i % 4]]);
+    $omItem->execute([$omDb->lastInsertId()]);
+}
 $first = $list(['perPage' => 25]);
 $total = (int) ($first['total'] ?? 0);
 T::same(true, $total > 50, "the local site has more than 50 orders ($total)");
@@ -96,3 +105,6 @@ T::same(true, is_array($detail['items'] ?? null) && count($detail['items']) > 0,
 T::same(true, is_array($detail['nextFulfilment'] ?? null), 'and the legal next fulfilment states');
 $anon = $omReq('GET', "$omBase/api/admin/orders-manage.php?action=detail&orderId=" . urlencode($anyId));
 T::same(true, in_array($anon['code'], [401, 403], true), "an anonymous request is refused (got {$anon['code']})");
+
+$omDb->exec("DELETE i FROM order_items i JOIN orders o ON o.id = i.order_id WHERE o.order_id LIKE 'OMFILL%'");
+$omDb->exec("DELETE FROM orders WHERE order_id LIKE 'OMFILL%'");

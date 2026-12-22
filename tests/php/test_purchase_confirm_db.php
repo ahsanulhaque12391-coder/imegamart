@@ -26,7 +26,7 @@ $pdo->prepare(
     "INSERT INTO orders (order_id, customer_name, customer_phone, district, address, subtotal, delivery, discount, total, payment, status)
      VALUES ('IMCONF1', 'রহিম উদ্দিন', '01712845630', 'কুড়িগ্রাম', 'বাসা ১২', 799, 120, 0, 919, 'cod', 'pending')"
 )->execute();
-purchaseSaveContext($pdo, 'IMCONF1', ['fbp' => 'fb.1.1.2', 'client_ip' => '203.0.113.7', 'user_agent' => 'CustomerPhone/1', 'visitor_id' => 'v-1']);
+purchaseSaveContext($pdo, 'IMCONF1', ['fbp' => 'fb.1.1.2', 'client_ip' => '203.0.113.7', 'user_agent' => 'CustomerPhone/1', 'visitor_id' => 'visitor-1']);
 $events = static fn (): int => (int) $pdo->query("SELECT COUNT(*) FROM purchase_events WHERE order_id = 'IMCONF1'")->fetchColumn();
 
 T::group('purchase/confirm: a placed order is not a purchase');
@@ -47,7 +47,7 @@ $ctx = purchaseContext($pdo, 'IMCONF1');
 $payload = buildTrackingPayload('Purchase', $first, ['customer_phone' => '01712845630'] + $ctx);
 T::same('203.0.113.7', $payload['user_data']['client_ip_address'], "the customer's checkout IP, not the admin's");
 T::same('CustomerPhone/1', $payload['user_data']['client_user_agent'], "the customer's browser");
-T::same(hash('sha256', 'v-1'), $payload['user_data']['external_id'], "the customer's visitor id");
+T::same(hash('sha256', 'visitor-1'), $payload['user_data']['external_id'], "the customer's visitor id");
 
 T::group('purchase/confirm: cancelled orders never become purchases');
 $pdo->exec("INSERT INTO orders (order_id, customer_name, customer_phone, district, address, subtotal, delivery, discount, total, payment, status)
@@ -63,10 +63,11 @@ T::same('1794426480', $ctx2['ga_session_id'] ?? null, 'the session id is kept fo
 T::ok(abs(time() - (int) $ctx2['created_ts']) < 120, 'and the checkout time reads back as a correct unix time');
 
 T::group('tracking: a returning customer is matched on every event');
-$known = trackingKnownCustomer($pdo, 'v-1');
+$known = trackingKnownCustomer($pdo, 'visitor-1');
 T::same(hash('sha256', '8801712845630'), $known['ph'] ?? null, "the browser's last order supplies the hashed phone");
 T::same(hash('sha256', 'kurigram'), $known['ct'] ?? null, 'and the roman district');
 T::same([], trackingKnownCustomer($pdo, 'never-ordered'), 'a visitor who never ordered gets nothing');
+T::same([], trackingKnownCustomer($pdo, ''), 'and so does one without an id');
 
 T::group('tracking: the shop numbers are never a customer match key');
 T::same(true, trackingIsShopPhone('01775242690'), 'hotline, local format');
@@ -81,8 +82,8 @@ T::same(false, isset($shopPayload['user_data']['ph']), 'no ph in the payload for
 T::group('tracking: known-customer lookup skips test orders');
 $pdo->exec("INSERT INTO orders (order_id, customer_name, customer_phone, district, address, subtotal, delivery, discount, total, payment, status)
             VALUES ('IMTESTKNOWN', 'Test Order', '01775242690', 'ঢাকা', 'y', 350, 60, 0, 410, 'cod', 'confirmed')");
-purchaseSaveContext($pdo, 'IMTESTKNOWN', ['visitor_id' => 'v-test']);
-T::same([], trackingKnownCustomer($pdo, 'v-test'), 'a browser whose only order is a test order matches nobody');
+purchaseSaveContext($pdo, 'IMTESTKNOWN', ['visitor_id' => 'visitor-test']);
+T::same([], trackingKnownCustomer($pdo, 'visitor-test'), 'a browser whose only order is a test order matches nobody');
 
 T::group('purchase/confirm: test order blocked by default, override sends');
 $blocked = purchaseDispatchOrder($pdo, 'IMTESTKNOWN');
