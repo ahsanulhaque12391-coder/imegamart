@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { BrowserRouter, Route, Routes, useLocation, useNavigationType, Navigate } from 'react-router-dom';
 import { HelmetProvider } from 'react-helmet-async';
@@ -163,6 +163,10 @@ function PageLoader() {
  * New pages start at the top; Back/Forward restores the previous scroll position
  * (e.g. returning from a product to the same place in the shop grid).
  * Query-string changes on the same page (filters, sort) keep the position.
+ *
+ * The jump to the top is instant and happens before the new page is drawn. A new
+ * page is short while it loads, so the old position is its bottom for a moment, and
+ * Google Analytics counted that as "scrolled 90%" on nearly every product opened.
  */
 function ScrollManager() {
   const location = useLocation();
@@ -181,7 +185,7 @@ function ScrollManager() {
     captureClickIds(location.search);
   }, [location.search]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const key = location.key;
     let raf = 0;
     const onScroll = () => {
@@ -192,7 +196,7 @@ function ScrollManager() {
     return () => { window.removeEventListener('scroll', onScroll); cancelAnimationFrame(raf); };
   }, [location.key]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const pathChanged = prevPath.current !== location.pathname;
     prevPath.current = location.pathname;
     if (navType === 'POP') {
@@ -208,7 +212,7 @@ function ScrollManager() {
       restore();
       return () => window.clearTimeout(timer);
     }
-    if (pathChanged) window.scrollTo(0, 0);
+    if (pathChanged) window.scrollTo({ top: 0, behavior: 'instant' });
   }, [location, navType]);
 
   return null;
