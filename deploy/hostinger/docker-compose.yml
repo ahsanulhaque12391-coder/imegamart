@@ -28,7 +28,7 @@ services:
     volumes:
       - ./site:/home/immlbdc1/immbd.com
       - db_sock:/run/mysqld
-  # The two cPanel cron jobs. Profile "live": started only at cut-over, or queued SMS/Telegram would be sent twice.
+  # The two cPanel cron jobs, plus the daily backup (it acts once a day, at 03:00 Dhaka time). Profile "live": started only at cut-over, or queued SMS/Telegram would be sent twice.
   cron:
     image: immbd-app
     restart: unless-stopped
@@ -44,7 +44,7 @@ services:
       - db_sock:/run/mysqld
     working_dir: /home/immlbdc1/immbd.com
     # shortcut: a 60 s loop instead of real cron, so runs drift by the workers' own runtime; switch to supercronic if exact minutes ever matter.
-    command: ["sh", "-c", "while :; do php bin/sms_worker.php >> private/sms_worker.log 2>&1; php bin/telegram_worker.php >> private/telegram_worker.log 2>&1; sleep 60; done"]
+    command: ["sh", "-c", "while :; do php bin/sms_worker.php >> private/sms_worker.log 2>&1; php bin/telegram_worker.php >> private/telegram_worker.log 2>&1; php bin/backup_worker.php >> private/backup_worker.log 2>&1; sleep 60; done"]
 volumes:
   db_data:
   db_sock:

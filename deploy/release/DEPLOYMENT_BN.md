@@ -41,7 +41,7 @@ rahammega100/
 | বিষয় | প্রয়োজন |
 |---|---|
 | PHP | **8.0 বা নতুন** (৮.২-এ পরীক্ষিত)। cPanel → *MultiPHP Manager*-এ ডোমেইনের জন্য PHP 8.2 বেছে নিন |
-| PHP extension | `pdo_mysql`, `mbstring`, `curl`, `openssl`, `json`, `fileinfo`, `exif`, `gd` **WebP সহ** (lossless WebP রূপান্তর), `zip` (অ্যাডমিন ব্যাকআপ)। cPanel → *Select PHP Version* / *MultiPHP INI Editor*-এ চালু আছে কিনা দেখুন। `gd`/WebP না থাকলেও ছবি আপলোড কাজ করে — শুধু WebP কপি তৈরি হয় না, আর আপলোডের উত্তরে তা স্পষ্ট লেখা থাকে |
+| PHP extension | `pdo_mysql`, `mbstring`, `curl`, `openssl`, `json`, `fileinfo`, `exif`, `gd` **WebP সহ** (lossless WebP রূপান্তর), `zlib` (অ্যাডমিন ব্যাকআপ)। cPanel → *Select PHP Version* / *MultiPHP INI Editor*-এ চালু আছে কিনা দেখুন। `gd`/WebP না থাকলেও ছবি আপলোড কাজ করে — শুধু WebP কপি তৈরি হয় না, আর আপলোডের উত্তরে তা স্পষ্ট লেখা থাকে |
 | ডাটাবেস | MySQL 5.7+ বা MariaDB 10.3+, `utf8mb4` |
 | Apache | `mod_rewrite`, `mod_headers` এবং `.htaccess` (AllowOverride) — সাধারণ cPanel-এ আগে থেকেই থাকে |
 | HTTPS | বাধ্যতামূলক (cPanel → *SSL/TLS Status* → AutoSSL)। `.htaccess` HSTS পাঠায় |
@@ -296,6 +296,9 @@ php ~/bin/convert_images.php --root=/home/CPANEL_USER/public_html --dirs=images,
 
 # চেকআউট লিড + Telegram — প্রতি মিনিটে (নিষ্ক্রিয় ড্রাফট → লিড, মেয়াদ শেষে তথ্য মোছা, Telegram পাঠানো/এডিট)
 * * * * * IMEGAMART_ENV_FILE=/home/CPANEL_USER/private/.env /usr/local/bin/php /home/CPANEL_USER/bin/telegram_worker.php >> /home/CPANEL_USER/private/logs/telegram_worker.log 2>&1
+
+# দৈনিক ডাটাবেস ব্যাকআপ — প্রতি মিনিটে ডাকলেও দিনে একবারই হয় (রাত ৩টার পর); ১৪ দিন থাকে
+* * * * * IMEGAMART_ENV_FILE=/home/CPANEL_USER/private/.env /usr/local/bin/php /home/CPANEL_USER/bin/backup_worker.php >> /home/CPANEL_USER/private/logs/backup_worker.log 2>&1
 ```
 
 Telegram ওয়ার্কার SMS/ইমেইল ওয়ার্কারের কাজ ধরে না, আর SMS ওয়ার্কারও Telegram-এর কাজ ধরে না। Telegram বন্ধ থাকলেও

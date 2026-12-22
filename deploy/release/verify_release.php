@@ -74,7 +74,7 @@ $required = [
     'private/backups/.htaccess', 'private/logs/.htaccess',
     'private/.env', 'private/.env.example', 'private/.htaccess',
     'bin/sms_worker.php', 'bin/generate_admin_path.php', 'database/migrate.php',
-    'bin/telegram_worker.php', 'bin/telegram_setup.php', 'database/rollback_telegram_leads.sql',
+    'bin/telegram_worker.php', 'bin/telegram_setup.php', 'bin/backup_worker.php', 'database/rollback_telegram_leads.sql',
     'public_html/api/checkout-draft.php', 'public_html/api/utils/telegram_dispatch.php', 'public_html/api/admin/leads.php',
     'DEPLOYMENT_BN.md', 'docs/TELEGRAM_LEADS_BN.md', 'RELEASE_MANIFEST.txt',
     'bin/convert_images.php', 'public_html/api/utils/image_variants.php', 'public_html/api/upload.php',

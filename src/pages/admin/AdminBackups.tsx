@@ -3,211 +3,217 @@ import { Helmet } from 'react-helmet-async';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { HardDrive, Download, Trash2, Plus, RefreshCw, FileArchive, Upload } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, Download, FileArchive, HardDrive, Plus, RefreshCw, RotateCcw, Trash2, Upload } from 'lucide-react';
 import { toast } from '@/hooks/use-toast';
 import { authFetch } from '@/lib/apiFetch';
+import { adminLogout } from '@/lib/adminAuth';
+import ConfirmDialog, { type ConfirmRequest } from '@/components/admin/ConfirmDialog';
 
-const JSON_HEADERS = { 'Content-Type': 'application/json' };
+const API = '/api/admin/backup.php';
+/** Making or restoring a backup may take far longer than an ordinary request. */
+const LONG_MS = 10 * 60_000;
 
 interface Backup {
   filename: string;
   size: number;
-  sizeFormatted: string;
   created: string;
-  type: string;
+  kind: 'manual' | 'auto' | 'before-restore';
+  /** Null for the older JSON files, which do not say what is inside. */
+  orders: number | null;
+  products: number | null;
+}
+
+interface DailyState {
+  lastAuto: string | null;
+  lastError: { at: string; error: string } | null;
+}
+
+const KIND_LABEL: Record<Backup['kind'], string> = { auto: 'Daily', manual: 'Manual', 'before-restore': 'Before a restore' };
+
+const when = (iso: string) => new Date(iso).toLocaleString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+const fileSize = (bytes: number) => (bytes >= 1048576 ? `${(bytes / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(bytes / 1024))} KB`);
+const isRestorable = (filename: string) => /\.(jsonl\.gz|json)$/.test(filename);
+/** A day plus two hours, so a slow night does not raise a false alarm. */
+const isRecent = (iso: string) => Date.now() - new Date(iso).getTime() < 26 * 3600_000;
+
+/** Send a request and return its data; the server's own reason becomes the error. */
+async function send<T>(init?: RequestInit, query = ''): Promise<T> {
+  const res = await authFetch(API + query, init, init?.method === 'POST' ? LONG_MS : undefined);
+  const data = await res.json().catch(() => null);
+  if (!res.ok || !data?.success) throw new Error(data?.error || 'The server did not answer. Please try again.');
+  return data as T;
+}
+const post = <T,>(body: object) => send<T>({ method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+
+function DailyStatus({ daily }: { daily: DailyState }) {
+  const ok = daily.lastAuto !== null && isRecent(daily.lastAuto) && !daily.lastError;
+  const Icon = ok ? CheckCircle2 : AlertTriangle;
+  return (
+    <div role="status" className={`flex gap-3 rounded-lg border p-4 text-sm ${ok ? 'border-success/40 bg-success/5' : 'border-destructive/40 bg-destructive/5'}`}>
+      <Icon className={`mt-0.5 h-5 w-5 shrink-0 ${ok ? 'text-success' : 'text-destructive'}`} aria-hidden="true" />
+      <div className="space-y-1">
+        <p className="font-semibold">
+          {ok ? 'The daily backup is running' : daily.lastAuto ? 'The daily backup has stopped' : 'The daily backup is not running yet'}
+        </p>
+        <p className="text-muted-foreground">
+          {daily.lastAuto ? `Last one: ${when(daily.lastAuto)}. ` : ''}It runs every night at 3 AM and each file is kept for 14 days.
+        </p>
+        {daily.lastError && <p className="text-destructive">Last try failed on {when(daily.lastError.at)}: {daily.lastError.error}</p>}
+      </div>
+    </div>
+  );
 }
 
 export default function AdminBackups() {
   const [backups, setBackups] = useState<Backup[]>([]);
+  const [daily, setDaily] = useState<DailyState | null>(null);
   const [loading, setLoading] = useState(true);
-  const [creating, setCreating] = useState(false);
-  const [deleting, setDeleting] = useState<string | null>(null);
-  const [restoring, setRestoring] = useState(false);
-  const [restoreFile, setRestoreFile] = useState<File | null>(null);
+  /** What is running right now: 'create', 'restore' or the file being deleted. */
+  const [busy, setBusy] = useState<string | null>(null);
+  const [uploadFile, setUploadFile] = useState<File | null>(null);
+  const [confirmReq, setConfirmReq] = useState<ConfirmRequest | null>(null);
 
-  const fetchBackups = useCallback(async () => {
+  const load = useCallback(async () => {
+    setLoading(true);
     try {
-      setLoading(true);
-      const res = await authFetch('/api/admin/backup.php');
-      const data = await res.json();
-      if (data.success) setBackups(data.backups || []);
-    } catch {
-      toast({ title: 'Error', description: 'Failed to load backups', variant: 'destructive' });
+      const data = await send<{ backups: Backup[]; daily: DailyState }>();
+      setBackups(data.backups);
+      setDaily(data.daily);
+    } catch (e) {
+      toast({ title: 'Backups could not be loaded', description: (e as Error).message, variant: 'destructive' });
     } finally {
       setLoading(false);
     }
   }, []);
 
-  useEffect(() => { fetchBackups(); }, [fetchBackups]);
+  useEffect(() => { void load(); }, [load]);
 
-  const createBackup = async () => {
-    setCreating(true);
+  const run = async (name: string, failed: string, action: () => Promise<void>) => {
+    setBusy(name);
     try {
-      const res = await authFetch('/api/admin/backup.php', { method: 'POST', headers: JSON_HEADERS, body: JSON.stringify({ action: 'create', format: 'json' }) });
-      const data = await res.json();
-      if (data.success) {
-        toast({ title: '✅ Backup Created', description: `${data.filename} (${data.size})` });
-        fetchBackups();
-      } else {
-        toast({ title: 'Error', description: data.error, variant: 'destructive' });
-      }
-    } catch {
-      toast({ title: 'Error', description: 'Backup failed', variant: 'destructive' });
+      await action();
+    } catch (e) {
+      toast({ title: failed, description: (e as Error).message, variant: 'destructive' });
     } finally {
-      setCreating(false);
+      setBusy(null);
     }
   };
 
-  const restoreBackup = async () => {
-    if (!restoreFile) return;
-    if (!confirm(`Restore from ${restoreFile.name}? Current data will be replaced.`)) return;
+  const create = () => run('create', 'The backup failed', async () => {
+    const made = await post<{ bytes: number; rows: number }>({ action: 'create' });
+    toast({ title: 'Backup made', description: `${made.rows.toLocaleString('en-IN')} rows, ${fileSize(made.bytes)}` });
+    await load();
+  });
 
-    setRestoring(true);
-    try {
-      const formData = new FormData();
-      formData.append('backup', restoreFile);
-      formData.append('action', 'restore');
-      const res = await authFetch('/api/admin/backup.php', {
-        method: 'POST',
-        body: formData,
+  const restore = (source: Backup | File) => setConfirmReq({
+    title: `Replace all shop data with ${source instanceof File ? source.name : `the backup of ${when(source.created)}`}?`,
+    body: 'Orders placed after that backup disappear from the shop. A safety copy of the current data is saved first, so you can go back. Everyone, including you, has to sign in again.',
+    confirmLabel: 'Restore', destructive: true,
+    onConfirm: () => void run('restore', 'The restore did not happen', async () => {
+      let done: { rows: number; untouched: string[] };
+      if (source instanceof File) {
+        const body = new FormData();
+        body.append('action', 'restore');
+        body.append('backup', source);
+        done = await send({ method: 'POST', body });
+      } else {
+        done = await post({ action: 'restore', file: source.filename });
+      }
+      toast({
+        title: 'Backup restored. Please sign in again.',
+        description: `${done.rows.toLocaleString('en-IN')} rows are back.${done.untouched.length ? ` Not in this older file, so left as they were: ${done.untouched.join(', ')}.` : ''}`,
       });
-      const data = await res.json();
-      if (data.success) {
-        toast({ title: '✅ Backup Restored', description: `${data.rows || 0} rows restored` });
-        setRestoreFile(null);
-        fetchBackups();
-      } else {
-        toast({ title: 'Error', description: data.error || 'Restore failed', variant: 'destructive' });
-      }
-    } catch {
-      toast({ title: 'Error', description: 'Restore failed', variant: 'destructive' });
-    } finally {
-      setRestoring(false);
-    }
-  };
+      await adminLogout(); // the restore ended every session; this shows the sign-in form
+    }),
+  });
 
-  const deleteBackup = async (filename: string) => {
-    if (!confirm(`Delete ${filename}?`)) return;
-    setDeleting(filename);
-    try {
-      const res = await authFetch(`/api/admin/backup.php?file=${filename}`, { method: 'DELETE' });
-      const data = await res.json();
-      if (data.success) {
-        toast({ title: '🗑️ Deleted', description: filename });
-        setBackups(prev => prev.filter(b => b.filename !== filename));
-      }
-    } catch {
-      toast({ title: 'Error', description: 'Delete failed', variant: 'destructive' });
-    } finally {
-      setDeleting(null);
-    }
-  };
-
-  const downloadBackup = (filename: string) => {
-    window.open(`/api/admin/backup.php?download=${filename}`, '_blank');
-  };
+  const remove = (b: Backup) => setConfirmReq({
+    title: `Delete the backup of ${when(b.created)}?`, body: 'This cannot be undone.', confirmLabel: 'Delete', destructive: true,
+    onConfirm: () => void run(b.filename, 'The backup was not deleted', async () => {
+      await send({ method: 'DELETE' }, `?file=${encodeURIComponent(b.filename)}`);
+      await load();
+    }),
+  });
 
   return (
     <>
       <Helmet><title>Backups | Admin</title></Helmet>
+      <ConfirmDialog request={confirmReq} onClose={() => setConfirmReq(null)} />
 
       <div className="space-y-6">
-        <div className="flex items-center justify-between flex-wrap gap-3">
-          <div>
-            <h1 className="!text-xl font-heading font-bold flex items-center gap-2">
-              <HardDrive className="w-5 h-5 text-primary" /> Database Backups
-            </h1>
-            <p className="text-xs text-muted-foreground mt-1">
-              Backups are auto-deleted after 14 days. Store important ones externally.
-            </p>
-          </div>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h1 className="flex items-center gap-2 !text-xl font-heading font-bold">
+            <HardDrive className="h-5 w-5 text-primary" aria-hidden="true" /> Backups
+          </h1>
           <div className="flex gap-2">
-            <Button variant="outline" size="sm" onClick={fetchBackups} disabled={loading}>
-              <RefreshCw className={`w-4 h-4 mr-1 ${loading ? 'animate-spin' : ''}`} /> Refresh
+            <Button variant="outline" size="sm" onClick={() => void load()} disabled={loading}>
+              <RefreshCw className={`mr-1 h-4 w-4 ${loading ? 'animate-spin' : ''}`} aria-hidden="true" /> Refresh
             </Button>
-            <Button size="sm" onClick={createBackup} disabled={creating}>
-              <Plus className="w-4 h-4 mr-1" />
-              {creating ? 'Creating...' : 'Create JSON Backup'}
+            <Button size="sm" onClick={() => void create()} disabled={busy !== null}>
+              <Plus className="mr-1 h-4 w-4" aria-hidden="true" /> {busy === 'create' ? 'Backing up…' : 'Back up now'}
             </Button>
           </div>
         </div>
 
-        <Card>
-          <CardHeader className="pb-3">
-            <CardTitle className="text-sm">Restore JSON Backup</CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-3">
-            <input
-              type="file"
-              accept=".json,application/json"
-              onChange={(e) => setRestoreFile(e.target.files?.[0] || null)}
-              aria-label="Backup file to restore"
-              className="block w-full text-sm"
-            />
-            <p className="text-xs text-muted-foreground">Uploading a JSON backup restores products, orders, categories, coupons, settings and admin users/roles.</p>
-            <Button onClick={restoreBackup} disabled={!restoreFile || restoring}>
-              <Upload className="w-4 h-4 mr-1" />
-              {restoring ? 'Restoring...' : 'Restore Backup'}
-            </Button>
-          </CardContent>
-        </Card>
+        {daily && <DailyStatus daily={daily} />}
 
         <Card>
           <CardHeader className="pb-3">
-            <CardTitle className="text-sm">Available Backups ({backups.length})</CardTitle>
+            <CardTitle className="text-sm">Saved backups ({backups.length})</CardTitle>
+            <p className="text-xs text-muted-foreground">
+              A backup holds every order, product, customer and setting. Product photos are not in it. These files are on the
+              shop's own server, so download one from time to time and keep it somewhere safe: it contains customer details.
+            </p>
           </CardHeader>
           <CardContent>
-            {loading ? (
-              <div className="text-center py-8 text-muted-foreground text-sm">Loading...</div>
-            ) : backups.length === 0 ? (
-              <div className="text-center py-8">
-                <FileArchive className="w-10 h-10 text-muted-foreground/30 mx-auto mb-2" />
-                <p className="text-sm text-muted-foreground">No backups yet. Create your first backup.</p>
+            {backups.length === 0 ? (
+              <div className="py-8 text-center text-sm text-muted-foreground">
+                {loading ? 'Loading…' : <><FileArchive className="mx-auto mb-2 h-10 w-10 text-muted-foreground/30" aria-hidden="true" />No backups yet.</>}
               </div>
             ) : (
-              <div className="space-y-2">
-                {backups.map(b => (
-                  <div key={b.filename} className="flex items-center justify-between p-3 rounded-lg border bg-secondary/20 hover:bg-secondary/40 transition-colors">
-                    <div className="flex items-center gap-3 min-w-0">
-                      <FileArchive className="w-5 h-5 text-primary shrink-0" />
-                      <div className="min-w-0">
-                        <p className="text-sm font-medium truncate">{b.filename}</p>
-                        <p className="text-xs text-muted-foreground">
-                          {b.sizeFormatted} • {new Date(b.created).toLocaleString()}
-                        </p>
-                      </div>
+              <ul className="space-y-2">
+                {backups.map((b) => (
+                  <li key={b.filename} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border bg-secondary/20 p-3">
+                    <div className="min-w-0">
+                      <p className="flex flex-wrap items-center gap-2 text-sm font-medium">
+                        {when(b.created)} <Badge variant="outline" className="text-[10px]">{KIND_LABEL[b.kind]}</Badge>
+                      </p>
+                      <p className="text-xs text-muted-foreground tabular-nums">
+                        {b.orders !== null && `${b.orders.toLocaleString('en-IN')} orders · ${(b.products ?? 0).toLocaleString('en-IN')} products · `}{fileSize(b.size)}
+                      </p>
                     </div>
-                    <div className="flex gap-1.5 shrink-0">
-                      <Badge variant="outline" className="text-[10px]">{b.type.toUpperCase()}</Badge>
-                      <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => downloadBackup(b.filename)} aria-label={`${b.filename} Download`}>
-                        <Download className="w-4 h-4" />
+                    <div className="flex shrink-0 gap-1.5">
+                      <Button variant="outline" size="sm" asChild>
+                        <a href={`${API}?download=${encodeURIComponent(b.filename)}`} download><Download className="mr-1 h-4 w-4" aria-hidden="true" />Download</a>
                       </Button>
-                      <Button variant="ghost" size="icon" aria-label={`${b.filename} Delete`} className="h-8 w-8 text-destructive hover:text-destructive"
-                        onClick={() => deleteBackup(b.filename)} disabled={deleting === b.filename}>
-                        <Trash2 className="w-4 h-4" />
+                      {isRestorable(b.filename) && (
+                        <Button variant="outline" size="sm" onClick={() => restore(b)} disabled={busy !== null}>
+                          <RotateCcw className="mr-1 h-4 w-4" aria-hidden="true" />Restore
+                        </Button>
+                      )}
+                      <Button variant="ghost" size="icon" className="h-9 w-9 text-destructive hover:text-destructive" onClick={() => remove(b)}
+                        disabled={busy !== null} aria-label={`Delete the backup of ${when(b.created)}`}>
+                        <Trash2 className="h-4 w-4" aria-hidden="true" />
                       </Button>
                     </div>
-                  </div>
+                  </li>
                 ))}
-              </div>
+              </ul>
             )}
           </CardContent>
         </Card>
 
         <Card>
           <CardHeader className="pb-3">
-            <CardTitle className="text-sm">📋 Cron Job Setup (Auto Daily Backup)</CardTitle>
+            <CardTitle className="text-sm">Restore from a downloaded file</CardTitle>
+            <p className="text-xs text-muted-foreground">The file is checked first. If anything is wrong with it, nothing in the shop changes.</p>
           </CardHeader>
-          <CardContent>
-            <p className="text-xs text-muted-foreground mb-3">
-              Add this cron job in cPanel → Cron Jobs → set to run daily at 3:00 AM:
-            </p>
-            <code className="block bg-secondary rounded-lg p-3 text-xs font-mono break-all select-all">
-              0 3 * * * curl -s -H "Authorization: Bearer YOUR_ADMIN_TOKEN" -X POST https://yourdomain.com/api/admin/backup.php &gt; /dev/null 2&gt;&amp;1
-            </code>
-            <p className="text-[10px] text-muted-foreground mt-2">
-              Replace YOUR_ADMIN_TOKEN with a valid admin token. Backups older than 14 days are auto-deleted.
-            </p>
+          <CardContent className="flex flex-wrap items-center gap-3">
+            <input type="file" accept=".gz,.json" aria-label="Backup file to restore" className="block text-sm"
+              onChange={(e) => setUploadFile(e.target.files?.[0] || null)} />
+            <Button variant="outline" onClick={() => uploadFile && restore(uploadFile)} disabled={!uploadFile || busy !== null}>
+              <Upload className="mr-1 h-4 w-4" aria-hidden="true" /> {busy === 'restore' ? 'Restoring…' : 'Restore this file'}
+            </Button>
           </CardContent>
         </Card>
       </div>

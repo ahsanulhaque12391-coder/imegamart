@@ -255,7 +255,7 @@ putFile("$tree/private/.env.example", $envTemplate);
 copyFile("$repo/private/.htaccess", "$tree/private/.htaccess");
 
 // 5. CLI tools, migrations and instructions.
-foreach (['sms_worker.php', 'generate_admin_path.php', 'migrate_guard_sms.php', 'telegram_worker.php', 'telegram_setup.php', 'convert_images.php', 'add_image_sizes.php'] as $bin) {
+foreach (['sms_worker.php', 'generate_admin_path.php', 'migrate_guard_sms.php', 'telegram_worker.php', 'backup_worker.php', 'telegram_setup.php', 'convert_images.php', 'add_image_sizes.php'] as $bin) {
     copyFile("$repo/bin/$bin", "$tree/bin/$bin");
 }
 foreach (['migrate.php', 'rollback_telegram_leads.sql'] as $db) {
