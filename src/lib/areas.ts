@@ -747,15 +747,17 @@ export function findArea(id: string): Area | undefined {
  * orders.delivery_area holds either an id we generated ('dhanmondi-dhaka') or
  * the text a customer wrote for a place we do not list. Printing the column
  * raw turns the first case into machine output in the middle of an address, so
- * every screen that shows an order goes through here.
+ * every screen that shows an order goes through here. The checkout asks for the
+ * district only and stores it here as well; every address already ends with the
+ * district, so that case has nothing to add.
  */
 export function areaLabelBn(value: string): string {
-  return BY_ID.get(value)?.nameBn ?? value;
+  return BY_ID.get(value)?.nameBn ?? (isKnownDistrict(value) ? '' : value);
 }
 
 /** English label for the storefront, which is English-only. */
 export function areaLabelEn(value: string): string {
-  return BY_ID.get(value)?.name ?? value;
+  return BY_ID.get(value)?.name ?? (isKnownDistrict(value) ? '' : value);
 }
 
 /** orders.district stores the Bengali name; customers see the English one. */

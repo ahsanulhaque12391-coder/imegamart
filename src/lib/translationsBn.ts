@@ -345,7 +345,7 @@ export const translationsBn: Record<string, string> = {
   "checkout.codCta": "অর্ডার কনফার্ম করুন — ডেলিভারিতে {{amount}}",
   "checkout.secureNote": "সব তথ্য সুরক্ষিত ও এনক্রিপ্টেড",
   "thanks.title": "ধন্যবাদ, {{name}}!",
-  "thanks.confirmed": "আপনার অর্ডার নিশ্চিত হয়েছে",
+  "thanks.received": "আপনার অর্ডার আমরা পেয়েছি",
   "thanks.codExact": "ডেলিভারির সময় ঠিক {{amount}} নগদ প্রস্তুত রাখুন। ডেলিভারি পার্টনার পৌঁছানোর আগে কল করবেন।",
   "thanks.callConfirm": "আমরা {{phone}} নম্বরে কল করে অর্ডারটি নিশ্চিত করবো।",
   "thanks.whatsapp": "WhatsApp-এ সাহায্য নিন",

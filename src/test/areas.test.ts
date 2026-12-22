@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import {
   AREAS, findArea, searchAreas, zoneForArea, zoneForDistrict, chargedZone,
-  areasInDistrict, isKnownDistrict, ALL_DISTRICTS_BN, DISTRICTS,
+  areasInDistrict, isKnownDistrict, areaLabelBn, areaLabelEn, ALL_DISTRICTS_BN, DISTRICTS,
 } from '@/lib/areas';
 
 /**
@@ -105,6 +105,12 @@ describe('delivery areas', () => {
     expect(bashundhara?.id).toBe('bashundhara-r-a-dhaka');
     expect(bashundhara?.parent).toBe('Vatara');
     expect(bashundhara?.zone).toBe('inside_dhaka');
+  });
+
+  it('labels a stored area, and adds nothing when it only repeats the district', () => {
+    expect(areaLabelEn('dhanmondi-dhaka')).toBe('Dhanmondi');
+    expect(areaLabelBn('নতুন পাড়া')).toBe('নতুন পাড়া'); // a place the customer wrote
+    expect([areaLabelEn('গাজীপুর'), areaLabelBn('গাজীপুর'), areaLabelEn('')]).toEqual(['', '', '']);
   });
 
   it('fills the district from the area so orders.district keeps its old shape', () => {

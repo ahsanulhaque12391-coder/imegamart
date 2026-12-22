@@ -214,7 +214,7 @@ export default function OrderConfirmation() {
           {confirmed && (
             <>
               <span className="flex h-14 w-14 items-center justify-center rounded-full border-2 border-primary bg-accent"><CheckCircle className="h-7 w-7 text-primary" aria-hidden="true" /></span>
-              <p className="mt-4 text-sm text-muted-foreground">Confirmation #{order.orderId}</p><h1 className="mt-1 tracking-tight text-[#121826]">{t('thanks.title', { name: order.customerName.split(' ')[0] })}</h1>
+              <p className="mt-4 text-sm text-muted-foreground">{t('track.orderHash')}{order.orderId}</p><h1 className="mt-1 tracking-tight text-[#121826]">{t('thanks.title', { name: order.customerName.split(' ')[0] })}</h1>
               {verification === 'paid' && (
                 <p className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-success/10 px-3 py-1 text-sm font-medium text-success">
                   <CheckCircle className="h-4 w-4" aria-hidden="true" />{t('pay.paidBadge')}
@@ -227,7 +227,7 @@ export default function OrderConfirmation() {
 
         {confirmed && !failed && (
           <section className="mt-6 rounded-2xl border border-border bg-white p-5 shadow-[0_1px_3px_rgba(18,24,38,0.05)]">
-            <h2 className="!text-lg tracking-tight text-[#121826]">{t('thanks.confirmed')}</h2>
+            <h2 className="!text-lg tracking-tight text-[#121826]">{t('thanks.received')}</h2>
             {order.payment === 'cod' && <p className="mt-2 text-[15px] leading-relaxed text-muted-foreground">{t('thanks.codExact', { amount: fmt.price(order.total) })}</p>}
             <p className="mt-3 flex items-center gap-2 text-[15px] font-medium"><Truck className="h-5 w-5 text-primary" aria-hidden="true" />{insideDhaka ? t('thanks.estimateDhaka') : t('thanks.estimateOutside')}</p>
             <div className="mt-4 flex flex-wrap gap-3">
