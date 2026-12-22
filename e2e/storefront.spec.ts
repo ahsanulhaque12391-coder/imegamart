@@ -600,6 +600,36 @@ test.describe('shopping flows', () => {
     await expect(sheet).toHaveCount(0);
   });
 
+  test('opening a product does not count as reading the page to its end', async ({ page }) => {
+    // Google Analytics' scroll listener, behaving as the real one was seen to: it compares the deepest
+    // point of the page being left with the height of whatever is on screen after the jump to the top.
+    await page.addInitScript(() => {
+      const read: string[] = []; let deepest = 0;
+      (window as unknown as { __read: string[] }).__read = read;
+      addEventListener('scroll', () => {
+        deepest = Math.max(deepest, scrollY + innerHeight);
+        const height = document.documentElement.scrollHeight;
+        if (deepest >= height * 0.9) read.push(`${location.pathname}: ${Math.round(deepest)} of ${height}px`);
+      }, { passive: true });
+      const push = history.pushState;
+      history.pushState = function (...args) { push.apply(this, args); setTimeout(() => { deepest = 0; }, 200); };
+    });
+    const read = () => page.evaluate(() => (window as unknown as { __read: string[] }).__read);
+    await page.goto('/shop');
+    const product = page.locator('main a[href^="/product/"]').first();
+    await product.waitFor();
+    await page.evaluate(() => window.scrollTo({ top: document.documentElement.scrollHeight * 0.75 - innerHeight, behavior: 'instant' }));
+    await page.waitForTimeout(300);
+    expect(await read(), 'three quarters of the page is not its end').toEqual([]);
+    await product.evaluate((a: HTMLElement) => a.click());
+    await expect(page).toHaveURL(/\/product\//);
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+    expect(await read()).toEqual([]);
+    expect(await page.evaluate(() => Math.round(scrollY))).toBe(0);
+    // The extra height is gone again a second later.
+    await expect.poll(() => page.evaluate(() => document.documentElement.style.minHeight)).toBe('');
+  });
+
   test('order tracking: a phone number lists orders without their IDs, the ID opens the details', async ({ page, request }) => {
     const placed = await request.post('/api/orders.php', {
       data: {

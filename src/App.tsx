@@ -161,15 +161,18 @@ function PageLoader() {
  * (e.g. returning from a product to the same place in the shop grid).
  * Query-string changes on the same page (filters, sort) keep the position.
  *
- * The jump to the top is instant and happens before the new page is drawn. A new
- * page is short while it loads, so the old position is its bottom for a moment, and
- * Google Analytics counted that as "scrolled 90%" on nearly every product opened.
+ * The jump to the top is instant and happens before the new page is drawn. Google
+ * Analytics' scroll listener answers that jump with the deepest point of the page
+ * being left, measured against the height of the new one. A new page is short while
+ * it loads, so nearly every product opened counted as "scrolled 90%". For a second
+ * the page therefore keeps enough height; the visitor is at the top and sees nothing.
  */
 function ScrollManager() {
   const location = useLocation();
   const navType = useNavigationType();
   const positions = useRef(new Map<string, number>());
   const prevPath = useRef(location.pathname);
+  const deepest = useRef(0);
 
   useEffect(() => {
     if ('scrollRestoration' in window.history) window.history.scrollRestoration = 'manual';
@@ -186,6 +189,7 @@ function ScrollManager() {
     const key = location.key;
     let raf = 0;
     const onScroll = () => {
+      deepest.current = Math.max(deepest.current, window.scrollY);
       cancelAnimationFrame(raf);
       raf = requestAnimationFrame(() => positions.current.set(key, window.scrollY));
     };
@@ -196,6 +200,8 @@ function ScrollManager() {
   useLayoutEffect(() => {
     const pathChanged = prevPath.current !== location.pathname;
     prevPath.current = location.pathname;
+    const left = deepest.current;
+    if (pathChanged) deepest.current = 0;
     if (navType === 'POP') {
       const y = positions.current.get(location.key);
       if (y === undefined) return;
@@ -209,7 +215,12 @@ function ScrollManager() {
       restore();
       return () => window.clearTimeout(timer);
     }
-    if (pathChanged) window.scrollTo({ top: 0, behavior: 'instant' });
+    if (!pathChanged) return;
+    const page = document.documentElement;
+    page.style.minHeight = `${(left + window.innerHeight) * 1.5}px`;
+    window.scrollTo({ top: 0, behavior: 'instant' });
+    const timer = window.setTimeout(() => { page.style.minHeight = ''; }, 1000);
+    return () => { window.clearTimeout(timer); page.style.minHeight = ''; };
   }, [location, navType]);
 
   return null;
