@@ -762,7 +762,10 @@ export default function CheckoutPage({ embedded = false, embeddedItem, armed = t
         {/* Inside a product page the product name is the h1. */}
         {embedded ? <h2 className="mb-5">{t('checkout.title')}</h2> : <h1 className="mb-5">{t('checkout.title')}</h1>}
 
-        <div className="grid gap-6 lg:grid-cols-[minmax(0,1.15fr)_minmax(360px,0.85fr)] lg:gap-0 lg:overflow-hidden lg:rounded-[20px] lg:border lg:border-border lg:bg-white lg:shadow-[0_18px_50px_-24px_rgba(18,24,38,0.25)]">
+        {/* grid-cols-1, not a bare grid: without it the single phone column grows to
+            its widest content (~378px) and html/body's overflow-x:hidden cuts the
+            right edge of every field and price off on phones narrower than that. */}
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1.15fr)_minmax(360px,0.85fr)] lg:gap-0 lg:overflow-hidden lg:rounded-[20px] lg:border lg:border-border lg:bg-white lg:shadow-[0_18px_50px_-24px_rgba(18,24,38,0.25)]">
           <div className="space-y-7 lg:p-8">
             {paymentCancelled && !apiError && (
               <div role="status" className="flex gap-2 rounded-lg border border-warning/40 bg-warning/5 p-3 text-[15px]">
@@ -858,7 +861,7 @@ export default function CheckoutPage({ embedded = false, embeddedItem, armed = t
               </Button>
               <p className="flex items-center justify-center gap-1.5 text-center text-[13px] text-muted-foreground">
                 <ShieldCheck className="h-4 w-4 shrink-0 text-success" aria-hidden="true" />
-                {t('checkout.trustLine')}{contactInfo?.phone ? <> • {t('checkout.hotline')} <a href={`tel:${contactInfo.phone}`} className="font-semibold text-foreground tabular-nums">{contactInfo.phone}</a></> : null}
+                <span>{t('checkout.trustLine')}{contactInfo?.phone ? <> • {t('checkout.hotline')} <a href={`tel:${contactInfo.phone}`} className="whitespace-nowrap font-semibold text-foreground tabular-nums">{contactInfo.phone}</a></> : null}</span>
               </p>
             </form>
           </div>
@@ -877,13 +880,13 @@ export default function CheckoutPage({ embedded = false, embeddedItem, armed = t
                       {(item.selectedVariant?.size || item.selectedVariant?.color) && (
                         <p className="text-sm text-muted-foreground">{[item.selectedVariant.size, item.selectedVariant.color].filter(Boolean).join(' / ')}</p>
                       )}
+                      <p className="text-sm text-muted-foreground tabular-nums">{fmt.price(item.product.price)} {t('cart.each')}</p>
                       <div className="mt-1.5 flex items-center gap-2">
                         <span className="inline-flex items-center rounded-lg border border-border">
                           <button type="button" aria-label="-" className="flex h-9 w-9 items-center justify-center disabled:opacity-40" disabled={embedded} onClick={() => changeQty(item, item.quantity - 1)}><Minus className="h-4 w-4" aria-hidden="true" /></button>
                           <span className="min-w-7 text-center text-[15px] font-semibold tabular-nums">{fmt.number(item.quantity)}</span>
                           <button type="button" aria-label="+" className="flex h-9 w-9 items-center justify-center disabled:opacity-40" disabled={embedded} onClick={() => changeQty(item, item.quantity + 1)}><Plus className="h-4 w-4" aria-hidden="true" /></button>
                         </span>
-                        <span className="text-sm text-muted-foreground tabular-nums">× {fmt.price(item.product.price)}</span>
                         {!embedded && (
                           <button type="button" aria-label={t('cart.removeShort')} className="ml-auto flex h-9 w-9 items-center justify-center text-muted-foreground hover:text-destructive" onClick={() => changeQty(item, 0)}><Trash2 className="h-4 w-4" aria-hidden="true" /></button>
                         )}
@@ -927,7 +930,7 @@ export default function CheckoutPage({ embedded = false, embeddedItem, armed = t
           <Button type="submit" form="checkout-form" size="lg" className="h-14 w-full rounded-xl bg-[#121826] text-base font-semibold shadow-none hover:bg-primary" disabled={submitDisabled} aria-busy={busy || undefined}>
             {busy && <Loader2 className="animate-spin" aria-hidden="true" />}{ctaLabel}
           </Button>
-          <p className="mt-1.5 text-center text-xs text-muted-foreground">{t('checkout.trustLine')}{contactInfo?.phone ? <> • {t('checkout.hotline')} {contactInfo.phone}</> : null}</p>
+          <p className="mt-1.5 text-center text-xs text-muted-foreground">{t('checkout.trustLine')}{contactInfo?.phone ? <> • {t('checkout.hotline')} <span className="whitespace-nowrap">{contactInfo.phone}</span></> : null}</p>
         </div>
       </div>
     </>

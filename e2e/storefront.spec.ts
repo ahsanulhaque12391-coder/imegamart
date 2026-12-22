@@ -161,7 +161,8 @@ test.describe('layout, touch targets and accessibility', () => {
   test('no content overflows horizontally from 320px to 1440px', async ({ page, browserName, isMobile }) => {
     test.skip(isMobile || browserName !== 'chromium', 'width sweep runs once, on desktop Chrome');
     test.setTimeout(240_000);
-    const routes = ['/', '/shop', '/product/premium-wireless-earbuds', '/product/cotton-casual-tshirt', '/cart', '/contact', '/track-order', '/faq', '/login'];
+    await addViaProductPage(page, 'premium-wireless-earbuds'); // the cart and checkout must not be empty
+    const routes = ['/', '/shop', '/product/premium-wireless-earbuds', '/product/cotton-casual-tshirt', '/cart', '/checkout', '/contact', '/track-order', '/faq', '/login'];
     for (const width of [320, 360, 390, 430, 768, 1024, 1440]) {
       await page.setViewportSize({ width, height: 900 });
       for (const route of routes) {
@@ -172,7 +173,9 @@ test.describe('layout, touch targets and accessibility', () => {
           return [...document.querySelectorAll('body *')].filter((el) => {
             const r = el.getBoundingClientRect();
             if (r.width === 0 || r.height === 0 || r.right <= vw + 1) return false;
-            for (let p = el.parentElement; p; p = p.parentElement) {
+            // Stop at <body>: its own overflow-x:hidden is what turns an overflow
+            // into content nobody can reach, so it is no excuse.
+            for (let p = el.parentElement; p && p !== document.body; p = p.parentElement) {
               const s = getComputedStyle(p);
               if (s.overflowX === 'auto' || s.overflowX === 'scroll' || s.overflowX === 'hidden') return false;
             }

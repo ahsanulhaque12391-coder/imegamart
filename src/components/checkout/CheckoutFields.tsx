@@ -123,7 +123,8 @@ function CitySelect({ id, label, value, onChange, onFocus, error, placeholder }:
           value={value} onChange={(e) => onChange(e.target.value)} onFocus={onFocus}
           aria-required="true" aria-invalid={error ? true : undefined}
           aria-describedby={error ? `${id}-error` : undefined}
-          className="mfield-control appearance-none pr-10"
+          // Half-width on phones: every pixel counts for names like "Brahmanbaria".
+          className="mfield-control appearance-none text-ellipsis pr-8"
         >
           <option value="">{placeholder}</option>
           {DISTRICTS.map((d) => (
@@ -132,7 +133,7 @@ function CitySelect({ id, label, value, onChange, onFocus, error, placeholder }:
         </select>
         <label htmlFor={id} className="mfield-label">{label}</label>
         <ChevronDown
-          className="pointer-events-none absolute right-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
+          className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
           aria-hidden="true"
         />
       </div>

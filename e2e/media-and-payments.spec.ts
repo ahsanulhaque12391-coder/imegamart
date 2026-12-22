@@ -199,15 +199,16 @@ test.describe('payment logos', () => {
     for (const label of ['bKash', 'Nagad', 'Rocket', 'upay']) {
       const logo = picker.getByRole('img', { name: `${label} logo` });
       await expect(logo).toBeVisible();
+      // loading="lazy": on a phone the last wallets only load once they are scrolled near.
+      await logo.scrollIntoViewIfNeeded();
+      await expect.poll(() => logo.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0), { message: `${label}: the file loads` }).toBe(true);
       const info = await logo.evaluate((img: HTMLImageElement) => ({
-        loaded: img.complete && img.naturalWidth > 0,
         src: img.getAttribute('src') || '',
         filter: getComputedStyle(img).filter,
         ratioNatural: img.naturalWidth / img.naturalHeight,
         ratioShown: img.getBoundingClientRect().width / img.getBoundingClientRect().height,
         enough: img.src.endsWith('.svg') || img.naturalHeight >= img.getBoundingClientRect().height * Math.min(window.devicePixelRatio, 2),
       }));
-      expect(info.loaded, `${label}: the file loads`).toBe(true);
       // Vite inlines small files (the bKash SVG, the 94×94 upay PNG) as data: URIs; larger PNGs are bundled files.
       expect(info.src.startsWith('/') || /^data:image\/(svg\+xml|png)[;,]/.test(info.src), `${label}: served from this site, not hotlinked`).toBe(true);
       expect(info.filter, `${label}: no CSS filter`).toBe('none');

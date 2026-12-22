@@ -6,7 +6,7 @@ import { useFormat } from '@/lib/format';
 import { Button } from '@/components/ui/button';
 
 /**
- * Coupon entry, collapsed until asked for.
+ * Coupon entry.
  *
  * Lives on the checkout page as well as the cart because Buy Now never passes
  * through the cart — without it, every Buy Now customer is structurally unable
@@ -19,7 +19,6 @@ export default function CouponField({ idPrefix }: { idPrefix: string }) {
   const { appliedCoupon, couponDiscount, applyCoupon, removeCoupon } = useCart();
   const { t } = useI18n();
   const fmt = useFormat();
-  const [, setOpen] = useState(false);
   const [code, setCode] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -51,7 +50,7 @@ export default function CouponField({ idPrefix }: { idPrefix: string }) {
         </p>
         <Button
           type="button" variant="ghost" size="sm"
-          onClick={() => { removeCoupon(); setOpen(true); }}
+          onClick={removeCoupon}
         >
           <X aria-hidden="true" />{t('checkout.couponRemove')}
         </Button>
@@ -62,21 +61,24 @@ export default function CouponField({ idPrefix }: { idPrefix: string }) {
   return (
     <div>
       <div className="flex gap-2">
-        <input
-          id={inputId}
-          type="text"
-          autoComplete="off"
-          autoCapitalize="characters"
-          placeholder={t('checkout.discountCode')}
-          value={code}
-          onChange={(e) => { setCode(e.target.value); setError(''); }}
-          // Enter must apply the coupon, not submit the order behind it.
-          onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); void apply(); } }}
-          aria-invalid={error ? true : undefined}
-          aria-describedby={error ? errorId : undefined}
-          className="mfield-control min-h-12 flex-1 uppercase" aria-label={t('checkout.discountCode')}
-        />
-        <Button type="button" variant="primaryOutline" onClick={() => void apply()} disabled={busy || !code.trim()}>
+        <div className="mfield min-w-0 flex-1">
+          <input
+            id={inputId}
+            type="text"
+            autoComplete="off"
+            autoCapitalize="characters"
+            placeholder=" "
+            value={code}
+            onChange={(e) => { setCode(e.target.value); setError(''); }}
+            // Enter must apply the coupon, not submit the order behind it.
+            onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); void apply(); } }}
+            aria-invalid={error ? true : undefined}
+            aria-describedby={error ? errorId : undefined}
+            className="mfield-control uppercase"
+          />
+          <label htmlFor={inputId} className="mfield-label">{t('checkout.discountCode')}</label>
+        </div>
+        <Button type="button" variant="primaryOutline" className="h-14 shrink-0" onClick={() => void apply()} disabled={busy || !code.trim()}>
           {busy && <Loader2 className="animate-spin" aria-hidden="true" />}
           {t('checkout.couponApply')}
         </Button>
