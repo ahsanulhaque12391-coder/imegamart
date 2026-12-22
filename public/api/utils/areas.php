@@ -4,7 +4,7 @@
  *
  * The authoritative thana -> delivery zone map. src/lib/areas.ts is generated
  * from the same source, so what the browser quotes is what orders.php charges.
- * Map value: ['i'|'o' zone, Bengali district name].
+ * Map value: ['i'|'s'|'o' zone, Bengali district name].
  */
 
 function areasMap(): array
@@ -151,7 +151,7 @@ function areasMap(): array
     'aftabnagar-dhaka' => ['i', "ঢাকা"],
     'agargaon-dhaka' => ['i', "ঢাকা"],
     'airport-dhaka' => ['i', "ঢাকা"],
-    'ashulia-dhaka' => ['o', "ঢাকা"],
+    'ashulia-dhaka' => ['s', "ঢাকা"],
     'azimpur-dhaka' => ['i', "ঢাকা"],
     'badda-dhaka' => ['i', "ঢাকা"],
     'banani-dhaka' => ['i', "ঢাকা"],
@@ -167,10 +167,10 @@ function areasMap(): array
     'dakshinkhan-dhaka' => ['i', "ঢাকা"],
     'darus-salam-dhaka' => ['i', "ঢাকা"],
     'demra-dhaka' => ['i', "ঢাকা"],
-    'dhamrai-dhaka' => ['o', "ঢাকা"],
+    'dhamrai-dhaka' => ['s', "ঢাকা"],
     'dhanmondi-dhaka' => ['i', "ঢাকা"],
     'dhanmondi-27-dhaka' => ['i', "ঢাকা"],
-    'dohar-dhaka' => ['o', "ঢাকা"],
+    'dohar-dhaka' => ['s', "ঢাকা"],
     'elephant-road-dhaka' => ['i', "ঢাকা"],
     'eskaton-dhaka' => ['i', "ঢাকা"],
     'farmgate-dhaka' => ['i', "ঢাকা"],
@@ -188,7 +188,7 @@ function areasMap(): array
     'kalabagan-dhaka' => ['i', "ঢাকা"],
     'kamrangirchar-dhaka' => ['i', "ঢাকা"],
     'kazipara-dhaka' => ['i', "ঢাকা"],
-    'keraniganj-dhaka' => ['o', "ঢাকা"],
+    'keraniganj-dhaka' => ['s', "ঢাকা"],
     'khilgaon-dhaka' => ['i', "ঢাকা"],
     'khilkhet-dhaka' => ['i', "ঢাকা"],
     'kotwali-dhaka' => ['i', "ঢাকা"],
@@ -205,7 +205,7 @@ function areasMap(): array
     'mohammadpur-dhaka' => ['i', "ঢাকা"],
     'motijheel-dhaka' => ['i', "ঢাকা"],
     'mugda-dhaka' => ['i', "ঢাকা"],
-    'nawabganj-dhaka' => ['o', "ঢাকা"],
+    'nawabganj-dhaka' => ['s', "ঢাকা"],
     'new-market-dhaka' => ['i', "ঢাকা"],
     'nikunja-dhaka' => ['i', "ঢাকা"],
     'pallabi-dhaka' => ['i', "ঢাকা"],
@@ -216,7 +216,7 @@ function areasMap(): array
     'rampura-dhaka' => ['i', "ঢাকা"],
     'rupnagar-dhaka' => ['i', "ঢাকা"],
     'sabujbagh-dhaka' => ['i', "ঢাকা"],
-    'savar-dhaka' => ['o', "ঢাকা"],
+    'savar-dhaka' => ['s', "ঢাকা"],
     'segunbagicha-dhaka' => ['i', "ঢাকা"],
     'shah-ali-dhaka' => ['i', "ঢাকা"],
     'shahbagh-dhaka' => ['i', "ঢাকা"],
@@ -623,17 +623,10 @@ function areasMap(): array
     return $map;
 }
 
-/** True when the id names a Dhaka City Corporation thana. */
-function areaIsInsideDhaka(string $areaId): bool
-{
-    $map = areasMap();
-    return isset($map[$areaId]) && $map[$areaId][0] === 'i';
-}
-
-/** 'inside_dhaka' | 'outside_dhaka'. An unknown id is charged the higher rate. */
+/** 'inside_dhaka' | 'sub_dhaka' | 'outside_dhaka'. An unknown id is charged the highest rate. */
 function areaZone(string $areaId): string
 {
-    return areaIsInsideDhaka($areaId) ? 'inside_dhaka' : 'outside_dhaka';
+    return ['i' => 'inside_dhaka', 's' => 'sub_dhaka'][areasMap()[$areaId][0] ?? ''] ?? 'outside_dhaka';
 }
 
 function areaExists(string $areaId): bool

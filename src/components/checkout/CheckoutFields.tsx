@@ -1,5 +1,5 @@
 import { AlertCircle, Banknote, ChevronDown, Copy } from 'lucide-react';
-import { DISTRICTS, isKnownDistrict, type DeliveryZone } from '@/lib/areas';
+import { DISTRICTS, isKnownDistrict, zonesForDistrict, type DeliveryZone } from '@/lib/areas';
 import DeliveryZoneCards from '@/components/checkout/DeliveryZoneCards';
 import { useI18n } from '@/lib/i18n';
 import { useFormat } from '@/lib/format';
@@ -77,14 +77,12 @@ interface DeliveryFieldsProps {
   onFocus?: () => void;
   /** Fired when the phone field loses focus, so a complete entry can be judged. */
   onPhoneBlur?: () => void;
-  /** A city/district was chosen, which auto-selects the shipping zone. */
+  /** A city/district was chosen, which decides the delivery areas on offer. */
   onDistrictChange: (districtBn: string) => void;
-  /** The customer overrode the auto-detected shipping zone. */
+  /** The customer picked their delivery area. */
   onZoneChange: (zone: DeliveryZone) => void;
-  /** Live rates, so each shipping card shows what it actually costs. */
-  deliveryCharges?: { insideDhaka: number; outsideDhaka: number } | null;
-  /** Zones the server would not charge for this address. */
-  disabledZones?: DeliveryZone[];
+  /** What each delivery area costs this order; null until the rates have loaded. */
+  chargeFor: (zone: DeliveryZone) => number | null;
 }
 
 function TextField({ id, label, value, onChange, onFocus, onBlur, error, type = 'text', autoComplete, inputMode, maxLength, required, className }: {
@@ -166,7 +164,7 @@ const sectionTitle = 'mb-3 text-lg font-semibold tracking-tight text-[#121826]';
  */
 export function DeliveryFields({
   idPrefix, form, errors, onChange, onToggle, onFocus, onPhoneBlur,
-  onDistrictChange, onZoneChange, deliveryCharges, disabledZones,
+  onDistrictChange, onZoneChange, chargeFor,
 }: DeliveryFieldsProps) {
   const { t } = useI18n();
   const id = (f: string) => `${idPrefix}-${f}`;
@@ -231,14 +229,14 @@ export function DeliveryFields({
       <section aria-labelledby={id('shipping-title')}>
         <h2 id={id('shipping-title')} className={sectionTitle}>{t('checkout.shippingMethod')}</h2>
         <DeliveryZoneCards
-          idPrefix={idPrefix} areaId={form.area} value={form.zone} onChange={onZoneChange}
-          charges={deliveryCharges} disabledZones={disabledZones}
+          idPrefix={idPrefix} zones={zonesForDistrict(form.district)}
+          value={form.zone} onChange={onZoneChange} chargeFor={chargeFor}
           invalid={Boolean(errors.zone)} describedBy={errors.zone ? id('zone-error') : undefined}
         />
         <FieldError id={id('zone-error')} message={errors.zone} />
         {form.zone && (
           <p className="mt-2 text-sm text-muted-foreground" role="status">
-            {form.zone === 'inside_dhaka' ? t('checkout.deliveryEstimateDhaka') : t('checkout.deliveryEstimateOutside')}
+            {t(`zone.${form.zone}.time`)}
           </p>
         )}
       </section>
@@ -400,7 +398,7 @@ interface OrderTotalsProps {
   subtotal: number;
   discount?: number;
   delivery: number | null;
-  /** '' until a thana is chosen; delivery is "pending" up to that point. */
+  /** '' until a delivery area is chosen; delivery is "pending" up to that point. */
   zone: DeliveryZone | '';
   deliveryKnown: boolean;
   className?: string;

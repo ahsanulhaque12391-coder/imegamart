@@ -6,7 +6,7 @@
  * source, so the price quoted here is the price orders.php recalculates.
  */
 
-export type DeliveryZone = 'inside_dhaka' | 'outside_dhaka';
+export type DeliveryZone = 'inside_dhaka' | 'sub_dhaka' | 'outside_dhaka';
 
 export interface Area {
   /** Stable ASCII key; this is what the browser sends to orders.php. */
@@ -633,7 +633,7 @@ const ROWS: Row[] = [
 
 export const AREAS: Area[] = ROWS.map(([id, name, nameBn, district, districtBn, inside, parent]) => ({
   id, name, nameBn, district, districtBn,
-  zone: inside ? 'inside_dhaka' : 'outside_dhaka',
+  zone: inside ? 'inside_dhaka' : districtBn === 'ঢাকা' ? 'sub_dhaka' : 'outside_dhaka',
   ...(parent ? { parent } : {}),
 }));
 
@@ -771,28 +771,20 @@ export function zoneForArea(id: string): DeliveryZone {
 }
 
 /**
- * The zone a district alone implies — exactly what order_pricing.php falls
- * back to (isDhakaDistrictServer) when the thana is a name it does not know.
- *
- * Note this is coarser than the thana rule: Dhaka DISTRICT includes Savar,
- * Ashulia, Dhamrai, Keraniganj, Nawabganj and Dohar, which as thanas are
- * outside_dhaka. Someone who types a place of their own inside Dhaka district
- * is therefore quoted the city rate. That is the server's rule, not a guess
- * made here, so the quote is always the charge — and the zone stays a visible,
- * editable choice, which is where a wrong one gets corrected.
+ * The zones an address in this district can have, exactly as order_pricing.php
+ * charges them. Dhaka district holds both the city and the sub-area (Savar,
+ * Ashulia, Keraniganj, Dhamrai, Dohar, Nawabganj); every other district is
+ * outside Dhaka. Before a district is chosen all three are possible.
  */
-export function zoneForDistrict(districtBn: string): DeliveryZone {
-  return districtBn === 'ঢাকা' ? 'inside_dhaka' : 'outside_dhaka';
+export function zonesForDistrict(districtBn: string): DeliveryZone[] {
+  if (!districtBn) return ['inside_dhaka', 'sub_dhaka', 'outside_dhaka'];
+  return districtBn === 'ঢাকা' ? ['inside_dhaka', 'sub_dhaka'] : ['outside_dhaka'];
 }
 
-/**
- * The zone orders.php charges (resolveDeliveryZone): the thana's zone, or the
- * district's for a place we do not list — unless the customer picked the dearer
- * zone. A cheaper pick is never charged, so it must never be quoted either.
- */
-export function chargedZone(area: string, districtBn: string, chosen: DeliveryZone | ''): DeliveryZone | '' {
-  if (!chosen || chosen === 'outside_dhaka') return chosen;
-  return findArea(area) ? zoneForArea(area) : zoneForDistrict(districtBn);
+/** The zone of an address: the only one its district has, or else what the customer picked ('' until they do). */
+export function zoneInDistrict(districtBn: string, picked: string): DeliveryZone | '' {
+  const zones = zonesForDistrict(districtBn);
+  return zones.length === 1 ? zones[0] : zones.find((zone) => zone === picked) ?? '';
 }
 
 /** Lowercase, strip punctuation, collapse spaces — applied to query and haystack alike. */

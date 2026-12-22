@@ -4,12 +4,14 @@ import { useShareImage } from '@/lib/shareImage';
 import { SITE_ORIGIN } from '@/lib/siteOrigin';
 import { useDeliveryCharges } from '@/hooks/useSettings';
 import { useFormat } from '@/lib/format';
+import { useI18n } from '@/lib/i18n';
 import PolicyLayout from '@/components/common/PolicyLayout';
 
 export default function ShippingPolicy() {
   const shareImage = useShareImage();
   const { data: delivery } = useDeliveryCharges();
   const fmt = useFormat();
+  const { t } = useI18n();
 
   return (
     <>
@@ -26,14 +28,15 @@ export default function ShippingPolicy() {
       <PolicyLayout title="Shipping Policy">
         <section>
           <h2>Delivery time</h2>
-          <ul><li>Inside Dhaka: 2-3 working days</li><li>Outside Dhaka: 3-5 working days</li></ul>
+          <ul><li>Dhaka city: 2-3 working days</li><li>Dhaka sub-area and all other districts: 3-5 working days</li></ul>
         </section>
         <section>
           <h2>Delivery charge</h2>
           {delivery ? (
             <ul>
-              <li>Inside Dhaka district: {fmt.price(delivery.insideDhaka)}</li>
-              <li>Outside Dhaka district: {fmt.price(delivery.outsideDhaka)}</li>
+              <li>Dhaka city: {fmt.price(delivery.insideDhaka)}</li>
+              <li>Dhaka sub-area ({t('zone.sub_dhaka.places')}): {fmt.price(delivery.suburbDhaka)}</li>
+              <li>All other districts: {fmt.price(delivery.outsideDhaka)}</li>
               {delivery.freeDeliveryMinAmount && <li>Free delivery on orders of {fmt.price(delivery.freeDeliveryMinAmount)} or more</li>}
             </ul>
           ) : (

@@ -18,7 +18,7 @@
  */
 function trackOrderDetail(array $order, array $items): array
 {
-    $zoneLabels = ['inside_dhaka' => 'Inside Dhaka', 'outside_dhaka' => 'Outside Dhaka'];
+    $zoneLabels = ['inside_dhaka' => 'Dhaka city', 'sub_dhaka' => 'Dhaka sub-area', 'outside_dhaka' => 'Outside Dhaka'];
     $zone = (string) ($order['delivery_zone'] ?? '');
 
     return [

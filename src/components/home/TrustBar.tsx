@@ -56,11 +56,11 @@ export default function TrustBar({ variant = 'strip' }: { variant?: 'strip' | 'm
       items.push({
         icon: Truck,
         text: (
-          <>
+          <span className="flex flex-wrap justify-center gap-x-3.5">
             <span>{withAmount(t('trust.dhakaShort', { amount: inside }), inside)}</span>
-            <span className="ml-3.5 sm:hidden">{withAmount(t('trust.outsideTiny', { amount: outside }), outside)}</span>
-            <span className="ml-3.5 hidden sm:inline">{withAmount(t('trust.outsideShort', { amount: outside }), outside)}</span>
-          </>
+            <span className="sm:hidden">{withAmount(t('trust.outsideTiny', { amount: outside }), outside)}</span>
+            <span className="hidden sm:inline">{withAmount(t('trust.outsideShort', { amount: outside }), outside)}</span>
+          </span>
         ),
       });
       if (delivery.freeDeliveryMinAmount) {

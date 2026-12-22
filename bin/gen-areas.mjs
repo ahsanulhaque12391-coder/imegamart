@@ -12,9 +12,10 @@
  *
  * ZONE RULE (agreed with the store owner):
  *   inside_dhaka  = Dhaka City Corporation / DMP thanas only.
- *   outside_dhaka = everything else, INCLUDING Savar, Ashulia, Dhamrai,
- *                   Keraniganj, Nawabganj and Dohar. Standard BD couriers
- *                   treat those as sub-city, not city.
+ *   sub_dhaka     = the rest of Dhaka district: Savar, Ashulia, Dhamrai,
+ *                   Keraniganj, Nawabganj and Dohar. Couriers price these as a
+ *                   sub-area, between the city and the rest of the country.
+ *   outside_dhaka = every other district.
  */
 
 import { writeFileSync, mkdirSync } from 'node:fs';
@@ -454,7 +455,7 @@ for (const [name, nameBn, parent] of DHAKA_ALIASES) {
   push({ id: slug(name) + '-dhaka', name, nameBn, district: 'Dhaka', districtBn: 'ঢাকা', zone: 'inside_dhaka', parent });
 }
 for (const [name, nameBn] of DHAKA_OUTER) {
-  push({ id: slug(name) + '-dhaka', name, nameBn, district: 'Dhaka', districtBn: 'ঢাকা', zone: 'outside_dhaka' });
+  push({ id: slug(name) + '-dhaka', name, nameBn, district: 'Dhaka', districtBn: 'ঢাকা', zone: 'sub_dhaka' });
 }
 for (const [district, districtBn, thanas] of DISTRICTS) {
   for (const [name, nameBn] of thanas) {
@@ -492,7 +493,7 @@ const tsRows = areas
 
 const ts = `${BANNER}
 
-export type DeliveryZone = 'inside_dhaka' | 'outside_dhaka';
+export type DeliveryZone = 'inside_dhaka' | 'sub_dhaka' | 'outside_dhaka';
 
 export interface Area {
   /** Stable ASCII key; this is what the browser sends to orders.php. */
@@ -515,7 +516,7 @@ ${tsRows}
 
 export const AREAS: Area[] = ROWS.map(([id, name, nameBn, district, districtBn, inside, parent]) => ({
   id, name, nameBn, district, districtBn,
-  zone: inside ? 'inside_dhaka' : 'outside_dhaka',
+  zone: inside ? 'inside_dhaka' : districtBn === 'ঢাকা' ? 'sub_dhaka' : 'outside_dhaka',
   ...(parent ? { parent } : {}),
 }));
 
@@ -588,28 +589,20 @@ export function zoneForArea(id: string): DeliveryZone {
 }
 
 /**
- * The zone a district alone implies — exactly what order_pricing.php falls
- * back to (isDhakaDistrictServer) when the thana is a name it does not know.
- *
- * Note this is coarser than the thana rule: Dhaka DISTRICT includes Savar,
- * Ashulia, Dhamrai, Keraniganj, Nawabganj and Dohar, which as thanas are
- * outside_dhaka. Someone who types a place of their own inside Dhaka district
- * is therefore quoted the city rate. That is the server's rule, not a guess
- * made here, so the quote is always the charge — and the zone stays a visible,
- * editable choice, which is where a wrong one gets corrected.
+ * The zones an address in this district can have, exactly as order_pricing.php
+ * charges them. Dhaka district holds both the city and the sub-area (Savar,
+ * Ashulia, Keraniganj, Dhamrai, Dohar, Nawabganj); every other district is
+ * outside Dhaka. Before a district is chosen all three are possible.
  */
-export function zoneForDistrict(districtBn: string): DeliveryZone {
-  return districtBn === 'ঢাকা' ? 'inside_dhaka' : 'outside_dhaka';
+export function zonesForDistrict(districtBn: string): DeliveryZone[] {
+  if (!districtBn) return ['inside_dhaka', 'sub_dhaka', 'outside_dhaka'];
+  return districtBn === 'ঢাকা' ? ['inside_dhaka', 'sub_dhaka'] : ['outside_dhaka'];
 }
 
-/**
- * The zone orders.php charges (resolveDeliveryZone): the thana's zone, or the
- * district's for a place we do not list — unless the customer picked the dearer
- * zone. A cheaper pick is never charged, so it must never be quoted either.
- */
-export function chargedZone(area: string, districtBn: string, chosen: DeliveryZone | ''): DeliveryZone | '' {
-  if (!chosen || chosen === 'outside_dhaka') return chosen;
-  return findArea(area) ? zoneForArea(area) : zoneForDistrict(districtBn);
+/** The zone of an address: the only one its district has, or else what the customer picked ('' until they do). */
+export function zoneInDistrict(districtBn: string, picked: string): DeliveryZone | '' {
+  const zones = zonesForDistrict(districtBn);
+  return zones.length === 1 ? zones[0] : zones.find((zone) => zone === picked) ?? '';
 }
 
 /** Lowercase, strip punctuation, collapse spaces — applied to query and haystack alike. */
@@ -652,8 +645,10 @@ export function searchAreas(query: string, limit = 8): Area[] {
 
 // ── Emit public/api/utils/areas.php ──────────────────────────────────────────
 
+const ZONE_FLAG = { inside_dhaka: 'i', sub_dhaka: 's', outside_dhaka: 'o' };
+
 const phpRows = areas
-  .map((a) => `    '${a.id}' => ['${a.zone === 'inside_dhaka' ? 'i' : 'o'}', ${JSON.stringify(a.districtBn)}],`)
+  .map((a) => `    '${a.id}' => ['${ZONE_FLAG[a.zone]}', ${JSON.stringify(a.districtBn)}],`)
   .join('\n');
 
 const php = `<?php
@@ -662,7 +657,7 @@ const php = `<?php
  *
  * The authoritative thana -> delivery zone map. src/lib/areas.ts is generated
  * from the same source, so what the browser quotes is what orders.php charges.
- * Map value: ['i'|'o' zone, Bengali district name].
+ * Map value: ['i'|'s'|'o' zone, Bengali district name].
  */
 
 function areasMap(): array
@@ -677,17 +672,10 @@ ${phpRows}
     return $map;
 }
 
-/** True when the id names a Dhaka City Corporation thana. */
-function areaIsInsideDhaka(string $areaId): bool
-{
-    $map = areasMap();
-    return isset($map[$areaId]) && $map[$areaId][0] === 'i';
-}
-
-/** 'inside_dhaka' | 'outside_dhaka'. An unknown id is charged the higher rate. */
+/** 'inside_dhaka' | 'sub_dhaka' | 'outside_dhaka'. An unknown id is charged the highest rate. */
 function areaZone(string $areaId): string
 {
-    return areaIsInsideDhaka($areaId) ? 'inside_dhaka' : 'outside_dhaka';
+    return ['i' => 'inside_dhaka', 's' => 'sub_dhaka'][areasMap()[$areaId][0] ?? ''] ?? 'outside_dhaka';
 }
 
 function areaExists(string $areaId): bool
@@ -706,7 +694,7 @@ function areaDistrictBn(string $areaId): ?string
 // The mock API prices orders the same way the real one does, so an e2e test
 // cannot pass against a rule production does not have.
 const zonesJson = JSON.stringify(
-  Object.fromEntries(areas.map((a) => [a.id, a.zone === 'inside_dhaka' ? 'i' : 'o'])),
+  Object.fromEntries(areas.map((a) => [a.id, ZONE_FLAG[a.zone]])),
   null, 0,
 );
 
@@ -717,7 +705,6 @@ mkdirSync(join(ROOT, 'public/api/utils'), { recursive: true });
 writeFileSync(join(ROOT, 'src/lib/areas.ts'), ts, 'utf8');
 writeFileSync(join(ROOT, 'public/api/utils/areas.php'), php, 'utf8');
 
-const inside = areas.filter((a) => a.zone === 'inside_dhaka').length;
-console.log(`areas: ${areas.length} total — ${inside} inside_dhaka, ${areas.length - inside} outside_dhaka`);
+console.log(`areas: ${areas.length} total —`, Object.keys(ZONE_FLAG).map((zone) => `${areas.filter((a) => a.zone === zone).length} ${zone}`).join(', '));
 console.log(`districts: ${districtsBn.length}`);
 console.log('wrote src/lib/areas.ts, public/api/utils/areas.php and e2e/fixtures/areas.zones.json');

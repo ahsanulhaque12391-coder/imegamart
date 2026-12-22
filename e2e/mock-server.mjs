@@ -113,16 +113,16 @@ function productRow(p, withDescription) {
 }
 
 /** Mirrors resolveDeliveryZone() in public/api/utils/order_pricing.php. */
-function resolveZone(areaId, district) {
-  const id = String(areaId || '').trim();
-  if (id && AREA_ZONES[id]) return AREA_ZONES[id] === 'i' ? 'inside_dhaka' : 'outside_dhaka';
-  return district === 'ঢাকা' ? 'inside_dhaka' : 'outside_dhaka';
+function resolveZone({ area, district, zone }) {
+  const nearToFar = ['inside_dhaka', 'sub_dhaka', 'outside_dhaka'];
+  const fromPlace = 'iso'.indexOf(AREA_ZONES[String(area || '').trim()] ?? (district === 'ঢাকা' ? 'i' : 'o'));
+  return nearToFar[Math.max(fromPlace, nearToFar.indexOf(zone))];
 }
 
-function deliveryFor(areaId, district, subtotal) {
+function deliveryFor(order, subtotal) {
   const dc = fx.settings.delivery_charges;
   if (dc.freeDeliveryMinAmount > 0 && subtotal >= dc.freeDeliveryMinAmount) return 0;
-  return resolveZone(areaId, district) === 'inside_dhaka' ? dc.insideDhaka : dc.outsideDhaka;
+  return { inside_dhaka: dc.insideDhaka, sub_dhaka: dc.suburbDhaka, outside_dhaka: dc.outsideDhaka }[resolveZone(order)];
 }
 
 function couponDiscount(code, subtotal) {
@@ -285,13 +285,13 @@ async function handleApi(req, res, url) {
       items.push({ product_name: p.name, variant: it.variant || null, quantity: qty, price: p.price, total: p.price * qty });
     }
     if (!items.length) return send(res, 400, { success: false, error: 'At least one item is required' });
-    const delivery = deliveryFor(data.area, data.district, subtotal);
+    const delivery = deliveryFor(data, subtotal);
     const discount = couponDiscount(data.couponCode, subtotal);
     const total = Math.max(0, subtotal + delivery - discount);
     const orderId = `IM${Math.random().toString(16).slice(2, 10).toUpperCase()}${String(Date.now()).slice(-4)}`;
     orders.push({
       orderId, customerName: data.customerName, phone, district: data.district,
-      area: data.area || null, deliveryZone: resolveZone(data.area, data.district), payment,
+      area: data.area || null, deliveryZone: resolveZone(data), payment,
       fbclid: data.fbclid || null, ttclid: data.ttclid || null, fbc: data.fbc || null,
       paymentPhone, paymentTxnId,
       couponCode: data.couponCode || null, subtotal, delivery, discount, total, items,

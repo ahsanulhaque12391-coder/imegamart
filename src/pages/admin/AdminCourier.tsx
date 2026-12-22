@@ -5,6 +5,7 @@ import { Save, Truck, Package, CheckCircle2, AlertTriangle, Wifi, RefreshCw, Cre
 import { useToast } from '@/hooks/use-toast';
 import { invalidateCourierCache } from '@/lib/courierConfig';
 import { authFetch } from '@/lib/apiFetch';
+import DeliveryManager from './content/DeliveryManager';
 
 const API_BASE = '/api';
 const JSON_HEADERS = { 'Content-Type': 'application/json' };
@@ -75,9 +76,6 @@ export default function AdminCourier() {
   const [bkashMode, setBkashMode] = useState<'live' | 'sandbox'>('live');
   const [bkashPaymentType, setBkashPaymentType] = useState<'merchant' | 'number'>('number');
   const [bkashCreds, setBkashCreds] = useState<BkashCreds>({ app_key: '', app_secret: '', username: '', password: '', base_url: 'https://tokenized.pay.bka.sh/v1.2.0-beta' });
-
-  // Delivery charges
-  const [deliveryCharges, setDeliveryCharges] = useState({ insideDhaka: 60, outsideDhaka: 120, suburbDhaka: 80, freeDeliveryMinAmount: 2000 });
 
   useEffect(() => { loadSettings(); }, []);
 
@@ -440,23 +438,7 @@ export default function AdminCourier() {
             <h3 className="text-sm font-heading font-bold">Delivery charge settings</h3>
             <p className="text-xs text-muted-foreground">Set delivery charges by hand. These take priority over courier API charges.</p>
 
-            <div className="grid grid-cols-2 gap-3">
-              <InputField label="Dhaka city (৳)" value={deliveryCharges.insideDhaka} onChange={(v: string) => setDeliveryCharges(p => ({ ...p, insideDhaka: Number(v) }))} type="number" />
-              <InputField label="Dhaka suburbs (৳)" value={deliveryCharges.suburbDhaka} onChange={(v: string) => setDeliveryCharges(p => ({ ...p, suburbDhaka: Number(v) }))} type="number" />
-              <InputField label="Outside Dhaka (৳)" value={deliveryCharges.outsideDhaka} onChange={(v: string) => setDeliveryCharges(p => ({ ...p, outsideDhaka: Number(v) }))} type="number" />
-              <InputField label="Free delivery minimum (৳)" value={deliveryCharges.freeDeliveryMinAmount} onChange={(v: string) => setDeliveryCharges(p => ({ ...p, freeDeliveryMinAmount: Number(v) }))} type="number" />
-            </div>
-
-            <Button size="sm" onClick={async () => {
-              setSaving(true);
-              try {
-                await authFetch(`${API_BASE}/settings.php`, { method: 'POST', headers: JSON_HEADERS, body: JSON.stringify({ key: 'delivery_charges', value: deliveryCharges }) });
-                toast({ title: '✅ Saved', description: 'Delivery charges updated.' });
-              } catch { toast({ title: '❌ Error', variant: 'destructive' }); }
-              setSaving(false);
-            }} disabled={saving}>
-              <Save className="w-3.5 h-3.5 mr-1" /> Save
-            </Button>
+            <DeliveryManager />
           </div>
         </div>
       )}

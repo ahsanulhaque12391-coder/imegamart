@@ -1,86 +1,64 @@
-import { findArea, type DeliveryZone } from '@/lib/areas';
+import type { DeliveryZone } from '@/lib/areas';
 import { useI18n } from '@/lib/i18n';
 import { useFormat } from '@/lib/format';
 import { cn } from '@/lib/utils';
 
 interface DeliveryZoneCardsProps {
   idPrefix: string;
-  /** Thana id, or the text the customer typed — only used to explain the match. */
-  areaId: string;
+  /** The delivery areas this address can have. */
+  zones: DeliveryZone[];
   value: DeliveryZone | '';
   onChange: (zone: DeliveryZone) => void;
-  /** Effective rate per zone for this order (free-delivery threshold applied). */
-  charges?: { insideDhaka: number; outsideDhaka: number } | null;
-  /** Zones this address cannot be charged at (a cheaper one than its thana), shown but not choosable. */
-  disabledZones?: DeliveryZone[];
+  /** What an area costs this order, free delivery applied; null until the rates have loaded. */
+  chargeFor: (zone: DeliveryZone) => number | null;
   invalid?: boolean;
   describedBy?: string;
 }
 
 /**
- * The two delivery zones, priced, as one list.
- *
- * Picking a thana selects one automatically, but the choice stays visible and
- * changeable: auto-detection that cannot be corrected is worse than none. The
- * line underneath says which answer produced the selection — a recognised
- * thana, or a place the customer typed and so priced by district — so a wrong
- * guess is obvious before they pay for it.
+ * The delivery areas, priced, as one list. A district outside Dhaka has a
+ * single area, chosen already. A Dhaka customer picks the city or its sub-area,
+ * because the two cost different amounts and the district cannot tell them apart.
  */
-export default function DeliveryZoneCards({
-  idPrefix, areaId, value, onChange, charges, disabledZones = [], invalid, describedBy,
-}: DeliveryZoneCardsProps) {
+export default function DeliveryZoneCards({ idPrefix, zones, value, onChange, chargeFor, invalid, describedBy }: DeliveryZoneCardsProps) {
   const { t } = useI18n();
   const fmt = useFormat();
-  const area = areaId ? findArea(areaId) : undefined;
-
-  const zones: { id: DeliveryZone; label: string; price?: number }[] = [
-    { id: 'inside_dhaka', label: t('checkout.shippingInside'), price: charges?.insideDhaka },
-    { id: 'outside_dhaka', label: t('checkout.shippingOutside'), price: charges?.outsideDhaka },
-  ];
+  const missing = invalid && !value ? true : undefined;
 
   return (
     <fieldset aria-describedby={describedBy}>
       <legend className="sr-only">{t('checkout.shippingMethod')}</legend>
-      <div className="mgroup" aria-invalid={invalid && !value ? true : undefined}>
+      <div className="mgroup" aria-invalid={missing}>
         {zones.map((zone) => {
-          const checked = value === zone.id;
-          const disabled = disabledZones.includes(zone.id);
+          const price = chargeFor(zone);
           return (
             <label
-              key={zone.id}
-              htmlFor={`${idPrefix}-zone-${zone.id}`}
-              className={cn('mgroup-row', checked ? 'mgroup-row-on' : disabled ? 'cursor-not-allowed opacity-50' : 'hover:bg-accent/20')}
+              key={zone}
+              htmlFor={`${idPrefix}-zone-${zone}`}
+              className={cn('mgroup-row', value === zone ? 'mgroup-row-on' : 'hover:bg-accent/20')}
             >
               <input
                 type="radio"
-                id={`${idPrefix}-zone-${zone.id}`}
+                id={`${idPrefix}-zone-${zone}`}
                 name={`${idPrefix}-zone`}
-                value={zone.id}
-                checked={checked}
-                disabled={disabled}
-                onChange={() => onChange(zone.id)}
+                value={zone}
+                checked={value === zone}
+                onChange={() => onChange(zone)}
                 aria-required="true"
-                aria-invalid={invalid && !value ? true : undefined}
+                aria-invalid={missing}
                 className="h-5 w-5 shrink-0 accent-foreground"
               />
-              <span className="min-w-0 flex-1 font-medium">{zone.label}</span>
+              <span className="min-w-0 flex-1">
+                <span className="block font-medium">{t(`zone.${zone}`)}</span>
+                {zone === 'sub_dhaka' && <span className="block text-sm text-muted-foreground">{t('zone.sub_dhaka.places')}</span>}
+              </span>
               <span className="shrink-0 text-[15px] tabular-nums text-muted-foreground">
-                {typeof zone.price !== 'number'
-                  ? t('checkout.deliveryUnknown')
-                  : zone.price === 0 ? t('checkout.free') : fmt.price(zone.price)}
+                {price === null ? t('checkout.deliveryUnknown') : price === 0 ? t('checkout.free') : fmt.price(price)}
               </span>
             </label>
           );
         })}
       </div>
-
-      {area && value && (
-        <p className="mt-2 text-sm text-muted-foreground">
-          {area
-            ? t('checkout.zoneMatched', { area: area.name })
-            : t('checkout.zoneByDistrict', { area: areaId })}
-        </p>
-      )}
     </fieldset>
   );
 }

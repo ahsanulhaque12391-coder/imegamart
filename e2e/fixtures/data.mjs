@@ -193,7 +193,7 @@ export const settings = {
       ctaText: 'ফ্যাশন দেখুন', ctaLink: '/shop?cat=fashion',
     },
   ],
-  delivery_charges: { insideDhaka: 70, outsideDhaka: 130, freeDeliveryMinAmount: 3000 },
+  delivery_charges: { insideDhaka: 70, suburbDhaka: 100, outsideDhaka: 130, freeDeliveryMinAmount: 3000 },
   // Test-only contact details (valid Bangladesh mobile format so the WhatsApp resolver accepts them).
   contact_info: { phone: '+880 1555-000000', email: 'support@example.com', address: 'ঢাকা, বাংলাদেশ', whatsapp: '8801555000000' },
   flash_sale: { title: '⚡ সাপ্তাহিক অফার', endDate: inTwoDays, isActive: true },

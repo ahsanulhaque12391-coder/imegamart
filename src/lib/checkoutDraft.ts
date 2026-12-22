@@ -1,4 +1,4 @@
-import type { DeliveryZone } from './areas';
+import { zoneInDistrict, type DeliveryZone } from './areas';
 
 /**
  * Delivery details typed into Buy Now / Checkout, kept for this browser tab only
@@ -62,9 +62,10 @@ export function loadCheckoutDraft(): CheckoutDraft {
       lastName: String(p.lastName ?? rest.join(' ')),
       contact: '', // legacy combined field, migrated below
       phone: String(p.phone ?? (p.contact && !String(p.contact).includes('@') ? p.contact : '')),
-      area: String(p.area ?? ''),
+      // The checkout asks for the district only; a thana saved by an older version would be priced differently from what it shows.
+      area: String(p.district ?? ''),
       district: String(p.district ?? ''),
-      zone: p.zone === 'inside_dhaka' || p.zone === 'outside_dhaka' ? p.zone : '',
+      zone: zoneInDistrict(String(p.district ?? ''), String(p.zone ?? '')),
       address: String(p.address ?? ''),
       apartment: String(p.apartment ?? ''),
       postalCode: String(p.postalCode ?? ''),

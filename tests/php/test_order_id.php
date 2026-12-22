@@ -21,7 +21,11 @@ $pdo->rollBack();
 T::same($burned, generateUniqueOrderId($pdo), 'rollback does not burn a number');
 
 T::group('delivery zone: the thana decides, a dearer customer pick is honoured, a cheaper one never');
-T::same('outside_dhaka', resolveDeliveryZone('savar-dhaka', 'ঢাকা', 'inside_dhaka'), 'Savar picked as inside is still charged outside');
+T::same('sub_dhaka', resolveDeliveryZone('savar-dhaka', 'ঢাকা', 'inside_dhaka'), 'Savar picked as the city is still charged as the sub-area');
+T::same('sub_dhaka', resolveDeliveryZone('ঢাকা', 'ঢাকা', 'sub_dhaka'), 'a Dhaka customer who picks the sub-area is charged it');
+T::same('inside_dhaka', resolveDeliveryZone('ঢাকা', 'ঢাকা', 'inside_dhaka'), 'a Dhaka customer who picks the city is charged the city');
+T::same('outside_dhaka', resolveDeliveryZone('গাজীপুর', 'গাজীপুর', 'sub_dhaka'), 'a sub-area pick cannot buy a cheaper rate outside Dhaka district');
+T::same('inside_dhaka', resolveDeliveryZone('ঢাকা', 'ঢাকা', 'made_up'), 'an unknown pick is ignored');
 T::same('outside_dhaka', resolveDeliveryZone('dhanmondi-dhaka', 'ঢাকা', 'outside_dhaka'), 'Dhanmondi picked as outside is charged outside');
 T::same('inside_dhaka', resolveDeliveryZone('dhanmondi-dhaka', 'ঢাকা', 'inside_dhaka'), 'Dhanmondi as matched is inside');
 T::same('inside_dhaka', resolveDeliveryZone('Some new place', 'ঢাকা', 'inside_dhaka'), 'a typed place in Dhaka district falls back to the district');

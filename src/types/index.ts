@@ -220,6 +220,8 @@ export interface ContactInfo {
 
 export interface DeliveryCharges {
   insideDhaka: number;
+  /** Savar, Ashulia, Keraniganj, Dhamrai, Dohar and Nawabganj. */
+  suburbDhaka: number;
   outsideDhaka: number;
   freeDeliveryMinAmount?: number;
 }

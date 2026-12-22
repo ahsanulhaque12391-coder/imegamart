@@ -3,6 +3,8 @@ import { PackageSearch, Truck, RotateCcw, MessageCircle, ChevronRight } from 'lu
 import { useDeliveryCharges, useContactInfo } from '@/hooks/useSettings';
 import { useI18n } from '@/lib/i18n';
 import { useFormat } from '@/lib/format';
+import { zonesForDistrict } from '@/lib/areas';
+import { zoneRate } from '@/lib/deliveryCharge';
 import SectionHeader from '@/components/common/SectionHeader';
 
 /** Practical help and policy links. Figures come from settings; nothing else is claimed. */
@@ -18,7 +20,7 @@ export default function SupportLinks() {
       icon: Truck,
       title: t('support.delivery'),
       desc: delivery
-        ? `${t('checkout.deliveryDhaka')} ${fmt.price(delivery.insideDhaka)} · ${t('checkout.deliveryOutside')} ${fmt.price(delivery.outsideDhaka)}`
+        ? zonesForDistrict('').map((zone) => `${t(`zone.${zone}`)} ${fmt.price(zoneRate(delivery, zone))}`).join(' · ')
         : t('support.deliveryDesc'),
       href: '/shipping-policy',
     },

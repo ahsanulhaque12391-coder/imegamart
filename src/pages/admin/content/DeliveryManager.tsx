@@ -1,53 +1,68 @@
-import { useState, useEffect } from 'react';
-import { useQueryClient } from '@tanstack/react-query';
-import { Button } from '@/components/ui/button';
-import { Save, Plus, Trash2, Star, X, Loader2, GripVertical, Eye, EyeOff, LayoutGrid, ScrollText, Hash } from 'lucide-react';
-import ImageUpload from '@/components/ui/image-upload';
-import { getSettings, saveSetting, invalidateSettingsCache, uploadImage } from '@/services/api';
+import { useCallback, useEffect, useState } from 'react';
+import { Loader2, Save } from 'lucide-react';
 import { toast } from 'sonner';
-import type { Review, HeroSlide, PromoBanner } from '@/types';
-import { defaultPromoBanners, mergePromoBanners } from '@/lib/promoBanners';
-import { defaultHomeSections, type HomeSectionConfig, type SectionFilterType } from '@/lib/siteSettings';
-import { useSiteSettings, persistSiteSettings } from '@/lib/siteSettings';
-import { loadSettings, defaultHeroSlides, defaultTrustItems, defaultContact, defaultDelivery, defaultFlash, ICON_SUGGESTIONS, FILTER_OPTIONS } from "./shared";
+import { Button } from '@/components/ui/button';
+import { getDeliveryCharges, invalidateSettingsCache, saveSetting } from '@/services/api';
+import type { DeliveryCharges } from '@/types';
 
+const FIELDS: { key: keyof DeliveryCharges; label: string; hint?: string }[] = [
+  { key: 'insideDhaka', label: 'Dhaka city (৳)' },
+  { key: 'suburbDhaka', label: 'Dhaka sub-area (৳)', hint: 'Savar, Ashulia, Keraniganj, Dhamrai, Dohar, Nawabganj' },
+  { key: 'outsideDhaka', label: 'Outside Dhaka (৳)' },
+  { key: 'freeDeliveryMinAmount', label: 'Free delivery from (৳)', hint: 'Leave empty for no free delivery' },
+];
+
+/** The form appears only with the saved rates in it, so Save can never overwrite them with made-up ones. */
 export default function DeliveryManager() {
-  const [charges, setCharges] = useState(defaultDelivery);
+  const [charges, setCharges] = useState<DeliveryCharges | null>(null);
+  const [failed, setFailed] = useState(false);
   const [saving, setSaving] = useState(false);
 
-  useEffect(() => {
-    (async () => {
-      try {
-        const s = await loadSettings();
-        if (s.delivery_charges) {
-          const parsed = typeof s.delivery_charges === 'string' ? JSON.parse(s.delivery_charges) : s.delivery_charges;
-          if (parsed && parsed.insideDhaka !== undefined) setCharges(parsed);
-        }
-      } catch (e) { if (import.meta.env.DEV) console.error('[Content] API save error:', e); }
-    })();
-  }, []);
-
-  const handleSave = async () => {
-    setSaving(true);
-    try { await saveSetting('delivery_charges', JSON.stringify(charges)); } catch (e) { if (import.meta.env.DEV) console.error('[Content] API save error:', e); setSaving(false); toast.error('Could not save. Check your connection or sign in again.'); return; }
-    localStorage.setItem('imegamart_delivery_charges', JSON.stringify(charges));
+  const load = useCallback(() => {
+    setFailed(false);
     invalidateSettingsCache();
+    getDeliveryCharges().then(setCharges).catch(() => setFailed(true));
+  }, []);
+  useEffect(load, [load]);
+
+  const save = async () => {
+    setSaving(true);
+    try {
+      await saveSetting('delivery_charges', JSON.stringify(charges));
+      invalidateSettingsCache();
+      toast.success('Delivery charges saved');
+    } catch {
+      toast.error('Could not save. Check your connection or sign in again.');
+    }
     setSaving(false);
-    toast.success('Delivery charges saved');
   };
+
+  if (failed) {
+    return (
+      <div className="space-y-3">
+        <p className="text-sm" role="alert">Could not load the delivery charges.</p>
+        <Button size="sm" variant="outline" onClick={load}>Try again</Button>
+      </div>
+    );
+  }
+  if (!charges) return <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" aria-label="Loading delivery charges" />;
 
   return (
     <div className="space-y-3">
-      <div><label className="text-sm font-medium mb-1 block">Inside Dhaka (৳)</label><input aria-label="Inside Dhaka (৳)" type="number" value={charges.insideDhaka} onChange={e => setCharges(p => ({ ...p, insideDhaka: parseInt(e.target.value) || 0 }))} className="w-full px-3 py-2 text-sm border rounded-lg" /></div>
-      <div><label className="text-sm font-medium mb-1 block">Outside Dhaka (৳)</label><input aria-label="Outside Dhaka (৳)" type="number" value={charges.outsideDhaka} onChange={e => setCharges(p => ({ ...p, outsideDhaka: parseInt(e.target.value) || 0 }))} className="w-full px-3 py-2 text-sm border rounded-lg" /></div>
-      <div><label className="text-sm font-medium mb-1 block">Free Delivery Min Amount (৳)</label><input aria-label="Free Delivery Min Amount (৳)" type="number" value={charges.freeDeliveryMinAmount || ''} onChange={e => setCharges(p => ({ ...p, freeDeliveryMinAmount: parseInt(e.target.value) || undefined }))} className="w-full px-3 py-2 text-sm border rounded-lg" /></div>
-      <Button size="sm" onClick={handleSave} disabled={saving}>
-        {saving && <Loader2 className="w-4 h-4 mr-1 animate-spin" />}
-        <Save className="w-4 h-4 mr-1" /> Save
+      {FIELDS.map(({ key, label, hint }) => (
+        <div key={key}>
+          <label htmlFor={`delivery-${key}`} className="mb-1 block text-sm font-medium">{label}</label>
+          <input
+            id={`delivery-${key}`} type="number" min={0} className="w-full rounded-lg border px-3 py-2 text-sm"
+            value={charges[key] ?? ''}
+            onChange={(e) => setCharges({ ...charges, [key]: parseInt(e.target.value) || (key === 'freeDeliveryMinAmount' ? undefined : 0) })}
+          />
+          {hint && <p className="mt-1 text-xs text-muted-foreground">{hint}</p>}
+        </div>
+      ))}
+      <Button size="sm" onClick={save} disabled={saving}>
+        {saving ? <Loader2 className="mr-1 h-4 w-4 animate-spin" /> : <Save className="mr-1 h-4 w-4" />} Save
       </Button>
     </div>
   );
 }
-
-// ─── Flash Sale Manager ───
-

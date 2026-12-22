@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
-  AREAS, findArea, searchAreas, zoneForArea, zoneForDistrict, chargedZone,
+  AREAS, findArea, searchAreas, zoneForArea, zoneInDistrict, zonesForDistrict,
   areasInDistrict, isKnownDistrict, areaLabelBn, areaLabelEn, ALL_DISTRICTS_BN, DISTRICTS,
 } from '@/lib/areas';
 
@@ -30,7 +30,7 @@ describe('delivery areas', () => {
     const dhaka = areasInDistrict('ঢাকা');
     expect(dhaka.every((a) => a.districtBn === 'ঢাকা')).toBe(true);
     expect(dhaka.map((a) => a.id)).toContain('dhanmondi-dhaka');
-    // Savar is Dhaka district even though it is charged the outside rate, so
+    // Savar is Dhaka district even though it is charged the sub-area rate, so
     // it has to appear in the list a Dhaka customer is shown.
     expect(dhaka.map((a) => a.id)).toContain('savar-dhaka');
     expect(areasInDistrict('খুলনা').map((a) => a.id)).not.toContain('dhanmondi-dhaka');
@@ -43,13 +43,19 @@ describe('delivery areas', () => {
     expect(isKnownDistrict('মঙ্গল')).toBe(false);
   });
 
-  it('prices a hand-written thana by district, the way order_pricing.php does', () => {
-    // isDhakaDistrictServer(): Dhaka district is the city rate, everything
-    // else is not. Coarser than the thana rule on purpose — it is the only
-    // thing left when the thana is a name we do not have.
-    expect(zoneForDistrict('ঢাকা')).toBe('inside_dhaka');
-    expect(zoneForDistrict('গাজীপুর')).toBe('outside_dhaka');
-    expect(zoneForDistrict('')).toBe('outside_dhaka');
+  it('offers the areas order_pricing.php can charge for a district', () => {
+    expect(zonesForDistrict('ঢাকা')).toEqual(['inside_dhaka', 'sub_dhaka']);
+    expect(zonesForDistrict('গাজীপুর')).toEqual(['outside_dhaka']);
+    expect(zonesForDistrict('')).toEqual(['inside_dhaka', 'sub_dhaka', 'outside_dhaka']);
+  });
+
+  it('chooses the only area a district has, and leaves Dhaka to the customer', () => {
+    expect(zoneInDistrict('গাজীপুর', '')).toBe('outside_dhaka');
+    expect(zoneInDistrict('গাজীপুর', 'inside_dhaka')).toBe('outside_dhaka'); // a cheaper pick is never quoted
+    expect(zoneInDistrict('ঢাকা', '')).toBe('');
+    expect(zoneInDistrict('ঢাকা', 'outside_dhaka')).toBe('');
+    expect(zoneInDistrict('ঢাকা', 'sub_dhaka')).toBe('sub_dhaka');
+    expect(zoneInDistrict('', 'sub_dhaka')).toBe('sub_dhaka');
   });
 
   it('charges only Dhaka city thanas the inside-Dhaka rate', () => {
@@ -58,25 +64,15 @@ describe('delivery areas', () => {
     }
   });
 
-  it('treats the Dhaka sub-city upazilas as outside Dhaka', () => {
+  it('gives the Dhaka sub-area its own zone', () => {
     // The store owner's rule, matching how BD couriers actually price these.
     for (const id of ['savar-dhaka', 'ashulia-dhaka', 'dhamrai-dhaka', 'keraniganj-dhaka', 'nawabganj-dhaka', 'dohar-dhaka']) {
       expect(findArea(id)?.district).toBe('Dhaka');
-      expect(zoneForArea(id)).toBe('outside_dhaka');
+      expect(zoneForArea(id)).toBe('sub_dhaka');
     }
+    expect(AREAS.filter((a) => a.zone === 'sub_dhaka')).toHaveLength(6);
     // Tongi is Gazipur, not Dhaka city, however close it feels.
     expect(zoneForArea('tongi-gazipur')).toBe('outside_dhaka');
-  });
-
-  it('quotes the zone orders.php charges: a dearer pick is honoured, a cheaper one never', () => {
-    // resolveDeliveryZone() in order_pricing.php applies the same three rules.
-    expect(chargedZone('savar-dhaka', 'ঢাকা', 'inside_dhaka')).toBe('outside_dhaka');
-    expect(chargedZone('dhanmondi-dhaka', 'ঢাকা', 'outside_dhaka')).toBe('outside_dhaka');
-    expect(chargedZone('dhanmondi-dhaka', 'ঢাকা', 'inside_dhaka')).toBe('inside_dhaka');
-    // A typed place: the district decides the floor.
-    expect(chargedZone('Somewhere new', 'ঢাকা', 'inside_dhaka')).toBe('inside_dhaka');
-    expect(chargedZone('Somewhere new', 'গাজীপুর', 'inside_dhaka')).toBe('outside_dhaka');
-    expect(chargedZone('dhanmondi-dhaka', 'ঢাকা', '')).toBe('');
   });
 
   it('charges the higher rate for an unknown area rather than guessing low', () => {

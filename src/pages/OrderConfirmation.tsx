@@ -173,7 +173,7 @@ export default function OrderConfirmation() {
   const trackLink = `/track-order?oid=${encodeURIComponent(order.orderId)}`;
   const whatsappNumber = resolveWhatsAppNumber(contactInfo, siteSettings.whatsappUrl);
   const whatsappHref = whatsappNumber ? whatsappLink(whatsappNumber, `আসসালামু আলাইকুম, আমার অর্ডার ${order.orderId} সম্পর্কে জানতে চাই।`) : null;
-  const insideDhaka = order.zone ? order.zone === 'inside_dhaka' : /ঢাকা|dhaka/i.test(order.district);
+  const zone = order.zone || (/ঢাকা|dhaka/i.test(order.district) ? 'inside_dhaka' : 'outside_dhaka');
 
   return (
     <>
@@ -229,7 +229,7 @@ export default function OrderConfirmation() {
           <section className="mt-6 rounded-2xl border border-border bg-white p-5 shadow-[0_1px_3px_rgba(18,24,38,0.05)]">
             <h2 className="!text-lg tracking-tight text-[#121826]">{t('thanks.received')}</h2>
             {order.payment === 'cod' && <p className="mt-2 text-[15px] leading-relaxed text-muted-foreground">{t('thanks.codExact', { amount: fmt.price(order.total) })}</p>}
-            <p className="mt-3 flex items-center gap-2 text-[15px] font-medium"><Truck className="h-5 w-5 text-primary" aria-hidden="true" />{insideDhaka ? t('thanks.estimateDhaka') : t('thanks.estimateOutside')}</p>
+            <p className="mt-3 flex items-center gap-2 text-[15px] font-medium"><Truck className="h-5 w-5 text-primary" aria-hidden="true" />{t(`zone.${zone}.time`)}</p>
             <div className="mt-4 flex flex-wrap gap-3">
               <Button asChild className="h-12 rounded-xl bg-[#121826] px-5 hover:bg-primary"><Link to={trackLink}><PackageSearch aria-hidden="true" />{t('thanks.track')}</Link></Button>
               {whatsappHref && <Button asChild variant="outline" className="h-12 rounded-xl px-5"><a href={whatsappHref} target="_blank" rel="noreferrer"><MessageCircle aria-hidden="true" />{t('thanks.whatsapp')}</a></Button>}
@@ -302,7 +302,7 @@ export default function OrderConfirmation() {
         </div>
         <aside className="hidden bg-[#F6F7F9] p-8 lg:block" aria-hidden="true">
           <p className="text-sm font-semibold tracking-tight text-[#121826]">{t('thanks.details')}</p>
-          <p className="mt-2 text-sm leading-relaxed text-muted-foreground">{insideDhaka ? t('thanks.estimateDhaka') : t('thanks.estimateOutside')}</p>
+          <p className="mt-2 text-sm leading-relaxed text-muted-foreground">{t(`zone.${zone}.time`)}</p>
           <p className="mt-6 text-3xl font-bold tabular-nums text-[#121826]">{fmt.price(order.total)}</p>
           <p className="mt-1 text-sm text-muted-foreground"><PaymentMethodName method={order.payment} label={paymentLabel} /></p>
         </aside>

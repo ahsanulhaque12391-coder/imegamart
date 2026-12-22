@@ -11,7 +11,6 @@ export const defaultTrustItems = [
   { icon: 'Clock', text: '24/7 support' },
 ];
 export const defaultContact = { phone: '', email: '', address: '', whatsapp: '', facebook: '', instagram: '', tradeLicense: '', dbid: '', bin: '', complaintContact: '' };
-export const defaultDelivery = { insideDhaka: 80, outsideDhaka: 150, freeDeliveryMinAmount: undefined as number | undefined };
 export const defaultFlash = { title: '', endDate: '', isActive: false };
 
 export const ICON_SUGGESTIONS = ['Truck', 'Shield', 'Clock', 'Star', 'Heart', 'Award', 'Gift', 'Zap', 'Package', 'ShieldCheck', 'BadgeCheck', 'Headphones', 'CreditCard', 'RefreshCw', 'ThumbsUp', 'CheckCircle', 'Lock', 'Banknote'];

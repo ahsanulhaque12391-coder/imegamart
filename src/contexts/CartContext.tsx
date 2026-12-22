@@ -3,6 +3,7 @@ import React, { createContext, useContext, useState, useCallback, useEffect, use
 import type { CartItem, Product, Coupon } from '@/types';
 import { useDeliveryCharges } from '@/hooks/useSettings';
 import type { DeliveryZone } from '@/lib/areas';
+import { zoneRate } from '@/lib/deliveryCharge';
 import { trackRemoveFromCart } from '@/lib/pixelEvents';
 import { useI18n } from '@/lib/i18n';
 import { formatPrice } from '@/lib/format';
@@ -197,7 +198,7 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const getDeliveryCharge = useCallback((zone: DeliveryZone | ''): number | null => {
     if (!deliveryCharges || !zone) return null;
     if (deliveryCharges.freeDeliveryMinAmount && subtotal >= deliveryCharges.freeDeliveryMinAmount) return 0;
-    return zone === 'inside_dhaka' ? deliveryCharges.insideDhaka : deliveryCharges.outsideDhaka;
+    return zoneRate(deliveryCharges, zone);
   }, [subtotal, deliveryCharges]);
 
   const total = useCallback(

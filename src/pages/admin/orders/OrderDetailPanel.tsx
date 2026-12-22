@@ -6,6 +6,7 @@ import { PaymentMethodName } from '@/components/payment/PaymentLogo';
 import ConfirmDialog, { type ConfirmRequest } from '@/components/admin/ConfirmDialog';
 import { getErrorMessage } from '@/lib/errors';
 import { areaLabelBn } from '@/lib/areas';
+import { useI18n } from '@/lib/i18n';
 import {
   getOrderDetail, getOrderTimeline, updateOrderState, sendTestPurchase, resendPurchase, OrderActionError,
   FULFILMENT_LABELS, PAYMENT_STATUS_LABELS, SETTLEMENT_LABELS, PURCHASE_PLATFORM_LABELS, PURCHASE_STATUS_LABELS,
@@ -42,6 +43,7 @@ interface Props {
  * with stale-edit protection and a full timeline.
  */
 export default function OrderDetailPanel({ orderId, canDelete, couriers, onSendToCourier, onDelete, onClose, onChanged }: Props) {
+  const { t } = useI18n();
   const [detail, setDetail] = useState<OrderDetail | null>(null);
   const [timeline, setTimeline] = useState<TimelineEntry[]>([]);
   const [loading, setLoading] = useState(true);
@@ -184,7 +186,7 @@ export default function OrderDetailPanel({ orderId, canDelete, couriers, onSendT
               </p>
               {detail.deliveryZone && (
                 <p className="text-xs text-muted-foreground">
-                  Delivery zone: {detail.deliveryZone === 'inside_dhaka' ? 'Inside Dhaka' : 'Outside Dhaka'}
+                  Delivery zone: {t(`zone.${detail.deliveryZone}`)}
                 </p>
               )}
             </section>

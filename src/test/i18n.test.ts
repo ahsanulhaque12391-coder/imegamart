@@ -44,7 +44,7 @@ describe('i18n strings', () => {
     const t = useI18n.getState().t;
     expect(t('product.viewingNow', { count: 3 })).toContain('3');
     expect(t('product.viewingNow', { count: 3 })).not.toContain('{');
-    expect(t('checkout.zoneMatched', { area: 'ধানমন্ডি' })).toContain('ধানমন্ডি');
-    expect(t('checkout.zoneMatched', { area: 'ধানমন্ডি' })).not.toContain('{');
+    expect(t('thanks.title', { name: 'রহিম' })).toContain('রহিম');
+    expect(t('thanks.title', { name: 'রহিম' })).not.toContain('{');
   });
 });

@@ -601,7 +601,7 @@ export async function getPromoBanners(): Promise<PromoBanner[]> {
 /**
  * Delivery charges exactly as orders.php will apply them: the saved
  * `delivery_charges` setting, or — when none is saved — the server's own
- * fallback of ৳60 inside Dhaka / ৳120 outside with no free-delivery threshold.
+ * fallback of ৳60 in Dhaka city / ৳100 in its sub-area / ৳120 outside with no free-delivery threshold.
  * Throws when settings cannot be loaded; callers must then treat delivery as unknown.
  */
 export async function getDeliveryCharges(): Promise<DeliveryCharges> {
@@ -610,6 +610,7 @@ export async function getDeliveryCharges(): Promise<DeliveryCharges> {
   const free = Number(dc.freeDeliveryMinAmount ?? 0);
   return {
     insideDhaka: Number(dc.insideDhaka ?? 60),
+    suburbDhaka: Number(dc.suburbDhaka ?? 100),
     outsideDhaka: Number(dc.outsideDhaka ?? 120),
     freeDeliveryMinAmount: free > 0 ? free : undefined,
   };

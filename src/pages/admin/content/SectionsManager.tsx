@@ -9,7 +9,7 @@ import type { Review, HeroSlide, PromoBanner } from '@/types';
 import { defaultPromoBanners, mergePromoBanners } from '@/lib/promoBanners';
 import { defaultHomeSections, type HomeSectionConfig, type SectionFilterType } from '@/lib/siteSettings';
 import { useSiteSettings, persistSiteSettings } from '@/lib/siteSettings';
-import { loadSettings, defaultHeroSlides, defaultTrustItems, defaultContact, defaultDelivery, defaultFlash, ICON_SUGGESTIONS, FILTER_OPTIONS } from "./shared";
+import { loadSettings, defaultHeroSlides, defaultTrustItems, defaultContact, defaultFlash, ICON_SUGGESTIONS, FILTER_OPTIONS } from "./shared";
 
 export default function SectionsManager() {
   const settings = useSiteSettings();

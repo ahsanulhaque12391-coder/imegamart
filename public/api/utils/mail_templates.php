@@ -132,8 +132,9 @@ function mailOrderTemplate(array $order, string $event, string $trackUrl = ''): 
         ? 'ধন্যবাদ! আপনার অর্ডারটি কনফার্ম হয়েছে'
         : 'ধন্যবাদ! আপনার অর্ডারটি আমরা পেয়েছি';
     $district = trim((string) ($order['district'] ?? ''));
-    $estimate = (stripos($district, 'dhaka') !== false || str_contains($district, 'ঢাকা'))
-        ? 'ঢাকার ভিতরে ২৪–৪৮ ঘণ্টা' : 'ঢাকার বাইরে ২–৪ দিন';
+    $zone = ($order['delivery_zone'] ?? '')
+        ?: (stripos($district, 'dhaka') !== false || str_contains($district, 'ঢাকা') ? 'inside_dhaka' : 'outside_dhaka');
+    $estimate = ['inside_dhaka' => 'ঢাকা সিটিতে ২৪–৪৮ ঘণ্টা', 'sub_dhaka' => 'ঢাকা সাব এরিয়ায় ২–৪ দিন'][$zone] ?? 'ঢাকার বাইরে ২–৪ দিন';
     $lead = $isConfirmed
         ? 'আপনার অর্ডারটি যাচাই করে কনফার্ম করা হয়েছে। এখন ডেলিভারির প্রস্তুতি চলছে — পণ্য পাঠানো হলে আমরা জানিয়ে দেব। আনুমানিক ডেলিভারি: ' . $estimate . '।'
         : 'আপনার অর্ডারটি সফলভাবে আমাদের কাছে পৌঁছেছে। আমাদের টিম শীঘ্রই ফোনে যোগাযোগ করে অর্ডারটি কনফার্ম করে ডেলিভারির ব্যবস্থা করবে।';

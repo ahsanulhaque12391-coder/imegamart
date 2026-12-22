@@ -24,19 +24,17 @@ function isDhakaDistrictServer(string $district): bool {
  * district rule, which keeps pre-Phase-1 orders and the admin review queue
  * pricing exactly as before.
  *
- * The customer's own zone choice (the checkout's zone cards) is honoured only
- * when it is the dearer one: a place typed by hand inside Dhaka district that
- * is really outside the city. It can never buy a cheaper rate than the thana.
+ * The customer's own zone choice (the checkout's zone cards) counts only when it
+ * is further out than that: the checkout asks for the district alone, so this is
+ * how a customer in Savar says so. It can never buy a nearer, cheaper zone.
  */
 function resolveDeliveryZone(?string $areaId, string $district, ?string $chosenZone = null): string {
-    if ($chosenZone === 'outside_dhaka') {
-        return 'outside_dhaka';
-    }
     $areaId = trim((string) $areaId);
-    if ($areaId !== '' && areaExists($areaId)) {
-        return areaZone($areaId);
-    }
-    return isDhakaDistrictServer($district) ? 'inside_dhaka' : 'outside_dhaka';
+    $zone = $areaId !== '' && areaExists($areaId)
+        ? areaZone($areaId)
+        : (isDhakaDistrictServer($district) ? 'inside_dhaka' : 'outside_dhaka');
+    $nearToFar = ['inside_dhaka', 'sub_dhaka', 'outside_dhaka'];
+    return $nearToFar[max((int) array_search($zone, $nearToFar, true), (int) array_search($chosenZone, $nearToFar, true))];
 }
 
 // ── Helper: Get delivery charges from settings ──
@@ -50,6 +48,7 @@ function getDeliveryChargesServer(PDO $pdo): array {
             if (is_array($dc)) {
                 return [
                     'insideDhaka' => floatval($dc['insideDhaka'] ?? 60),
+                    'suburbDhaka' => floatval($dc['suburbDhaka'] ?? 100),
                     'outsideDhaka' => floatval($dc['outsideDhaka'] ?? 120),
                     'freeDeliveryMinAmount' => floatval($dc['freeDeliveryMinAmount'] ?? 0),
                 ];
@@ -58,7 +57,7 @@ function getDeliveryChargesServer(PDO $pdo): array {
     } catch (Exception $e) {
         serverLog('Failed to load delivery charges: ' . $e->getMessage(), 'WARNING');
     }
-    return ['insideDhaka' => 60, 'outsideDhaka' => 120, 'freeDeliveryMinAmount' => 0];
+    return ['insideDhaka' => 60, 'suburbDhaka' => 100, 'outsideDhaka' => 120, 'freeDeliveryMinAmount' => 0];
 }
 
 // ── Helper: Calculate delivery charge server-side ──
@@ -67,7 +66,8 @@ function calculateDeliveryCharge(PDO $pdo, string $district, float $subtotal, ?s
     if ($dc['freeDeliveryMinAmount'] > 0 && $subtotal >= $dc['freeDeliveryMinAmount']) {
         return 0;
     }
-    return resolveDeliveryZone($areaId, $district, $chosenZone) === 'inside_dhaka' ? $dc['insideDhaka'] : $dc['outsideDhaka'];
+    $rate = ['inside_dhaka' => 'insideDhaka', 'sub_dhaka' => 'suburbDhaka', 'outside_dhaka' => 'outsideDhaka'];
+    return $dc[$rate[resolveDeliveryZone($areaId, $district, $chosenZone)]];
 }
 
 // ── Helper: Validate coupon and return discount ──

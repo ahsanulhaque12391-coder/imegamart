@@ -24,7 +24,8 @@ import { checkPhone, shouldBlockCOD, recordOrder, type FraudRecord } from '@/lib
 import { createBkashPayment, storePendingOrder } from '@/services/bkashService';
 import { storePayPulsePending } from '@/services/paypulseService';
 import { getBkashPaymentType } from '@/services/paymentConfig';
-import { chargedZone, zoneForDistrict, type DeliveryZone } from '@/lib/areas';
+import { zoneInDistrict, type DeliveryZone } from '@/lib/areas';
+import { zoneRate } from '@/lib/deliveryCharge';
 import { loadBuyNowItems, addBuyNowItem, clearBuyNowItem, setBuyNowItems } from '@/lib/buyNowItem';
 import { getClickIds } from '@/lib/clickIds';
 import { identifyTikTok, identifyMeta } from '@/lib/serverTracking';
@@ -241,20 +242,12 @@ export default function CheckoutPage({ embedded = false, embeddedItem, armed = t
   const chargeFor = useCallback((zone: DeliveryZone | ''): number | null => {
     if (!deliveryCharges || !zone) return null;
     if (deliveryCharges.freeDeliveryMinAmount && subtotal >= deliveryCharges.freeDeliveryMinAmount) return 0;
-    return zone === 'inside_dhaka' ? deliveryCharges.insideDhaka : deliveryCharges.outsideDhaka;
+    return zoneRate(deliveryCharges, zone);
   }, [deliveryCharges, subtotal]);
 
-  // The zone orders.php will charge, so the quote is the charge (a cheaper pick than the thana is not offered).
-  const zone = chargedZone(form.area, form.district, form.zone) || (form.district ? zoneForDistrict(form.district) : '');
-  const insideBlocked = chargedZone(form.area, form.district, 'inside_dhaka') === 'outside_dhaka';
+  // Only an area this district can have is ever kept in the form, so this is the zone orders.php will charge.
+  const { zone } = form;
   const delivery = chargeFor(zone);
-  // What each card actually costs this order, so a qualifying order shows ৳0 on
-  // both cards rather than advertising a charge the total then contradicts.
-  const insideDhakaPrice = chargeFor('inside_dhaka');
-  const outsideDhakaPrice = chargeFor('outside_dhaka');
-  const zonePrices = insideDhakaPrice !== null && outsideDhakaPrice !== null
-    ? { insideDhaka: insideDhakaPrice, outsideDhaka: outsideDhakaPrice }
-    : null;
   const { amount: payable, includesDelivery } = payableAmount({ subtotal, discount: couponDiscount, delivery, zone, deliveryKnown });
   const orderTotal = Math.max(0, subtotal - couponDiscount + (delivery ?? 0));
 
@@ -311,12 +304,11 @@ export default function CheckoutPage({ embedded = false, embeddedItem, armed = t
   };
 
   /**
-   * Choosing a city/district auto-selects its shipping method (Dhaka = inside,
-   * everywhere else = outside), exactly the zone orders.php charges for that
-   * district. The cards stay visible so the dearer zone can still be picked.
+   * A district outside Dhaka has one delivery area, so it is chosen right here.
+   * In Dhaka the customer picks the city or its sub-area.
    */
   const handleDistrictChange = useCallback((districtBn: string) => {
-    const zone = districtBn ? zoneForDistrict(districtBn) : '';
+    const zone = zoneInDistrict(districtBn, formRef.current.zone);
     setForm((f) => ({ ...f, district: districtBn, area: districtBn, zone }));
     setErrors((e) => ({ ...e, district: undefined, zone: undefined }));
     setApiError('');
@@ -425,7 +417,7 @@ export default function CheckoutPage({ embedded = false, embeddedItem, armed = t
       trackCheckoutError('fraud_blocked', 'Blacklisted phone', orderTotal);
       return;
     }
-    const fieldErrors = validateDelivery({ ...form, zone }, t);
+    const fieldErrors = validateDelivery(form, t);
     if (Object.keys(fieldErrors).length) {
       fail(fieldErrors);
       trackCheckoutError('validation', Object.values(fieldErrors).join(', '), orderTotal);
@@ -799,12 +791,11 @@ export default function CheckoutPage({ embedded = false, embeddedItem, armed = t
             <form id="checkout-form" noValidate onSubmit={(e) => { e.preventDefault(); void handleSubmit(); }} className="space-y-7">
               <div className="checkout-fields" onBlur={lead.onFieldBlur}>
                 <DeliveryFields
-                  idPrefix="co" form={{ ...form, zone }} errors={errors} onChange={handleChange}
+                  idPrefix="co" form={form} errors={errors} onChange={handleChange}
                   onToggle={handleToggle}
                   onFocus={handleFormFocus} onPhoneBlur={() => setPhoneTouched(true)}
                   onDistrictChange={handleDistrictChange}
-                  onZoneChange={handleZoneChange} deliveryCharges={zonePrices}
-                  disabledZones={insideBlocked ? ['inside_dhaka'] : []}
+                  onZoneChange={handleZoneChange} chargeFor={chargeFor}
                 />
               </div>
 
@@ -903,7 +894,7 @@ export default function CheckoutPage({ embedded = false, embeddedItem, armed = t
               </section>
               {appliedCoupon && <p className="mb-2 text-sm font-medium text-success">{t('cart.couponApplied', { code: appliedCoupon.code })}</p>}
               <OrderTotals subtotal={subtotal} discount={couponDiscount} delivery={delivery} zone={zone} deliveryKnown={deliveryKnown} />
-              {zone && <p className="mt-2 text-sm font-medium text-foreground" role="status">{zone === 'inside_dhaka' ? t('checkout.deliveryEstimateDhaka') : t('checkout.deliveryEstimateOutside')}</p>}
+              {zone && <p className="mt-2 text-sm font-medium text-foreground" role="status">{t(`zone.${zone}.time`)}</p>}
               <p className="mt-3 text-sm text-muted-foreground">{t('checkout.serverConfirm')}</p>
             </div>
           </aside>
