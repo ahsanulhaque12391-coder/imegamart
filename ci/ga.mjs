@@ -5,7 +5,7 @@ import { chromium } from '@playwright/test';
 const sql = (q) => execSync('docker exec -i db mariadb -uroot imegamart_local', { input: q }).toString();
 sql(`INSERT INTO site_settings (setting_key, setting_value) VALUES ('tracking_config', '{"gtmEnabled":true,"gtmId":"GTM-T6WG27D3","ga4Enabled":true,"ga4Id":"G-8FT8N01G1W"}') ON DUPLICATE KEY UPDATE setting_value = VALUES(setting_value)`);
 const B = 'http://immbd.example';
-const browser = await chromium.launch({ channel: 'chrome', args: ['--host-resolver-rules=MAP immbd.example 127.0.0.1, MAP * ~NOTFOUND, EXCLUDE www.googletagmanager.com, EXCLUDE immbd.example'] });
+const browser = await chromium.launch({ channel: 'chrome', args: ['--host-resolver-rules=MAP immbd.example 127.0.0.1, MAP * ~NOTFOUND, EXCLUDE www.googletagmanager.com'] });
 const watch = () => {
   window.__t = []; const t0 = performance.now(); const say = (what) => window.__t.push(`${Math.round(performance.now() - t0)}ms ${what} y=${Math.round(scrollY)} view=${innerHeight} page=${document.documentElement ? document.documentElement.scrollHeight : 0} ${location.pathname}`);
   const p = history.pushState; history.pushState = function (...a) { const r = p.apply(this, a); say('address changed'); return r; };
