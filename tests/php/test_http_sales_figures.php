@@ -10,10 +10,9 @@ try {
 } catch (PDOException $e) {
     $sfDb = null;
 }
-$sfLogin = @file_get_contents("$sfBase/api/dev-login.php", false, stream_context_create(['http' => ['method' => 'POST', 'header' => 'Content-Type: application/json', 'content' => '{}']]));
-$sfCookie = preg_match('/im_admin_token=[^;]+/', implode("\n", $http_response_header ?? []), $m) ? $m[0] : '';
-if ($sfDb === null || $sfLogin === false || $sfCookie === '') {
-    T::group('http/sales-figures: SKIPPED (no local site with dev-login and database)');
+$sfCookie = testAdminLogin($sfBase)['cookie'];
+if ($sfDb === null || $sfCookie === '') {
+    T::group('http/sales-figures: SKIPPED (no local site and database)');
     return;
 }
 $sfGet = static fn (string $query): array => json_decode((string) file_get_contents("$sfBase/api/admin/orders-manage.php?$query", false,

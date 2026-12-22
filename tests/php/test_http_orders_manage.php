@@ -3,7 +3,7 @@
  * The admin order list over HTTP against the local site: server-side
  * pagination reaches every order exactly once (no newest-50 cap), status tab
  * counts cover the whole matching set, and the CSV export reconciles with the
- * summary for the same filter. Local only (signs in through dev-login.php).
+ * summary for the same filter. Local only.
  */
 
 $omBase = rtrim(getenv('TEST_BASE_URL') ?: 'http://localhost:8090', '/');
@@ -30,10 +30,9 @@ $omReq = static function (string $method, string $url, string $cookie = '', ?arr
     return ['code' => $code, 'body' => json_decode($body, true), 'raw' => $body, 'headers' => substr($raw, 0, $size)];
 };
 
-$login = $omReq('POST', "$omBase/api/dev-login.php", '', []);
-$omCookie = preg_match('/^Set-Cookie:\s*(im_admin_token=[^;]+)/mi', $login['headers'], $m) ? $m[1] : '';
-if ($login['code'] !== 200 || $omCookie === '') {
-    T::group('http/orders-manage: SKIPPED (no local site with dev-login)');
+$omCookie = testAdminLogin($omBase)['cookie'];
+if ($omCookie === '') {
+    T::group('http/orders-manage: SKIPPED (no local site and database)');
     return;
 }
 $list = static function (array $q) use ($omReq, $omBase, $omCookie): array {

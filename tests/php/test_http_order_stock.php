@@ -13,10 +13,9 @@ try {
 } catch (PDOException $e) {
     $hsDb = null;
 }
-$hsCookies = '';
-$hsCsrf = '';
+['cookie' => $hsCookies, 'csrf' => $hsCsrf] = testAdminLogin($hsBase);
 /** @return array{code:int, body:mixed} */
-$hsCall = static function (string $method, string $path, ?array $json = null) use ($hsBase, &$hsCookies, &$hsCsrf): array {
+$hsCall = static function (string $method, string $path, ?array $json = null) use ($hsBase, $hsCookies, $hsCsrf): array {
     array_map('unlink', glob(sys_get_temp_dir() . '/rate_limits/*.json') ?: []);
     $ch = curl_init($hsBase . $path);
     curl_setopt_array($ch, [
@@ -30,14 +29,10 @@ $hsCall = static function (string $method, string $path, ?array $json = null) us
     $head = substr($raw, 0, (int) curl_getinfo($ch, CURLINFO_HEADER_SIZE));
     $code = (int) curl_getinfo($ch, CURLINFO_RESPONSE_CODE);
     curl_close($ch);
-    if (preg_match_all('/^Set-Cookie:\s*((im_admin_token|im_csrf)=([^;]+))/mi', $head, $m, PREG_SET_ORDER)) {
-        $hsCookies = implode('; ', array_column($m, 1));
-        $hsCsrf = array_column($m, 3, 2)['im_csrf'] ?? '';
-    }
     return ['code' => $code, 'body' => json_decode(substr($raw, strlen($head)), true)];
 };
-if ($hsDb === null || $hsCall('POST', '/api/dev-login.php', [])['code'] !== 200 || $hsCookies === '') {
-    T::group('http/order-stock: SKIPPED (no local site with dev-login and database)');
+if ($hsDb === null || $hsCookies === '') {
+    T::group('http/order-stock: SKIPPED (no local site and database)');
     return;
 }
 

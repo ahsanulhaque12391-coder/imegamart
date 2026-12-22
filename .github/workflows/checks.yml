@@ -13,10 +13,14 @@ jobs:
     runs-on: ubuntu-24.04
     outputs:
       jobs: ${{ steps.read.outputs.jobs }}
+      php: ${{ steps.read.outputs.php }}
+      e2e: ${{ steps.read.outputs.e2e }}
     steps:
       - uses: actions/checkout@v4
       - id: read
-        run: echo "jobs= $(tr '\n' ' ' < ci/jobs.txt)" >> "$GITHUB_OUTPUT"
+        run: |
+          . ci/run.env
+          echo "jobs= $JOBS " >> "$GITHUB_OUTPUT"; echo "php=$PHP_FILTER" >> "$GITHUB_OUTPUT"; echo "e2e=$E2E_FILES" >> "$GITHUB_OUTPUT"
 
   front:
     needs: plan
@@ -28,14 +32,51 @@ jobs:
       - run: bash ci/front.sh
       - uses: actions/upload-artifact@v4
         if: always()
-        with: { name: dist, path: dist, retention-days: 3 }
+        with: { name: dist, path: dist, retention-days: 3, include-hidden-files: true }
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: results-front, path: results, retention-days: 3 }
 
-  publish:
+  php:
     needs: [plan, front]
-    if: always()
+    if: contains(needs.plan.outputs.jobs, ' php ')
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: dist, path: dist }
+      - uses: actions/cache@v4
+        with: { path: /tmp/image, key: "immbd-app-${{ hashFiles('deploy/hostinger/Dockerfile', 'deploy/hostinger/php.ini', 'deploy/hostinger/vhost.conf') }}" }
+      - run: bash ci/image.sh
+      - run: bash ci/site.sh
+      - run: bash ci/php.sh
+        env: { PHP_FILTER: "${{ needs.plan.outputs.php }}" }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: results-php, path: results, retention-days: 3 }
+
+  e2e:
+    needs: [plan, front]
+    if: contains(needs.plan.outputs.jobs, ' e2e ')
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix: { project: [chrome-desktop, chrome-mobile-390] }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - uses: actions/download-artifact@v4
+        with: { name: dist, path: dist }
+      - run: bash ci/e2e.sh
+        env: { PROJECT: "${{ matrix.project }}", E2E_FILES: "${{ needs.plan.outputs.e2e }}" }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: "results-e2e-${{ matrix.project }}", path: results, retention-days: 3 }
+
+  publish:
+    needs: [plan, front, php, e2e]
+    if: always() && needs.front.result != 'cancelled'
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/download-artifact@v4

@@ -32,9 +32,9 @@ $arCall = static function (string $method, string $path, string $cookies = '', ?
     preg_match_all('/^Set-Cookie:\s*((?:im_admin_token|im_csrf)=[^;]+)/mi', $head, $m);
     return ['code' => $code, 'body' => json_decode(substr($raw, strlen($head)), true), 'cookies' => implode('; ', $m[1])];
 };
-$arLogin = static fn (string $email): string => $arCall('POST', '/api/dev-login.php', '', ['email' => $email])['cookies'];
+$arLogin = static fn (string $email): string => testAdminLogin($arBase, $email)['cookie'];
 if ($arDb === null || ($arOwner = $arLogin('owner@example.test')) === '' || ($arMod = $arLogin('mod@example.test')) === '') {
-    T::group('http/admin-roles: SKIPPED (no local site with dev-login and database)');
+    T::group('http/admin-roles: SKIPPED (no local site with these two admins)');
     return;
 }
 $arOrder = static function (string $txn = '', string $status = 'pending') use ($arDb): string {

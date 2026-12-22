@@ -1,8 +1,17 @@
+import { useEffect } from "react";
 import { Toaster as Sonner, toast } from "sonner";
 
 type ToasterProps = React.ComponentProps<typeof Sonner>;
 
 const Toaster = ({ ...props }: ToasterProps) => {
+  // App.tsx loads this late, and sonner shows a message only to a toaster that is already on
+  // the page. Send the waiting ones once more, or a very early "Add to Cart" gets no answer.
+  useEffect(() => {
+    toast.getToasts().forEach((waiting) => {
+      if ('title' in waiting) toast.message(waiting.title, { id: waiting.id });
+    });
+  }, []);
+
   return (
     <Sonner
       className="toaster group"
