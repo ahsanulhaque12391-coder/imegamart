@@ -404,8 +404,11 @@
     <!-- Paint-first shell: the browser shows this the moment HTML+CSS arrive,
          instead of a white screen until the React bundle finishes executing.
          React's first render replaces the whole #root, and since this shell is
-         removed (not moved) that replacement adds nothing to CLS. -->
-    <div id="root"><div aria-hidden="true" style="min-height:100vh;background:#F8F9FA">
+         removed (not moved) that replacement adds nothing to CLS.
+         150vh, not 100vh: Google's tag starts with the page (Cloudflare's tag gateway
+         adds it) and at the load event asks how much of the page is on screen. A shell
+         that fits the screen counted every visit as "scrolled 90%". -->
+    <div id="root"><div aria-hidden="true" style="min-height:150vh;background:#F8F9FA">
       <div class="boot-head"></div>
       <div class="boot-wrap" id="boot-page">
         <div id="boot-hero" style="aspect-ratio:1718/916;border-radius:12px;background:#EEF0F3;overflow:hidden"></div>
@@ -438,7 +441,7 @@
             if (Array.isArray(parsed)) items = parsed.filter(function (i) { return i && i.product && typeof i.product.name === "string" && typeof i.product.price === "number" && i.quantity > 0; });
           } catch (e) { items = []; }
           var buyNow = /[?&]mode=buynow(?:&|$)/.test(location.search);
-          var head = '<div aria-hidden="true" style="min-height:100vh;background:#F8F9FA">'
+          var head = '<div aria-hidden="true" style="min-height:150vh;background:#F8F9FA">'
             + '<div class="boot-head"></div>'
             + '<div class="boot-wrap" style="max-width:1152px">'
             + '<p style="margin:8px 0 20px;font-size:28px;line-height:1.2;font-weight:800;color:#121826">Checkout</p>';
