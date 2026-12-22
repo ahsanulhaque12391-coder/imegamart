@@ -1,13 +1,15 @@
 import { chromium } from '@playwright/test';
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
-const OUT = process.argv[2]; const B = 'http://127.0.0.1:8090';
+const OUT = process.argv[2]; const B = 'http://127.0.0.1';
 const sql = (q) => execFileSync('docker', ['exec', 'db', 'mariadb', '-uroot', '--default-character-set=utf8mb4', 'imegamart_local', '-N', '-e', q]).toString().trim();
 let bad = 0; const check = (ok, what) => { if (!ok) bad++; console.log(`${ok ? 'ok  ' : 'FAIL'} ${what}`); };
 const browser = await chromium.launch({ channel: 'chrome' });
 const phone = (w, h = 780) => ({ viewport: { width: w, height: h }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
 const desk = { viewport: { width: 1280, height: 900 } };
 const watch = (page, errs) => { page.on('pageerror', (e) => errs.push(String(e).slice(0, 160))); page.on('response', (r) => { if (r.status() >= 400 && r.url().startsWith(B)) errs.push(`${r.status()} ${r.url().slice(B.length)}`); }); };
+const open = new Map(); const follow = (page) => { const s = new Set(); open.set(page, s); page.on('request', (r) => s.add(r.url())); for (const e of ['requestfinished', 'requestfailed']) page.on(e, (r) => s.delete(r.url())); };
+const quiet = async (page, where) => { await page.waitForLoadState('networkidle', { timeout: 12000 }).catch(() => { bad++; console.log(`FAIL ${where}: still loading ${[...open.get(page)].slice(0, 5).join(' , ') || '(nothing named)'}`); }); };
 const cut = (page) => page.evaluate(() => {
   const vw = document.documentElement.clientWidth;
   return [...document.querySelectorAll('body *')].filter((el) => {
@@ -68,10 +70,10 @@ for (const [name, want, row] of rows) check(row[3] === want && Number(row[4]) ==
 // ── every page, five widths ──
 const pages = ['/', '/shop', '/shop?cat=kids-games', '/product/step-first-walker-moon-light', '/cart', '/checkout', '/track-order', '/contact', '/faq', '/about', '/shipping-policy', '/return-policy', '/refund-policy', '/privacy-policy', '/terms', '/login', '/wishlist', '/no-such-page'];
 for (const w of [320, 360, 390, 412, 1280]) {
-  const c = await browser.newContext(w < 700 ? phone(w) : desk); const page = await c.newPage(); const errs = []; watch(page, errs); const seen = [];
+  const c = await browser.newContext(w < 700 ? phone(w) : desk); const page = await c.newPage(); const errs = []; watch(page, errs); follow(page);
   await page.goto(`${B}/product/table-ball-happy-winner`); await page.getByRole('button', { name: 'Add to Cart', exact: true }).click(); await page.getByText('Added to cart').first().waitFor();
   for (const path of pages) {
-    await page.goto(B + path); await page.waitForLoadState('networkidle');
+    await page.goto(B + path); await quiet(page, `${w}px ${path}`);
     for (let y = 0; y < 5000; y += 700) { await page.evaluate((t) => window.scrollTo(0, t), y); await page.waitForTimeout(40); }
     await page.evaluate(() => window.scrollTo(0, 0)); await page.waitForTimeout(250);
     const over = await cut(page); if (over.length) { bad++; console.log(`FAIL ${w}px ${path}: cut off ${over}`); }
