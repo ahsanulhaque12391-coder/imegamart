@@ -151,7 +151,7 @@ export default function TrackOrderPage() {
         </form>
 
         {order && (
-          <section className="space-y-4" aria-label={`${t('track.orderHash')}${order.orderId}`}>
+          <section data-clarity-mask="True" className="space-y-4" aria-label={`${t('track.orderHash')}${order.orderId}`}>
             <p className="hidden text-lg font-bold print:block">I Mega Mart — {t('track.invoice')}</p>
             <div className={cn('flex items-center gap-3 rounded-card border p-4', STATUS_TONE[order.status] || NEUTRAL_TONE)}>
               {isCancelled ? <XCircle className="h-6 w-6 shrink-0" aria-hidden="true" /> : <Package className="h-6 w-6 shrink-0" aria-hidden="true" />}
@@ -261,7 +261,7 @@ export default function TrackOrderPage() {
         )}
 
         {orders.length > 0 && (
-          <section className="space-y-3">
+          <section data-clarity-mask="True" className="space-y-3">
             <h2 className="!text-base">{t('track.ordersFound', { count: fmt.number(orders.length) })}</h2>
             <ul className="space-y-2">
               {orders.map((o, i) => (

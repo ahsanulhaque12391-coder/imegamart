@@ -92,7 +92,7 @@ export default function CustomerProfilePage() {
   };
 
   return (
-    <div className="container max-w-2xl space-y-6 py-6 md:py-10">
+    <div data-clarity-mask="True" className="container max-w-2xl space-y-6 py-6 md:py-10">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <Helmet><title>My profile | I Mega Mart</title><meta name="robots" content="noindex, nofollow" /></Helmet>

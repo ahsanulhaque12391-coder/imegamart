@@ -181,7 +181,8 @@ export default function OrderConfirmation() {
         <title>{failed ? 'Payment not completed' : 'Order placed'} | I Mega Mart</title>
         <meta name="robots" content="noindex, nofollow" />
       </Helmet>
-      <div className="container max-w-5xl py-8 md:py-12"><div className="overflow-hidden rounded-[20px] border border-border bg-white shadow-[0_18px_50px_-24px_rgba(18,24,38,0.25)] lg:grid lg:grid-cols-[minmax(0,1.15fr)_minmax(340px,0.85fr)]"><div className="p-5 md:p-8">
+      {/* data-clarity-mask: Clarity's recordings never show this customer's name, phone or address. */}
+      <div data-clarity-mask="True" className="container max-w-5xl py-8 md:py-12"><div className="overflow-hidden rounded-[20px] border border-border bg-white shadow-[0_18px_50px_-24px_rgba(18,24,38,0.25)] lg:grid lg:grid-cols-[minmax(0,1.15fr)_minmax(340px,0.85fr)]"><div className="p-5 md:p-8">
         {/* The headline states the SERVER's verdict, not the fact of arriving here. */}
         <div role="status" aria-live="polite">
           {verification === 'checking' && (

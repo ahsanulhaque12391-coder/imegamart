@@ -597,6 +597,8 @@ test.describe('shopping flows', () => {
     // Order numbers can be guessed, so the details stay masked until an SMS login.
     await expect(page.getByText('টেস্ট গ্রাহক')).toHaveCount(0);
     await expect(page.getByText('ট••• গ•••')).toBeVisible();
+    // Clarity records this page: whatever stands in the order stays out of the recording.
+    await expect(page.locator('[data-clarity-mask="True"]').getByText('01712845630')).toBeVisible();
     await expect(page.getByRole('button', { name: 'Print invoice' })).toHaveCount(0);
     await page.getByRole('link', { name: 'Log in by SMS to see everything' }).click();
     await expect(page).toHaveURL(/\/login/);
