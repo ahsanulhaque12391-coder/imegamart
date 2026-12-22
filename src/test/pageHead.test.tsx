@@ -64,6 +64,13 @@ describe('the title, description and address in the first HTML', () => {
     await waitFor(() => expect(head()).toEqual({ ...sent[path], canonical: `https://immbd.com${path}` }));
   });
 
+  it('are the ones the home page sets itself: index.html has them', () => {
+    const plain = (file: string, tag: RegExp) => tag.exec(readFileSync(file, 'utf8'))![1].replace(/&amp;/g, '&');
+    for (const tag of [/<title>([^<]+)<\/title>/, /<meta name="description"[^>]* content="([^"]+)"/]) {
+      expect(plain('src/pages/Index.tsx', tag)).toBe(plain('index.html', tag));
+    }
+  });
+
   it('are the ones a category sets itself, which keeps them until it knows its name', async () => {
     let arrive: (rows: unknown) => void = () => undefined;
     const rows = await categories;

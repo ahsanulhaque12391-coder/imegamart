@@ -145,7 +145,7 @@ export default function HomePage() {
     <>
       <Helmet>
         <title>Baby Walker, Bouncer & Kids Toys in Bangladesh | I Mega Mart</title>
-        <meta name="description" content="Buy baby walkers, musical bouncers and kids toys online in Bangladesh at I Mega Mart. Cash on delivery, 7-day returns and delivery nationwide." />
+        <meta name="description" content="I Mega Mart (immbd.com) — buy baby walkers, musical bouncers and kids toys online in Bangladesh. Cash on delivery, 7-day returns and delivery nationwide." />
         <link rel="canonical" href={SITE_ORIGIN} />
         <meta property="og:title" content="Baby Walker, Bouncer & Kids Toys in Bangladesh | I Mega Mart" />
         <meta property="og:description" content="Baby walkers, bouncers and kids toys in Bangladesh. Cash on delivery nationwide." />
