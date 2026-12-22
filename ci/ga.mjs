@@ -13,7 +13,7 @@ const watch = () => {
   let h = 0; const f = () => { const n = document.documentElement?.scrollHeight; if (n !== h) { h = n; say('height'); } requestAnimationFrame(f); }; requestAnimationFrame(f);
   const hook = () => { const d = window.dataLayer; if (!d || d.__seen) return; d.__seen = 1; const push = d.push; d.push = function (...a) { for (const e of a) if (e && ['gtm.scrollDepth', 'page_view', 'view_item'].includes(e.event)) say(`** ${e.event}`); return push.apply(this, a); }; }; setInterval(hook, 5);
 };
-let wrong = 0, seen = 0;
+let wrong = 0, seen = 0, missed = 0;
 for (const [w, h, phone] of [[1536, 674, false], [390, 780, true]]) for (const latency of [0, 120, 400]) {
   const c = await browser.newContext({ viewport: { width: w, height: h }, isMobile: phone, hasTouch: phone });
   await c.route((u) => u.hostname !== 'immbd.example' && !/^\/(gtm\.js|gtag\/(js|destination))/.test(u.pathname), (r) => r.abort());
@@ -36,6 +36,10 @@ for (const [w, h, phone] of [[1536, 674, false], [390, 780, true]]) for (const l
   console.log(`-- ${w}px, ${latency} ms, tag container ${ready ? 'running' : 'NOT running'}`);
   await go('home to a product', '/product/');
   await go('product to another product', '/product/');
+  { // reading a page to its real end must still count
+    const n = await page.evaluate(() => window.__t.length); for (const y of [0.3, 0.6, 1]) { await page.evaluate((x) => window.scrollTo({ top: document.documentElement.scrollHeight * x, behavior: 'instant' }), y); await page.waitForTimeout(500); }
+    await page.waitForTimeout(800); const t = await page.evaluate((k) => window.__t.slice(k), n); const got = t.filter((x) => x.includes('gtm.scrollDepth')).length; if (got !== 1) missed++; console.log(`${got === 1 ? 'ok   ' : 'WRONG'} ${w}px, ${latency} ms: a product read to its real end is counted ${got} time(s)`);
+  }
   await go('product to the shop', '/shop');
   await go('shop to a product, after scrolling down and up again', '/product/', 0.75, 200);
   await go('back to the shop', 'back');
@@ -43,4 +47,4 @@ for (const [w, h, phone] of [[1536, 674, false], [390, 780, true]]) for (const l
   await go('back again', 'back', 0.9);
   await c.close();
 }
-console.log(`${seen} page changes, ${wrong} wrongly counted as 90% read`); process.exit(0);
+console.log(`${seen} page changes, ${wrong} wrongly counted as 90% read, ${missed} real readings missed`); process.exit(0);
