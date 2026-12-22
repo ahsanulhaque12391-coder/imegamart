@@ -15,7 +15,7 @@ import {
 const taka = (n: number) => `৳${Number(n || 0).toLocaleString('en-IN')}`;
 
 const DIMENSION_LABELS: Record<string, string> = {
-  fulfilment: 'Status', payment: 'Payment', settlement: 'Settlement', note: 'Note',
+  fulfilment: 'Status', payment: 'Payment', settlement: 'Settlement', note: 'Note', stock: 'Back in stock',
 };
 
 function labelFor(dimension: string, value: string | null): string {
@@ -137,7 +137,7 @@ export default function OrderDetailPanel({ orderId, canDelete, couriers, onSendT
                         onClick={() => {
                           const run = () => void change(`f-${to}`, { orderId: detail.orderId, dimension: 'fulfilment', to, rowVersion: detail.rowVersion }, `Status: ${FULFILMENT_LABELS[to]}`);
                           if (to === 'cancelled' || to === 'returned') {
-                            setConfirmReq({ title: `Mark the order as "${FULFILMENT_LABELS[to]}"?`, confirmLabel: FULFILMENT_LABELS[to], destructive: to === 'cancelled', onConfirm: run });
+                            setConfirmReq({ title: `Mark the order as "${FULFILMENT_LABELS[to]}"?`, body: `Its products go back into stock.${to === 'returned' ? ' If one came back damaged, lower its stock in Products.' : ''}`, confirmLabel: FULFILMENT_LABELS[to], destructive: to === 'cancelled', onConfirm: run });
                           } else run();
                         }}>
                         {busy === `f-${to}` && <Loader2 className="mr-1 h-3.5 w-3.5 animate-spin" aria-hidden="true" />}
@@ -334,7 +334,7 @@ export default function OrderDetailPanel({ orderId, canDelete, couriers, onSendT
                     <li key={i} className="border-l-2 border-border pl-3 text-xs">
                       <p className="font-medium">
                         {DIMENSION_LABELS[entry.dimension] ?? entry.dimension}
-                        {entry.dimension !== 'note' && <>: {labelFor(entry.dimension, entry.from)} → {labelFor(entry.dimension, entry.to)}</>}
+                        {(entry.from || entry.to) && <>: {labelFor(entry.dimension, entry.from)} → {labelFor(entry.dimension, entry.to)}</>}
                       </p>
                       {entry.reason && <p className="text-muted-foreground">{entry.reason}</p>}
                       {entry.internalNote && <p className="text-muted-foreground">Note: {entry.internalNote}</p>}

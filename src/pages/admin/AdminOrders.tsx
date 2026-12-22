@@ -203,7 +203,7 @@ export default function AdminOrders() {
   const handleBulk = () => {
     if (selected.size === 0 || bulkBusy) return;
     if (bulkTo === 'cancelled') {
-      setConfirmReq({ title: `Cancel ${selected.size} orders?`, confirmLabel: 'Cancel orders', destructive: true, onConfirm: () => void runBulk() });
+      setConfirmReq({ title: `Cancel ${selected.size} orders?`, body: 'Their products go back into stock.', confirmLabel: 'Cancel orders', destructive: true, onConfirm: () => void runBulk() });
     } else void runBulk();
   };
 
@@ -226,7 +226,7 @@ export default function AdminOrders() {
   /** One-tap status change from an order card. */
   const handleStep = (orderId: string, rowVersion: number, to: Fulfilment) => {
     if (to === 'cancelled') {
-      setConfirmReq({ title: `Cancel order ${orderId}?`, confirmLabel: 'Cancelled', destructive: true, onConfirm: () => void runStep(orderId, rowVersion, to) });
+      setConfirmReq({ title: `Cancel order ${orderId}?`, body: 'Its products go back into stock.', confirmLabel: 'Cancelled', destructive: true, onConfirm: () => void runStep(orderId, rowVersion, to) });
       return;
     }
     void runStep(orderId, rowVersion, to);
@@ -303,7 +303,7 @@ export default function AdminOrders() {
 
   const handleDelete = async (orderId: string): Promise<boolean> => {
     setConfirmReq({
-      title: `Delete order ${orderId}?`, body: 'Its stock will be returned.',
+      title: `Delete order ${orderId}?`, body: 'Products that have not been sent out go back into stock.',
       confirmLabel: 'Delete order', destructive: true,
       onConfirm: async () => {
         try {

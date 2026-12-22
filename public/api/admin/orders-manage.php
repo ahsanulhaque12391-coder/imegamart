@@ -564,8 +564,8 @@ if ($method === 'POST' && $action === 'send_test_purchase') {
 /**
  * One-click cleanup of cancelled orders. Only rows whose status is
  * 'cancelled' at delete time go, whatever the browser sent. Stock is left
- * alone: a cancel already settled it (bKash cancels return it, staff cancels
- * leave it to the operator), so a delete must not count it a second time.
+ * alone: cancelling already gave it back, so a delete must not count it a
+ * second time.
  */
 if ($method === 'POST' && $action === 'delete_cancelled') {
     orderRequire($role, 'delete');

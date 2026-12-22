@@ -5,6 +5,7 @@
  * rules. Callers own the transaction and the after-commit hooks.
  */
 require_once __DIR__ . '/order_workflow.php';
+require_once __DIR__ . '/order_stock.php';
 require_once __DIR__ . '/paypulse.php';
 
 /** Staff permissions. A viewer may look; only an admin may refund or export. */
@@ -70,6 +71,14 @@ function orderApplyChange(PDO $pdo, ?int $adminId, string $actorLabel, string $r
 
         orderTimelineAdd($pdo, $orderId, $adminId, $actorLabel, 'fulfilment', $from, $to, $reason, $note,
             in_array($to, ['confirmed', 'dispatched', 'delivered'], true));
+
+        // Both are final states, so an order passes here at most once.
+        if ($to === 'cancelled' || $to === 'returned') {
+            $returned = orderStockGiveBack($pdo, (int) $order['id']);
+            if ($returned !== '') {
+                orderTimelineAdd($pdo, $orderId, $adminId, $actorLabel, 'stock', null, null, mb_substr($returned, 0, 255), '', false);
+            }
+        }
         return ['ok' => true, 'error' => ''];
     }
 

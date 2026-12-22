@@ -17,6 +17,7 @@
  * ৳1 payment could confirm any order.
  */
 require_once __DIR__ . '/order_workflow.php';
+require_once __DIR__ . '/order_stock.php';
 require_once __DIR__ . '/env.php';
 require_once __DIR__ . '/phone.php';
 require_once __DIR__ . '/purchase_events.php';
@@ -320,14 +321,7 @@ function bkashAbandon(PDO $pdo, string $paymentId, string $reason): void
             $pdo->commit();
             return;
         }
-        $items = $pdo->prepare("SELECT product_id, quantity FROM order_items WHERE order_id = ?");
-        $items->execute([$order['id']]);
-        $restore = $pdo->prepare("UPDATE products SET stock = stock + ? WHERE id = ?");
-        foreach ($items->fetchAll(PDO::FETCH_ASSOC) as $item) {
-            if ($item['product_id']) {
-                $restore->execute([(int) $item['quantity'], (int) $item['product_id']]);
-            }
-        }
+        orderStockGiveBack($pdo, (int) $order['id']);
         // The code is stored even when it was refused; only a discounted order used it.
         if (!empty($order['coupon_code']) && (float) $order['discount'] > 0) {
             $pdo->prepare("UPDATE coupons SET used_count = GREATEST(used_count - 1, 0) WHERE code = ?")
@@ -347,6 +341,5 @@ function bkashAbandon(PDO $pdo, string $paymentId, string $reason): void
     }
     if (function_exists('cacheInvalidate')) {
         cacheInvalidate('coupon:');
-        cacheInvalidate('products:');
     }
 }

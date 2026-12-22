@@ -14,7 +14,7 @@ require_once __DIR__ . '/utils/order_guard.php';
 require_once __DIR__ . '/sms/SmsDispatcher.php';
 require_once __DIR__ . '/utils/mail_templates.php';
 require_once __DIR__ . '/utils/purchase_events.php';
-require_once __DIR__ . '/utils/order_lines.php';
+require_once __DIR__ . '/utils/order_stock.php';
 require_once __DIR__ . '/utils/bkash_binding.php';
 require_once __DIR__ . '/utils/paypulse.php';
 
@@ -489,49 +489,34 @@ if ($method === 'POST') {
         $stmt->execute(array_values($orderRow));
         $dbOrderId = $pdo->lastInsertId();
 
-        // cost_price may not exist yet on an install that has not migrated.
-        // Same approach as the optional order columns above: write it only when
-        // the table has it, so an un-migrated database still takes orders.
+        // cost_price and stock_taken may not exist yet on an install that has
+        // not migrated. Same approach as the optional order columns above: write
+        // them only when the table has them, so it still takes orders.
         $itemCols = [];
         $itemColRes = $pdo->query('SHOW COLUMNS FROM order_items');
         while ($c = $itemColRes->fetch()) {
             $itemCols[] = $c['Field'];
         }
-        $storeCost = in_array('cost_price', $itemCols, true);
-
-        $itemStmt = $pdo->prepare($storeCost
-            ? "INSERT INTO order_items (order_id, product_id, product_name, variant, quantity, price, cost_price, total) VALUES (?, ?, ?, ?, ?, ?, ?, ?)"
-            : "INSERT INTO order_items (order_id, product_id, product_name, variant, quantity, price, total) VALUES (?, ?, ?, ?, ?, ?, ?)");
-        $stockUpdateStmt = $pdo->prepare("UPDATE products SET stock = stock - ? WHERE id = ? AND stock >= ?");
 
         foreach ($pricedLines as $line) {
-            $itemValues = [
-                $dbOrderId,
-                $line['productId'],
+            $itemRow = [
+                'order_id' => $dbOrderId,
+                'product_id' => $line['productId'],
                 // The catalogue name, re-sanitized exactly as the catalogue stores it.
-                sanitize($line['name'], 500),
-                $line['variant'],
-                $line['quantity'],
-                $line['price'],
-            ];
-            if ($storeCost) {
+                'product_name' => sanitize($line['name'], 500),
+                'variant' => $line['variant'],
+                'quantity' => $line['quantity'],
+                'price' => $line['price'],
+                'total' => $line['price'] * $line['quantity'],
                 // Frozen here on purpose: profit on a past order must not move
                 // when a supplier's price changes next month.
-                $itemValues[] = $line['costPrice'] ?? null;
-            }
-            $itemValues[] = $line['price'] * $line['quantity'];
-            $itemStmt->execute($itemValues);
-
-            // ── SECURITY: Check stock deduction succeeded ──
-            // A pre-order line has no stock to take. Stock stays at 0 rather
-            // than going negative, and the backlog is the order itself — which
-            // is where the shop already looks to see what it owes.
-            if (empty($line['preorder'])) {
-                $stockUpdateStmt->execute([$line['quantity'], $line['productId'], $line['quantity']]);
-                if ($stockUpdateStmt->rowCount() === 0) {
-                    throw new OrderLineException(sprintf('Not enough stock for “%s”. Lower the quantity and try again.', $line['name']));
-                }
-            }
+                'cost_price' => $line['costPrice'] ?? null,
+                // Throws, and so rolls the order back, when the stock is not there.
+                'stock_taken' => orderStockTake($pdo, $line),
+            ];
+            $itemRow = array_intersect_key($itemRow, array_flip($itemCols));
+            $pdo->prepare('INSERT INTO order_items (' . implode(', ', array_keys($itemRow)) . ') VALUES ('
+                . implode(', ', array_fill(0, count($itemRow), '?')) . ')')->execute(array_values($itemRow));
         }
 
         // ── Increment coupon usage (only if validated) ──
@@ -766,7 +751,9 @@ if ($method === 'PUT') {
     $fields = [];
     $params = [];
 
-    $allowedFields = ['status', 'tracking_number', 'courier_name', 'notes'];
+    // Not the status: that goes through orders-manage.php, which checks the
+    // move, returns stock and sends the Purchase.
+    $allowedFields = ['tracking_number', 'courier_name', 'notes'];
     $camelMap = ['trackingNumber' => 'tracking_number', 'courierName' => 'courier_name'];
 
     foreach ($data as $k => $v) {
@@ -779,26 +766,16 @@ if ($method === 'PUT') {
 
     if (empty($fields)) logAndError('No fields to update', 400);
 
-    $previousStatus = null;
-    if (isset($data['status'])) {
-        $prev = $pdo->prepare("SELECT status FROM orders WHERE order_id = ? LIMIT 1");
-        $prev->execute([$orderId]);
-        $previousStatus = $prev->fetchColumn();
-    }
-
     $params[] = $orderId;
     $pdo->prepare("UPDATE orders SET " . implode(', ', $fields) . " WHERE order_id = ?")->execute($params);
     serverLog("Order updated: $orderId");
-
-    // This legacy admin path can also confirm an order; notify exactly once.
-    if (isset($data['status']) && sanitize((string) $data['status'], 200) === 'confirmed' && $previousStatus !== 'confirmed') {
-        require_once __DIR__ . '/utils/checkout_leads.php';
-        telegramOrderConfirmed($pdo, (string) $orderId);
-    }
     jsonResponse(['success' => true]);
 }
 
-// ─── DELETE: Delete order (Admin only) — restore stock ───
+// ─── DELETE: Delete order (Admin only) ───
+// Stock comes back only while the goods are still in the shop: a cancelled or
+// returned order gave its stock back already, and a parcel on its way (or
+// delivered) is not on the shelf.
 if ($method === 'DELETE') {
     requireAdmin(['admin', 'moderator']);
     $orderId = sanitize($_GET['id'] ?? '', 50);
@@ -806,25 +783,16 @@ if ($method === 'DELETE') {
 
     $pdo->beginTransaction();
     try {
-        $orderStmt = $pdo->prepare("SELECT id FROM orders WHERE order_id = ?");
+        $orderStmt = $pdo->prepare("SELECT id, status FROM orders WHERE order_id = ? FOR UPDATE");
         $orderStmt->execute([$orderId]);
         $order = $orderStmt->fetch();
-
-        if ($order) {
-            $itemsStmt = $pdo->prepare("SELECT product_id, quantity FROM order_items WHERE order_id = ?");
-            $itemsStmt->execute([$order['id']]);
-            $restoreStmt = $pdo->prepare("UPDATE products SET stock = stock + ? WHERE id = ?");
-            foreach ($itemsStmt->fetchAll() as $item) {
-                if ($item['product_id']) {
-                    $restoreStmt->execute([$item['quantity'], $item['product_id']]);
-                }
-            }
-        }
+        $returned = $order && in_array(fulfilmentState((string) $order['status']), ORDER_STOCK_IN_SHOP, true)
+            ? orderStockGiveBack($pdo, (int) $order['id'])
+            : '';
 
         $pdo->prepare("DELETE FROM orders WHERE order_id = ?")->execute([$orderId]);
         $pdo->commit();
-        cacheInvalidate('products:');
-        serverLog("Order deleted (stock restored): $orderId");
+        serverLog("Order deleted: $orderId" . ($returned !== '' ? " (stock returned: $returned)" : ''));
         jsonResponse(['success' => true]);
     } catch (Exception $e) {
         $pdo->rollBack();

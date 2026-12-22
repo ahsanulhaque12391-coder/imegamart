@@ -153,17 +153,13 @@ if ($action === 'approve_review') {
         $orderId = generateUniqueOrderId($pdo);
 
         // ── Revalidate every line against the catalogue, exactly as checkout does ──
-        require_once __DIR__ . '/../utils/order_lines.php';
+        require_once __DIR__ . '/../utils/order_stock.php';
         $normalized = orderNormalizeLines($payload['items'] ?? []);
         if (!$normalized['ok']) {
             throw new Exception('Held submission has invalid lines: ' . $normalized['error']);
         }
         $priced = orderPriceLines($pdo, $normalized['lines']);   // server name and price, always
         $serverSubtotal = $priced['subtotal'];
-        $lines = array_map(static function (array $l): array {
-            return ['id' => $l['productId'], 'name' => sanitize($l['name'], 500), 'qty' => $l['quantity'],
-                'price' => $l['price'], 'variant' => $l['variant'], 'preorder' => !empty($l['preorder'])];
-        }, $priced['lines']);
 
         // Same thana/zone rule as checkout; submissions held before the area was kept fall back to the district.
         $district = (string) ($payload['district'] ?? '');
@@ -204,18 +200,15 @@ if ($action === 'approve_review') {
             "INSERT INTO order_items (order_id, product_id, product_name, variant, quantity, price, total)
              VALUES (?, ?, ?, ?, ?, ?, ?)"
         );
-        $stockStmt = $pdo->prepare("UPDATE products SET stock = stock - ? WHERE id = ? AND stock >= ?");
-        foreach ($lines as $line) {
-            $itemStmt->execute([$dbOrderId, $line['id'], $line['name'], $line['variant'],
-                $line['qty'], $line['price'], $line['price'] * $line['qty']]);
-            // A pre-order line has no stock to take, exactly as at checkout.
-            if ($line['preorder']) {
-                continue;
-            }
-            $stockStmt->execute([$line['qty'], $line['id'], $line['qty']]);
-            if ($stockStmt->rowCount() === 0) {
-                throw new Exception('Stock changed during approval — oversell prevented');
-            }
+        $takenStmt = in_array('stock_taken', $pdo->query('SHOW COLUMNS FROM order_items')->fetchAll(PDO::FETCH_COLUMN), true)
+            ? $pdo->prepare('UPDATE order_items SET stock_taken = ? WHERE id = ?')
+            : null;
+        foreach ($priced['lines'] as $line) {
+            $itemStmt->execute([$dbOrderId, $line['productId'], sanitize($line['name'], 500), $line['variant'],
+                $line['quantity'], $line['price'], $line['price'] * $line['quantity']]);
+            $itemId = $pdo->lastInsertId();
+            $taken = orderStockTake($pdo, $line); // throws, and so undoes the approval, when the stock is gone
+            $takenStmt?->execute([$taken, $itemId]);
         }
 
         if (!empty($couponResult['valid']) && !empty($payload['couponCode'])) {

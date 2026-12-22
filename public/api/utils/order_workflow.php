@@ -85,6 +85,17 @@ function orderWorkflowSchema(PDO $pdo): void
         }
     }
 
+    // Units this line still holds from stock; see order_stock.php.
+    try {
+        $check = $pdo->query("SELECT 1 FROM information_schema.columns
+              WHERE table_schema = DATABASE() AND table_name = 'order_items' AND column_name = 'stock_taken' LIMIT 1");
+        if (!$check->fetch()) {
+            $pdo->exec('ALTER TABLE order_items ADD COLUMN stock_taken INT DEFAULT NULL');
+        }
+    } catch (PDOException $e) {
+        /* a concurrent migration may have added it */
+    }
+
     $pdo->exec("CREATE TABLE IF NOT EXISTS order_timeline (
         id INT AUTO_INCREMENT PRIMARY KEY,
         order_id VARCHAR(50) NOT NULL,
