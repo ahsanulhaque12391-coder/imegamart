@@ -1,5 +1,5 @@
 import { AlertCircle, Banknote, ChevronDown, Copy } from 'lucide-react';
-import { DISTRICTS, isKnownDistrict, zonesForDistrict, type DeliveryZone } from '@/lib/areas';
+import { DISTRICTS, isKnownDistrict, zonesForDistrict, type DeliveryZone } from '@/lib/districts';
 import DeliveryZoneCards from '@/components/checkout/DeliveryZoneCards';
 import { useI18n } from '@/lib/i18n';
 import { useFormat } from '@/lib/format';

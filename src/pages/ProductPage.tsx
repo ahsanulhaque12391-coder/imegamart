@@ -35,7 +35,7 @@ import { flyToCart } from '@/lib/flyToCart';
 import { SITE_ORIGIN } from '@/lib/siteOrigin';
 import { useI18n } from '@/lib/i18n';
 import { useFormat } from '@/lib/format';
-import { zonesForDistrict } from '@/lib/areas';
+import { zonesForDistrict } from '@/lib/districts';
 import { zoneRate } from '@/lib/deliveryCharge';
 import { cn } from '@/lib/utils';
 import { Accordion, AccordionItem, AccordionTrigger, AccordionContent } from '@/components/ui/accordion';

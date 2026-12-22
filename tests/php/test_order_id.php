@@ -31,3 +31,11 @@ T::same('inside_dhaka', resolveDeliveryZone('dhanmondi-dhaka', 'ঢাকা', '
 T::same('inside_dhaka', resolveDeliveryZone('Some new place', 'ঢাকা', 'inside_dhaka'), 'a typed place in Dhaka district falls back to the district');
 T::same('outside_dhaka', resolveDeliveryZone('Some new place', 'গাজীপুর', 'inside_dhaka'), 'a typed place outside Dhaka district cannot buy the city rate');
 T::same('inside_dhaka', resolveDeliveryZone('dhanmondi-dhaka', 'ঢাকা'), 'an old client that sends no zone is priced as before');
+$zoneIds = ['inside_dhaka' => [], 'sub_dhaka' => [], 'outside_dhaka' => []];
+foreach (array_keys(areasMap()) as $id) {
+    $zoneIds[areaZone($id)][] = $id;
+}
+sort($zoneIds['sub_dhaka']);
+T::same(['ashulia-dhaka', 'dhamrai-dhaka', 'dohar-dhaka', 'keraniganj-dhaka', 'nawabganj-dhaka', 'savar-dhaka'], $zoneIds['sub_dhaka'], 'the sub-area is these six places and no other');
+T::ok(count(preg_grep('/-dhaka$/', $zoneIds['outside_dhaka'])) === 0 && in_array('tongi-gazipur', $zoneIds['outside_dhaka'], true), 'nothing in Dhaka district is outside Dhaka; Tongi is');
+T::same('outside_dhaka', areaZone('not-a-real-thana'), 'an unknown place is charged the highest rate');

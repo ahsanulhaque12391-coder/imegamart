@@ -7,7 +7,8 @@ import { Search, Package, Truck, CheckCircle, Clock, XCircle, MapPin, CreditCard
 import { Button } from '@/components/ui/button';
 import { FieldError } from '@/components/checkout/CheckoutFields';
 import PolicyLayout from '@/components/common/PolicyLayout';
-import { areaLabelEn, districtLabelEn } from '@/lib/areas';
+import { areaLabelEn } from '@/lib/areas';
+import { districtLabelEn } from '@/lib/districts';
 import { useI18n } from '@/lib/i18n';
 import { useFormat } from '@/lib/format';
 import { cn } from '@/lib/utils';

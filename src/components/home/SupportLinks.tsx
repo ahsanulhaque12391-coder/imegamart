@@ -3,7 +3,7 @@ import { PackageSearch, Truck, RotateCcw, MessageCircle, ChevronRight } from 'lu
 import { useDeliveryCharges, useContactInfo } from '@/hooks/useSettings';
 import { useI18n } from '@/lib/i18n';
 import { useFormat } from '@/lib/format';
-import { zonesForDistrict } from '@/lib/areas';
+import { zonesForDistrict } from '@/lib/districts';
 import { zoneRate } from '@/lib/deliveryCharge';
 import SectionHeader from '@/components/common/SectionHeader';
 

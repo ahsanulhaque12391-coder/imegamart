@@ -24,7 +24,7 @@ import { checkPhone, shouldBlockCOD, recordOrder, type FraudRecord } from '@/lib
 import { createBkashPayment, storePendingOrder } from '@/services/bkashService';
 import { storePayPulsePending } from '@/services/paypulseService';
 import { getBkashPaymentType } from '@/services/paymentConfig';
-import { zoneInDistrict, type DeliveryZone } from '@/lib/areas';
+import { zoneInDistrict, type DeliveryZone } from '@/lib/districts';
 import { zoneRate } from '@/lib/deliveryCharge';
 import { loadBuyNowItems, addBuyNowItem, clearBuyNowItem, setBuyNowItems } from '@/lib/buyNowItem';
 import { getClickIds } from '@/lib/clickIds';

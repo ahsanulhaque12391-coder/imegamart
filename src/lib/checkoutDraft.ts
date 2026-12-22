@@ -1,4 +1,4 @@
-import { zoneInDistrict, type DeliveryZone } from './areas';
+import { zoneInDistrict, type DeliveryZone } from './districts';
 
 /**
  * Delivery details typed into Buy Now / Checkout, kept for this browser tab only

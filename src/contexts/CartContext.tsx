@@ -2,7 +2,7 @@ import { fetchWithTimeout } from '@/lib/apiFetch';
 import React, { createContext, useContext, useState, useCallback, useEffect, useRef } from 'react';
 import type { CartItem, Product, Coupon } from '@/types';
 import { useDeliveryCharges } from '@/hooks/useSettings';
-import type { DeliveryZone } from '@/lib/areas';
+import type { DeliveryZone } from '@/lib/districts';
 import { zoneRate } from '@/lib/deliveryCharge';
 import { trackRemoveFromCart } from '@/lib/pixelEvents';
 import { useI18n } from '@/lib/i18n';

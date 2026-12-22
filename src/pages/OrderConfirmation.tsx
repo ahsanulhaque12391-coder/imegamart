@@ -16,7 +16,7 @@ import { recordOrder } from '@/lib/fraudChecker';
 import { useCart } from '@/contexts/CartContext';
 import { clearBuyNowItem } from '@/lib/buyNowItem';
 import { clearCheckoutDraft } from '@/lib/checkoutDraft';
-import { areaLabelEn, districtLabelEn } from '@/lib/areas';
+import { districtLabelEn } from '@/lib/districts';
 import { useContactInfo } from '@/hooks/useSettings';
 import { useSiteSettings } from '@/lib/siteSettings';
 import { resolveWhatsAppNumber, whatsappLink } from '@/lib/whatsapp';
@@ -30,8 +30,6 @@ interface OrderDetails {
   customerName: string;
   customerPhone: string;
   district: string;
-  /** Thana id, or the place the customer wrote. Optional: older stored summaries predate it. */
-  area?: string;
   zone?: string;
   address: string;
   items: { productId?: string; productName: string; quantity: number; price: number; variant?: string; image?: string }[];
@@ -267,12 +265,8 @@ export default function OrderConfirmation() {
             <h2 id="oc-delivery" className="!text-base">{t('thanks.delivery')}</h2>
             <p className="mt-2 font-medium">{order.customerName}</p>
             <p className="text-muted-foreground">{order.customerPhone}</p>
-            {/* The whole address the customer typed, in the order they typed
-                it: street, then thana, then district. Leaving the thana out
-                made the line look like we had lost half of it — and it is the
-                half the courier sorts on. */}
             <p className="text-muted-foreground">
-              {[order.address, order.area ? areaLabelEn(order.area) : '', districtLabelEn(order.district)].filter(Boolean).join(', ')}
+              {[order.address, districtLabelEn(order.district)].filter(Boolean).join(', ')}
             </p>
           </section>
           <section className="surface rounded-2xl bg-[#F6F7F9] p-5" aria-labelledby="oc-payment">
