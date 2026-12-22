@@ -172,7 +172,7 @@ export default function OrderConfirmation() {
   const failed = verification === 'failed' || verification === 'expired' || verification === 'cancelled';
   const trackLink = `/track-order?oid=${encodeURIComponent(order.orderId)}`;
   const whatsappNumber = resolveWhatsAppNumber(contactInfo, siteSettings.whatsappUrl);
-  const whatsappHref = whatsappNumber ? whatsappLink(whatsappNumber, `আসসালামু আলাইকুম, আমার অর্ডার ${order.orderId} সম্পর্কে জানতে চাই।`) : null;
+  const whatsappHref = whatsappNumber ? whatsappLink(whatsappNumber, `Assalamu alaikum, I have a question about my order ${order.orderId}.`) : null;
   const zone = order.zone || (/ঢাকা|dhaka/i.test(order.district) ? 'inside_dhaka' : 'outside_dhaka');
 
   return (
@@ -263,7 +263,7 @@ export default function OrderConfirmation() {
 
         <div className="mt-4 grid gap-4 md:grid-cols-2">
           <section className="surface rounded-2xl p-5 text-[15px]" aria-labelledby="oc-delivery">
-            <h2 id="oc-delivery" className="!text-base">Delivery address</h2>
+            <h2 id="oc-delivery" className="!text-base">{t('thanks.delivery')}</h2>
             <p className="mt-2 font-medium">{order.customerName}</p>
             <p className="text-muted-foreground">{order.customerPhone}</p>
             {/* The whole address the customer typed, in the order they typed

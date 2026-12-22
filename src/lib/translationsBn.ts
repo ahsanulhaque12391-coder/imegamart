@@ -17,6 +17,7 @@ export const translationsBn: Record<string, string> = {
   "nav.offers": "অফার",
   "nav.chat": "চ্যাট",
   "topbar.text": "I Mega Mart — সারাদেশে ক্যাশ অন ডেলিভারি",
+  "topbar.textEnglish": "I Mega Mart — Cash on delivery all over Bangladesh",
   "nav.home": "হোম",
   "nav.shop": "শপ",
   "nav.contact": "যোগাযোগ",

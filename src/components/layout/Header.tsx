@@ -194,7 +194,8 @@ export default function Header() {
       {/* Utility bar */}
       <div className="hidden border-b border-[#eef0f2] bg-[#f8f9fa] text-xs text-gray-600 md:block">
         <div className="mx-auto flex h-9 max-w-7xl items-center gap-6 px-4 sm:px-6 lg:px-8">
-          <span className="min-w-0 truncate font-medium">{t('topbar.text')}</span>
+          {/* The thank-you page is English throughout (owner's decision). */}
+          <span className="min-w-0 truncate font-medium">{t(location.pathname === '/order-confirmed' ? 'topbar.textEnglish' : 'topbar.text')}</span>
           <div className="ml-auto flex shrink-0 items-center gap-5 opacity-90">
             {phone && (
               <a href={`tel:${phone.replace(/[^\d+]/g, '')}`} className="inline-flex items-center gap-1.5 hover:opacity-100 hover:underline hover:underline-offset-2">
