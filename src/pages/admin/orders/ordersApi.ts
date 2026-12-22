@@ -76,6 +76,7 @@ export interface OrderPermissions {
   edit?: boolean;
   delete?: boolean;
   testPurchase?: boolean;
+  resendPurchase?: boolean;
 }
 
 export interface OrderList {
@@ -114,6 +115,8 @@ export interface OrderDetail {
   address: string;
   notes: string;
   isTestOrder?: boolean;
+  /** What each ad platform made of this order's Purchase; null = nothing sent yet. */
+  purchase?: Record<PurchasePlatform, PurchaseStatus | null>;
   subtotal: number;
   delivery: number;
   discount: number;
@@ -238,6 +241,14 @@ export function deleteCancelledOrders(): Promise<{ deleted: number }> {
   return post<{ deleted: number }>({ action: 'delete_cancelled' });
 }
 
+export type PurchasePlatform = 'meta' | 'tiktok' | 'ga4';
+export type PurchaseStatus = 'sent' | 'retry' | 'failed' | 'stopped' | 'sending';
+
+/** Admin only: send a real order's Purchase again to the platforms that have not accepted it. */
+export function resendPurchase(orderId: string): Promise<{ platforms: Record<string, string> }> {
+  return post({ action: 'resend_purchase', orderId });
+}
+
 export interface TestPurchaseResult {
   orderId: string;
   eventId: string;
@@ -251,6 +262,15 @@ export function sendTestPurchase(orderId: string): Promise<TestPurchaseResult> {
 }
 
 // ── Labels ────────────────────────────────────────────────────────────────
+
+export const PURCHASE_PLATFORM_LABELS: Record<PurchasePlatform, string> = { meta: 'Meta', tiktok: 'TikTok', ga4: 'Google Analytics' };
+export const PURCHASE_STATUS_LABELS: Record<PurchaseStatus, string> = {
+  sent: 'Sent',
+  retry: 'Failed, tries again by itself',
+  failed: 'Failed',
+  stopped: 'Not sent',
+  sending: 'Sending…',
+};
 
 export const FULFILMENT_LABELS: Record<Fulfilment, string> = {
   received: 'New',

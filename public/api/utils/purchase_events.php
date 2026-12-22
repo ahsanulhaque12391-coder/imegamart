@@ -39,6 +39,20 @@ function orderIsTest(array $order): bool
 /** Platforms we emit a server copy to. Each retries independently. */
 const PURCHASE_PLATFORMS = ['meta', 'tiktok', 'ga4'];
 
+/**
+ * Minutes to wait after the 1st, 2nd, … failed try before the cron worker tries
+ * again. A try that timed out may have arrived all the same; Meta and TikTok
+ * recognise a repeated event_id for 48 hours only, so the last automatic try
+ * comes about 31 hours after the first.
+ */
+const PURCHASE_RETRY_AFTER = [1 => 5, 2 => 30, 3 => 120, 4 => 480, 5 => 1200];
+const PURCHASE_MAX_ATTEMPTS = 6;
+/** Older failures (also those from before the automatic tries existed) are only sent when an admin asks. */
+const PURCHASE_RETRY_WINDOW_SQL = '(first_sent_at > NOW() - INTERVAL 48 HOUR)';
+/** Each send gives up within seconds: "sending" for this long means the request died half way. */
+const PURCHASE_STUCK_MINUTES = 15;
+const PURCHASE_STUCK_SQL = "(status = 'sending' AND updated_at < NOW() - INTERVAL " . PURCHASE_STUCK_MINUTES . " MINUTE)";
+
 function purchaseEventsSchema(PDO $pdo): void
 {
     $pdo->exec("CREATE TABLE IF NOT EXISTS purchase_events (
@@ -239,7 +253,7 @@ function purchaseEventFor(PDO $pdo, array $order, array $amounts = [], bool $all
         return null;
     }
 
-    $existing = $pdo->prepare("SELECT * FROM purchase_events WHERE order_id = ? LIMIT 1");
+    $existing = $pdo->prepare("SELECT *, UNIX_TIMESTAMP(occurred_at) AS occurred_ts FROM purchase_events WHERE order_id = ? LIMIT 1");
     $existing->execute([$orderId]);
     $row = $existing->fetch();
     if ($row) {
@@ -308,14 +322,14 @@ function purchaseClaimDispatch(PDO $pdo, string $orderId, string $platform, stri
         if ($e->getCode() !== '23000') {
             throw $e;
         }
-        // Already claimed. A copy that FAILED (or was released for retry) may
-        // be re-claimed within the attempt budget; a sent/sending copy may not.
-        // The conditional UPDATE is the lock: only one reclaimer wins.
+        // Already claimed. A copy that did not get through may be re-claimed
+        // within the attempt budget; one that was sent, or is being sent right
+        // now, may not. The conditional UPDATE is the lock: only one wins.
         $retry = $pdo->prepare(
             "UPDATE purchase_event_dispatch
                 SET status = 'sending', attempts = attempts + 1, first_sent_at = COALESCE(first_sent_at, NOW())
-              WHERE order_id = ? AND platform = ? AND source = ?
-                AND status IN ('retry', 'failed') AND attempts < 5"
+              WHERE order_id = ? AND platform = ? AND source = ? AND attempts < " . PURCHASE_MAX_ATTEMPTS . "
+                AND (status IN ('retry', 'failed', 'stopped') OR " . PURCHASE_STUCK_SQL . ")"
         );
         $retry->execute([$orderId, $platform, $source]);
         return $retry->rowCount() === 1;
@@ -337,27 +351,59 @@ function purchaseRecordDispatch(PDO $pdo, string $orderId, string $platform, str
     }
 }
 
-/** Release a claim so a bounded retry can happen (used on transient failures). */
+/**
+ * Release a failed copy for another try. The claim counted this attempt, so it
+ * is not counted again here; after the last one the copy simply stays 'failed'.
+ */
 function purchaseReleaseDispatch(PDO $pdo, string $orderId, string $platform, string $source = 'server'): void
 {
     try {
         $pdo->prepare(
-            "UPDATE purchase_event_dispatch
-                SET status = 'retry', attempts = attempts + 1
-              WHERE order_id = ? AND platform = ? AND source = ? AND attempts < 5"
+            "UPDATE purchase_event_dispatch SET status = 'retry'
+              WHERE order_id = ? AND platform = ? AND source = ? AND attempts < " . PURCHASE_MAX_ATTEMPTS
         )->execute([$orderId, $platform, $source]);
     } catch (PDOException $e) {
         /* non-fatal */
     }
 }
 
-/** Current dispatch rows for one order, keyed by platform (server source). */
+/**
+ * Failed copies whose next automatic try is due, oldest first.
+ *
+ * @return array<string, string[]> order id => platforms
+ */
+function purchaseRetryDue(PDO $pdo, int $limit = 50): array
+{
+    purchaseEventsSchema($pdo);
+    $due = [PURCHASE_STUCK_SQL];
+    foreach (PURCHASE_RETRY_AFTER as $attempts => $minutes) {
+        $due[] = "(status = 'retry' AND attempts = $attempts AND updated_at < NOW() - INTERVAL $minutes MINUTE)";
+    }
+    $out = [];
+    foreach ($pdo->query("SELECT order_id, platform FROM purchase_event_dispatch
+                           WHERE source = 'server' AND attempts < " . PURCHASE_MAX_ATTEMPTS . ' AND ' . PURCHASE_RETRY_WINDOW_SQL . '
+                             AND (' . implode(' OR ', $due) . ')
+                           ORDER BY updated_at LIMIT ' . max(1, $limit))->fetchAll(PDO::FETCH_ASSOC) as $row) {
+        $out[(string) $row['order_id']][] = (string) $row['platform'];
+    }
+    return $out;
+}
+
+/** No more automatic tries for this order, e.g. because it was cancelled meanwhile. */
+function purchaseStopRetries(PDO $pdo, string $orderId, string $why): void
+{
+    $pdo->prepare("UPDATE purchase_event_dispatch SET status = 'stopped', response_category = ?
+                    WHERE order_id = ? AND source = 'server' AND status IN ('retry', 'sending')")
+        ->execute([mb_substr($why, 0, 40), $orderId]);
+}
+
+/** Current dispatch rows for one order, keyed by platform (server source). A 'retry' nobody will try any more reads as 'failed'. */
 function purchaseDispatchStatuses(PDO $pdo, string $orderId): array
 {
     purchaseEventsSchema($pdo);
     $stmt = $pdo->prepare(
-        "SELECT platform, status, attempts FROM purchase_event_dispatch
-          WHERE order_id = ? AND source = 'server'"
+        "SELECT platform, IF(status = 'retry' AND NOT " . PURCHASE_RETRY_WINDOW_SQL . ", 'failed', status) AS status, attempts
+           FROM purchase_event_dispatch WHERE order_id = ? AND source = 'server'"
     );
     $stmt->execute([$orderId]);
     $out = [];

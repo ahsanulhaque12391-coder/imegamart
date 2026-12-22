@@ -41,13 +41,16 @@ const BACKUP_SETTINGS_FILTER = " WHERE setting_key NOT LIKE 'auth\\_token\\_%' A
 
 /**
  * What was still waiting to be sent when the backup was made has been sent
- * since. Without this, a restore would text and e-mail those customers again.
+ * since. Without this, a restore would text and e-mail those customers again
+ * and report their purchases to Meta and TikTok a second time.
  */
 const BACKUP_STOP_QUEUES = [
     'sms_outbox' => "UPDATE sms_outbox SET status = 'suppressed', last_error = 'Restored from a backup: not sent again', lease_owner = NULL, leased_until = NULL
                       WHERE status IN ('queued', 'processing')",
     'telegram_deliveries' => "UPDATE telegram_deliveries SET status = 'cancelled', result = 'restored_backup', lease_owner = NULL, leased_until = NULL
                       WHERE status IN ('queued', 'retry', 'held', 'processing')",
+    'purchase_event_dispatch' => "UPDATE purchase_event_dispatch SET status = 'stopped', response_category = 'restored_backup'
+                      WHERE status IN ('retry', 'sending')",
 ];
 
 function backupJson(array $value): string

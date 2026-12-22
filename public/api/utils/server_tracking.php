@@ -157,8 +157,9 @@ function buildTrackingPayload($eventName, $eventId, $orderData) {
     if (!empty($orderData['user_agent'])) $userData['client_user_agent'] = (string) $orderData['user_agent'];
     if (!empty($orderData['client_ip'])) $userData['client_ip_address'] = (string) $orderData['client_ip'];
     // Same visitor id the browser events carry (track/facebook.php), so Meta
-    // ties the server Purchase to that visitor's ViewContent/AddToCart.
-    $visitor = (string) (($orderData['visitor_id'] ?? '') ?: ($_COOKIE['_imm_uid'] ?? ''));
+    // ties the server Purchase to that visitor's ViewContent/AddToCart. Never
+    // this request's own cookie: that one belongs to the admin who confirms.
+    $visitor = (string) ($orderData['visitor_id'] ?? '');
     if ($visitor !== '') $userData['external_id'] = hash('sha256', $visitor);
 
     // Ad click identifiers. These are NOT hashed: fbc/fbp/ttclid are opaque
@@ -223,10 +224,13 @@ function buildTrackingPayload($eventName, $eventId, $orderData) {
         'event_time' => time(),
         'user_data' => $userData,
         'custom_data' => $customData,
-        'page_url' => ((!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') ? 'https' : 'http')
-                      . '://' . ($_SERVER['HTTP_HOST'] ?? 'localhost'),
+        // The configured address: the cron worker has no request to read it from.
+        'page_url' => defined('SITE_DOMAIN') && SITE_DOMAIN !== '*' ? SITE_DOMAIN : 'https://immbd.com',
     ];
 }
+
+/** Seconds to wait for a platform: short while an admin is waiting, patient in the cron worker. */
+define('TRACKING_TIMEOUT', PHP_SAPI === 'cli' ? 20 : 5);
 
 /**
  * Send event to Facebook CAPI directly (no HTTP call to our own endpoint)
@@ -276,7 +280,7 @@ function fireToFacebookCAPI($payload, array $orderData = [], ?PDO $pdo = null) {
             CURLOPT_POSTFIELDS => json_encode($graphPayload),
             CURLOPT_HTTPHEADER => ['Content-Type: application/json'],
             CURLOPT_RETURNTRANSFER => true,
-            CURLOPT_TIMEOUT => 5,
+            CURLOPT_TIMEOUT => TRACKING_TIMEOUT,
             CURLOPT_SSL_VERIFYPEER => true,
         ]);
         $response = curl_exec($ch);
@@ -373,7 +377,7 @@ function fireToTikTokCAPI($payload, array $orderData = [], ?PDO $pdo = null) {
                 'Access-Token: ' . $accessToken,
             ],
             CURLOPT_RETURNTRANSFER => true,
-            CURLOPT_TIMEOUT => 5,
+            CURLOPT_TIMEOUT => TRACKING_TIMEOUT,
             CURLOPT_SSL_VERIFYPEER => true,
         ]);
         $response = curl_exec($ch);
@@ -457,7 +461,7 @@ function fireToGA4MP($payload, array $orderData = [], ?PDO $pdo = null) {
             CURLOPT_POSTFIELDS => $body,
             CURLOPT_HTTPHEADER => ['Content-Type: application/json'],
             CURLOPT_RETURNTRANSFER => true,
-            CURLOPT_TIMEOUT => 5,
+            CURLOPT_TIMEOUT => TRACKING_TIMEOUT,
         ]);
         curl_exec($ch);
         $httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
@@ -472,6 +476,8 @@ function fireToGA4MP($payload, array $orderData = [], ?PDO $pdo = null) {
     }
 }
 
+const PURCHASE_SENDERS = ['meta' => 'fireToFacebookCAPI', 'tiktok' => 'fireToTikTokCAPI', 'ga4' => 'fireToGA4MP'];
+
 /**
  * Send an order's Purchase once it is confirmed: by the admin after phoning the
  * customer, or by a verified online payment. Nothing is sent at checkout, so a
@@ -479,10 +485,13 @@ function fireToGA4MP($payload, array $orderData = [], ?PDO $pdo = null) {
  *
  * Idempotent per platform (purchase_event_dispatch): confirming again, or a
  * payment verified after the confirmation, never sends a second Purchase. A
- * platform that is not configured yet is released, so it can be sent later.
- * Returns the event id, or '' when the order is not (yet) a purchase.
+ * platform that is not configured yet is released, so it can be sent later; one
+ * that fails is tried again by the cron worker (purchaseRetryRun).
+ *
+ * @param array<string, callable> $senders the platforms to send to; tests pass their own
+ * @return array{event_id:string, reason:string, platforms:array<string,string>} event_id is '' when the order is not (yet) a purchase
  */
-function purchaseDispatchOrder(PDO $pdo, string $orderId, bool $allowTestOrder = false, string $actor = ''): array
+function purchaseDispatchOrder(PDO $pdo, string $orderId, bool $allowTestOrder = false, string $actor = '', array $senders = PURCHASE_SENDERS): array
 {
     $result = ['event_id' => '', 'reason' => '', 'platforms' => []];
     $stmt = $pdo->prepare('SELECT * FROM orders WHERE order_id = ? LIMIT 1');
@@ -536,9 +545,12 @@ function purchaseDispatchOrder(PDO $pdo, string $orderId, bool $allowTestOrder =
         $data[$field] = (string) ($context[$field] ?? '');
     }
     $payload = buildTrackingPayload('Purchase', $eventId, $data);
+    // A later try still reports the moment of the sale. Meta refuses anything
+    // older than 7 days, so an order sent long afterwards is moved inside that.
+    $payload['event_time'] = max((int) $purchase['occurred_ts'], time() - 6 * 86400);
     $before = purchaseDispatchStatuses($pdo, $orderId);
 
-    foreach (['meta' => 'fireToFacebookCAPI', 'tiktok' => 'fireToTikTokCAPI', 'ga4' => 'fireToGA4MP'] as $platform => $send) {
+    foreach ($senders as $platform => $send) {
         if (!purchaseClaimDispatch($pdo, $orderId, $platform, 'server')) {
             $status = $before[$platform]['status'] ?? 'sending';
             $result['platforms'][$platform] = $status === 'sent' ? 'already_sent' : $status;
@@ -556,7 +568,7 @@ function purchaseDispatchOrder(PDO $pdo, string $orderId, bool $allowTestOrder =
             $result['platforms'][$platform] = 'sent';
         } else {
             purchaseRecordDispatch($pdo, $orderId, $platform, 'failed', 'http_error', '', 'server');
-            // Release for a bounded retry: re-confirming or the admin button resends.
+            // Release for a bounded retry by the cron worker or the admin button.
             purchaseReleaseDispatch($pdo, $orderId, $platform, 'server');
             $result['platforms'][$platform] = 'failed_retryable';
             serverLog("Purchase dispatch failed (retryable): order=$orderId platform=$platform", 'ERROR');
@@ -571,4 +583,39 @@ function purchaseDispatchOrder(PDO $pdo, string $orderId, bool $allowTestOrder =
 function purchaseOnOrderConfirmed(PDO $pdo, string $orderId): string
 {
     return purchaseDispatchOrder($pdo, $orderId)['event_id'];
+}
+
+/** The admin's "send again": every platform that has not accepted this order's Purchase gets a fresh set of tries. */
+function purchaseResend(PDO $pdo, string $orderId, string $actor, array $senders = PURCHASE_SENDERS): array
+{
+    purchaseEventsSchema($pdo);
+    $pdo->prepare("UPDATE purchase_event_dispatch SET status = 'retry', attempts = 0, first_sent_at = NULL
+                    WHERE order_id = ? AND source = 'server' AND (status IN ('retry', 'failed', 'stopped') OR " . PURCHASE_STUCK_SQL . ')')
+        ->execute([$orderId]);
+    return purchaseDispatchOrder($pdo, $orderId, false, $actor, $senders);
+}
+
+/**
+ * Cron: try again what Meta, TikTok or GA4 did not accept, once each is due.
+ *
+ * @return array{purchase_retried:int, purchase_sent:int} platform copies
+ */
+function purchaseRetryRun(PDO $pdo, array $senders = PURCHASE_SENDERS): array
+{
+    $counts = ['purchase_retried' => 0, 'purchase_sent' => 0];
+    foreach (purchaseRetryDue($pdo) as $orderId => $platforms) {
+        $orderId = (string) $orderId; // PHP turns "26400" into an integer key
+        $minted = $pdo->prepare('SELECT eligibility FROM purchase_events WHERE order_id = ?');
+        $minted->execute([$orderId]);
+        // A test order's Purchase exists only because an admin asked for it.
+        $isTest = $minted->fetchColumn() === 'test_override';
+        $result = purchaseDispatchOrder($pdo, $orderId, $isTest, 'cron retry', array_intersect_key($senders, array_flip($platforms)));
+        if ($result['event_id'] === '') {
+            purchaseStopRetries($pdo, $orderId, $result['reason']);
+            continue;
+        }
+        $counts['purchase_retried'] += count($platforms);
+        $counts['purchase_sent'] += count(array_keys($result['platforms'], 'sent', true));
+    }
+    return $counts;
 }

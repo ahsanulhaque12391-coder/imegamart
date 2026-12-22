@@ -308,6 +308,11 @@ if ($method === 'GET' && $action === 'detail') {
     $itemStmt = $pdo->prepare('SELECT product_id, product_name, variant, quantity, price, total FROM order_items WHERE order_id = ? ORDER BY id');
     $itemStmt->execute([(int) $o['id']]);
     $fulfilment = fulfilmentState((string) $o['status']);
+    $dispatched = purchaseDispatchStatuses($pdo, $orderId);
+    $purchase = [];
+    foreach (PURCHASE_PLATFORMS as $platform) {
+        $purchase[$platform] = $dispatched[$platform]['status'] ?? null;
+    }
     jsonResponse(['success' => true, 'data' => [
         'orderId'       => (string) $o['order_id'],
         'customerName'  => (string) $o['customer_name'],
@@ -322,6 +327,8 @@ if ($method === 'GET' && $action === 'detail') {
         'address'       => (string) ($o['address'] ?? ''),
         'notes'         => (string) ($o['notes'] ?? ''),
         'isTestOrder'   => orderIsTest($o),
+        // Per platform: sent | retry | failed | stopped | sending, or null when it got nothing yet.
+        'purchase'      => $purchase,
         'subtotal'      => (float) $o['subtotal'],
         'delivery'      => (float) $o['delivery'],
         'discount'      => (float) $o['discount'],
@@ -361,7 +368,7 @@ if ($method === 'GET' && $action === 'detail') {
         'permissions' => [
             'confirm' => orderCan($role, 'confirm'), 'dispatch' => orderCan($role, 'dispatch'),
             'edit' => orderCan($role, 'edit'), 'refund' => orderCan($role, 'refund'),
-            'settle' => orderCan($role, 'settle'), 'testPurchase' => $role === 'admin',
+            'settle' => orderCan($role, 'settle'), 'testPurchase' => $role === 'admin', 'resendPurchase' => $role === 'admin',
         ],
     ]]);
 }
@@ -559,6 +566,25 @@ if ($method === 'POST' && $action === 'send_test_purchase') {
         'reason' => $result['reason'],
         'platforms' => $result['platforms'],
     ]]);
+}
+
+/**
+ * Send a real order's Purchase again (admin only) to the platforms that have
+ * not accepted it, e.g. after an expired access token was replaced. A platform
+ * that already has it reports already_sent and gets nothing.
+ */
+if ($method === 'POST' && $action === 'resend_purchase') {
+    if ($role !== 'admin') {
+        logAndError('Only an admin may send a Purchase again.', 403);
+    }
+    $orderId = sanitize((string) ($data['orderId'] ?? ''), 50);
+    require_once __DIR__ . '/../utils/server_tracking.php';
+    $result = purchaseResend($pdo, $orderId, (string) ($authUser['email'] ?? 'admin'));
+    if ($result['event_id'] === '') {
+        jsonResponse(['success' => false, 'error' => 'This order is not a sale that can be reported (' . $result['reason'] . ').'], 409);
+    }
+    guardAudit($pdo, $adminId, 'resend_purchase', $orderId, json_encode($result['platforms']));
+    jsonResponse(['success' => true, 'data' => ['platforms' => $result['platforms']]]);
 }
 
 /**

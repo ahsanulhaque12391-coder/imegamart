@@ -7,9 +7,9 @@ import ConfirmDialog, { type ConfirmRequest } from '@/components/admin/ConfirmDi
 import { getErrorMessage } from '@/lib/errors';
 import { areaLabelBn } from '@/lib/areas';
 import {
-  getOrderDetail, getOrderTimeline, updateOrderState, sendTestPurchase, OrderActionError,
-  FULFILMENT_LABELS, PAYMENT_STATUS_LABELS, SETTLEMENT_LABELS,
-  type OrderDetail, type TimelineEntry, type Fulfilment, type TestPurchaseResult,
+  getOrderDetail, getOrderTimeline, updateOrderState, sendTestPurchase, resendPurchase, OrderActionError,
+  FULFILMENT_LABELS, PAYMENT_STATUS_LABELS, SETTLEMENT_LABELS, PURCHASE_PLATFORM_LABELS, PURCHASE_STATUS_LABELS,
+  type OrderDetail, type TimelineEntry, type Fulfilment, type TestPurchaseResult, type PurchasePlatform,
 } from './ordersApi';
 
 const taka = (n: number) => `৳${Number(n || 0).toLocaleString('en-IN')}`;
@@ -98,7 +98,26 @@ export default function OrderDetailPanel({ orderId, canDelete, couriers, onSendT
     }
   };
 
+  const handleResendPurchase = async () => {
+    setBusy('resend-purchase');
+    try {
+      const { platforms } = await resendPurchase(orderId);
+      const named = (result: string) => Object.keys(platforms).filter((p) => platforms[p] === result).map((p) => PURCHASE_PLATFORM_LABELS[p as PurchasePlatform]).join(', ');
+      if (named('failed_retryable')) toast.error(`${named('failed_retryable')} did not accept it. It is tried again by itself for about a day.`);
+      if (named('not_configured')) toast.error(`${named('not_configured')} is not set up under Settings → Tracking.`);
+      if (named('sent')) toast.success(`Sent to ${named('sent')}.`);
+      await load();
+    } catch (err) {
+      toast.error(getErrorMessage(err) || 'Could not send the Purchase.');
+    } finally {
+      setBusy('');
+    }
+  };
+
   const perms = detail?.permissions;
+  // A Purchase exists only for a real order the shop has confirmed.
+  const purchase = detail?.purchase && !detail.isTestOrder && !['received', 'cancelled'].includes(detail.fulfilment)
+    ? (Object.entries(detail.purchase) as [PurchasePlatform, keyof typeof PURCHASE_STATUS_LABELS | null][]) : [];
   const isCod = detail?.payment === 'cod';
   const courierAllowed = detail && ['received', 'confirmed', 'processing', 'ready_to_ship'].includes(detail.fulfilment) && !detail.tracking;
   const anyCourier = couriers.pathao || couriers.steadfast || couriers.redx;
@@ -262,6 +281,28 @@ export default function OrderDetailPanel({ orderId, canDelete, couriers, onSendT
                     </Button>
                   ))}
                 </div>
+              </section>
+            )}
+
+            {purchase.length > 0 && perms?.resendPurchase && (
+              <section className="space-y-2 rounded-lg border p-3" aria-labelledby="od-purchase">
+                <h4 id="od-purchase" className="text-xs font-medium uppercase text-muted-foreground">Purchase reported to</h4>
+                <dl className="space-y-1 text-sm">
+                  {purchase.map(([platform, status]) => (
+                    <div key={platform} className="flex justify-between gap-3">
+                      <dt>{PURCHASE_PLATFORM_LABELS[platform]}</dt>
+                      <dd className={status === 'sent' ? 'font-medium text-success' : status === 'failed' || status === 'retry' ? 'font-medium text-destructive' : 'text-muted-foreground'}>
+                        {status ? PURCHASE_STATUS_LABELS[status] : 'Not sent'}
+                      </dd>
+                    </div>
+                  ))}
+                </dl>
+                {purchase.some(([, status]) => status !== 'sent') && (
+                  <Button size="sm" variant="outline" disabled={Boolean(busy)} onClick={() => void handleResendPurchase()}>
+                    {busy === 'resend-purchase' && <Loader2 className="mr-1 h-3.5 w-3.5 animate-spin" aria-hidden="true" />}
+                    Send again
+                  </Button>
+                )}
               </section>
             )}
 

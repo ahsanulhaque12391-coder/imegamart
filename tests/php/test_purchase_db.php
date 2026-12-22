@@ -118,7 +118,7 @@ purchaseReleaseDispatch($pdo, 'IMPUR0001', 'tiktok', 'server');
 $retry = $pdo->query("SELECT status, attempts FROM purchase_event_dispatch
                        WHERE order_id='IMPUR0001' AND platform='tiktok'")->fetch();
 T::same('retry', $retry['status'], 'a transient failure is released for retry');
-T::same(2, (int) $retry['attempts'], 'the attempt count advances');
+T::same(1, (int) $retry['attempts'], 'one try counts as one attempt; the next claim counts the next');
 
 T::group('purchase: a review approval can make an order eligible exactly once');
 $held = ['order_id' => 'IMPUR_HELD', 'status' => 'needs_review', 'payment' => 'cod'];

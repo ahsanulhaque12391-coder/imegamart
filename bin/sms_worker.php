@@ -1,6 +1,7 @@
 <?php
 /**
- * SMS outbox worker — cPanel cron compatible, no Node and no Redis.
+ * SMS/e-mail outbox worker, and the retries for Purchase events that Meta,
+ * TikTok or GA4 did not accept — cPanel cron compatible, no Node and no Redis.
  *
  * Cron (every 5 minutes), with the .env path made explicit so the worker loads
  * the same configuration as web requests regardless of cron's working dir:
@@ -9,7 +10,7 @@
  *     /home/USER/public_html/../bin/sms_worker.php >> /home/USER/private/logs/sms_worker.log 2>&1
  *
  * Usage:
- *   php bin/sms_worker.php              dispatch due messages
+ *   php bin/sms_worker.php              dispatch due messages and Purchase retries
  *   php bin/sms_worker.php --reconcile  also poll delivery reports
  *   php bin/sms_worker.php --purge      also drop expired attempt/IP rows
  *   php bin/sms_worker.php --limit=25
@@ -101,6 +102,15 @@ if (isset($options['reconcile'])) {
 
 if (isset($options['purge'])) {
     $counts['attempts_purged'] = guardPurgeOldAttempts($pdo);
+}
+
+// A tracking problem must never stop the messages above, so it comes last and on its own.
+try {
+    require_once $apiDir . '/utils/server_tracking.php';
+    require_once $apiDir . '/utils/purchase_events.php';
+    $counts += purchaseRetryRun($pdo);
+} catch (Throwable $e) {
+    serverLog('Purchase retry failed: ' . $e->getMessage(), 'ERROR');
 }
 
 // Release leases that a previous crashed run never finished.
