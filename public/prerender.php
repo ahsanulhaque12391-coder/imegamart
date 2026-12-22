@@ -5,6 +5,7 @@
  * Serves proper meta tags for product, shop, and generic pages
  */
 require_once __DIR__ . '/api/config.php';
+require_once __DIR__ . '/api/utils/page_head.php';
 
 $uri = $_SERVER['REQUEST_URI'] ?? '/';
 $uri = strtok($uri, '?'); // strip query string for matching
@@ -12,8 +13,7 @@ $uri = strtok($uri, '?'); // strip query string for matching
 // ── Detect page type ──
 // Slugs may hold spaces or non-ASCII ("Combo Offer"), so take the whole segment and decode it.
 $isProduct = preg_match('#^/product/([^/]+)#', $uri, $productMatch);
-$isShop = str_starts_with($uri, '/shop');
-$isCategory = $isShop && !empty($_GET['cat']);
+$page = strtolower(rtrim($uri, '/')) ?: '/';
 
 $pdo = getDB();
 $siteUrl = defined('SITE_DOMAIN') && SITE_DOMAIN !== '*' ? rtrim(SITE_DOMAIN, '/') : 'https://immbd.com';
@@ -148,16 +148,17 @@ if ($isProduct && !empty($productMatch[1])) {
             $meta['extra'] = $extra;
         }
     } catch (Exception $e) {}
-} elseif ($isCategory && !empty($_GET['cat'])) {
-    $catSlug = $_GET['cat'];
+} elseif (isset(PAGE_HEAD[$page])) {
+    [$meta['title'], $meta['description']] = PAGE_HEAD[$page];
+    $meta['url'] = $siteUrl . $page;
     try {
-        $stmt = $pdo->prepare("SELECT name, image_url FROM categories WHERE slug = ? LIMIT 1");
-        $stmt->execute([$catSlug]);
-        $cat = $stmt->fetch();
+        $cat = $page === '/shop' && is_string($_GET['cat'] ?? null) ? categoryPageHead($pdo, $_GET['cat']) : null;
         if ($cat) {
-            $meta['title'] = $cat['name'] . ' | ' . $siteName;
-            $meta['description'] = $cat['name'] . ' — ' . $siteName . ' এ সেরা দামে কিনুন';
-            if ($cat['image_url']) $meta['image'] = resolveUrl($cat['image_url'], $siteUrl);
+            $meta['title'] = $cat['title'];
+            $meta['description'] = $cat['description'];
+            // A shared category link must open that category, not the whole shop.
+            $meta['url'] .= $cat['query'];
+            if ($cat['image']) $meta['image'] = resolveUrl($cat['image'], $siteUrl);
         }
     } catch (Exception $e) {}
 }

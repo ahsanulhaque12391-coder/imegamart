@@ -89,7 +89,7 @@ export default function ShopPage() {
   useModalA11y(sheetOpen, sheetRef, () => setSheetOpen(false));
 
   const { data: products = [], isPending: isLoading, isError, refetch, fetchStatus } = useProducts();
-  const { data: categories = [] } = useCategories();
+  const { data: categories = [], isPending: categoriesPending } = useCategories();
   const summaries = useReviewSummaries();
 
   /** Every filter change is a new history entry (reversible with Back) and resets to page 1. */
@@ -157,7 +157,8 @@ export default function ShopPage() {
   const clearAll = () => setParams(new URLSearchParams(sortBy !== 'default' ? { sort: sortBy } : {}));
 
   const heading = catName || (searchQuery ? t('shop.searchResults', { q: searchQuery }) : t('shop.allProducts'));
-  const canonical = `${SITE_ORIGIN}/shop${selectedCat ? `?cat=${selectedCat}` : ''}`;
+  // Only a real category is a page of its own (boot.php decides the same way).
+  const canonical = `${SITE_ORIGIN}/shop${catName ? `?cat=${encodeURIComponent(selectedCat)}` : ''}`;
 
   const sortSelect = (
     // min-w-0 all the way down: a w-auto <select> is sized by its longest
@@ -174,17 +175,20 @@ export default function ShopPage() {
 
   return (
     <>
-      <Helmet>
-        <title>{catName ? `${catName} | I Mega Mart` : 'All products | I Mega Mart'}</title>
-        <meta name="description" content={catName ? `Shop ${catName} at I Mega Mart. Cash on delivery, nationwide delivery.` : 'Shop all products at I Mega Mart. Cash on delivery.'} />
-        <link rel="canonical" href={canonical} />
-        {(searchQuery || inStockOnly || offerOnly || minPrice !== null || maxPrice !== null || page > 1 || sortBy !== 'default') && <meta name="robots" content="noindex, follow" />}
-        <meta property="og:title" content={catName ? `${catName} | I Mega Mart` : 'All products | I Mega Mart'} />
-        <meta property="og:url" content={canonical} />
-        <meta property="og:image" content={shareImage} />
-        <meta property="og:type" content="website" />
-        <meta name="twitter:card" content="summary_large_image" />
-      </Helmet>
+      {/* boot.php has sent the category's own title; until its name is known, leave that one alone. */}
+      {!(selectedCat && categoriesPending) && (
+        <Helmet>
+          <title>{catName ? `${catName} | I Mega Mart` : 'All products | I Mega Mart'}</title>
+          <meta name="description" content={catName ? `Shop ${catName} at I Mega Mart. Cash on delivery, nationwide delivery.` : 'Shop all products at I Mega Mart. Cash on delivery.'} />
+          <link rel="canonical" href={canonical} />
+          {(searchQuery || inStockOnly || offerOnly || minPrice !== null || maxPrice !== null || page > 1 || sortBy !== 'default') && <meta name="robots" content="noindex, follow" />}
+          <meta property="og:title" content={catName ? `${catName} | I Mega Mart` : 'All products | I Mega Mart'} />
+          <meta property="og:url" content={canonical} />
+          <meta property="og:image" content={shareImage} />
+          <meta property="og:type" content="website" />
+          <meta name="twitter:card" content="summary_large_image" />
+        </Helmet>
+      )}
 
       <div className="container py-4 md:py-6">
         <nav aria-label="Breadcrumb" className="mb-3 flex items-center gap-1.5 text-sm text-muted-foreground">
