@@ -44,6 +44,8 @@ describe('i18n strings', () => {
     const t = useI18n.getState().t;
     expect(t('product.viewingNow', { count: 3 })).toContain('3');
     expect(t('product.viewingNow', { count: 3 })).not.toContain('{');
+    expect(t('product.viewingNow', { count: '1' })).toBe('1 other person viewing now');
+    expect(t('shop.results', { count: 1 })).toBe('1 product');
     expect(t('thanks.title', { name: 'রহিম' })).toContain('রহিম');
     expect(t('thanks.title', { name: 'রহিম' })).not.toContain('{');
   });

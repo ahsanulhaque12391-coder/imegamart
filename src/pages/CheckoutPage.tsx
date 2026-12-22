@@ -918,7 +918,8 @@ export default function CheckoutPage({ embedded = false, embeddedItem, armed = t
             <span className="text-sm text-muted-foreground">{includesDelivery ? t('checkout.total') : t('checkout.totalExclDelivery')}</span>
             <span className="text-lg font-bold tabular-nums">{fmt.price(payable)}</span>
           </div>
-          <Button type="submit" form="checkout-form" size="lg" className="h-14 w-full rounded-xl bg-[#121826] text-base font-semibold shadow-none hover:bg-primary" disabled={submitDisabled} aria-busy={busy || undefined}>
+          {/* On a 320px phone the text takes two lines instead of running over the button's edges. */}
+          <Button type="submit" form="checkout-form" size="lg" className="h-14 w-full whitespace-normal text-balance rounded-xl bg-[#121826] px-3 text-base font-semibold leading-tight shadow-none hover:bg-primary" disabled={submitDisabled} aria-busy={busy || undefined}>
             {busy && <Loader2 className="animate-spin" aria-hidden="true" />}{ctaLabel}
           </Button>
           <p className="mt-1.5 text-center text-xs text-muted-foreground">{t('checkout.trustLine')}{contactInfo?.phone ? <> • {t('checkout.hotline')} <span className="whitespace-nowrap">{contactInfo.phone}</span></> : null}</p>
