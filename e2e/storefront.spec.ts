@@ -611,7 +611,7 @@ test.describe('shopping flows', () => {
     await page.goto('/track-order');
     await page.getByLabel('Mobile number').fill('+880 1712-845630');
     await page.getByRole('button', { name: 'Find order' }).click();
-    await expect(page.getByText(/orders found/)).toBeVisible();
+    await expect(page.getByText(/1 order found/)).toBeVisible();
     await expect(page.getByText(orderId)).toHaveCount(0);
     await page.getByLabel(/Order ID/).fill(orderId);
     await page.getByRole('button', { name: 'Find order' }).click();

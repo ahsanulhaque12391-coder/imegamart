@@ -1,6 +1,7 @@
 import { chromium } from '@playwright/test';
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
+import { watched } from './guard.mjs';
 const OUT = process.argv[2]; const B = 'http://127.0.0.1';
 const sql = (q) => execFileSync('docker', ['exec', 'db', 'mariadb', '-uroot', '--default-character-set=utf8mb4', 'imegamart_local', '-N', '-e', q]).toString().trim();
 let bad = 0; const check = (ok, what) => { if (!ok) bad++; console.log(`${ok ? 'ok  ' : 'FAIL'} ${what}`); };
@@ -91,7 +92,7 @@ for (const [name, want, row] of rows) check(row[3] === want && Number(row[4]) ==
 // ── every page, five widths ──
 const pages = ['/', '/shop', '/shop?cat=kids-games', '/product/step-first-walker-moon-light', '/cart', '/checkout', '/track-order', '/contact', '/faq', '/about', '/shipping-policy', '/return-policy', '/refund-policy', '/privacy-policy', '/terms', '/login', '/wishlist', '/no-such-page'];
 for (const w of [320, 360, 390, 412, 1280]) {
-  const c = await browser.newContext(w < 700 ? phone(w) : desk); const page = await c.newPage(); const errs = []; watch(page, errs); follow(page); const told = new Set();
+  const c = await browser.newContext(w < 700 ? phone(w) : desk); const page = await watched(await c.newPage()); const errs = []; watch(page, errs); follow(page); const told = new Set();
   await page.goto(`${B}/product/table-ball-happy-winner`); await page.getByRole('button', { name: 'Add to Cart', exact: true }).click(); await page.getByText('Added to cart').first().waitFor();
   for (const path of pages) {
     await page.goto(B + path); await quiet(page, `${w}px ${path}`);
@@ -113,7 +114,7 @@ for (const w of [390, 1280]) {
   const c = await browser.newContext(w < 700 ? phone(w, 844) : { viewport: { width: 1280, height: 900 }, deviceScaleFactor: 2 });
   await c.addCookies(cookie.split('; ').map((kv) => ({ name: kv.split('=')[0], value: kv.split('=')[1], url: B })));
   await c.addInitScript(() => localStorage.setItem('imegamart_admin', JSON.stringify({ id: 1, email: 'owner@example.test', name: 'Owner', role: 'admin', expiresAt: Date.now() + 36e5 })));
-  const page = await c.newPage(); const errs = []; watch(page, errs);
+  const page = await watched(await c.newPage()); const errs = []; watch(page, errs);
   await page.goto(`${B}/ci-admin/orders`); await page.getByText('26502').first().waitFor(); await page.waitForTimeout(800);
   check((await cut(page)).length === 0, `${w}px admin Orders: nothing cut off ${await cut(page)}`); await page.screenshot({ path: `${OUT}/admin-orders-${w}.png` });
   { const card = page.locator('article').filter({ hasText: '26502' }).first(); await card.scrollIntoViewIfNeeded(); await page.waitForTimeout(300); check(await card.getByText('Same TxnID as order 26501').isVisible(), `${w}px admin: the card names the other order with the same TxnID`); await card.screenshot({ path: `${OUT}/admin-card-${w}.png` });

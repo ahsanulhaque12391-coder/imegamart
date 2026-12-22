@@ -11,3 +11,4 @@ step build npx vite build
 cat "$R/fingerprint.txt"
 step release php deploy/release/build_release.php --name=ci01 --out=/tmp/rel
 step verify php deploy/release/verify_release.php --extract=/tmp/rel-check /tmp/rel/ci01.zip
+tar czf "$R/dist.tgz" --exclude=./uploads -C dist .

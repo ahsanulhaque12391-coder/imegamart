@@ -13,7 +13,8 @@ mkdir -p /tmp/webtmp && chmod 777 /tmp/webtmp
 docker run -d --name web --network host -v /tmp/webtmp:/tmp -v /tmp/site:/home/immlbdc1/immbd.com immbd-app > /dev/null
 for _ in $(seq 30); do curl -fsS http://127.0.0.1/api/health.php && break; sleep 1; done; echo
 docker run --rm --network host -v /tmp:/tmp -v "$PWD:$PWD" immbd-app php /tmp/login.php "$PWD" > /tmp/login.json
-node ci/shop.mjs "$R" 2>&1 | tee "$R/log.txt"
+timeout 900 node ci/shop.mjs "$R" 2>&1 | tee "$R/log.txt"
+timeout 540 node ci/hang.mjs 2>&1 | tee "$R/hang.txt"
 
 echo '== what the first HTML says, before any JavaScript' | tee "$R/apache.txt"
 page() { curl -s -A "${2:-Mozilla/5.0}" -o /tmp/p.html -w "$1  %{http_code}" "http://127.0.0.1$1"; echo "  |  $(grep -oE '<title>[^<]*' /tmp/p.html | cut -c8-)  |  $(grep -oE 'rel="canonical"[^>]*href="[^"]*' /tmp/p.html | sed 's/.*href="//')  |  $(grep -oE 'name="description"[^>]*content="[^"]*' /tmp/p.html | sed 's/.*content="//' | cut -c1-90)"; }
