@@ -74,7 +74,7 @@ async function order({ slug, tel, city, address, shots }) {
   await page.close(); return [id, ...saved.split('\t')];
 }
 const near = async (page, sel, up) => { await page.locator(sel).evaluate((e, u) => window.scrollTo({ top: e.getBoundingClientRect().top + scrollY - u, behavior: 'instant' }), up); await page.waitForTimeout(500); };
-const shot = (name) => async (page) => { await page.evaluate(() => document.activeElement.blur()); await near(page, '#co-district', 130); await page.screenshot({ path: `${OUT}/owner-${name}.png` }); };
+const shot = (name) => async (page) => { await page.mouse.move(2, 2); await page.evaluate(() => document.activeElement.blur()); await near(page, '#co-district', 130); await page.screenshot({ path: `${OUT}/owner-${name}.png` }); };
 const rows = [
   ['Dhaka city', 'inside_dhaka', '80.00', 'ঢাকা', 'House 12, Road 3, Dhanmondi', await order({ slug: 'table-ball-happy-winner', tel: '01812845634', city: 'Dhaka city', address: 'House 12, Road 3, Dhanmondi', shots: { empty: shot('1-before'), picked: shot('2-dhaka') } })],
   ['Savar', 'sub_dhaka', '100.00', 'savar-dhaka', 'House 7, College Road, Savar', await order({ slug: 'led-desk-lamp', tel: '01712845633', city: 'Savar', address: 'House 7, College Road', shots: { picked: async (page) => {
