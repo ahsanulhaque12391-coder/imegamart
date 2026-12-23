@@ -67,12 +67,22 @@ async function visit(label, { phone = false, init, patch } = {}) {
     return r.abort();
   });
   // A beacon's body is hidden from the recorder; the same body in an ordinary request is not.
+  await c.addInitScript(() => {
+    window.__out = []; const t0 = performance.now(); const say = (how, url, body) => { try { const u = String(url?.url || url); if (!/facebook\.com/.test(u)) return; const p = new URLSearchParams(u.split('?')[1] || ''); const b = body instanceof FormData || body instanceof URLSearchParams ? body : typeof body === 'string' ? new URLSearchParams(body) : null; const g = (k) => p.get(k) || b?.get(k) || ''; window.__out.push(`${Math.round(performance.now() - t0)}ms ${how} ${g('ev') || '?'} id=${g('eid').slice(-8) || 'none'} length ${u.length} ${u.split('?')[0]}`); } catch (e) { window.__out.push(`${how}: ${e.message}`); } };
+    const d = Object.getOwnPropertyDescriptor(HTMLImageElement.prototype, 'src'); Object.defineProperty(HTMLImageElement.prototype, 'src', { ...d, set(v) { say('image', v); d.set.call(this, v); } });
+    const a = Element.prototype.setAttribute; Element.prototype.setAttribute = function (k, v) { if (/^(src|attributionsrc)$/i.test(k)) say(`attribute ${k}`, v); return a.call(this, k, v); };
+    const f = window.fetch; window.fetch = function (u, o) { say(`fetch${o?.keepalive ? ' keepalive' : ''}`, u, o?.body); return f.apply(this, arguments); };
+    if (window.fetchLater) { window.fetchLater = function (u, o) { say(`fetchLater after ${o?.activateAfter}`, u, o?.body); const { activateAfter, ...rest } = o || {}; f(u, { ...rest, mode: 'no-cors' }).catch(() => {}); return { activated: true }; }; }
+    const o = XMLHttpRequest.prototype.open; XMLHttpRequest.prototype.open = function (m, u) { say('xhr', u); return o.apply(this, arguments); };
+    const m = HTMLFormElement.prototype.submit; HTMLFormElement.prototype.submit = function () { say('form', this.action, new FormData(this)); return m.apply(this, arguments); };
+    const n = Navigator.prototype.sendBeacon; Navigator.prototype.sendBeacon = function (u, b) { say('beacon', u, b); return n.apply(this, arguments); };
+  });
   await c.addInitScript(() => { navigator.sendBeacon = (url, data) => { Promise.resolve(data instanceof Blob ? data.text() : typeof data === 'string' ? data : new URLSearchParams(data).toString()).then((body) => fetch(url, { method: 'POST', body, mode: 'no-cors' }).catch(() => {})); return true; }; });
   // What the page asks of Meta's pixel, and what the library does with it.
   await c.addInitScript(() => {
     window.__fb = []; const t0 = performance.now(); const say = (x) => window.__fb.push(`${Math.round(performance.now() - t0)}ms ${x}`); let wrapped = false, was = '';
     setInterval(() => {
-      if (!wrapped && typeof window.fbq === 'function') { wrapped = true; const real = window.fbq; for (const a of real.queue || []) say(`queued ${JSON.stringify([...a]).slice(0, 170)}`); window.fbq = new Proxy(real, { apply(t, th, a) { say(`call ${JSON.stringify(a).slice(0, 170)}`); return Reflect.apply(t, th, a); } }); }
+      if (!wrapped && typeof window.fbq === 'function') { wrapped = true; const real = window.fbq; for (const a of real.queue || []) say(`queued ${JSON.stringify([...a]).slice(0, 170)}`); window.fbq = window._fbq = new Proxy(real, { apply(t, th, a) { say(`call ${JSON.stringify(a).slice(0, 170)}`); return Reflect.apply(t, th, a); } }); }
       if (!wrapped) return; let st = ''; try { st = JSON.stringify(window.fbq.getState?.().pixels?.map((p) => ({ sent: p.eventCount, user: Object.keys(p.userData || {}).join() }))); } catch (e) { st = e.message; }
       const now = `library ${window.fbq.callMethod ? 'in' : 'not in'}, waiting ${window.fbq.queue?.length}, ${st || ''}`; if (now !== was) { was = now; say(now); }
     }, 20);
@@ -109,6 +119,7 @@ async function visit(label, { phone = false, init, patch } = {}) {
   }
   console.log(`== Google: ${JSON.stringify(Object.entries(hits.filter((h) => h.via === 'Google').reduce((a, h) => ({ ...a, [h.name]: (a[h.name] || 0) + 1 }), {})))}`);
   console.log(`== elsewhere: ${[...other].map(([k, n]) => `${k} x${n}`).join(', ')}`); for (const x of said) console.log(`== page said: ${x}`);
+  console.log('== sent to Meta, as the page saw it:'); for (const x of await page.evaluate(() => window.__out).catch((e) => [e.message])) console.log(`   ${x}`);
   console.log('== Meta pixel in the page:'); for (const x of fb) console.log(`   ${x}`);
   await c.close();
 }
