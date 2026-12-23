@@ -9,6 +9,7 @@ import ImageUpload from '@/components/ui/image-upload';
 import { getAdminSession, hasAdminRole } from '@/lib/adminAuth';
 import { createAdminUser, getAdminUsers, updateAdminUser, deleteAdminUser, type AdminUser, type AdminRole, changePassword } from '@/services/api';
 import type { Dispatch, SetStateAction } from "react";
+import { Switch } from '@/components/ui/switch';
 import { isCountedForTesting, leaveBrowserOut } from '@/lib/staffBrowser';
 
 interface Props { tracking: TrackingConfigAdmin; setTracking: Dispatch<SetStateAction<TrackingConfigAdmin>>; saving: boolean; onSave: () => void; }
@@ -28,10 +29,7 @@ export default function TrackingTab({ tracking, setTracking, saving, onSave }: P
                     : 'For up to 24 hours this browser is counted like a customer\'s, so you can test the tags: open the shop page again to start. After that it is left out again.'}
                 </p>
               </div>
-              <label className="relative inline-flex items-center cursor-pointer">
-                <input type="checkbox" checked={leftOut} onChange={e => { leaveBrowserOut(e.target.checked); setLeftOut(e.target.checked); }} className="sr-only peer" aria-label="Leave this browser out of tracking" />
-                <div className="w-9 h-5 bg-secondary rounded-full peer peer-checked:bg-primary transition-colors after:content-[''] after:absolute after:top-0.5 after:left-[2px] after:bg-background after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:after:translate-x-full" />
-              </label>
+              <Switch checked={leftOut} onCheckedChange={(out) => { leaveBrowserOut(out); setLeftOut(out); }} aria-label="Leave this browser out of tracking" />
             </div>
           </div>
 
