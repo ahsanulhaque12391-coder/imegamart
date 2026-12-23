@@ -1,0 +1,102 @@
+// One whole visit, from the first page to a placed order, with every tracking request written down and none sent.
+// The tag libraries come through Node; Chrome itself can reach only this test shop, so nothing gets to Google, Meta or TikTok.
+import { execFileSync } from 'node:child_process';
+import { writeFileSync } from 'node:fs';
+import { chromium } from '@playwright/test';
+const OUT = process.argv[2]; const ONLY = (process.argv[3] || '').split(',').filter(Boolean); const B = 'http://immbd.example';
+const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36';
+const sql = (q) => execFileSync('docker', ['exec', 'db', 'mariadb', '-uroot', '--default-character-set=utf8mb4', 'imegamart_local', '-N', '-e', q]).toString().trim();
+// The public half of the live setting; no access token, so the shop's own relay sends nothing on either.
+const cfg = { fbPixelId: '1686401559576057', fbPixelEnabled: true, gtmId: 'GTM-T6WG27D3', gtmEnabled: true, ga4Id: 'G-8FT8N01G1W', ga4Enabled: true, tiktokPixelId: 'DB9IQ8RC77UB3AQV2VHG', tiktokPixelEnabled: true };
+sql(`INSERT INTO site_settings (setting_key, setting_value) VALUES ('tracking_config', '${JSON.stringify(cfg)}') ON DUPLICATE KEY UPDATE setting_value = VALUES(setting_value)`);
+
+const cache = new Map();
+const lib = (href) => {
+  const u = new URL(href); if (u.searchParams.has('domain')) u.searchParams.set('domain', 'immbd.com');
+  if (!cache.has(u.href)) cache.set(u.href, fetch(u, { headers: { 'user-agent': UA, referer: 'https://immbd.com/' } }).then(async (r) => ({ status: r.status, type: r.headers.get('content-type') || 'text/javascript', body: Buffer.from(await r.arrayBuffer()) })));
+  return cache.get(u.href);
+};
+const isLib = (u, m) => m === 'GET' && ((u.hostname === 'www.googletagmanager.com' && /^\/(gtm\.js|gtag\/(js|destination))$/.test(u.pathname))
+  || (u.hostname === 'connect.facebook.net' && /\.js$|^\/signals\//.test(u.pathname)) || (u.hostname === 'analytics.tiktok.com' && /^\/i18n\/pixel\/.*\.js$/.test(u.pathname)));
+
+// The container as published: its tags, triggers and variables.
+{
+  const js = (await lib('https://www.googletagmanager.com/gtm.js?id=GTM-T6WG27D3')).body.toString(); const i = js.indexOf('{', js.indexOf('"resource"'));
+  let depth = 0, str = false, j = i; for (; j < js.length; j++) { const ch = js[j]; if (str) { if (ch === '\\') j++; else if (ch === '"') str = false; } else if (ch === '"') str = true; else if (ch === '{') depth++; else if (ch === '}' && !--depth) break; }
+  try { writeFileSync(`${OUT}/gtm.json`, JSON.stringify(JSON.parse(js.slice(i, j + 1)), null, 1)); } catch (e) { writeFileSync(`${OUT}/gtm.json`, js.slice(i, j + 1)); console.log('container kept as text:', e.message); }
+}
+
+const browser = await chromium.launch({ channel: 'chrome', args: ['--host-resolver-rules=MAP immbd.example 127.0.0.1, MAP * ~NOTFOUND', '--unsafely-treat-insecure-origin-as-secure=http://immbd.example'] });
+const parse = (t) => { try { return JSON.parse(t); } catch { return null; } };
+const short = (v, n = 60) => (v == null ? '' : String(typeof v === 'string' ? v : JSON.stringify(v)).slice(0, n));
+
+async function visit(label, { phone = false, init, patch } = {}) {
+  if (ONLY.length && !ONLY.includes(label)) return;
+  const hits = [], other = new Map(), said = new Set(); let at = 'landing'; const t0 = Date.now();
+  const add = (via, name, id, more = {}) => hits.push({ at, t: Date.now() - t0, via, name: name || '?', id: id || '', ...more });
+  const note = (q, u) => {
+    const post = q.postDataBuffer()?.toString('utf8') || '';
+    if (/(^|\.)facebook\.com$/.test(u.hostname) && u.pathname.startsWith('/tr')) {
+      const p = new URLSearchParams(u.search);
+      if (post.includes('form-data; name=')) for (const m of post.matchAll(/name="([^"]+)"\r?\n\r?\n([\s\S]*?)\r?\n--/g)) p.set(m[1], m[2]); else for (const [k, v] of new URLSearchParams(post)) p.set(k, v);
+      return add('Meta browser', p.get('ev'), p.get('eid'), { ids: short(p.get('cd[content_ids]')), value: p.get('cd[value]') || '', user: [...p.keys()].filter((k) => /^ud/.test(k)).join(' ') + (p.get('fbp') ? ' fbp' : '') + (p.get('fbc') ? ' fbc' : ''), url: short((p.get('dl') || '').replace(B, '')) });
+    }
+    if (u.hostname === 'analytics.tiktok.com') {
+      const j = parse(post); if (!j) { const k = `${u.hostname}${u.pathname} (unread body ${post.length})`; other.set(k, (other.get(k) || 0) + 1); return undefined; }
+      for (const e of j.batch || [j]) add('TikTok browser', e.event || e.action || e.type || u.pathname, e.event_id, { path: u.pathname.replace('/api/v2/', ''), ids: short((e.properties?.contents || [e.properties || {}]).map((c) => c.content_id).filter(Boolean)), value: e.properties?.value ?? '', user: Object.keys(e.context?.user || {}).filter((k) => e.context.user[k]).join(' '), url: short((e.context?.page?.url || '').replace(B, '')), trigger: e._inspection?.trigger || e.signal_insight_config?.trigger || e.auto_collected_properties?.page_trigger || '' });
+      return undefined;
+    }
+    if (/\/(g|j)\/collect/.test(u.pathname)) {
+      for (const line of post ? post.split('\n') : ['']) { const p = new URLSearchParams(`${u.search.slice(1)}&${line}`); if (p.get('en')) add('Google', p.get('en'), p.get('ep.event_id'), { key: p.get('_c') ? 'key event' : '', user: ['em', 'epn.x', 'uid'].filter((k) => p.get(k)).join(' '), value: p.get('epn.value') || '', ids: short([...p.keys()].filter((k) => /^pr\d+$/.test(k)).map((k) => p.get(k).split('~').find((x) => x.startsWith('id'))?.slice(2))), url: short((p.get('dl') || '').replace(B, '')), title: short(p.get('dt'), 40) }); }
+      return undefined;
+    }
+    const own = u.hostname === 'immbd.example' && u.pathname.match(/\/api\/track\/(facebook|tiktok)\.php$/)?.[1];
+    if (own) { const j = parse(post) || {}; return add(own === 'facebook' ? 'Meta server' : 'TikTok server', j.event_name, j.event_id, { ids: short(j.custom_data?.content_ids), value: j.custom_data?.value ?? '', user: Object.keys(j.user_data || {}).filter((k) => j.user_data[k] && k !== 'client_user_agent').join(' '), url: short((j.page_url || '').replace(B, '')) }); }
+    if (u.hostname !== 'immbd.example') { const k = `${u.hostname}${u.pathname}`; other.set(k, (other.get(k) || 0) + 1); }
+    return undefined;
+  };
+  const c = await browser.newContext({ userAgent: phone ? undefined : UA, viewport: phone ? { width: 390, height: 780 } : { width: 1366, height: 768 }, isMobile: phone, hasTouch: phone });
+  await c.route('**/*', async (r) => {
+    const q = r.request(), u = new URL(q.url()); if (u.hostname === 'immbd.example') { note(q, u); return r.continue(); }
+    if (isLib(u, q.method())) { const f = await lib(u.href); return r.fulfill({ status: f.status, contentType: f.type, headers: { 'access-control-allow-origin': '*' }, body: patch ? patch(u, f.body) : f.body }); }
+    note(q, u); return r.abort();
+  });
+  // A beacon's body is hidden from the recorder; the same body in an ordinary request is not.
+  await c.addInitScript(() => { navigator.sendBeacon = (url, data) => { Promise.resolve(data instanceof Blob ? data.text() : typeof data === 'string' ? data : new URLSearchParams(data).toString()).then((body) => fetch(url, { method: 'POST', body, mode: 'no-cors' }).catch(() => {})); return true; }; });
+  if (init) await c.addInitScript(init);
+  const page = await c.newPage(); page.on('pageerror', (e) => said.add(`page error: ${e.message.slice(0, 160)}`)); page.on('console', (m) => { if (/pixel|tiktok|gtm|duplicate/i.test(m.text())) said.add(`${m.type()}: ${m.text().slice(0, 200)}`); });
+  const step = async (name, act, wait = 4200) => { at = name; try { await act(); } catch (e) { console.log(`   STEP FAILED ${name}: ${e.message.split('\n')[0].slice(0, 200)}`); } await page.waitForTimeout(wait); };
+  const link = (href) => page.evaluate((h) => { const l = [...document.querySelectorAll(`a[href^="${h}"]`)].find((x) => x.getClientRects().length && new URL(x.href).pathname !== location.pathname); if (!l) throw new Error(`no link to ${h}`); l.click(); }, href);
+  const press = (name) => page.getByRole('button', { name, exact: true }).first().click({ timeout: 8000 });
+  await step('landing', async () => { await page.goto(`${B}/`, { waitUntil: 'load', timeout: 90000 }); await page.mouse.move(300, 300); await page.mouse.wheel(0, 60); if (phone) await page.touchscreen.tap(5, 400); }, 9000);
+  await step('shop', () => link('/shop'));
+  await step('product', () => link('/product/table-ball-happy-winner'));
+  await step('add to cart', () => press('Add to Cart'));
+  await step('cart', () => link('/cart'));
+  await step('checkout', () => link('/checkout'));
+  await step('typing details', async () => {
+    const f = (l) => page.getByLabel(l, { exact: true }); await f('Phone number').fill('01512845641'); await f('Email (optional)').fill('rahima@example.com'); await f('First name (optional)').fill('Rahima'); await f('Last name').fill('Khatun'); await f('Full address with thana').fill('House 1, Mirpur 10');
+    await f('City').fill('Dhaka'); await f('City').blur();
+  });
+  await step('placing the order', async () => { await press('Complete order'); await page.waitForURL('**/order-confirmation**', { timeout: 15000 }).catch(() => page.waitForURL((x) => !x.pathname.startsWith('/checkout'), { timeout: 5000 })); }, 6000);
+  await step('home after the order', () => link('/'));
+  await step('second product', async () => { await link('/product/'); });
+  await step('Buy Now', () => press('Buy Now'), 5000);
+  await step('WhatsApp', () => page.evaluate(() => { const l = [...document.querySelectorAll('a[href*="wa.me"], a[href*="whatsapp"]')].find((x) => x.getClientRects().length); if (!l) throw new Error('no WhatsApp link'); l.removeAttribute('target'); l.addEventListener('click', (e) => e.preventDefault()); l.click(); }));
+
+  console.log(`\n===== ${label} =====`);
+  let last = ''; for (const h of hits) { if (h.at !== last) { last = h.at; console.log(`-- ${h.at}`); } console.log(`   ${String(h.t).padStart(6)} ${h.via.padEnd(14)} ${h.name.padEnd(19)} id=${h.id ? h.id.slice(-8) : '-NONE-  '} ${[h.path, h.key, h.trigger && `trigger ${h.trigger}`, h.ids && `items ${h.ids}`, h.value !== '' && `value ${h.value}`, h.url, h.title && `"${h.title}"`, h.user && `[${h.user}]`].filter(Boolean).join(' ')}`); }
+  const same = (n) => ({ Pageview: 'PageView' })[n] || n; const events = hits.filter((h) => !['TikTok browser'].includes(h.via) || h.path === 'pixel');
+  for (const who of ['Meta', 'TikTok']) {
+    const b = events.filter((h) => h.via === `${who} browser`), s = events.filter((h) => h.via === `${who} server`); const names = [...new Set([...b, ...s].map((h) => same(h.name)))];
+    console.log(`== ${who}: browser copies / without an id / sent twice / server copies / server copies with a browser twin`);
+    for (const n of names) { const x = b.filter((h) => same(h.name) === n), y = s.filter((h) => same(h.name) === n); const ids = x.map((h) => h.id).filter(Boolean); console.log(`   ${n.padEnd(19)} ${x.length} / ${x.length - ids.length} / ${ids.length - new Set(ids).size} / ${y.length} / ${y.filter((h) => ids.includes(h.id)).length}`); }
+  }
+  console.log(`== Google: ${JSON.stringify(Object.entries(hits.filter((h) => h.via === 'Google').reduce((a, h) => ({ ...a, [h.name]: (a[h.name] || 0) + 1 }), {})))}`);
+  console.log(`== elsewhere: ${[...other].map(([k, n]) => `${k} x${n}`).join(', ')}`); for (const x of said) console.log(`== page said: ${x}`);
+  await c.close();
+}
+await visit('as live');
+await visit('as live, phone', { phone: true });
+await visit('TikTok loaded by the shop only', { init: () => { window.__immTtqLoaded = true; } });
+await browser.close(); process.exit(0);
