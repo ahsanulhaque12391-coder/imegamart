@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { clearCheckoutDraft, contactEmail, emptyDraft, loadCheckoutDraft, rememberDetails, saveCheckoutDraft } from '@/lib/checkoutDraft';
+import { clearCheckoutDraft, emptyDraft, loadCheckoutDraft, rememberDetails, saveCheckoutDraft } from '@/lib/checkoutDraft';
 
-const typed = { ...emptyDraft, contact: 'rahim@example.com', lastName: 'রহিম', phone: '01712845630', address: 'House 7', city: 'Savar' };
+const typed = { ...emptyDraft, phone: '01712845630', email: 'rahim@example.com', lastName: 'রহিম', address: 'House 7', city: 'Savar' };
 
 describe('what the checkout remembers', () => {
   beforeEach(() => { sessionStorage.clear(); localStorage.clear(); });
@@ -24,15 +24,15 @@ describe('what the checkout remembers', () => {
     expect(loadCheckoutDraft()).toEqual(emptyDraft);
   });
 
-  it('reads a draft of the form before 23 Dec 2026: phone and email apart, an apartment line, a list of cities', () => {
+  it('reads a draft of the form before 23 Dec 2026, with an apartment line and a list of cities', () => {
     const old = (more: Record<string, unknown>) => {
       sessionStorage.setItem('imegamart_checkout_draft', JSON.stringify({ name: 'Rahima Khatun', firstName: 'Rahima', lastName: 'Khatun', contact: '', phone: '01712845630', email: '', address: 'House 7', apartment: '', marketing: true, saveInfo: false, billingSame: true, ...more }));
       return loadCheckoutDraft();
     };
     expect(old({ area: 'savar-dhaka', district: 'ঢাকা', zone: 'sub_dhaka', apartment: '3B' })).toEqual({
-      ...emptyDraft, contact: '01712845630', phone: '01712845630', firstName: 'Rahima', lastName: 'Khatun', address: 'House 7, 3B', city: 'Savar', emailOffers: true,
+      ...emptyDraft, phone: '01712845630', firstName: 'Rahima', lastName: 'Khatun', address: 'House 7, 3B', city: 'Savar', emailOffers: true,
     });
-    expect(old({ area: 'গাজীপুর', district: 'গাজীপুর', email: 'r@example.com', billingCity: 'keraniganj-dhaka' })).toMatchObject({ city: 'Gazipur', contact: 'r@example.com', billingCity: 'Keraniganj' });
+    expect(old({ area: 'গাজীপুর', district: 'গাজীপুর', email: 'r@example.com', billingCity: 'keraniganj-dhaka' })).toMatchObject({ city: 'Gazipur', email: 'r@example.com', billingCity: 'Keraniganj' });
     // It said "sub-area" and never which town: "Dhaka" would quote it the cheaper city rate.
     expect(old({ area: 'ঢাকা', district: 'ঢাকা', zone: 'sub_dhaka' }).city).toBe('');
   });
@@ -40,9 +40,5 @@ describe('what the checkout remembers', () => {
   it('survives a broken or blocked storage', () => {
     sessionStorage.setItem('imegamart_checkout_draft', '{oops');
     expect(loadCheckoutDraft()).toEqual(emptyDraft);
-  });
-
-  it('knows an email address from a number', () => {
-    expect([contactEmail(' rahim@example.com '), contactEmail('01712845630'), contactEmail('rahim@'), contactEmail('')]).toEqual(['rahim@example.com', '', '', '']);
   });
 });

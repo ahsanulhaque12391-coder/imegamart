@@ -286,16 +286,16 @@ test.describe('shopping flows', () => {
 
     await orderButton(page).click();
     // The phone message is the exact wording the PHP gate returns.
-    for (const message of ['Please enter an email or mobile phone number', 'Please enter your name', 'Please enter your full address', 'Please enter your city', 'Enter a valid 11-digit mobile number.']) {
+    for (const message of ['Enter a valid 11-digit mobile number.', 'Please enter your name', 'Please enter your full address', 'Please enter your city']) {
       await expect(page.getByText(message, { exact: true })).toBeVisible();
     }
-    await expect(page.locator('#co-contact')).toBeFocused(); // the first mistake on the page
+    await expect(page.locator('#co-phone')).toBeFocused(); // the first mistake on the page
     expect(await (await request.get('/__mock/orders')).json()).toHaveLength(0);
 
     // Bangla digits are normalized by the shared phone module. NB: 01712345678 is a
     // sequential pattern and would be blocked, so use an ordinary number.
     await fillDelivery(page, { phone: '০১৭১২৮৪৫৬৩০' });
-    await expect(page.getByLabel('Phone', { exact: true })).toHaveValue('01712845630');
+    await expect(page.getByLabel('Phone number', { exact: true })).toHaveValue('01712845630');
     await expect(page.locator('#checkout-form [aria-invalid="true"]')).toHaveCount(0);
     const payable = price(2490 + 70);
     await expect(summaryLine(page, 'Shipping')).toHaveText(price(70));
@@ -325,7 +325,7 @@ test.describe('shopping flows', () => {
     const summary = page.getByRole('complementary', { name: 'Order summary' });
     await expect(summary.getByText(price(1150 + 70))).toBeVisible();
     await expect(summary.locator('li')).toHaveCount(isMobile ? 0 : 1);
-    const fixed = await page.evaluate(() => [...document.querySelectorAll('body *')].filter((e) => getComputedStyle(e).position === 'fixed' && e.getBoundingClientRect().height > 0).map((e) => e.outerHTML.slice(0, 80)));
+    const fixed = await page.evaluate(() => [...document.querySelectorAll('body *')].filter((e) => { const s = getComputedStyle(e); return s.position === 'fixed' && s.pointerEvents !== 'none' && e.getBoundingClientRect().height > 0; }).map((e) => e.outerHTML.slice(0, 80)));
     expect(fixed).toEqual([]);
     if (isMobile) {
       await openSummary(page);
@@ -342,31 +342,40 @@ test.describe('shopping flows', () => {
     }
   });
 
-  test('checkout: a number written as the contact is the phone number; an email leaves it to be typed', async ({ page, request }) => {
+  test('checkout: phone and email are two fields; only the phone is needed', async ({ page, request }) => {
     await addViaProductPage(page, 'led-desk-lamp');
     await page.goto('/checkout');
-    const contact = page.locator('#co-contact');
-    const phone = page.locator('#co-phone');
-    await contact.fill('01712845630');
-    await expect(phone).toHaveValue('01712845630');
-    await contact.fill('01812845639'); // a correction goes along
-    await expect(phone).toHaveValue('01812845639');
-    await phone.fill('01912845637'); // a number typed there stays
-    await contact.fill('01712845630');
-    await expect(phone).toHaveValue('01912845637');
-    await contact.fill('rahim@');
-    await contact.blur();
-    await expect(page.getByText('Enter a valid email or mobile phone number')).toBeVisible();
-    await contact.fill('rahim@example.com');
+    // Each is asked once, the phone first.
+    expect(await page.locator('#checkout-form input:is([type=tel], [type=email])').evaluateAll((els) => els.map((e) => e.id))).toEqual(['co-phone', 'co-email']);
+    await page.locator('#co-phone').fill('01712845630');
     await page.locator('#co-lastName').fill('রহিম'); // one name is enough
     await page.locator('#co-address').fill('House 7');
     await writeCity(page, 'Uttara');
+
+    // An email that is written has to be right, and says so when the field is left.
+    const email = page.getByLabel('Email (optional)', { exact: true });
+    await email.fill('rahim@');
+    await email.blur();
+    await expect(page.getByText('Enter a valid email address')).toBeVisible();
+    await orderButton(page).click();
+    await expect(email).toBeFocused();
+    expect(await (await request.get('/__mock/orders')).json()).toHaveLength(0);
+
+    await email.fill('rahim@example.com');
     await page.getByLabel('Text me with news and offers').check();
     const sent = page.waitForRequest((r) => r.url().includes('/api/orders.php') && r.method() === 'POST');
     await orderButton(page).click();
-    expect((await sent).postDataJSON()).toMatchObject({ customerName: 'রহিম', customerPhone: '01912845637', customerEmail: 'rahim@example.com', note: 'Wants offers by SMS', address: 'House 7, Uttara' });
+    expect((await sent).postDataJSON()).toMatchObject({ customerName: 'রহিম', customerPhone: '01712845630', customerEmail: 'rahim@example.com', note: 'Wants offers by SMS', address: 'House 7, Uttara' });
     await expect(page).toHaveURL(/order-confirmed/);
-    expect(await (await request.get('/__mock/orders')).json()).toHaveLength(1);
+
+    // Without an email the order goes through as well.
+    await addViaProductPage(page, 'led-desk-lamp');
+    await page.goto('/checkout');
+    await fillDelivery(page, { phone: '01712845630' });
+    await expect(page.locator('#co-email')).toHaveValue('');
+    await orderButton(page).click();
+    await expect(page).toHaveURL(/order-confirmed/);
+    expect(await (await request.get('/__mock/orders')).json()).toHaveLength(2);
   });
 
   test('checkout: "Save this information for next time" fills the form on the next visit', async ({ page }) => {

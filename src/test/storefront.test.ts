@@ -98,22 +98,21 @@ describe('checkout input handling', () => {
 
   it('validates each checkout field separately', () => {
     const t = (k: string) => k;
-    const good = { ...emptyDraft, contact: 'rahim@example.com', lastName: 'রহিম', phone: '০১৭১২৮৪৫৬৩০', address: 'বাসা ১', city: 'Gazipur' };
+    const good = { ...emptyDraft, phone: '০১৭১২৮৪৫৬৩০', lastName: 'রহিম', address: 'বাসা ১', city: 'Gazipur' };
     const check = (more: Partial<typeof good>, zone: 'outside_dhaka' | '' = 'outside_dhaka') => validateDelivery({ ...good, ...more }, zone, t);
     // The phone message is a literal string rather than an i18n key: it must match what
     // orders.php returns byte-for-byte, so a server rejection reads identically to the inline hint.
-    expect(validateDelivery({ ...emptyDraft, contact: 'not-an-email', phone: '123', address: ' ' }, 'inside_dhaka', t)).toEqual({
-      contact: 'error.contactInvalid',
+    expect(validateDelivery({ ...emptyDraft, phone: '123', email: 'not-an-email', address: ' ' }, 'inside_dhaka', t)).toEqual({
+      phone: 'Enter a valid 11-digit mobile number.',
+      email: 'error.emailInvalid',
       lastName: 'error.nameRequired',
       address: 'error.addressRequired',
       city: 'error.cityRequired',
-      phone: 'Enter a valid 11-digit mobile number.',
     });
     expect(check({})).toEqual({});
-    // Contact takes a mobile number too, and may stay empty when the phone field has one.
-    expect(check({ contact: '01712845630' })).toEqual({});
-    expect(check({ contact: '' })).toEqual({});
-    expect(check({ contact: '', phone: '' })).toEqual({ contact: 'error.contactRequired', phone: 'Enter a valid 11-digit mobile number.' });
+    // The phone number is needed; the email may stay empty.
+    expect(check({ email: 'rahim@example.com' })).toEqual({});
+    expect(check({ email: 'rahim@example.com', phone: '' })).toEqual({ phone: 'Enter a valid 11-digit mobile number.' });
     // One name is enough, in either box.
     expect(check({ firstName: 'রহিম', lastName: '' })).toEqual({});
     // A city we do not know, and no rate picked for it.

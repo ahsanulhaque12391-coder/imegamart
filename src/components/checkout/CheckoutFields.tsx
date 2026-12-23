@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { AlertCircle, ChevronDown, CircleHelp, Copy } from 'lucide-react';
 import type { CityPlace } from '@/lib/cityMatch';
-import { contactEmail, fullName, type CheckoutDraft } from '@/lib/checkoutDraft';
+import { fullName, type CheckoutDraft } from '@/lib/checkoutDraft';
 import { ratesFor } from '@/lib/deliveryPlace';
 import type { DeliveryZone } from '@/lib/districts';
 import { useI18n } from '@/lib/i18n';
@@ -19,29 +19,27 @@ import { PaymentLogo } from '@/components/payment/PaymentLogo';
 /** `shipping` is the row of rates, which is no field of its own in the draft. */
 export type FieldErrors = Partial<Record<keyof CheckoutDraft | 'shipping', string>>;
 /** From top to bottom, so that the first mistake on the page is the one shown. */
-export const FIELD_ORDER: (keyof FieldErrors)[] = ['contact', 'lastName', 'address', 'city', 'phone', 'shipping', 'billingAddress'];
+export const FIELD_ORDER: (keyof FieldErrors)[] = ['phone', 'email', 'lastName', 'address', 'city', 'shipping', 'billingAddress'];
 
 /** The longest city a customer can write. orders.php stores 100 characters. */
 const CITY_MAX = 80;
 
-/** The contact field is an email address or a mobile number; empty is fine once the phone field has one. */
-export function contactError(contact: string, phone: string, t: (k: string) => string): string | undefined {
-  if (contact.trim() === '') return normalizeBdPhone(phone) ? undefined : t('error.contactRequired');
-  return contactEmail(contact) || normalizeBdPhone(contact) ? undefined : t('error.contactInvalid');
-}
+/** The email may stay empty, but not half-written. */
+export const emailError = (email: string, t: (k: string) => string) =>
+  (!email.trim() || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim()) ? undefined : t('error.emailInvalid'));
 
-/** What an order needs: a name, an address, a city with a delivery rate and a mobile number. The rest is optional. */
+/** What an order needs: a mobile number, a name, an address and a city with a delivery rate. The rest is optional. */
 export function validateDelivery(form: CheckoutDraft, zone: DeliveryZone | '', t: (k: string) => string): FieldErrors {
   const phone = evaluatePhoneField(form.phone, true);
   const address = form.address.trim();
   const errors: FieldErrors = {
-    contact: contactError(form.contact, form.phone, t),
+    // Same wording the PHP gate returns, so a server rejection reads identically.
+    phone: phone.verdict === 'ok' ? undefined : phone.message || PHONE_FORMAT_MESSAGE,
+    email: emailError(form.email, t),
     // One name is enough, in either box.
     lastName: fullName(form) ? undefined : t('error.nameRequired'),
     address: !address || address.length > 500 ? t('error.addressRequired') : undefined,
     city: form.city.trim() ? undefined : t('error.cityRequired'),
-    // Same wording the PHP gate returns, so a server rejection reads identically.
-    phone: phone.verdict === 'ok' ? undefined : phone.message || PHONE_FORMAT_MESSAGE,
     shipping: form.city.trim() && !zone ? t('error.shippingRequired') : undefined,
     billingAddress: !form.billingSame && !form.billingAddress.trim() ? t('error.billingAddressRequired') : undefined,
   };
@@ -150,8 +148,10 @@ export interface FormFieldsProps {
   onFocus?: () => void;
 }
 
-export function ContactFields({ idPrefix, form, errors, onChange, onToggle, onFocus, onBlur, aside }: FormFieldsProps & {
-  onBlur: () => void;
+export function ContactFields({ idPrefix, form, errors, onChange, onToggle, onFocus, onPhoneBlur, onEmailBlur, aside }: FormFieldsProps & {
+  /** Fired when the field loses focus, so that a complete entry can be judged. */
+  onPhoneBlur: () => void;
+  onEmailBlur: () => void;
   /** Stands at the end of the title: the sign-in link. */
   aside?: ReactNode;
 }) {
@@ -163,18 +163,23 @@ export function ContactFields({ idPrefix, form, errors, onChange, onToggle, onFo
         <SectionTitle id={id('contact-title')}>{t('checkout.contactTitle')}</SectionTitle>
         {aside}
       </div>
-      <TextField id={id('contact')} label={t('checkout.contactLabel')} value={form.contact} hint={t('checkout.contactHint')}
-        onChange={(v) => onChange('contact', v)} onFocus={onFocus} onBlur={onBlur} error={errors.contact}
-        autoComplete="email" inputMode="email" maxLength={120} required className="mb-1.5" />
+      <div className="mb-1.5 grid gap-2.5">
+        <TextField id={id('phone')} label={t('checkout.phone')} value={form.phone} hint={t('checkout.phoneHint')}
+          onChange={(v) => onChange('phone', v)} onFocus={onFocus} onBlur={onPhoneBlur} error={errors.phone}
+          type="tel" autoComplete="tel" inputMode="tel" maxLength={20} required />
+        <TextField id={id('email')} label={t('checkout.email')} value={form.email}
+          onChange={(v) => onChange('email', v)} onFocus={onFocus} onBlur={onEmailBlur} error={errors.email}
+          type="email" autoComplete="email" inputMode="email" maxLength={120} />
+      </div>
       <CheckRow id={id('emailOffers')} label={t('checkout.emailOffers')}
         checked={form.emailOffers} onChange={(v) => onToggle('emailOffers', v)} />
+      <CheckRow id={id('smsOffers')} label={t('checkout.smsOffers')}
+        checked={form.smsOffers} onChange={(v) => onToggle('smsOffers', v)} />
     </section>
   );
 }
 
-export function DeliveryFields({ idPrefix, form, errors, onChange, onToggle, onFocus, onPhoneBlur, onCityFocus, onCityBlur }: FormFieldsProps & {
-  /** Fired when the phone field loses focus, so a complete entry can be judged. */
-  onPhoneBlur: () => void;
+export function DeliveryFields({ idPrefix, form, errors, onChange, onToggle, onFocus, onCityFocus, onCityBlur }: FormFieldsProps & {
   /** While the city is being typed, half a name must not move the delivery charge. */
   onCityFocus: () => void;
   onCityBlur: () => void;
@@ -200,12 +205,8 @@ export function DeliveryFields({ idPrefix, form, errors, onChange, onToggle, onF
         <TextField id={id('postalCode')} label={t('checkout.postalCode')} value={form.postalCode}
           onChange={(v) => onChange('postalCode', v)} onFocus={onFocus}
           autoComplete="postal-code" inputMode="numeric" maxLength={10} />
-        <TextField id={id('phone')} label={t('checkout.phone')} value={form.phone} hint={t('checkout.phoneHint')}
-          onChange={(v) => onChange('phone', v)} onFocus={onFocus} onBlur={onPhoneBlur} error={errors.phone}
-          type="tel" autoComplete="tel" inputMode="tel" maxLength={20} required className="col-span-2" />
       </div>
       <CheckRow id={id('saveInfo')} label={t('checkout.saveInfo')} checked={form.saveInfo} onChange={(v) => onToggle('saveInfo', v)} />
-      <CheckRow id={id('smsOffers')} label={t('checkout.smsOffers')} checked={form.smsOffers} onChange={(v) => onToggle('smsOffers', v)} />
     </section>
   );
 }

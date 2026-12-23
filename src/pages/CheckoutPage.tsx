@@ -14,7 +14,7 @@ import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { Button } from '@/components/ui/button';
 import StatusNotice from '@/components/common/StatusNotice';
 import OptimizedImage from '@/components/ui/optimized-image';
-import { ContactFields, DeliveryFields, ShippingRates, BillingFields, PaymentMethodPicker, WalletPaymentPanel, SectionTitle, FIELD_ORDER, contactError, validateDelivery, validateWalletPayment, friendlyOrderError, type FieldErrors, type FormFieldsProps, type WalletPaymentValues, type WalletFieldErrors } from '@/components/checkout/CheckoutFields';
+import { ContactFields, DeliveryFields, ShippingRates, BillingFields, PaymentMethodPicker, WalletPaymentPanel, SectionTitle, FIELD_ORDER, emailError, validateDelivery, validateWalletPayment, friendlyOrderError, type FieldErrors, type FormFieldsProps, type WalletPaymentValues, type WalletFieldErrors } from '@/components/checkout/CheckoutFields';
 import { OrderLines, OrderTotals, payableAmount, variantText } from '@/components/checkout/OrderSummary';
 import CouponField from '@/components/checkout/CouponField';
 import { isWalletMethod, normalizeTxnId, paymentOptions } from '@/lib/paymentMethods';
@@ -38,7 +38,7 @@ import { identifyTikTok, identifyMeta } from '@/lib/serverTracking';
 import { useI18n } from '@/lib/i18n';
 import { useFormat } from '@/lib/format';
 import { cn } from '@/lib/utils';
-import { loadCheckoutDraft, saveCheckoutDraft, clearCheckoutDraft, rememberDetails, contactEmail, fullName, normalizeBdPhone, type CheckoutDraft } from '@/lib/checkoutDraft';
+import { loadCheckoutDraft, saveCheckoutDraft, clearCheckoutDraft, rememberDetails, fullName, normalizeBdPhone, type CheckoutDraft } from '@/lib/checkoutDraft';
 import { useCheckoutLeadCapture } from '@/hooks/useCheckoutLeadCapture';
 import type { CartItem } from '@/types';
 
@@ -165,10 +165,8 @@ export default function CheckoutPage({ embedded = false, embeddedItem, armed = t
   const [serverPhoneError, setServerPhoneError] = useState('');
   const phoneVerdict = evaluatePhoneField(form.phone, phoneTouched);
   const phone = normalizeBdPhone(form.phone);
-  const email = contactEmail(form.contact);
+  const email = emailError(form.email, t) ? '' : form.email.trim();
   const trackedCheckout = useRef(false);
-  const formRef = useRef(form);
-  formRef.current = form;
 
   // ── Delivery ────────────────────────────────────────────────────────────
   const [areas, setAreas] = useState<AreaNames | null>(null);
@@ -228,7 +226,6 @@ export default function CheckoutPage({ embedded = false, embeddedItem, armed = t
     const [first = '', ...rest] = customer.name.trim().split(/\s+/);
     setForm((f) => ({
       ...f,
-      contact: f.contact || customer.phone,
       phone: f.phone || customer.phone,
       address: f.address || customer.address || '',
       ...(fullName(f) ? {} : { firstName: rest.length ? first : '', lastName: rest.length ? rest.join(' ') : first }),
@@ -245,7 +242,7 @@ export default function CheckoutPage({ embedded = false, embeddedItem, armed = t
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [items, subtotal, itemCount, armed]);
 
-  // A number that was typed, copied from the contact field or filled in on sign-in is checked once.
+  // A number that was typed or filled in on sign-in is checked once.
   const checkedPhone = useRef(phone);
   useEffect(() => {
     if (checkedPhone.current === phone) return;
@@ -301,35 +298,23 @@ export default function CheckoutPage({ embedded = false, embeddedItem, armed = t
     trackAddShippingInfo(ecomItems(), subtotal, z, trackedUser());
   };
 
-  /** The number the contact field put into the phone field; one the customer typed there is never overwritten. */
-  const copiedPhone = useRef('');
   const handleChange: FormFieldsProps['onChange'] = (field, value) => {
     // Bangla digits typed on a Bangla keyboard become ASCII as they are typed,
     // so the 01XXXXXXXXX validation sees the number the customer meant.
-    if (['contact', 'phone', 'postalCode', 'billingPhone', 'billingPostalCode'].includes(field)) value = toAsciiDigits(value);
-    const patch: Partial<CheckoutDraft> = { [field]: value };
-    if (field === 'city') patch.picked = ''; // another city, another rate
-    if (field === 'contact') {
-      const number = normalizeBdPhone(value);
-      const typed = formRef.current.phone;
-      if (number && (!typed.trim() || typed === copiedPhone.current)) patch.phone = copiedPhone.current = number;
+    if (['phone', 'postalCode', 'billingPhone', 'billingPostalCode'].includes(field)) value = toAsciiDigits(value);
+    // Another city, another rate.
+    setForm((f) => ({ ...f, [field]: value, ...(field === 'city' ? { picked: '' } : {}) }));
+    if (field === 'phone') {
+      setPhoneTouched(false);     // stop judging until they finish or leave the field
+      setServerPhoneError('');    // a changed number deserves a fresh verdict
+    } else {
+      setErrors((e) => ({ ...e, [field]: undefined, ...(field === 'city' ? { shipping: undefined } : {}) }));
     }
-    setForm((f) => ({ ...f, ...patch }));
-    // The phone field's message follows phoneVerdict below.
-    if (field === 'phone') setErrors((e) => ({ ...e, contact: formRef.current.contact.trim() ? e.contact : undefined }));
-    else setErrors((e) => ({ ...e, [field]: undefined, ...(field === 'city' ? { shipping: undefined } : {}) }));
-    if (field === 'phone') setPhoneTouched(false); // stop judging until they finish or leave the field
-    if ('phone' in patch) setServerPhoneError(''); // a changed number deserves a fresh verdict
     setApiError('');
     setMaybeReceived(false);
   };
 
   const handleToggle: FormFieldsProps['onToggle'] = (field, value) => setForm((f) => ({ ...f, [field]: value }));
-
-  const handleContactBlur = () => {
-    const { contact, phone: typed } = formRef.current;
-    if (contact.trim()) setErrors((e) => ({ ...e, contact: contactError(contact, typed, t) }));
-  };
 
   const handleCityBlur = () => {
     setCityFocused(false);
@@ -451,9 +436,7 @@ export default function CheckoutPage({ embedded = false, embeddedItem, armed = t
       zone: finalZone,
       address: sanitizeHTML(deliveryAddress(form, at, district, names)),
     };
-    const otherNumber = normalizeBdPhone(form.contact);
     const extraNote = [
-      otherNumber && otherNumber !== phone ? `Contact number: ${otherNumber}` : '',
       form.emailOffers && email ? 'Wants offers by email' : '',
       form.smsOffers ? 'Wants offers by SMS' : '',
       form.billingSame ? '' : `Billing address: ${[
@@ -734,11 +717,11 @@ export default function CheckoutPage({ embedded = false, embeddedItem, armed = t
       )}
       <form id="checkout-form" noValidate onSubmit={(e) => { e.preventDefault(); void handleSubmit(); }} className="space-y-8">
         <div className="space-y-8" onBlur={lead.onFieldBlur}>
-          <ContactFields {...fields} onBlur={handleContactBlur} aside={!customer && (
-            <Link to="/login" state={{ from: pathname + search, phone: form.phone || normalizeBdPhone(form.contact) }}
+          <ContactFields {...fields} onPhoneBlur={() => setPhoneTouched(true)} onEmailBlur={() => setErrors((e) => ({ ...e, email: emailError(form.email, t) }))} aside={!customer && (
+            <Link to="/login" state={{ from: pathname + search, phone: form.phone }}
               className="tap-safe text-sm text-brand-ink underline-offset-4 hover:underline">{t('nav.signIn')}</Link>
           )} />
-          <DeliveryFields {...fields} onPhoneBlur={() => setPhoneTouched(true)} onCityFocus={() => setCityFocused(true)} onCityBlur={handleCityBlur} />
+          <DeliveryFields {...fields} onCityFocus={() => setCityFocused(true)} onCityBlur={handleCityBlur} />
         </div>
 
         <ShippingRates idPrefix="co" zone={zone} place={place} cityWritten={form.city.trim() !== ''} chargeFor={chargeFor} error={errors.shipping} onPick={handlePick} />

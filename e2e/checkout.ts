@@ -27,9 +27,8 @@ export async function writeCity(page: Page, city: string) {
   await field.blur();
 }
 
-/** The number goes into the contact field; the phone field takes it over. */
 export async function fillContact(page: Page, phone = '01715839274') {
-  await page.getByLabel('Email or mobile phone number', { exact: true }).fill(phone);
+  await page.getByLabel('Phone number', { exact: true }).fill(phone);
   await page.getByLabel('First name (optional)', { exact: true }).fill('টেস্ট');
   await page.getByLabel('Last name', { exact: true }).fill('গ্রাহক');
 }
