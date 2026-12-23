@@ -345,9 +345,9 @@ test.describe('shopping flows', () => {
   test('checkout: phone and email are two fields; only the phone is needed', async ({ page, request }) => {
     await addViaProductPage(page, 'led-desk-lamp');
     await page.goto('/checkout');
+    await page.locator('#co-phone').fill('01712845630');
     // Each is asked once, the phone first.
     expect(await page.locator('#checkout-form input:is([type=tel], [type=email])').evaluateAll((els) => els.map((e) => e.id))).toEqual(['co-phone', 'co-email']);
-    await page.locator('#co-phone').fill('01712845630');
     await page.locator('#co-lastName').fill('রহিম'); // one name is enough
     await page.locator('#co-address').fill('House 7');
     await writeCity(page, 'Uttara');
