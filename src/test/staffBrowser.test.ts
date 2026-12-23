@@ -4,7 +4,7 @@ import { isCountedForTesting, isStaffBrowser, leaveBrowserOut } from '@/lib/staf
 import { sendServerSideEvent } from '@/lib/serverTracking';
 
 const page = readFileSync('index.html', 'utf8')
-  .replaceAll('%VITE_GTM_ID%', 'GTM-T6WG27D3').replaceAll('%VITE_META_PIXEL_ID%', '1686401559576057').replaceAll('%VITE_GA4_ID%', 'G-8FT8N01G1W');
+  .replace(/%VITE_GTM_ID%/g, 'GTM-T6WG27D3').replace(/%VITE_META_PIXEL_ID%/g, '1686401559576057').replace(/%VITE_GA4_ID%/g, 'G-8FT8N01G1W');
 /** The page's first three scripts (switches + GTM, Meta, TikTok), run as on the live address. */
 const head = [...page.matchAll(/<script>([\s\S]*?)<\/script>/g)].slice(0, 3).map((m) => m[1]);
 

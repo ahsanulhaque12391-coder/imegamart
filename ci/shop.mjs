@@ -161,7 +161,7 @@ for (const w of [390, 1280]) {
     }
   }
   { // the shop's own browser: the mark an admin's session leaves, and the switch that counts it for a day
-    await page.goto(`${B}/ci-admin/tracking`); const box = page.getByLabel('Leave this browser out of tracking'); await box.waitFor({ state: 'attached' }); await page.waitForTimeout(700);
+    const box = page.getByLabel('Leave this browser out of tracking'); const openTab = async () => { await page.goto(`${B}/ci-admin/settings`); await page.getByText('Tracking', { exact: true }).last().click(); await box.waitFor({ state: 'attached' }); await page.waitForTimeout(700); }; await openTab();
     const mark = async () => (await c.cookies()).find((x) => x.name === '_imm_staff'); const first = await mark();
     check(first?.value === '1' && (first.expires - Date.now() / 1000) / 86400 > 364 && await box.isChecked(), `${w}px admin Tracking: this browser is left out for a year (${first?.value}, ${Math.round((first?.expires - Date.now() / 1000) / 86400)} days)`);
     check((await cut(page)).length === 0, `${w}px admin Tracking: nothing cut off ${await cut(page)}`); await page.screenshot({ path: `${OUT}/admin-tracking-${w}.png` });
@@ -171,7 +171,7 @@ for (const w of [390, 1280]) {
     await card.locator('label').click(); await page.waitForTimeout(300); const later = Number((await mark())?.value) - Date.now() / 1000;
     check(!(await box.isChecked()) && later > 86000 && later <= 86400, `${w}px: switched off, it is counted for ${Math.round(later / 3600)} hours`); await card.screenshot({ path: `${OUT}/own-browser-${w}-counted.png` });
     await s3.reload(); await s3.waitForTimeout(6000); check(relayed.length >= 2, `${w}px: then the shop sends again (${relayed.length})`); await s3.close();
-    await page.reload(); await box.waitFor({ state: 'attached' }); await page.waitForTimeout(900); check(!(await box.isChecked()) && Number((await mark())?.value) > 1e9, `${w}px: a session check does not end the test early`);
+    await openTab(); check(!(await box.isChecked()) && Number((await mark())?.value) > 1e9, `${w}px: a session check does not end the test early`);
     await card.locator('label').click(); await page.waitForTimeout(300); check((await mark())?.value === '1', `${w}px: switched on again, it is left out at once`);
   }
   await page.goto(`${B}/ci-admin/settings`); await page.getByText('Branding', { exact: true }).first().click().catch(() => {}); await page.waitForTimeout(700);

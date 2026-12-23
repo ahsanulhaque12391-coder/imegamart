@@ -63,7 +63,7 @@ async function visit(label, { phone = false, init, patch, gateway = false, staff
   const c = await browser.newContext({ userAgent: phone ? UA_PHONE : UA, viewport: phone ? { width: 390, height: 780 } : { width: 1366, height: 768 }, isMobile: phone, hasTouch: phone });
   await c.route('**/*', async (r) => {
     const q = r.request(), u = new URL(q.url());
-    if (gateway && u.hostname === 'immbd.example' && q.resourceType() === 'document') { const f = await r.fetch(); return r.fulfill({ response: f, body: (await f.text()).replace(/<head[^>]*>/, (m) => m + GATEWAY) }); }
+    if (gateway && u.hostname === 'immbd.example' && q.resourceType() === 'document') { const f = await r.fetch({ url: `http://127.0.0.1${u.pathname}${u.search}` }); return r.fulfill({ response: f, body: (await f.text()).replace(/<head[^>]*>/, (m) => m + GATEWAY) }); }
     if (u.hostname === 'immbd.example') { note(q, u); return r.continue(); }
     if (isLib(u, q.method())) { const f = await lib(u.href); return r.fulfill({ status: f.status, contentType: f.type, headers: { 'access-control-allow-origin': '*' }, body: patch ? patch(u, f.body) : f.body }); }
     note(q, u);
