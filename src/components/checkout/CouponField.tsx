@@ -1,12 +1,11 @@
 import { useState } from 'react';
-import { Loader2, X } from 'lucide-react';
+import { Loader2, Tag, X } from 'lucide-react';
 import { useCart } from '@/contexts/CartContext';
 import { useI18n } from '@/lib/i18n';
-import { useFormat } from '@/lib/format';
-import { Button } from '@/components/ui/button';
+import { cn } from '@/lib/utils';
 
 /**
- * Coupon entry.
+ * Discount code.
  *
  * Lives on the checkout page as well as the cart because Buy Now never passes
  * through the cart — without it, every Buy Now customer is structurally unable
@@ -15,23 +14,22 @@ import { Button } from '@/components/ui/button';
  * Applying is a nested-form hazard: checkout is already one big <form>, so this
  * is a plain <div> with a button, never a <form>, and Enter is handled here.
  */
-export default function CouponField({ idPrefix }: { idPrefix: string }) {
-  const { appliedCoupon, couponDiscount, applyCoupon, removeCoupon } = useCart();
+export default function CouponField({ idPrefix, autoFocus }: { idPrefix: string; autoFocus?: boolean }) {
+  const { appliedCoupon, applyCoupon, removeCoupon } = useCart();
   const { t } = useI18n();
-  const fmt = useFormat();
   const [code, setCode] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
 
   const inputId = `${idPrefix}-coupon`;
   const errorId = `${idPrefix}-coupon-error`;
+  const typed = code.trim();
 
   const apply = async () => {
-    const trimmed = code.trim();
-    if (!trimmed || busy) return;
+    if (!typed || busy) return;
     setBusy(true);
     setError('');
-    const failure = await applyCoupon(trimmed);
+    const failure = await applyCoupon(typed);
     setBusy(false);
     if (failure) setError(failure);
     else setCode('');
@@ -39,51 +37,36 @@ export default function CouponField({ idPrefix }: { idPrefix: string }) {
 
   if (appliedCoupon) {
     return (
-      <div className="flex items-center justify-between gap-3 rounded-card border border-success/40 bg-success/5 p-3.5">
-        <p className="min-w-0 text-[15px]">
-          <span className="font-semibold text-success">{appliedCoupon.code}</span>
-          {couponDiscount > 0 && (
-            <span className="block text-sm text-muted-foreground tabular-nums">
-              −{fmt.price(couponDiscount)}
-            </span>
-          )}
-        </p>
-        <Button
-          type="button" variant="ghost" size="sm"
-          onClick={removeCoupon}
-        >
-          <X aria-hidden="true" />{t('checkout.couponRemove')}
-        </Button>
-      </div>
+      <p className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-[#E9EBEE] pl-2.5 text-sm font-semibold">
+        <Tag className="h-4 w-4" aria-hidden="true" />{appliedCoupon.code}
+        <button type="button" onClick={removeCoupon} aria-label={`${t('checkout.couponRemove')} ${appliedCoupon.code}`} className="grid h-9 w-9 place-items-center rounded-lg text-muted-foreground hover:text-foreground">
+          <X className="h-4 w-4" aria-hidden="true" />
+        </button>
+      </p>
     );
   }
 
   return (
     <div>
-      <div className="flex gap-2">
-        <div className="mfield min-w-0 flex-1">
-          <input
-            id={inputId}
-            type="text"
-            autoComplete="off"
-            autoCapitalize="characters"
-            placeholder=" "
-            value={code}
-            onChange={(e) => { setCode(e.target.value); setError(''); }}
-            // Enter must apply the coupon, not submit the order behind it.
-            onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); void apply(); } }}
-            aria-invalid={error ? true : undefined}
-            aria-describedby={error ? errorId : undefined}
-            className="mfield-control uppercase"
-          />
-          <label htmlFor={inputId} className="mfield-label">{t('checkout.discountCode')}</label>
-        </div>
-        <Button type="button" variant="primaryOutline" className="h-14 shrink-0" onClick={() => void apply()} disabled={busy || !code.trim()}>
-          {busy && <Loader2 className="animate-spin" aria-hidden="true" />}
-          {t('checkout.couponApply')}
-        </Button>
+      <div className="mfield">
+        <input
+          id={inputId} type="text" autoComplete="off" autoCapitalize="characters" spellCheck={false} placeholder=" "
+          autoFocus={autoFocus} value={code}
+          onChange={(e) => { setCode(e.target.value); setError(''); }}
+          // Enter must apply the coupon, not submit the order behind it.
+          onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); void apply(); } }}
+          aria-invalid={error ? true : undefined}
+          aria-describedby={error ? errorId : undefined}
+          className="mfield-control pr-24 uppercase"
+        />
+        <label htmlFor={inputId} className="mfield-label">{t('checkout.discountCode')}</label>
+        <button type="button" onClick={() => void apply()} disabled={busy || !typed}
+          className={cn('absolute inset-y-[5px] right-[5px] inline-flex min-w-16 items-center justify-center gap-1.5 rounded-lg px-3 text-sm font-semibold transition-colors',
+            typed ? 'bg-[#121826] text-white hover:bg-primary' : 'bg-[#F1F2F4] text-muted-foreground')}>
+          {busy && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}{t('checkout.couponApply')}
+        </button>
       </div>
-      {error && <p id={errorId} className="field-error mt-1.5">{error}</p>}
+      {error && <p id={errorId} role="alert" className="field-error">{error}</p>}
     </div>
   );
 }

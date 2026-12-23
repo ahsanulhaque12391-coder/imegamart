@@ -172,86 +172,85 @@
     @apply mt-1.5 flex items-start gap-1.5 border-l-[3px] border-brand-ink pl-2.5 text-[13px] font-medium leading-snug text-foreground;
   }
 
-  /**
-   * Checkout's quiet field — the label lives inside the box and shrinks out of
-   * the way once there is a value.
-   *
-   * Deliberately NOT a change to .field-control, which the footer, contact,
-   * login and review forms all share: this shape only earns its keep where a
-   * column of fields is the whole screen and every label above a box is
-   * another line of text between the customer and paying.
-   *
-   * The label is a real <label for=...>, never a placeholder — a placeholder
-   * disappears exactly when someone looks up to check what they are filling
-   * in. It sits after the input in the DOM so the float can key off
-   * :placeholder-shown, which is why every control here carries
-   * placeholder=" ".
-   */
-  /**
-   * Checkout keeps a fixed total-and-order bar pinned to the bottom below lg,
-   * and a browser scrolling a field into view does not know it is there — it
-   * stops as soon as the field is technically on screen, which on a short
-   * phone is underneath the bar. Caught on a 390×664 iPhone: the thana field
-   * scrolled "into view" and then could not be tapped.
-   *
-   * scroll-margin-bottom reserves the bar's height during any scroll-into-view
-   * — the browser's own, tab-to-next-field, or an autofill jump — so the field
-   * lands above it. Zero from lg up, where the bar is not rendered.
-   */
-  .mfield,
-  .mgroup {
-    @apply scroll-mb-36 lg:scroll-mb-0;
+  /** Header, form and summary of the checkout share these edges: one column on phones and tablets, 500 + 400 px beside each other from lg. */
+  .checkout-width {
+    @apply mx-auto w-full max-w-[612px] px-4 lg:max-w-[980px] lg:px-0;
   }
+
+  /**
+   * Checkout field: the label stands inside the box and moves up when there is a value.
+   *
+   * Deliberately NOT a change to .field-control, which the footer, contact, login and
+   * review forms all share: this shape only earns its keep where a column of fields is
+   * the whole screen.
+   *
+   * The label is a real <label for=...>, never a placeholder — a placeholder disappears
+   * exactly when someone looks up to check what they are filling in. It sits after the
+   * input in the DOM so the move can key off :placeholder-shown, which is why every
+   * control here carries placeholder=" ".
+   */
   .mfield {
     @apply relative;
   }
   .mfield-control {
-    @apply block w-full min-h-14 rounded-xl border border-border bg-white px-4 pb-1.5 pt-6 text-base text-foreground shadow-[0_1px_2px_rgba(18,24,38,0.04)] transition focus:border-foreground focus:outline-none focus:ring-[3px] focus:ring-primary/15 disabled:cursor-not-allowed disabled:bg-secondary disabled:text-muted-foreground;
+    @apply block h-[50px] w-full rounded-xl border border-[#D5D9E0] bg-white px-3 pb-1 pt-5 text-base leading-6 text-foreground transition-shadow focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary disabled:cursor-not-allowed disabled:bg-secondary disabled:text-muted-foreground;
   }
   .mfield-control[aria-invalid="true"] {
-    @apply border-brand-ink focus:border-brand-ink;
+    @apply border-brand-ink focus:border-brand-ink focus:ring-brand-ink;
   }
   .mfield-label {
-    @apply pointer-events-none absolute left-3.5 top-1/2 origin-left -translate-y-1/2 text-base text-muted-foreground transition-all duration-150;
+    @apply pointer-events-none absolute left-3 top-1/2 max-w-[calc(100%-1.5rem)] -translate-y-1/2 truncate text-[15px] leading-5 text-muted-foreground transition-all duration-100;
   }
   .mfield-control:focus ~ .mfield-label,
-  .mfield-control:not(:placeholder-shown) ~ .mfield-label {
-    @apply top-2 translate-y-0 text-xs;
-  }
-  /* A textarea is taller than its first line, so its resting label belongs at
-     the top of the box rather than halfway down it. */
-  .mfield--tall .mfield-label {
-    @apply top-4 translate-y-0;
-  }
-  /* A select always has a value, so its label is always in the floated spot. */
-  /* Checkout: labels always sit above the entered text (Bangla-first form),
-     never as placeholder-only hints that vanish while typing. */
-  .checkout-fields .mfield-label {
-    @apply top-2 translate-y-0 text-xs font-medium;
-  }
+  .mfield-control:not(:placeholder-shown) ~ .mfield-label,
   .mfield--filled .mfield-label {
-    @apply top-2 translate-y-0 text-xs;
+    @apply top-[7px] translate-y-0 text-xs leading-4;
   }
 
   /**
-   * A list of choices as one bordered block with hairlines between the rows,
-   * rather than separate cards with gaps. Fewer edges on screen, and the rows
-   * read as the one question they are.
+   * A list of choices as one bordered block with hairlines between the rows: fewer
+   * edges on screen, and the rows read as the one question they are. The chosen row
+   * draws its own border over the block's.
    */
   .mgroup {
-    @apply space-y-3;
+    @apply rounded-xl border border-[#D5D9E0] bg-white;
   }
-  .mgroup[aria-invalid="true"] {
-    @apply border-brand-ink;
+  .mgroup > * + * {
+    @apply border-t border-[#D5D9E0];
   }
   .mgroup-row {
-    @apply relative flex cursor-pointer items-center gap-3 rounded-xl border border-border bg-white px-4 py-4 shadow-[0_1px_2px_rgba(18,24,38,0.04)] transition;
+    @apply relative flex min-h-[50px] cursor-pointer items-center gap-3 px-3.5 py-2.5 text-[15px] leading-6;
   }
-  /* The ring is what says "chosen". The fill is only there to carry it, so it
-     stays neutral — a saturated brand tint on the selected row made the one
-     answer the customer had already given the loudest thing on the page. */
+  .mgroup > .mgroup-row:first-child,
+  .mgroup > :first-child > .mgroup-row {
+    @apply rounded-t-[11px];
+  }
+  .mgroup > .mgroup-row:last-child,
+  .mgroup > :last-child > .mgroup-row:last-child {
+    @apply rounded-b-[11px];
+  }
   .mgroup-row-on {
-    @apply border-primary bg-accent/50 ring-1 ring-inset ring-primary;
+    @apply bg-accent/40;
+  }
+  .mgroup-row-on::after {
+    @apply pointer-events-none absolute -inset-px border border-primary content-[''];
+    border-radius: inherit;
+  }
+
+  .mradio,
+  .mcheck {
+    @apply h-[18px] w-[18px] shrink-0 cursor-pointer appearance-none border border-[#B4BAC4] bg-white transition-colors disabled:cursor-not-allowed disabled:opacity-60;
+  }
+  .mradio {
+    @apply rounded-full checked:border-[5.5px] checked:border-primary;
+  }
+  .mcheck {
+    @apply rounded-[5px] checked:border-primary checked:bg-primary;
+    background-position: center;
+    background-repeat: no-repeat;
+  }
+  .mcheck:checked {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' fill='none' stroke='white' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m2.5 6.5 2.5 2.5 4.5-5.5'/%3E%3C/svg%3E");
   }
 
   .surface {

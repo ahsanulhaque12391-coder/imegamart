@@ -11,8 +11,6 @@ import { resolveWhatsAppNumber, whatsappLink } from '@/lib/whatsapp';
 import WhatsAppIcon from '@/components/common/WhatsAppIcon';
 import { trackContact } from '@/lib/pixelEvents';
 
-const HIDDEN_ON = ['/checkout'];
-
 /**
  * Phone bottom bar: Shop · Offers · raised Chat circle (WhatsApp/Call popover)
  * · Cart · Profile, on a white rounded-top bar.
@@ -28,8 +26,6 @@ export default function MobileBottomNav() {
   const [chatOpen, setChatOpen] = useState(false);
   const whatsapp = settings.whatsappEnabled === false ? '' : resolveWhatsAppNumber(contact, settings.whatsappUrl);
   const phone = contact?.phone?.trim();
-
-  if (HIDDEN_ON.some((p) => location.pathname.startsWith(p))) return null;
 
   const isActive = (href: string) => (href === '/' ? location.pathname === '/' : location.pathname.startsWith(href.split('?')[0]));
   const tabClass = (active: boolean) =>

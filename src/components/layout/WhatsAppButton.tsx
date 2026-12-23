@@ -11,9 +11,9 @@ import { trackContact } from '@/lib/pixelEvents';
 /**
  * Desktop/tablet only: on phones the floating dock already takes the bottom of
  * the screen, so WhatsApp lives in the menu drawer and the footer instead.
- * Kept away from purchase controls: not rendered on cart, checkout or payment routes.
+ * Kept away from purchase controls: not rendered on cart or payment routes, and the checkout has no such buttons at all.
  */
-const HIDDEN_ON = ['/cart', '/checkout', '/order-confirmed', '/bkash'];
+const HIDDEN_ON = ['/cart', '/order-confirmed', '/bkash'];
 
 export default function WhatsAppButton() {
   const settings = useSiteSettings();
