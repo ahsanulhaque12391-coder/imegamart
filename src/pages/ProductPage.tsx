@@ -35,7 +35,7 @@ import { flyToCart } from '@/lib/flyToCart';
 import { SITE_ORIGIN } from '@/lib/siteOrigin';
 import { useI18n } from '@/lib/i18n';
 import { useFormat } from '@/lib/format';
-import { zonesForDistrict } from '@/lib/districts';
+import { DELIVERY_ZONES } from '@/lib/districts';
 import { zoneRate } from '@/lib/deliveryCharge';
 import ProductSkeleton from '@/components/product/ProductSkeleton';
 import { cn } from '@/lib/utils';
@@ -463,7 +463,7 @@ export default function ProductPage() {
                   <p className="font-semibold">{t('product.deliveryTitle')}</p>
                   {delivery ? (
                     <div className="mt-1 space-y-0.5 text-foreground/85">
-                      {zonesForDistrict('').map((zone) => (
+                      {DELIVERY_ZONES.map((zone) => (
                         <p key={zone} className="flex justify-between gap-3">
                           <span>{t(`zone.${zone}`)}{zone === 'sub_dhaka' && <span className="block text-sm text-muted-foreground">{t('zone.sub_dhaka.places')}</span>}</span>
                           <span className="font-medium tabular-nums">{fmt.price(zoneRate(delivery, zone))}</span>

@@ -24,9 +24,10 @@ function isDhakaDistrictServer(string $district): bool {
  * district rule, which keeps pre-Phase-1 orders and the admin review queue
  * pricing exactly as before.
  *
- * The customer's own zone choice (the checkout's zone cards) counts only when it
- * is further out than that: the checkout asks for the district alone, so this is
- * how a customer in Savar says so. It can never buy a nearer, cheaper zone.
+ * The zone the browser sends counts only when it is further out than that. The
+ * checkout sends the town itself ('savar-dhaka'); a tab left open since before
+ * 23 Dec 2026 still sends "Dhaka" plus the sub-area. It can never buy a nearer,
+ * cheaper zone.
  */
 function resolveDeliveryZone(?string $areaId, string $district, ?string $chosenZone = null): string {
     $areaId = trim((string) $areaId);
@@ -47,9 +48,9 @@ function getDeliveryChargesServer(PDO $pdo): array {
             $dc = json_decode($row['setting_value'], true);
             if (is_array($dc)) {
                 return [
-                    'insideDhaka' => floatval($dc['insideDhaka'] ?? 60),
+                    'insideDhaka' => floatval($dc['insideDhaka'] ?? 80),
                     'suburbDhaka' => floatval($dc['suburbDhaka'] ?? 100),
-                    'outsideDhaka' => floatval($dc['outsideDhaka'] ?? 120),
+                    'outsideDhaka' => floatval($dc['outsideDhaka'] ?? 130),
                     'freeDeliveryMinAmount' => floatval($dc['freeDeliveryMinAmount'] ?? 0),
                 ];
             }
@@ -57,7 +58,7 @@ function getDeliveryChargesServer(PDO $pdo): array {
     } catch (Exception $e) {
         serverLog('Failed to load delivery charges: ' . $e->getMessage(), 'WARNING');
     }
-    return ['insideDhaka' => 60, 'suburbDhaka' => 100, 'outsideDhaka' => 120, 'freeDeliveryMinAmount' => 0];
+    return ['insideDhaka' => 80, 'suburbDhaka' => 100, 'outsideDhaka' => 130, 'freeDeliveryMinAmount' => 0];
 }
 
 // ── Helper: Calculate delivery charge server-side ──

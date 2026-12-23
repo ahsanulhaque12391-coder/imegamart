@@ -193,8 +193,7 @@ test.describe('payment logos', () => {
     const remote: string[] = [];
     page.on('request', (r) => { if (/bkash\.com|nagad\.com\.bd|dutchbanglabank\.com|upaybd\.com/.test(r.url())) remote.push(r.url()); });
     await toCheckout(page);
-    // By name, not by ordinal: checkout has more than one radio fieldset now
-    // (the delivery-zone cards come first in the form).
+    // By name, not by ordinal: the billing address is a radio group too.
     const picker = page.getByRole('group', { name: 'Payment method' });
     for (const label of ['bKash', 'Nagad', 'Rocket', 'upay']) {
       const logo = picker.getByRole('img', { name: `${label} logo` });

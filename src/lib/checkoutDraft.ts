@@ -1,4 +1,4 @@
-import { zoneInDistrict, type DeliveryZone } from './districts';
+import { deliveryPlace, type DeliveryZone } from './districts';
 
 /**
  * Delivery details typed into Buy Now / Checkout, kept for this browser tab only
@@ -7,9 +7,9 @@ import { zoneInDistrict, type DeliveryZone } from './districts';
  *
  * Field structure mirrors a Shopify checkout (Contact → Delivery → Shipping
  * method → Payment → Billing address) at the owner's request. `name`, `area`
- * and `email` are the derived values orders.php already understands:
- * name = first + last, area = the chosen city/district (what prices delivery
- * server-side), email = the contact field when it holds an email address.
+ * and `email` are the values orders.php already understands: name = first +
+ * last, area = the entry chosen in the City / District list (what prices
+ * delivery server-side), email = the contact field when it holds an email address.
  */
 export interface CheckoutDraft {
   name: string;
@@ -18,14 +18,11 @@ export interface CheckoutDraft {
   /** Contact field: an email address OR a mobile number, Shopify-style. */
   contact?: string;
   phone: string;
-  /** City/district name — what decides the delivery zone. */
+  /** The value of the chosen City / District entry; district and zone follow from it. */
   area: string;
   /** Bengali district name. Still what orders.district stores. */
   district: string;
-  /**
-   * The zone actually being charged. Auto-filled from the district, but the
-   * customer can pick the dearer zone on the shipping-method cards.
-   */
+  /** The zone being charged. */
   zone: DeliveryZone | '';
   address: string;
   apartment?: string;
@@ -55,6 +52,10 @@ export function loadCheckoutDraft(): CheckoutDraft {
     if (!raw) return { ...emptyDraft };
     const p = JSON.parse(raw) as Partial<CheckoutDraft>;
     const name = String(p.name ?? '');
+    const saved = deliveryPlace(String(p.area ?? '')) ?? deliveryPlace(String(p.district ?? ''));
+    // Until 23 Dec 2026 a customer in Savar chose "Dhaka" and then a sub-area card, which never said
+    // which town. Such a draft has to ask again: "Dhaka city" would quote it the cheaper city rate.
+    const place = saved?.zone === 'inside_dhaka' && p.zone === 'sub_dhaka' ? undefined : saved;
     const [first, ...rest] = name.trim().split(/\s+/).filter(Boolean);
     return {
       name,
@@ -62,10 +63,9 @@ export function loadCheckoutDraft(): CheckoutDraft {
       lastName: String(p.lastName ?? rest.join(' ')),
       contact: '', // legacy combined field, migrated below
       phone: String(p.phone ?? (p.contact && !String(p.contact).includes('@') ? p.contact : '')),
-      // The checkout asks for the district only; a thana saved by an older version would be priced differently from what it shows.
-      area: String(p.district ?? ''),
-      district: String(p.district ?? ''),
-      zone: zoneInDistrict(String(p.district ?? ''), String(p.zone ?? '')),
+      area: place?.value ?? '',
+      district: place?.district ?? '',
+      zone: place?.zone ?? '',
       address: String(p.address ?? ''),
       apartment: String(p.apartment ?? ''),
       postalCode: String(p.postalCode ?? ''),
@@ -86,6 +86,22 @@ export function loadCheckoutDraft(): CheckoutDraft {
 
 export function saveCheckoutDraft(draft: CheckoutDraft): void {
   try { sessionStorage.setItem(KEY, JSON.stringify(draft)); } catch { /* storage unavailable */ }
+}
+
+/**
+ * The address as staff and the courier read it. orders.district says only
+ * "Dhaka" for Savar and the other towns around the city, so the town the
+ * customer selected goes into the address, unless they already wrote it.
+ */
+export function deliveryAddress(form: CheckoutDraft): string {
+  const typed = [form.address.trim(), form.apartment?.trim()].filter(Boolean).join(', ');
+  const place = deliveryPlace(form.area);
+  const has = (name: string) => typed.normalize().toLowerCase().includes(name.normalize().toLowerCase());
+  const town = place?.zone === 'sub_dhaka' && !has(place.en) && !has(place.bn)
+    ? (/[\u0980-\u09FF]/.test(typed) ? place.bn : place.en) // in the script they write in
+    : '';
+  const postal = form.postalCode?.trim();
+  return [typed, town, postal ? `Postal: ${postal}` : ''].filter(Boolean).join(', ');
 }
 
 export function clearCheckoutDraft(): void {

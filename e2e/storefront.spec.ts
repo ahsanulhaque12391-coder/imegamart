@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { areaCard, chooseDistrict, fillDelivery, orderButton } from './checkout';
+import { chooseCity, fillContact, fillDelivery, orderButton, shippingRow } from './checkout';
 
 /**
  * Storefront regression suite. Runs against the mock API (fixtures in
@@ -285,7 +285,7 @@ test.describe('shopping flows', () => {
     await expect(page.getByRole('radio', { name: /Nagad/ })).toBeDisabled();
 
     await orderButton(page).click();
-    for (const message of ['Please enter your name', 'Please enter your last name', 'Please enter your full address', 'Please choose your city / district', 'Please choose a delivery area']) {
+    for (const message of ['Please enter your name', 'Please enter your last name', 'Please enter your full address', 'Please choose your city / district']) {
       await expect(page.getByText(message, { exact: true })).toBeVisible();
     }
     // The phone message is the exact wording the PHP gate returns.
@@ -396,7 +396,7 @@ test.describe('shopping flows', () => {
     await expect(placeOrder).toBeDisabled();
 
     // The rest of checkout keeps working and nothing typed is lost.
-    await chooseDistrict(page, 'Dhaka', 'Dhaka city');
+    await chooseCity(page, 'Dhaka city');
     await expect(summary(page, 'Shipping')).toHaveText(price(70));
     await expect(page.getByLabel('Address', { exact: true })).toBeEditable();
 
@@ -451,39 +451,59 @@ test.describe('shopping flows', () => {
     expect(await dlCount(page, 'order_placed')).toBe(1);
   });
 
-  test('three delivery areas: Dhaka asks which one, any other district has one, and free delivery applies', async ({ page, request }) => {
+  test('the city decides the delivery charge: Savar is caught as the sub-area without being asked', async ({ page, request }) => {
     await addViaProductPage(page, 'led-desk-lamp');
     await page.goto('/checkout');
-    await chooseDistrict(page, 'Chattogram');
-    await expect(areaCard(page, 'Outside Dhaka')).toBeChecked();
-    await expect(page.getByRole('radio', { name: /^Dhaka/ })).toHaveCount(0);
-    await expect(summary(page, 'Shipping')).toHaveText(price(130));
 
-    // Dhaka is two areas with two prices, and nothing is ordered before one is chosen.
-    await fillDelivery(page, { address: 'বাসা ৭, কলেজ রোড, সাভার' });
-    await chooseDistrict(page, 'Gazipur');
-    await chooseDistrict(page, 'Dhaka');
-    await expect(areaCard(page, 'Dhaka city')).not.toBeChecked();
-    await expect(areaCard(page, 'Dhaka sub-area')).not.toBeChecked();
-    await expect(summary(page, 'Shipping')).toHaveText('Choose your delivery area');
+    // Nothing to pick and no list of towns: only what to do first.
+    await expect(shippingRow(page)).toHaveText('Select your city / district above to see the delivery charge.');
+    await expect(summary(page, 'Shipping')).toHaveText('Select your city / district');
+    await expect(page.getByRole('region', { name: 'Shipping method' }).getByRole('radio')).toHaveCount(0);
+
+    // The towns around Dhaka come right after "Dhaka city", then every other district from A to Z.
+    const list = page.getByLabel('City / District', { exact: true });
+    const groups = await list.locator('optgroup').evaluateAll((els) => els.map((g) => [(g as HTMLOptGroupElement).label, [...g.querySelectorAll('option')].map((o) => o.textContent)]));
+    expect(groups[0]).toEqual(['Dhaka', ['Dhaka city', 'Ashulia', 'Dhamrai', 'Dohar', 'Keraniganj', 'Nawabganj', 'Savar']]);
+    expect(groups[1][0]).toBe('Other districts');
+    expect(groups[1][1]).toHaveLength(63);
+    expect((groups[1][1] as string[]).slice(0, 3)).toEqual(['Bagerhat', 'Bandarban', 'Barguna']);
+
+    for (const [city, area, charge] of [['Chattogram', 'Outside Dhaka', 130], ['Gazipur', 'Outside Dhaka', 130], ['Dhaka city', 'Dhaka city', 70], ['Keraniganj', 'Dhaka sub-area', 100], ['Savar', 'Dhaka sub-area', 100]] as const) {
+      await chooseCity(page, city);
+      await expect(shippingRow(page)).toContainText(area);
+      await expect(shippingRow(page)).toContainText(price(charge));
+      await expect(shippingRow(page)).not.toContainText('Ashulia');
+      await expect(summary(page, 'Shipping')).toHaveText(price(charge));
+    }
+
+    // The order says which town, in the area and once in the address the courier gets.
+    await fillContact(page);
+    await page.getByLabel('Address', { exact: true }).fill('House 7, College Road');
     await orderButton(page).click();
-    await expect(page.getByText('Please choose a delivery area', { exact: true })).toBeVisible();
-    await expect(areaCard(page, 'Dhaka city')).toBeFocused();
-    expect(await (await request.get('/__mock/orders')).json()).toHaveLength(0);
+    await expect(page).toHaveURL(/order-confirmed/);
+    await expect(page.getByText('Delivery in the Dhaka sub-area in 2–4 days').first()).toBeVisible();
+    await expect(page.getByText('House 7, College Road, Savar, Dhaka').first()).toBeVisible();
+    const [order] = await (await request.get('/__mock/orders')).json();
+    expect(order).toMatchObject({ district: 'ঢাকা', area: 'savar-dhaka', deliveryZone: 'sub_dhaka', delivery: 100, address: 'House 7, College Road, Savar' });
+  });
 
-    await areaCard(page, 'Dhaka sub-area').check();
+  test('the city survives leaving the checkout, and a dearer cart is delivered free', async ({ page, request }) => {
+    await addViaProductPage(page, 'led-desk-lamp');
+    await page.goto('/checkout');
+    await fillDelivery(page, { address: 'বাসা ৭, কলেজ রোড, সাভার' });
+    await chooseCity(page, 'Savar');
     await expect(summary(page, 'Shipping')).toHaveText(price(100));
 
-    // The draft survives the round trip, area and all; the dearer cart is delivered free.
     await addViaProductPage(page, 'portable-bluetooth-speaker');
     await page.goto('/checkout');
-    await expect(page.getByLabel('City / District', { exact: true })).toHaveValue('ঢাকা');
-    await expect(areaCard(page, 'Dhaka sub-area')).toBeChecked();
+    await expect(page.getByLabel('City / District', { exact: true })).toHaveValue('savar-dhaka');
+    await expect(shippingRow(page)).toContainText('Free');
     await expect(summary(page, 'Shipping')).toHaveText('Free');
     await orderButton(page).click();
     await expect(page).toHaveURL(/order-confirmed/);
     const orders = await (await request.get('/__mock/orders')).json();
-    expect(orders[0]).toMatchObject({ district: 'ঢাকা', deliveryZone: 'sub_dhaka', delivery: 0 });
+    // The town the customer had already written is not repeated.
+    expect(orders[0]).toMatchObject({ district: 'ঢাকা', deliveryZone: 'sub_dhaka', delivery: 0, address: 'বাসা ৭, কলেজ রোড, সাভার' });
     // The thank-you page is English throughout (owner's decision); only what the shop or the customer wrote may be Bangla.
     await expect(page.getByText('Delivery in the Dhaka sub-area in 2–4 days').first()).toBeVisible();
   });

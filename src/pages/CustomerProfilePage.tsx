@@ -10,6 +10,8 @@ import { useI18n } from '@/lib/i18n';
 import { useFormat } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { authFetch } from '@/lib/apiFetch';
+import { areaLabelEn } from '@/lib/areas';
+import { districtLabelEn } from '@/lib/districts';
 
 interface ProfileOrder {
   orderId: string; status: string; createdAt: string;
@@ -162,7 +164,7 @@ export default function CustomerProfilePage() {
                       <dt className="font-semibold">Total</dt><dd className="text-right font-semibold tabular-nums">{fmt.price(Number(o.total))}</dd>
                       <dt className="text-muted-foreground">Payment</dt><dd className="text-right">{o.payment}{o.paymentStatus ? ` · ${o.paymentStatus}` : ''}</dd>
                       {o.trackingNumber && <><dt className="text-muted-foreground">Courier</dt><dd className="text-right">{o.courierName} · {o.trackingNumber}</dd></>}
-                      <dt className="text-muted-foreground">Address</dt><dd className="text-right">{[o.address, o.deliveryArea, o.district].filter(Boolean).join(', ')}</dd>
+                      <dt className="text-muted-foreground">Address</dt><dd className="text-right">{[o.address, areaLabelEn(o.deliveryArea), districtLabelEn(o.district)].filter(Boolean).join(', ')}</dd>
                     </dl>
                     <Link to={`/track-order?oid=${encodeURIComponent(o.orderId)}`} className="tap-safe inline-flex font-medium underline underline-offset-4">Track this order</Link>
                   </div>

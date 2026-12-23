@@ -6,14 +6,11 @@ import type { Page } from '@playwright/test';
 export const orderButton = (page: Page) =>
   page.locator('#checkout-form button[type="submit"], button[form="checkout-form"]').filter({ visible: true });
 
-/** The delivery areas, by the name on their card. */
-export type Area = 'Dhaka city' | 'Dhaka sub-area' | 'Outside Dhaka';
-export const areaCard = (page: Page, area: Area) => page.getByRole('radio', { name: new RegExp(`^${area}`) });
+/** The one row under "Shipping method": the rate the chosen city / district is charged. */
+export const shippingRow = (page: Page) => page.getByRole('region', { name: 'Shipping method' }).getByRole('status');
 
-/** The district decides the areas on offer; inside Dhaka the customer still picks one. */
-export async function chooseDistrict(page: Page, district: string, area?: Area) {
-  await page.getByLabel('City / District', { exact: true }).selectOption({ label: district });
-  if (area) await areaCard(page, area).check();
+export async function chooseCity(page: Page, city: string) {
+  await page.getByLabel('City / District', { exact: true }).selectOption({ label: city });
 }
 
 export async function fillContact(page: Page, phone = '01715839274') {
@@ -26,5 +23,5 @@ export async function fillContact(page: Page, phone = '01715839274') {
 export async function fillDelivery(page: Page, { phone, address = 'বাসা ১২, রোড ৩, ধানমন্ডি' }: { phone?: string; address?: string } = {}) {
   await fillContact(page, phone);
   await page.getByLabel('Address', { exact: true }).fill(address);
-  await chooseDistrict(page, 'Dhaka', 'Dhaka city');
+  await chooseCity(page, 'Dhaka city');
 }

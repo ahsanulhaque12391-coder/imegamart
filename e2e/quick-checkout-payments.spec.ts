@@ -1,5 +1,5 @@
 import { test, expect, type Page, type Locator } from '@playwright/test';
-import { areaCard, fillDelivery, orderButton } from './checkout';
+import { chooseCity, fillDelivery, orderButton, shippingRow } from './checkout';
 
 /**
  * Buy Now payment selection against the mock API — no real payments. Fixtures:
@@ -108,18 +108,18 @@ test('switching methods keeps every field; wallet evidence is checked inline; on
   expect(await page.evaluate(() => ((window as unknown as { dataLayer?: { event?: string }[] }).dataLayer || []).filter((e) => e?.event === 'order_placed').length)).toBe(1);
 });
 
-test('a reload keeps the delivery area and what was typed', async ({ page }) => {
+test('a reload keeps the city and what was typed', async ({ page }) => {
   await openBuyNow(page);
   await fillDelivery(page);
-  await areaCard(page, 'Dhaka sub-area').check();
+  await chooseCity(page, 'Savar');
 
   // The route survives a reload — the whole point of not being a modal.
   await page.reload();
   await expect(page).toHaveURL(/\/checkout\?mode=buynow/);
   await expect(page.getByLabel('First name', { exact: true })).toHaveValue('টেস্ট');
   await expect(page.getByLabel('Address', { exact: true })).toHaveValue('বাসা ১২, রোড ৩, ধানমন্ডি');
-  await expect(page.getByLabel('City / District', { exact: true })).toHaveValue('ঢাকা');
-  await expect(areaCard(page, 'Dhaka sub-area')).toBeChecked();
+  await expect(page.getByLabel('City / District', { exact: true })).toHaveValue('savar-dhaka');
+  await expect(shippingRow(page)).toContainText('Dhaka sub-area');
   await expect(page.locator('aside li')).toHaveCount(1);
 });
 
