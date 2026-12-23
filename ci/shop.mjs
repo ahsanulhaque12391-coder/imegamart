@@ -67,7 +67,7 @@ async function order({ slug, tel, city, address, shots }) {
   await button(page).click(); await page.waitForURL('**/order-confirmed**'); await page.waitForTimeout(1500);
   const id = await page.locator('p.font-mono').first().innerText();
   const saved = sql(`SELECT district, delivery_zone, subtotal, delivery, total, delivery_area, address FROM orders WHERE order_id='${id}'`);
-  const left = bangla(await page.locator('body').innerText());
+  const left = bangla(await page.locator('body').innerText()).filter((l) => !l.includes(address)); // what the customer wrote stays as written
   check(left.length === 0, `thank-you page is English${left.length ? `, but has: ${left.join(' | ')}` : ''}`);
   if (shots) await shots.thanks?.(page);
   check(errs.length === 0, `no errors on the way ${errs.join(' ; ')}`);
@@ -130,7 +130,9 @@ for (const w of [390, 1280]) {
         const s2 = await (await browser.newContext(phone(390))).newPage(); await s2.goto(`${B}/product/led-desk-lamp`); await s2.getByRole('button', { name: 'Buy Now', exact: true }).first().click(); await s2.waitForURL('**/checkout**');
         await s2.locator('#co-district').selectOption({ label: 'Savar' }); await s2.waitForTimeout(400); const now = (await shipping(s2).innerText()).replace(/\n+/g, ' / '); check(now.includes('110'), `after saving, the checkout says: ${now}`); await s2.context().close();
       }
-      sql(`UPDATE site_settings SET setting_value='{"insideDhaka":80,"outsideDhaka":130,"suburbDhaka":100,"freeDeliveryMinAmount":3000}' WHERE setting_key='delivery_charges'`);
+      // back the way the owner would do it: by the form, which also makes the server forget the old rates
+      await page.locator('#delivery-suburbDhaka').fill('100'); await page.getByRole('button', { name: /Save/ }).last().click(); await page.waitForTimeout(1200);
+      check(JSON.parse(sql("SELECT setting_value FROM site_settings WHERE setting_key='delivery_charges'")).suburbDhaka === 100, 'and set back to 100 the same way');
     }
   }
   await page.goto(`${B}/ci-admin/settings`); await page.getByText('Branding', { exact: true }).first().click().catch(() => {}); await page.waitForTimeout(700);
