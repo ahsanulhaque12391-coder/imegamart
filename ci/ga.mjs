@@ -23,11 +23,11 @@ for (const [w, h, phone] of [[1536, 674, false], [390, 780, true]]) for (const l
   const ready = await page.waitForFunction(() => window.google_tag_manager && Object.keys(window.google_tag_manager).some((k) => k.startsWith('G-')), null, { timeout: 30000 }).then(() => true, () => false);
   await page.waitForTimeout(2500);
   const go = async (what, open, down = 0.6, up = 0) => {
-    for (const part of [down / 2, down]) { await page.evaluate((x) => window.scrollTo({ top: document.documentElement.scrollHeight * x - innerHeight, behavior: 'instant' }), part); await page.waitForTimeout(450); }
+    if (down) for (const part of [down / 2, down]) { await page.evaluate((x) => window.scrollTo({ top: document.documentElement.scrollHeight * x - innerHeight, behavior: 'instant' }), part); await page.waitForTimeout(450); }
     if (up) { await page.evaluate((y) => window.scrollTo({ top: y, behavior: 'instant' }), up); await page.waitForTimeout(450); }
     const n = await page.evaluate(() => window.__t.length);
     if (open === 'back') await page.goBack({ waitUntil: 'commit' });
-    else if (open === 'buy') await page.evaluate(() => [...document.querySelectorAll('button')].find((b) => b.textContent.trim() === 'Buy Now').click());
+    else if (open === 'buy' || open === 'add') await page.evaluate((name) => [...document.querySelectorAll('button')].find((b) => b.textContent.trim() === name).click(), open === 'buy' ? 'Buy Now' : 'Add to Cart');
     else if (!(await page.evaluate((h) => { const l = [...document.querySelectorAll(`a[href^="${h}"]`)].filter((x) => x.getClientRects().length && new URL(x.href).pathname !== location.pathname); const x = l[Math.floor(l.length / 2)]; x?.click(); return Boolean(x); }, open))) { console.log(`no link for ${what} on ${page.url()}`); return; }
     await page.waitForTimeout(700); await page.evaluate(() => window.scrollBy({ top: 60, behavior: 'instant' })); // a small first scroll of a reader
     await page.waitForTimeout(3000 + latency * 4);
@@ -43,6 +43,11 @@ for (const [w, h, phone] of [[1536, 674, false], [390, 780, true]]) for (const l
   }
   await go('product to the checkout, with Buy Now', 'buy');
   await go('back to the product', 'back');
+  await go('something into the cart', 'add', 0);
+  await go('product to the cart, without any scroll', '/cart', 0);
+  await go('cart back to the product', 'back', 0);
+  await go('product to the cart, after some scrolling', '/cart', 0.6);
+  await go('cart back to the product again', 'back', 0);
   await go('product to the shop', '/shop');
   await go('shop to a product, after scrolling down and up again', '/product/', 0.75, 200);
   await go('back to the shop', 'back');
