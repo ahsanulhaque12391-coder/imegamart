@@ -79,8 +79,9 @@ export default function CheckoutPage({ embedded = false, embeddedItem, armed = t
       : globalThis.setTimeout(arm, 1500) as unknown as number;
     return () => {
       events.forEach((ev) => window.removeEventListener(ev, arm));
-      if ('cancelIdleCallback' in window) window.cancelIdleCallback(idle as number);
-      window.clearTimeout(idle);
+      // One or the other: the two number their handles apart, so clearing both would stop someone else's timer.
+      if ('cancelIdleCallback' in window) window.cancelIdleCallback(idle);
+      else globalThis.clearTimeout(idle);
     };
   }, [catalogArmed, searchParams]);
   const { data: allProducts = [], isPending: catalogPending, isError: catalogError, refetch: refetchCatalog } = useProducts({ enabled: catalogArmed });
