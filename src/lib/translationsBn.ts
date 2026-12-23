@@ -289,7 +289,7 @@ export const translationsBn: Record<string, string> = {
   "checkout.numberCopied": "নম্বর কপি হয়েছে",
   "checkout.orderAmount": "অর্ডার মূল্য",
   "checkout.sendAmount": "চার্জসহ পাঠাবেন",
-  "checkout.amountPending": "পাঠানোর টাকার মধ্যে ডেলিভারি চার্জও থাকে। আগে শহরের নাম লিখুন, তারপর টাকার পরিমাণ এখানে দেখা যাবে।",
+  "checkout.amountPending": "পাঠানোর টাকার মধ্যে ডেলিভারি চার্জও থাকে। আগে শহর ও ডেলিভারির ধরন ঠিক করুন।",
   "checkout.senderNumber": "যে নম্বর থেকে পাঠিয়েছেন",
   "checkout.txnId": "ট্রানজেকশন আইডি (TxnID)",
   "checkout.txnHint": "পেমেন্টের পর মেসেজে পাওয়া আইডি",

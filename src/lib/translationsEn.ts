@@ -289,7 +289,7 @@ export const translationsEn: Record<string, string> = {
   "checkout.numberCopied": "Number copied",
   "checkout.orderAmount": "Order amount",
   "checkout.sendAmount": "Send (incl. charge)",
-  "checkout.amountPending": "The amount to send includes the delivery charge. Write your city first, then it is shown here.",
+  "checkout.amountPending": "The amount to send includes the delivery charge. Fill in your city and shipping method first.",
   "checkout.senderNumber": "Number you sent from",
   "checkout.txnId": "Transaction ID (TxnID)",
   "checkout.txnHint": "The ID from your payment confirmation message",

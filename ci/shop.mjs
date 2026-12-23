@@ -48,7 +48,7 @@ const rates = async (page) => { const s = page.locator('section[aria-labelledby=
 
 // ── three orders ──
 sql("INSERT INTO site_settings (setting_key, setting_value) VALUES ('order_number_next', '26511') ON DUPLICATE KEY UPDATE setting_value = '26511'");
-sql('ALTER TABLE products ADD COLUMN IF NOT EXISTS inline_checkout TINYINT(1) DEFAULT 0; UPDATE products SET inline_checkout = 1 WHERE id = 101'); // as on the live shop: the order form inside the Moon Light page
+sql(`ALTER TABLE products ADD COLUMN IF NOT EXISTS inline_checkout TINYINT(1) DEFAULT 0; UPDATE products SET inline_checkout = 1, variants = '${JSON.stringify(['Red', 'Blue'].map((color, i) => ({ id: `c${i}`, size: '', color, colorHex: ['#d22', '#22d'][i], stock: 4 + i, price: 2550, sku: '', image: '', images: [] })))}' WHERE id = 101`); // as on the live shop: the order form inside the Moon Light page
 const ctx = await browser.newContext(phone(360, 760));
 async function order({ slug, tel, city, address, want, pick, email, shots }) {
   sql('DELETE FROM order_guard_attempts');
