@@ -291,7 +291,7 @@ async function handleApi(req, res, url) {
     const orderId = `IM${Math.random().toString(16).slice(2, 10).toUpperCase()}${String(Date.now()).slice(-4)}`;
     orders.push({
       orderId, customerName: data.customerName, phone, district: data.district,
-      area: data.area || null, deliveryZone: resolveZone(data), payment,
+      address: data.address, area: data.area || null, deliveryZone: resolveZone(data), payment,
       fbclid: data.fbclid || null, ttclid: data.ttclid || null, fbc: data.fbc || null,
       paymentPhone, paymentTxnId,
       couponCode: data.couponCode || null, subtotal, delivery, discount, total, items,

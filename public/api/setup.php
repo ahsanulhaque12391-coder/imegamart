@@ -282,9 +282,9 @@ try {
         ], JSON_UNESCAPED_UNICODE),
 
         'delivery_charges' => json_encode([
-            'insideDhaka' => 60,
+            'insideDhaka' => 80,
             'suburbDhaka' => 100,
-            'outsideDhaka' => 120,
+            'outsideDhaka' => 130,
             'freeDeliveryMinAmount' => 2000,
         ], JSON_UNESCAPED_UNICODE),
 

@@ -24,7 +24,7 @@ import { checkPhone, shouldBlockCOD, recordOrder, type FraudRecord } from '@/lib
 import { createBkashPayment, storePendingOrder } from '@/services/bkashService';
 import { storePayPulsePending } from '@/services/paypulseService';
 import { getBkashPaymentType } from '@/services/paymentConfig';
-import { zoneInDistrict, type DeliveryZone } from '@/lib/districts';
+import { deliveryPlace, type DeliveryZone } from '@/lib/districts';
 import { zoneRate } from '@/lib/deliveryCharge';
 import { loadBuyNowItems, addBuyNowItem, clearBuyNowItem, setBuyNowItems } from '@/lib/buyNowItem';
 import { getClickIds } from '@/lib/clickIds';
@@ -32,7 +32,7 @@ import { identifyTikTok, identifyMeta } from '@/lib/serverTracking';
 import CouponField from '@/components/checkout/CouponField';
 import { useI18n } from '@/lib/i18n';
 import { useFormat } from '@/lib/format';
-import { loadCheckoutDraft, saveCheckoutDraft, clearCheckoutDraft, normalizeBdPhone, BD_MOBILE_RE, type CheckoutDraft } from '@/lib/checkoutDraft';
+import { loadCheckoutDraft, saveCheckoutDraft, clearCheckoutDraft, deliveryAddress, normalizeBdPhone, BD_MOBILE_RE, type CheckoutDraft } from '@/lib/checkoutDraft';
 import { useCheckoutLeadCapture } from '@/hooks/useCheckoutLeadCapture';
 import type { CartItem, Product } from '@/types';
 
@@ -245,7 +245,7 @@ export default function CheckoutPage({ embedded = false, embeddedItem, armed = t
     return zoneRate(deliveryCharges, zone);
   }, [deliveryCharges, subtotal]);
 
-  // Only an area this district can have is ever kept in the form, so this is the zone orders.php will charge.
+  // It follows from the chosen city / district, by the same map orders.php charges from.
   const { zone } = form;
   const delivery = chargeFor(zone);
   const { amount: payable, includesDelivery } = payableAmount({ subtotal, discount: couponDiscount, delivery, zone, deliveryKnown });
@@ -303,23 +303,13 @@ export default function CheckoutPage({ embedded = false, embeddedItem, armed = t
     setForm((f) => ({ ...f, [field]: value }));
   };
 
-  /**
-   * A district outside Dhaka has one delivery area, so it is chosen right here.
-   * In Dhaka the customer picks the city or its sub-area.
-   */
-  const handleDistrictChange = useCallback((districtBn: string) => {
-    const zone = zoneInDistrict(districtBn, formRef.current.zone);
-    setForm((f) => ({ ...f, district: districtBn, area: districtBn, zone }));
-    setErrors((e) => ({ ...e, district: undefined, zone: undefined }));
+  /** The chosen city / district fixes the district the order stores and the zone it is charged at. */
+  const handlePlaceChange = useCallback((value: string) => {
+    const place = deliveryPlace(value);
+    setForm((f) => ({ ...f, area: value, district: place?.district ?? '', zone: place?.zone ?? '' }));
+    setErrors((e) => ({ ...e, district: undefined }));
     setApiError('');
-    if (zone) trackAddShippingInfo(ecomItems(), subtotal, zone, trackedUser());
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [subtotal, items]);
-
-  const handleZoneChange = useCallback((zone: DeliveryZone) => {
-    setForm((f) => ({ ...f, zone }));
-    setErrors((e) => ({ ...e, zone: undefined }));
-    trackAddShippingInfo(ecomItems(), subtotal, zone, trackedUser());
+    if (place) trackAddShippingInfo(ecomItems(), subtotal, place.zone, trackedUser());
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [subtotal, items]);
 
@@ -373,11 +363,8 @@ export default function CheckoutPage({ embedded = false, embeddedItem, armed = t
     // A bad phone number takes focus even when other fields are also empty:
     // it is the one the server will refuse outright.
     const target = fieldErrors.phone ? 'phone' : FIELD_ORDER.find((f) => fieldErrors[f]);
-    // The zone is a radio group, so there is no element with the field's own
-    // id — focus its first option instead of silently focusing nothing.
-    const targetId = target === 'zone' ? 'co-zone-inside_dhaka' : target ? `co-${target}` : '';
     window.requestAnimationFrame(() => {
-      const el = targetId ? document.getElementById(targetId) : null;
+      const el = target ? document.getElementById(`co-${target}`) : null;
       if (el) {
         el.scrollIntoView({ behavior: 'smooth', block: 'center' });
         el.focus({ preventScroll: true });
@@ -454,21 +441,19 @@ export default function CheckoutPage({ embedded = false, embeddedItem, armed = t
 
     trackAddPaymentInfo(orderTotal, payment, ecomItems(), trackedUser());
 
-    const fullAddress = [form.address.trim(), form.apartment?.trim(), form.postalCode?.trim() ? `Postal: ${form.postalCode.trim()}` : '']
-      .filter(Boolean).join(', ');
     const f: CheckoutDraft = {
       name: sanitizeHTML(`${form.firstName ?? ''} ${form.lastName ?? ''}`.trim() || form.name.trim()),
       phone: sanitizePhone(normalizeBdPhone(form.phone)),
-      area: form.area || form.district,
+      area: form.area,
       district: sanitizeHTML(form.district),
       zone,
-      address: sanitizeHTML(fullAddress),
+      address: sanitizeHTML(deliveryAddress(form)),
     };
     const extraNote = [
       note.trim(),
       form.marketing ? 'Marketing opt-in: yes' : '',
       form.billingSame === false
-        ? `Billing address: ${[form.billingAddress, form.billingApartment, form.billingCity, form.billingPostalCode, form.billingPhone].filter(Boolean).join(', ')}`
+        ? `Billing address: ${[form.billingAddress, form.billingApartment, deliveryPlace(form.billingCity ?? '')?.bn, form.billingPostalCode, form.billingPhone].filter(Boolean).join(', ')}`
         : '',
     ].filter(Boolean).join(' | ');
     // Client reference — orders.php generates the real unique order ID.
@@ -596,7 +581,7 @@ export default function CheckoutPage({ embedded = false, embeddedItem, armed = t
           storePayPulsePending({
             orderId: confirmedOrderId,
             customerName: f.name, customerPhone: f.phone,
-            district: f.district, area: f.area, address: f.address,
+            district: f.district, zone: f.zone, address: f.address,
             items: summaryItems,
             subtotal: confirmedTotal - confirmedDelivery + confirmedDiscount,
             delivery: confirmedDelivery, discount: confirmedDiscount, total: confirmedTotal, payment,
@@ -794,8 +779,7 @@ export default function CheckoutPage({ embedded = false, embeddedItem, armed = t
                   idPrefix="co" form={form} errors={errors} onChange={handleChange}
                   onToggle={handleToggle}
                   onFocus={handleFormFocus} onPhoneBlur={() => setPhoneTouched(true)}
-                  onDistrictChange={handleDistrictChange}
-                  onZoneChange={handleZoneChange} chargeFor={chargeFor}
+                  onPlaceChange={handlePlaceChange} chargeFor={chargeFor}
                 />
               </div>
 

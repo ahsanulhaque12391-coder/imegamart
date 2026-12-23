@@ -20,7 +20,7 @@ foreach ([[1, 'Baby Walker', 'baby-walker', null, 1, 1], [2, 'Toys', 'toys', nul
     $category->execute($row);
 }
 $setting = $pdo->prepare('INSERT INTO site_settings (setting_key, setting_value) VALUES (?, ?) ON DUPLICATE KEY UPDATE setting_value = VALUES(setting_value)');
-$setting->execute(['delivery_charges', json_encode(['insideDhaka' => 60, 'outsideDhaka' => 130, 'suburbDhaka' => 100, 'freeDeliveryMinAmount' => 3000])]);
+$setting->execute(['delivery_charges', json_encode(['insideDhaka' => 80, 'outsideDhaka' => 130, 'suburbDhaka' => 100, 'freeDeliveryMinAmount' => 3000])]);
 
 $setting->execute(['site_branding', json_encode(['siteName' => 'I Mega Mart', 'whatsappEnabled' => true, 'payment' => ['bkashNumber' => '01555000000', 'nagadNumber' => '', 'rocketNumber' => '', 'upayNumber' => '',
     'bkashChargePercent' => 0, 'nagadChargeFlat' => 0, 'rocketChargePercent' => 0, 'upayChargePercent' => 0]])]);

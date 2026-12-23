@@ -47,47 +47,46 @@ const button = (page) => page.locator('#checkout-form button[type="submit"], but
 // ── three orders ──
 sql("INSERT INTO site_settings (setting_key, setting_value) VALUES ('order_number_next', '26511') ON DUPLICATE KEY UPDATE setting_value = '26511'");
 const ctx = await browser.newContext(phone(360, 760));
-async function order({ slug, tel, district, area, address, shots }) {
+const shipping = (page) => page.locator('section[aria-labelledby="co-shipping-title"]');
+async function order({ slug, tel, city, address, shots }) {
   sql('DELETE FROM order_guard_attempts');
   const page = await ctx.newPage(); const errs = []; watch(page, errs);
   await page.goto(`${B}/product/${slug}`); await page.getByRole('button', { name: 'Buy Now', exact: true }).first().click();
   await page.waitForURL('**/checkout**'); await page.locator('#co-phone').fill(tel);
   await page.locator('#co-firstName').fill('Rahima'); await page.locator('#co-lastName').fill('Khatun'); await page.locator('#co-address').fill(address);
-  await page.locator('#co-district').selectOption({ label: district }); await page.waitForTimeout(400);
-  const cards = async () => (await page.locator('input[name="co-zone"]').evaluateAll((els) => els.map((i) => `${i.closest('label').innerText.replace(/\n+/g, ' ')}${i.checked ? ' [chosen]' : ''}`))).join(' / ');
-  console.log(`-- ${district}${area ? ` (${area})` : ''}: ${await cards()}`);
-  if (area) {
-    const before = Number(sql('SELECT COUNT(*) FROM orders'));
-    await button(page).click(); await page.waitForTimeout(700);
-    check(await page.getByText('Please choose a delivery area', { exact: true }).isVisible() && Number(sql('SELECT COUNT(*) FROM orders')) === before, 'without a choice the order is stopped');
-    await page.locator(`label[for="co-zone-${area}"]`).click(); await page.waitForTimeout(300);
-  }
+  const before = Number(sql('SELECT COUNT(*) FROM orders'));
+  check((await shipping(page).innerText()).includes('Select your city / district above'), 'before a city is chosen the shipping row says what to do');
+  await button(page).click(); await page.waitForTimeout(700);
+  check(await page.getByText('Please choose your city / district', { exact: true }).isVisible() && Number(sql('SELECT COUNT(*) FROM orders')) === before, 'without a city the order is stopped');
+  if (shots) await shots.empty?.(page);
+  await page.locator('#co-district').selectOption({ label: city }); await page.waitForTimeout(400);
+  const row = (await shipping(page).innerText()).replace(/\n+/g, ' / ');
+  console.log(`-- ${city}: ${row}`);
+  check(await shipping(page).locator('input').count() === 0 && !/Ashulia|Keraniganj|Dhamrai/.test(row), 'nothing to pick there, and no list of towns');
   if (shots) await shots.picked?.(page);
   await button(page).click(); await page.waitForURL('**/order-confirmed**'); await page.waitForTimeout(1500);
   const id = await page.locator('p.font-mono').first().innerText();
-  const row = sql(`SELECT district, delivery_zone, subtotal, delivery, total FROM orders WHERE order_id='${id}'`);
+  const saved = sql(`SELECT district, delivery_zone, subtotal, delivery, total, delivery_area, address FROM orders WHERE order_id='${id}'`);
   const left = bangla(await page.locator('body').innerText());
   check(left.length === 0, `thank-you page is English${left.length ? `, but has: ${left.join(' | ')}` : ''}`);
   if (shots) await shots.thanks?.(page);
   check(errs.length === 0, `no errors on the way ${errs.join(' ; ')}`);
-  await page.close(); return row.split('\t');
+  await page.close(); return [id, ...saved.split('\t')];
 }
 const near = async (page, sel, up) => { await page.locator(sel).evaluate((e, u) => window.scrollTo({ top: e.getBoundingClientRect().top + scrollY - u, behavior: 'instant' }), up); await page.waitForTimeout(500); };
-{ // picture 1: Dhaka chosen, nothing picked yet
-  const page = await ctx.newPage(); await page.goto(`${B}/product/step-first-walker-moon-light`); await page.getByRole('button', { name: 'Red' }).first().click().catch(() => {});
-  await page.getByRole('button', { name: 'Buy Now', exact: true }).first().click(); await page.waitForURL('**/checkout**');
-  for (const [k, v] of [['phone', '01712845633'], ['firstName', 'Rahima'], ['lastName', 'Khatun'], ['address', 'House 7, College Road, Savar']]) await page.locator(`#co-${k}`).fill(v);
-  await page.locator('#co-district').selectOption({ label: 'Dhaka' }); await page.evaluate(() => document.activeElement.blur()); await near(page, '#co-district', 130);
-  await page.screenshot({ path: `${OUT}/owner-1-ask.png` }); await page.close();
-}
+const shot = (name) => async (page) => { await page.evaluate(() => document.activeElement.blur()); await near(page, '#co-district', 130); await page.screenshot({ path: `${OUT}/owner-${name}.png` }); };
 const rows = [
-  ['Dhaka city', '60.00', await order({ slug: 'table-ball-happy-winner', tel: '01812845634', district: 'Dhaka', area: 'inside_dhaka', address: 'House 12, Road 3, Dhanmondi' })],
-  ['Savar', '100.00', await order({ slug: 'led-desk-lamp', tel: '01712845633', district: 'Dhaka', area: 'sub_dhaka', address: 'House 7, College Road, Savar', shots: {
-    picked: async (page) => { await page.evaluate(() => document.activeElement.blur()); await near(page, '#co-district', 130); await page.screenshot({ path: `${OUT}/owner-2-picked.png` }); },
-    thanks: async (page) => { await page.evaluate(() => window.scrollTo(0, 0)); await page.waitForTimeout(5000); await page.screenshot({ path: `${OUT}/owner-3-thanks.png` }); await page.screenshot({ path: `${OUT}/thanks-full.jpg`, type: 'jpeg', quality: 70, fullPage: true }); } } })],
-  ['Gazipur', '130.00', await order({ slug: 'led-desk-lamp', tel: '01912845635', district: 'Gazipur', address: 'House 9, Tongi Bazar' })],
+  ['Dhaka city', 'inside_dhaka', '80.00', 'ঢাকা', 'House 12, Road 3, Dhanmondi', await order({ slug: 'table-ball-happy-winner', tel: '01812845634', city: 'Dhaka city', address: 'House 12, Road 3, Dhanmondi', shots: { empty: shot('1-before'), picked: shot('2-dhaka') } })],
+  ['Savar', 'sub_dhaka', '100.00', 'savar-dhaka', 'House 7, College Road, Savar', await order({ slug: 'led-desk-lamp', tel: '01712845633', city: 'Savar', address: 'House 7, College Road', shots: { picked: async (page) => {
+    await shot('3-savar')(page);
+    // The list itself: a phone draws it in its own style, so it is opened here on the page.
+    await page.locator('#co-district').evaluate((e) => { const c = e.cloneNode(true); c.id = 'open-list'; c.size = 14; c.removeAttribute('class'); c.style.cssText = 'display:block;width:320px;font:16px Inter,sans-serif;padding:8px;border:1px solid #d5d9e0;border-radius:12px;background:#fff'; const w = document.createElement('div'); w.id = 'open-wrap'; w.style.cssText = 'position:fixed;inset:0;z-index:99999;background:#f8f9fa;padding:20px'; w.append(c); document.body.append(w); });
+    await page.waitForTimeout(300); await page.locator('#open-list').screenshot({ path: `${OUT}/owner-4-list.png` }); await page.evaluate(() => document.getElementById('open-wrap').remove()); },
+    thanks: async (page) => { await page.evaluate(() => window.scrollTo(0, 0)); await page.waitForTimeout(5000); await page.screenshot({ path: `${OUT}/owner-5-thanks.png` }); await page.screenshot({ path: `${OUT}/thanks-full.jpg`, type: 'jpeg', quality: 70, fullPage: true }); } } })],
+  ['Ashulia, written in Bangla', 'sub_dhaka', '100.00', 'ashulia-dhaka', 'বাসা ৫, জামগড়া, আশুলিয়া', await order({ slug: 'led-desk-lamp', tel: '01612845636', city: 'Ashulia', address: 'বাসা ৫, জামগড়া, আশুলিয়া' }).catch((e) => ['', String(e).slice(0, 200)])],
+  ['Gazipur', 'outside_dhaka', '130.00', 'গাজীপুর', 'House 9, Tongi Bazar', await order({ slug: 'led-desk-lamp', tel: '01912845635', city: 'Gazipur', address: 'House 9, Tongi Bazar' })],
 ];
-for (const [name, want, row] of rows) check(row[3] === want && Number(row[4]) === Number(row[2]) + Number(want), `${name}: ${row.join(' ')}`);
+for (const [name, zone, want, area, address, row] of rows) check(row[2] === zone && row[4] === want && Number(row[5]) === Number(row[3]) + Number(want) && row[6] === area && row[7] === address, `${name}: ${row.join(' | ')}`);
 
 // ── every page, five widths ──
 const pages = ['/', '/shop', '/shop?cat=kids-games', '/product/step-first-walker-moon-light', '/cart', '/checkout', '/track-order', '/contact', '/faq', '/about', '/shipping-policy', '/return-policy', '/refund-policy', '/privacy-policy', '/terms', '/login', '/wishlist', '/no-such-page'];
@@ -122,12 +121,16 @@ for (const w of [390, 1280]) {
   for (const [path, tab] of [['courier', 'Delivery Charges'], ['content', 'Delivery']]) {
     await page.goto(`${B}/ci-admin/${path}`); await page.getByText(tab, { exact: true }).last().click(); await page.locator('#delivery-suburbDhaka').waitFor(); await page.waitForTimeout(500);
     const v = await page.locator('input[id^="delivery-"]').evaluateAll((els) => els.map((i) => `${i.id.slice(9)}=${i.value}`).join(' '));
-    check(v.includes('insideDhaka=60') && v.includes('outsideDhaka=130') && v.includes('suburbDhaka=100') && v.includes('freeDeliveryMinAmount=3000') && (await cut(page)).length === 0, `${w}px admin ${path}: ${v}`);
+    check(v.includes('insideDhaka=80') && v.includes('outsideDhaka=130') && v.includes('suburbDhaka=100') && v.includes('freeDeliveryMinAmount=3000') && (await cut(page)).length === 0, `${w}px admin ${path}: ${v}`);
     await page.screenshot({ path: `${OUT}/admin-${path}-${w}.png` });
     if (w === 1280 && path === 'courier') {
       await page.locator('#delivery-suburbDhaka').fill('110'); await page.getByRole('button', { name: /Save/ }).last().click(); await page.waitForTimeout(1200);
       check(JSON.parse(sql("SELECT setting_value FROM site_settings WHERE setting_key='delivery_charges'")).suburbDhaka === 110, 'a new sub-area rate is saved and the others stay: ' + sql("SELECT setting_value FROM site_settings WHERE setting_key='delivery_charges'"));
-      sql(`UPDATE site_settings SET setting_value='{"insideDhaka":60,"outsideDhaka":130,"suburbDhaka":100,"freeDeliveryMinAmount":3000}' WHERE setting_key='delivery_charges'`);
+      { // the shop quotes and charges the new rate at once
+        const s2 = await (await browser.newContext(phone(390))).newPage(); await s2.goto(`${B}/product/led-desk-lamp`); await s2.getByRole('button', { name: 'Buy Now', exact: true }).first().click(); await s2.waitForURL('**/checkout**');
+        await s2.locator('#co-district').selectOption({ label: 'Savar' }); await s2.waitForTimeout(400); const now = (await shipping(s2).innerText()).replace(/\n+/g, ' / '); check(now.includes('110'), `after saving, the checkout says: ${now}`); await s2.context().close();
+      }
+      sql(`UPDATE site_settings SET setting_value='{"insideDhaka":80,"outsideDhaka":130,"suburbDhaka":100,"freeDeliveryMinAmount":3000}' WHERE setting_key='delivery_charges'`);
     }
   }
   await page.goto(`${B}/ci-admin/settings`); await page.getByText('Branding', { exact: true }).first().click().catch(() => {}); await page.waitForTimeout(700);

@@ -7,4 +7,5 @@ sed -i 's#^APP_URL=.*#APP_URL=http://immbd.example#' /tmp/site/private/.env
 mkdir -p /tmp/webtmp && chmod 777 /tmp/webtmp
 docker run -d --name web --network host -v /tmp/webtmp:/tmp -v /tmp/site:/home/immlbdc1/immbd.com immbd-app > /dev/null
 for _ in $(seq 30); do curl -fsS http://127.0.0.1/api/health.php > /dev/null && break; sleep 1; done
-timeout 600 node ci/probe.mjs 2>&1 | tee "$R/probe.txt"
+timeout 1500 node ci/landing.mjs "$R" 2>&1 | tee "$R/landing.txt"
+timeout 600 node ci/ga.mjs "$R" 2>&1 | tee "$R/ga.txt"

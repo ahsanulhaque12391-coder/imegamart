@@ -105,7 +105,6 @@ describe('checkout input handling', () => {
       lastName: 'error.lastNameRequired',
       phone: 'Enter a valid 11-digit mobile number.',
       district: 'error.cityRequired',
-      zone: 'error.zoneRequired',
       address: 'error.addressRequired',
     });
     // Apartment and postal code are optional, as on Shopify; the city/district

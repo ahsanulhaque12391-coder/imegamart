@@ -18,8 +18,8 @@ export interface PayPulsePendingOrder {
   customerName: string;
   customerPhone: string;
   district: string;
-  /** Thana id, or the place the customer wrote. Shown as part of the address. */
-  area?: string;
+  /** The zone delivery was charged at: which delivery time the thank-you page names. */
+  zone?: string;
   address: string;
   items: { productId?: string; productName: string; quantity: number; price: number; variant?: string; image?: string }[];
   subtotal: number;
