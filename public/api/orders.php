@@ -468,6 +468,9 @@ if ($method === 'POST') {
         $ttclid = sanitize((string) (($data['ttclid'] ?? '') ?: ($_COOKIE['_ttclid'] ?? '')), 255);
         $fbc = sanitize((string) (($data['fbc'] ?? '') ?: ($_COOKIE['_fbc'] ?? '')), 255);
         $fbp = sanitize((string) (($data['fbp'] ?? '') ?: ($_COOKIE['_fbp'] ?? '')), 255);
+        // An admin typing in a customer's order: the ad clicks and ids in this browser are the shop's.
+        $staffBrowser = isStaffBrowser();
+        if ($staffBrowser) $fbclid = $ttclid = $fbc = $fbp = '';
         $optionalCols = [
             'delivery_area' => $areaId !== '' ? $areaId : null,
             'delivery_zone' => $deliveryZone,
@@ -662,7 +665,7 @@ if ($method === 'POST') {
         // when an admin confirms the order (purchaseOnOrderConfirmed), so fake
         // orders never train the ad platforms. Keep this browser's identifiers
         // for that later event, which has no customer request to read them from.
-        try {
+        if (!$staffBrowser) try {
             purchaseSaveContext($pdo, $orderId, [
                 'fbc' => $fbc, 'fbp' => $fbp, 'fbclid' => $fbclid, 'ttclid' => $ttclid,
                 'ttp' => sanitize((string) ($_COOKIE['_ttp'] ?? ''), 255),

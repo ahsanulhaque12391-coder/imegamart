@@ -17,6 +17,7 @@
  */
 
 require_once __DIR__ . '/../middleware/cache.php';
+require_once __DIR__ . '/staff_browser.php';
 
 // On since 2026-10-16: authFetch sends X-CSRF-Token on every POST/PUT/DELETE.
 // A config.local.php may still define it false to switch enforcement off.
@@ -65,6 +66,7 @@ function setAdminAuthCookie(string $token, ?int $seconds = null): void {
     $seconds = max(1, min(IM_ADMIN_SESSION_SECONDS, $seconds ?? IM_ADMIN_SESSION_SECONDS));
     setSessionCookie(IM_ADMIN_COOKIE, $token, $seconds, true);        // max 5h, httpOnly
     setSessionCookie(IM_CSRF_COOKIE, csrfForToken($token), $seconds, false); // readable by SPA
+    markStaffBrowser();
 }
 
 /**

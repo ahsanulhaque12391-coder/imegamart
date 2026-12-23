@@ -49,9 +49,19 @@
          id nothing loads and TrackingScripts falls back to the Admin -> Tracking id.
          Consent default is granted (no banner — owner decision 2026-12-22); privacy policy names these tags. -->
     <script>
+      // A browser an admin has signed in on is the shop's own (utils/cookies.php sets this cookie):
+      // its visits and test orders are not a customer's and go to no ad or analytics platform.
+      // The value is the time until which it is counted all the same (Admin -> Tracking).
+      window.__immStaff = (document.cookie.match(/(?:^|; )_imm_staff=(\d+)/) || [])[1] * 1000 <= Date.now();
       // Test and dev hosts (e2e on 127.0.0.1, vite on localhost) must never send to the
       // real GTM container or Meta pixel: one e2e run once pushed ~3,200 fake events.
-      window.__immLive = !/^(localhost|127\.|0\.0\.0\.0|\[::1\])|\.(local|test|localhost)$/.test(location.hostname);
+      window.__immLive = !window.__immStaff && !/^(localhost|127\.|0\.0\.0\.0|\[::1\])|\.(local|test|localhost)$/.test(location.hostname);
+      if (window.__immStaff) {
+        // Cloudflare's tag gateway starts the Google container on every page by itself. Google's
+        // own switch keeps its tags silent; its Meta tag finds a pixel here and does not load one.
+        window["ga-disable-%VITE_GA4_ID%"] = true;
+        window.fbq = window._fbq = function () {};
+      }
       // Third-party tag libraries (GTM, fbevents, TikTok) cost ~1 s of phone main
       // thread. They start after the page has loaded AND the visitor has touched,
       // scrolled or typed — or after 7 s, whichever comes first. Their stubs

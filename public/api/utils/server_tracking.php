@@ -233,6 +233,28 @@ function buildTrackingPayload($eventName, $eventId, $orderData) {
 /** Seconds to wait for a platform: short while an admin is waiting, patient in the cron worker. */
 define('TRACKING_TIMEOUT', PHP_SAPI === 'cli' ? 20 : 5);
 
+/** The event as Meta wants it. */
+function metaEvent(array $payload): array
+{
+    $userData = $payload['user_data'];
+    // Wrap array fields for FB format
+    foreach (['em', 'ph', 'fn', 'ln', 'ct', 'country', 'external_id'] as $k) {
+        if (!empty($userData[$k])) $userData[$k] = [$userData[$k]];
+    }
+    unset($userData['ttclid']); // TikTok's token; Meta rejects unknown keys.
+    return [
+        'event_name' => $payload['event_name'],
+        'event_time' => $payload['event_time'],
+        'event_id' => $payload['event_id'],
+        'event_source_url' => $payload['page_url'],
+        // Without the customer's browser an admin typed the order in (orders.php keeps none then),
+        // and Meta takes a "website" event only with a user agent.
+        'action_source' => empty($userData['client_user_agent']) ? 'phone_call' : 'website',
+        'user_data' => $userData,
+        'custom_data' => $payload['custom_data'],
+    ];
+}
+
 /**
  * Send event to Facebook CAPI directly (no HTTP call to our own endpoint)
  */
@@ -249,25 +271,8 @@ function fireToFacebookCAPI($payload, array $orderData = [], ?PDO $pdo = null) {
         $accessToken = $cfg['fbAccessToken'] ?? '';
         if (empty($cfg['fbPixelEnabled']) || !$pixelId || !$accessToken) return null;
 
-        $userData = $payload['user_data'];
-        // Wrap array fields for FB format
-        foreach (['em', 'ph', 'fn', 'ln', 'ct', 'country', 'external_id'] as $k) {
-            if (!empty($userData[$k])) $userData[$k] = [$userData[$k]];
-        }
-        unset($userData['ttclid']); // TikTok's token; Meta rejects unknown keys.
-
-        $event = [
-            'event_name' => $payload['event_name'],
-            'event_time' => $payload['event_time'],
-            'event_id' => $payload['event_id'],
-            'event_source_url' => $payload['page_url'],
-            'action_source' => 'website',
-            'user_data' => $userData,
-            'custom_data' => $payload['custom_data'],
-        ];
-
         $graphPayload = [
-            'data' => [$event],
+            'data' => [metaEvent($payload)],
             'access_token' => $accessToken,
         ];
 
@@ -420,7 +425,7 @@ function fireToGA4MP($payload, array $orderData = [], ?PDO $pdo = null) {
         // order without one still counts, as a new user.
         $clientId = (string) ($orderData['ga_client_id'] ?? '');
         if ($clientId === '') {
-            $clientId = sprintf('%u.%d', crc32((string) ($orderData['visitor_id'] ?? $payload['event_id'])), time());
+            $clientId = sprintf('%u.%d', crc32((string) (($orderData['visitor_id'] ?? '') ?: $payload['event_id'])), time());
         }
         $items = [];
         foreach ($orderData['items'] ?? [] as $item) {
@@ -507,6 +512,12 @@ function purchaseDispatchOrder(PDO $pdo, string $orderId, bool $allowTestOrder =
     if (strtolower((string) $order['status']) === 'pending') {
         $result['reason'] = 'pending_confirmation';
         serverLog("Purchase not sent: order=$orderId reason=pending_confirmation", 'WARN');
+        return $result;
+    }
+    // The shop's own number is a test, or a sale with no customer to match: nothing to report.
+    if (!$allowTestOrder && trackingIsShopPhone($order['customer_phone'] ?? '')) {
+        $result['reason'] = 'shop_phone';
+        serverLog("Purchase not sent: order=$orderId reason=shop_phone", 'WARN');
         return $result;
     }
     $purchase = purchaseEventFor($pdo, $order, [

@@ -9,12 +9,32 @@ import ImageUpload from '@/components/ui/image-upload';
 import { getAdminSession, hasAdminRole } from '@/lib/adminAuth';
 import { createAdminUser, getAdminUsers, updateAdminUser, deleteAdminUser, type AdminUser, type AdminRole, changePassword } from '@/services/api';
 import type { Dispatch, SetStateAction } from "react";
+import { isCountedForTesting, leaveBrowserOut } from '@/lib/staffBrowser';
 
 interface Props { tracking: TrackingConfigAdmin; setTracking: Dispatch<SetStateAction<TrackingConfigAdmin>>; saving: boolean; onSave: () => void; }
 
 export default function TrackingTab({ tracking, setTracking, saving, onSave }: Props) {
+  const [leftOut, setLeftOut] = useState(() => !isCountedForTesting());
   return (
     <>
+          {/* The shop's own visits: a cookie in this browser, so there is nothing to save */}
+          <div className="bg-background border rounded-lg p-4">
+            <div className="flex items-center justify-between gap-3">
+              <div>
+                <h3 className="text-sm font-heading font-bold">Leave this browser out of tracking</h3>
+                <p className="text-xs text-muted-foreground mt-0.5">
+                  {leftOut
+                    ? 'Your own visits and test orders from here do not go to Meta, TikTok, Google or Clarity. Every browser an admin signs in on is left out.'
+                    : 'For up to 24 hours this browser is counted like a customer\'s, so you can test the tags: open the shop page again to start. After that it is left out again.'}
+                </p>
+              </div>
+              <label className="relative inline-flex items-center cursor-pointer">
+                <input type="checkbox" checked={leftOut} onChange={e => { leaveBrowserOut(e.target.checked); setLeftOut(e.target.checked); }} className="sr-only peer" aria-label="Leave this browser out of tracking" />
+                <div className="w-9 h-5 bg-secondary rounded-full peer peer-checked:bg-primary transition-colors after:content-[''] after:absolute after:top-0.5 after:left-[2px] after:bg-background after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:after:translate-x-full" />
+              </label>
+            </div>
+          </div>
+
           {/* Facebook Pixel + CAPI */}
           <div className="bg-background border rounded-lg p-4 space-y-3">
             <div className="flex items-center justify-between">

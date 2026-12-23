@@ -70,6 +70,23 @@ test('every visitor is measured: there is no cookie banner to answer', async ({ 
   await expect(page.getByRole('button', { name: 'Accept' })).toHaveCount(0);
 });
 
+test("the shop's own browser is left out: an admin has signed in on it", async ({ page, context, baseURL }) => {
+  const relayed: string[] = [];
+  page.on('request', (r) => { if (/\/api\/track\/(facebook|tiktok)\.php/.test(r.url())) relayed.push(r.url()); });
+  await context.addCookies([{ name: '_imm_staff', value: '1', url: baseURL! }]);
+  await page.goto('/product/led-desk-lamp');
+  await page.getByRole('button', { name: 'Add to Cart' }).first().click();
+  await expect.poll(() => consentState(page)).not.toBeNull(); // tracking has started by now
+  await page.goto('/shop');
+  await expect.poll(() => consentState(page)).not.toBeNull();
+  expect(relayed).toEqual([]);
+  expect(await page.evaluate(() => (window as unknown as { __immLive: boolean }).__immLive)).toBe(false);
+
+  await context.clearCookies({ name: '_imm_staff' });
+  await page.goto('/product/led-desk-lamp');
+  await expect.poll(() => relayed.length).toBeGreaterThan(1);
+});
+
 test('the advertising cookies come from the server, so Safari cannot cut them to 7 days', async ({ page, context }) => {
   // Arrive the way an ad click does.
   await page.goto('/?fbclid=IwAR_e2e_click&ttclid=E.C.P.e2e');

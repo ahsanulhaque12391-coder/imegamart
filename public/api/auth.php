@@ -178,6 +178,7 @@ if ($action === 'verify') {
     // Cache hit only while unexpired and inside the 5h cap; a legacy cached
     // session with >5h left must fall through to the DB so it gets clamped.
     if ($cached !== null && (!empty($cached['valid']) ? ($cacheExpiry && $cacheExpiry > time() && $cacheExpiry - time() <= IM_ADMIN_SESSION_SECONDS) : true)) {
+        if (!empty($cached['valid'])) markStaffBrowser();
         jsonResponse([
             'valid' => $cached['valid'],
             'expiresAt' => $cacheExpiry ? $cacheExpiry * 1000 : null,
@@ -232,6 +233,7 @@ if ($action === 'verify') {
         'name' => $user['name'],
         'expiry' => $tokenData['expiry'],
     ], $ttl);
+    markStaffBrowser();
     jsonResponse(['valid' => true, 'userId' => (int)$user['id'], 'role' => $user['role'], 'email' => $user['email'], 'name' => $user['name'], 'expiresAt' => strtotime($tokenData['expiry']) * 1000]);
 }
 

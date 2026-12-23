@@ -30,6 +30,12 @@ if (!in_array($relayName, $relayAllowed, true)) {
     echo json_encode(['success' => false, 'error' => 'Event not accepted']);
     exit;
 }
+// The shop's own browser is not a customer: nothing it does is forwarded.
+require_once __DIR__ . '/../utils/staff_browser.php';
+if (isStaffBrowser()) {
+    echo json_encode(['success' => true, 'skipped' => 'staff']);
+    exit;
+}
 // Bangladesh carriers put many visitors behind one CGNAT address, so the
 // per-visitor limit is keyed on IP + our _imm_uid cookie; the per-IP ceiling
 // only catches floods. Every 429 is logged so real traffic being cut shows up.

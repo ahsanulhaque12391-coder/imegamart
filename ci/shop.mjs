@@ -160,6 +160,20 @@ for (const w of [390, 1280]) {
       check(JSON.parse(sql("SELECT setting_value FROM site_settings WHERE setting_key='delivery_charges'")).suburbDhaka === 100, 'and set back to 100 the same way');
     }
   }
+  { // the shop's own browser: the mark an admin's session leaves, and the switch that counts it for a day
+    await page.goto(`${B}/ci-admin/tracking`); const box = page.getByLabel('Leave this browser out of tracking'); await box.waitFor({ state: 'attached' }); await page.waitForTimeout(700);
+    const mark = async () => (await c.cookies()).find((x) => x.name === '_imm_staff'); const first = await mark();
+    check(first?.value === '1' && (first.expires - Date.now() / 1000) / 86400 > 364 && await box.isChecked(), `${w}px admin Tracking: this browser is left out for a year (${first?.value}, ${Math.round((first?.expires - Date.now() / 1000) / 86400)} days)`);
+    check((await cut(page)).length === 0, `${w}px admin Tracking: nothing cut off ${await cut(page)}`); await page.screenshot({ path: `${OUT}/admin-tracking-${w}.png` });
+    const card = page.locator('div.border').filter({ has: page.getByText('Leave this browser out of tracking') }).last(); await card.screenshot({ path: `${OUT}/own-browser-${w}-out.png` });
+    const s3 = await c.newPage(); const relayed = []; s3.on('request', (r) => { if (/\/api\/track\/(facebook|tiktok)/.test(r.url())) relayed.push(r.url()); });
+    await s3.goto(`${B}/product/led-desk-lamp`); await s3.waitForTimeout(6000); check(relayed.length === 0, `${w}px: the shop opened in that browser sends nothing to the relays (${relayed.length})`);
+    await card.locator('label').click(); await page.waitForTimeout(300); const later = Number((await mark())?.value) - Date.now() / 1000;
+    check(!(await box.isChecked()) && later > 86000 && later <= 86400, `${w}px: switched off, it is counted for ${Math.round(later / 3600)} hours`); await card.screenshot({ path: `${OUT}/own-browser-${w}-counted.png` });
+    await s3.reload(); await s3.waitForTimeout(6000); check(relayed.length >= 2, `${w}px: then the shop sends again (${relayed.length})`); await s3.close();
+    await page.reload(); await box.waitFor({ state: 'attached' }); await page.waitForTimeout(900); check(!(await box.isChecked()) && Number((await mark())?.value) > 1e9, `${w}px: a session check does not end the test early`);
+    await card.locator('label').click(); await page.waitForTimeout(300); check((await mark())?.value === '1', `${w}px: switched on again, it is left out at once`);
+  }
   await page.goto(`${B}/ci-admin/settings`); await page.getByText('Branding', { exact: true }).first().click().catch(() => {}); await page.waitForTimeout(700);
   check(await page.getByText('Live Purchase Notification').count() === 0, `${w}px admin Settings: the dead switch is gone`); if (w === 1280) await page.screenshot({ path: `${OUT}/admin-settings-1280.png`, fullPage: true });
   { const real = errs.filter((e) => !e.startsWith('404 /ci-admin')); check(real.length === 0, `${w}px admin: no errors ${[...new Set(real)].join(' ; ')}`); } // the page itself answers 404: boot.php does not give the secret path away await c.close();

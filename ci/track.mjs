@@ -33,7 +33,9 @@ const browser = await chromium.launch({ channel: 'chrome', args: ['--host-resolv
 const parse = (t) => { try { return JSON.parse(t); } catch { return null; } };
 const short = (v, n = 60) => (v == null ? '' : String(typeof v === 'string' ? v : JSON.stringify(v)).slice(0, n));
 
-async function visit(label, { phone = false, init, patch } = {}) {
+// Cloudflare's tag gateway puts Google's container into every page of the live shop, in front of our own code.
+const GATEWAY = `<script>(function(w,d,s,l){w[l]=w[l]||[];(function(){w[l].push(arguments);})('set','developer_id.dY2E1Nz',true);var f=d.getElementsByTagName(s)[0],j=d.createElement(s);j.async=true;j.src='https://www.googletagmanager.com/gtm.js?id=GTM-T6WG27D3';f.parentNode.insertBefore(j,f);})(window,document,'script','dataLayer');</script>`;
+async function visit(label, { phone = false, init, patch, gateway = false, staff = false } = {}) {
   if (ONLY.length && !ONLY.includes(label)) return;
   const hits = [], other = new Map(), said = new Set(); let at = 'landing'; const t0 = Date.now();
   const add = (via, name, id, more = {}) => hits.push({ at, t: Date.now() - t0, via, name: name || '?', id: id || '', ...more });
@@ -60,7 +62,9 @@ async function visit(label, { phone = false, init, patch } = {}) {
   };
   const c = await browser.newContext({ userAgent: phone ? UA_PHONE : UA, viewport: phone ? { width: 390, height: 780 } : { width: 1366, height: 768 }, isMobile: phone, hasTouch: phone });
   await c.route('**/*', async (r) => {
-    const q = r.request(), u = new URL(q.url()); if (u.hostname === 'immbd.example') { note(q, u); return r.continue(); }
+    const q = r.request(), u = new URL(q.url());
+    if (gateway && u.hostname === 'immbd.example' && q.resourceType() === 'document') { const f = await r.fetch(); return r.fulfill({ response: f, body: (await f.text()).replace(/<head[^>]*>/, (m) => m + GATEWAY) }); }
+    if (u.hostname === 'immbd.example') { note(q, u); return r.continue(); }
     if (isLib(u, q.method())) { const f = await lib(u.href); return r.fulfill({ status: f.status, contentType: f.type, headers: { 'access-control-allow-origin': '*' }, body: patch ? patch(u, f.body) : f.body }); }
     note(q, u);
     // Answered as the platforms do (a refused request makes some libraries try a second address), still without sending anything.
@@ -91,10 +95,12 @@ async function visit(label, { phone = false, init, patch } = {}) {
     }, 20);
   });
   if (init) await c.addInitScript(init);
+  if (staff) await c.addCookies([{ name: '_imm_staff', value: '1', url: B }]);
   const page = await c.newPage(); page.on('pageerror', (e) => said.add(`page error: ${e.message.slice(0, 160)}`)); page.on('console', (m) => { if (/pixel|tiktok|gtm|duplicate/i.test(m.text())) said.add(`${m.type()}: ${m.text().slice(0, 200)}`); });
   const step = async (name, act, wait = 4200) => { at = name; try { await act(); } catch (e) { console.log(`   STEP FAILED ${name}: ${e.message.split('\n')[0].slice(0, 200)}`); } await page.waitForTimeout(wait); };
   const link = (href, exact = false) => page.evaluate(([h, e]) => { const l = [...document.querySelectorAll(e ? `a[href="${h}"]` : `a[href^="${h}"]`)].find((x) => x.getClientRects().length && new URL(x.href).pathname !== location.pathname); if (!l) throw new Error(`no link to ${h}`); l.click(); }, [href, exact]);
   const press = (name) => page.getByRole('button', { name, exact: true }).first().click({ timeout: 8000 });
+  if (label.includes('admin')) await step('admin page', async () => { await page.goto(`${B}/ci-admin`, { waitUntil: 'load', timeout: 90000 }); await page.mouse.move(200, 200); await page.mouse.wheel(0, 60); await page.locator('input[type=password]').first().waitFor({ timeout: 15000 }); }, 9000);
   await step('landing', async () => { await page.goto(`${B}/`, { waitUntil: 'load', timeout: 90000 }); await page.mouse.move(300, 300); await page.mouse.wheel(0, 60); if (phone) await page.touchscreen.tap(5, 400); }, 9000);
   await step('shop', () => link('/shop', true));
   await step('product', () => link('/product/table-ball-happy-winner'));
@@ -112,6 +118,8 @@ async function visit(label, { phone = false, init, patch } = {}) {
   await step('WhatsApp', () => page.evaluate(() => { const l = [...document.querySelectorAll('a[href*="wa.me"], a[href*="whatsapp"]')].find((x) => x.getClientRects().length); if (!l) throw new Error('no WhatsApp link'); l.removeAttribute('target'); l.addEventListener('click', (e) => e.preventDefault()); l.click(); }));
 
   console.log(`\n===== ${label} =====`);
+  console.log(`== Google's container ran: ${await page.evaluate(() => Object.keys(window.google_tag_manager || {}).filter((k) => /^(GTM|G)-/.test(k)).join(' ') || 'no').catch((e) => e.message)}`);
+  console.log(`== the order just placed: ${sql("SELECT CONCAT(o.order_id, ', ', o.customer_phone, ', browser details kept: ', IF(c.order_id IS NULL, 'no', 'yes')) FROM orders o LEFT JOIN purchase_context c ON c.order_id = o.order_id ORDER BY o.id DESC LIMIT 1")}`);
   const fb = await page.evaluate(() => window.__fb).catch((e) => [e.message]);
   let last = ''; for (const h of hits) { if (h.at !== last) { last = h.at; console.log(`-- ${h.at}`); } console.log(`   ${String(h.t).padStart(6)} ${h.via.padEnd(14)} ${h.name.padEnd(19)} id=${h.id ? h.id.slice(-8) : '-NONE-  '} ${[h.path, h.key, h.trigger && `trigger ${h.trigger}`, h.ids && `items ${h.ids}`, h.value !== '' && `value ${h.value}`, h.url, h.title && `"${h.title}"`, h.user && `[${h.user}]`].filter(Boolean).join(' ')}`); }
   const same = (n) => ({ Pageview: 'PageView' })[n] || n; const events = hits.filter((h) => !['TikTok browser'].includes(h.via) || h.path === 'pixel');
@@ -128,6 +136,7 @@ async function visit(label, { phone = false, init, patch } = {}) {
 }
 await visit('as live');
 await visit('as live, phone', { phone: true });
-await visit('container without its TikTok tags', { patch: (u, b) => (u.pathname === '/gtm.js' ? Buffer.from(b.toString().replace(/\["add",3,4\]/g, '["add",3]').replace(/\["add",2,5\]/g, '["add",2]')) : b) });
-await visit('Meta started once', { init: () => { document.addEventListener('DOMContentLoaded', () => { const x = document.createElement('template'); x.id = 'fb-pixel-script'; document.head.appendChild(x); }); } });
+await visit('as live, with the container Cloudflare adds', { gateway: true });
+await visit('an admin has signed in on this browser', { gateway: true, staff: true });
+await visit('an admin has signed in on this phone', { gateway: true, staff: true, phone: true });
 await browser.close(); process.exit(0);
