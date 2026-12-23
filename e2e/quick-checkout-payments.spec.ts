@@ -124,7 +124,7 @@ test('a reload keeps the city and what was typed', async ({ page }) => {
   await page.reload();
   await expect(page).toHaveURL(/\/checkout\?mode=buynow/);
   await expect(page.getByLabel('First name (optional)', { exact: true })).toHaveValue('টেস্ট');
-  await expect(page.getByLabel('Address', { exact: true })).toHaveValue('বাসা ১২, রোড ৩, ধানমন্ডি');
+  await expect(page.getByLabel('Full address with thana', { exact: true })).toHaveValue('বাসা ১২, রোড ৩, ধানমন্ডি');
   await expect(page.getByLabel('City', { exact: true })).toHaveValue('Savar');
   await expect(chosenRate(page)).toContainText('Dhaka sub-area');
   await openSummary(page);

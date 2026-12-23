@@ -36,7 +36,7 @@ async function toCheckout(page: Page) {
 
 async function fillForm(page: Page) {
   await fillDelivery(page, { phone: '01712845630' });
-  await page.getByLabel('Address', { exact: true }).blur();
+  await page.getByLabel('Full address with thana', { exact: true }).blur();
 }
 
 test('nothing asks for consent; one debounced minimal draft is saved automatically and the order carries its reference', async ({ page }) => {

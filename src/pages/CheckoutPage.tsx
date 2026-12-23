@@ -173,16 +173,16 @@ export default function CheckoutPage({ embedded = false, embeddedItem, armed = t
   // ── Delivery ────────────────────────────────────────────────────────────
   const [areas, setAreas] = useState<AreaNames | null>(null);
   useEffect(() => { if (catalogArmed) void loadAreaNames().then(setAreas); }, [catalogArmed]);
-  // A half-written city must not move the delivery charge: while it is being
-  // typed only a name we know counts, the rest is judged when the field is left.
+  // The typed city selects a rate, until the customer picks one. A half-written city
+  // must not move it: while it is being typed only a name we know counts, the rest is
+  // judged when the field is left.
   const [cityFocused, setCityFocused] = useState(false);
-  const found = useMemo(
-    () => placeOf({ city: form.city, address: form.address, postalCode: form.postalCode }, areas, !cityFocused),
-    [form.city, form.address, form.postalCode, areas, cityFocused],
-  );
-  const delivered = useRef<{ place: CityPlace | null; zone: DeliveryZone | '' }>({ place: null, zone: 'inside_dhaka' });
-  if (found || !cityFocused) delivered.current = { place: found, zone: zoneOf(form, found) };
-  const { place, zone } = delivered.current;
+  const found = useMemo(() => placeOf(form.city, areas, !cityFocused), [form.city, areas, cityFocused]);
+  const suggested = useRef<{ place: CityPlace | null; zone: DeliveryZone | '' }>({ place: null, zone: 'inside_dhaka' });
+  if (found || !cityFocused) suggested.current = { place: found, zone: zoneOf({ city: form.city, picked: '' }, found) };
+  const { place } = suggested.current;
+  // Apart from the city: on an iPhone the City field keeps the focus while a rate is tapped.
+  const zone = form.picked || suggested.current.zone;
 
   // Match keys for the checkout events: only a complete, valid phone is ever
   // sent (the relays hash it); name/district go along when present.
@@ -304,8 +304,7 @@ export default function CheckoutPage({ embedded = false, embeddedItem, armed = t
     // Bangla digits typed on a Bangla keyboard become ASCII as they are typed,
     // so the 01XXXXXXXXX validation sees the number the customer meant.
     if (['phone', 'postalCode', 'billingPhone', 'billingPostalCode'].includes(field)) value = toAsciiDigits(value);
-    // Another city, another rate.
-    setForm((f) => ({ ...f, [field]: value, ...(field === 'city' ? { picked: '' } : {}) }));
+    setForm((f) => ({ ...f, [field]: value }));
     if (field === 'phone') {
       setPhoneTouched(false);     // stop judging until they finish or leave the field
       setServerPhoneError('');    // a changed number deserves a fresh verdict
@@ -320,7 +319,7 @@ export default function CheckoutPage({ embedded = false, embeddedItem, armed = t
 
   const handleCityBlur = () => {
     setCityFocused(false);
-    if (form.city.trim()) noteShipping(zoneOf(form, placeOf(form, areas)));
+    if (form.city.trim()) noteShipping(zoneOf(form, placeOf(form.city, areas)));
   };
 
   const handlePick = (picked: DeliveryZone) => {
@@ -380,7 +379,7 @@ export default function CheckoutPage({ embedded = false, embeddedItem, armed = t
 
     // The city for good: every name is known by now, or the customer picks.
     const names = areas ?? await Promise.race([loadAreaNames(), new Promise<null>((done) => setTimeout(done, 2000, null))]);
-    const at = placeOf(form, names);
+    const at = placeOf(form.city, names);
     const finalZone = zoneOf(form, at);
     if (names !== areas) setAreas(names);
     setCityFocused(false);
@@ -729,7 +728,7 @@ export default function CheckoutPage({ embedded = false, embeddedItem, armed = t
           <DeliveryFields {...fields} onCityFocus={() => setCityFocused(true)} onCityBlur={handleCityBlur} />
         </div>
 
-        <ShippingRates idPrefix="co" zone={zone} place={place} cityWritten={form.city.trim() !== ''} chargeFor={chargeFor} error={errors.shipping} onPick={handlePick} />
+        <ShippingRates idPrefix="co" zone={zone} cityWritten={form.city.trim() !== ''} chargeFor={chargeFor} error={errors.shipping} onPick={handlePick} />
 
         <section aria-labelledby="co-payment-title">
           <SectionTitle id="co-payment-title">{t('checkout.paymentTitle')}</SectionTitle>
@@ -744,7 +743,7 @@ export default function CheckoutPage({ embedded = false, embeddedItem, armed = t
                 idPrefix="co"
                 method={payment}
                 settings={siteSettings.payment}
-                orderTotal={form.city.trim() && delivery !== null ? orderTotal : null}
+                orderTotal={(form.picked || form.city.trim()) && delivery !== null ? orderTotal : null}
                 values={wallet}
                 errors={walletErrors}
                 onChange={(patch) => {

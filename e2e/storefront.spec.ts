@@ -286,7 +286,7 @@ test.describe('shopping flows', () => {
 
     await orderButton(page).click();
     // The phone message is the exact wording the PHP gate returns.
-    for (const message of ['Enter a valid 11-digit mobile number.', 'Please enter your name', 'Please enter your full address', 'Please enter your city']) {
+    for (const message of ['Enter a valid 11-digit mobile number.', 'Please enter your name', 'Please enter your full address with thana', 'Please enter your city']) {
       await expect(page.getByText(message, { exact: true })).toBeVisible();
     }
     await expect(page.locator('#co-phone')).toBeFocused(); // the first mistake on the page
@@ -487,7 +487,7 @@ test.describe('shopping flows', () => {
     // A paste in international form clears the warning without a spurious error, and nothing typed is lost.
     await phone.fill('+880 1712-845630');
     await expect(phone).not.toHaveAttribute('aria-invalid', 'true');
-    await expect(page.getByLabel('Address', { exact: true })).toHaveValue('বাসা ১২, রোড ৩, ধানমন্ডি');
+    await expect(page.getByLabel('Full address with thana', { exact: true })).toHaveValue('বাসা ১২, রোড ৩, ধানমন্ডি');
     await orderButton(page).click();
     await expect(page).toHaveURL(/order-confirmed/);
     expect((await (await request.get('/__mock/orders')).json())[0].phone).toBe('01712845630');
@@ -537,12 +537,12 @@ test.describe('shopping flows', () => {
     expect(await dlCount(page, 'order_placed')).toBe(1);
   });
 
-  test('the city decides the delivery charge: Savar is caught as the sub-area without being asked', async ({ page, request }) => {
+  test('the typed city selects its delivery rate: Savar is caught as the sub-area without being asked', async ({ page, request }) => {
     await addViaProductPage(page, 'led-desk-lamp');
     await page.goto('/checkout');
     await openSummary(page);
     const rates = shippingRates(page);
-    await expect(rates.getByRole('radio')).toHaveCount(2);
+    await expect(rates.locator('label')).toHaveText([`Inside Dhaka${price(70)}`, `Dhaka sub-area${price(100)}`, `Outside Dhaka${price(130)}`]);
 
     for (const [city, area, charge] of [['Chattogram', 'Outside Dhaka', 130], ['Gazipur, Dhaka', 'Outside Dhaka', 130], ['Mirpur 10', 'Inside Dhaka', 70], ['keranigonj', 'Dhaka sub-area', 100], ['সিলেট', 'Outside Dhaka', 130], ['ঢাকা', 'Inside Dhaka', 70], ['Savar', 'Dhaka sub-area', 100]] as const) {
       await writeCity(page, city);
@@ -550,13 +550,13 @@ test.describe('shopping flows', () => {
       await expect(summaryLine(page, 'Shipping')).toHaveText(price(charge));
       await expect(summaryLine(page, 'Total')).toContainText(price(1150 + charge));
     }
-    // Two rows whatever the city, and no list of towns to read.
-    await expect(rates.getByRole('radio')).toHaveCount(2);
+    // The same three rows whatever the city, all open, and no list of towns to read.
+    await expect(rates.locator('input:enabled')).toHaveCount(3);
     await expect(rates).not.toContainText('Ashulia');
 
     // The order says which town, in the area and once in the address the courier gets.
     await fillContact(page);
-    await page.getByLabel('Address', { exact: true }).fill('House 7, College Road');
+    await page.getByLabel('Full address with thana', { exact: true }).fill('House 7, College Road');
     await orderButton(page).click();
     await expect(page).toHaveURL(/order-confirmed/);
     await expect(page.getByText('Delivery in the Dhaka sub-area in 2–4 days').first()).toBeVisible();
@@ -565,22 +565,37 @@ test.describe('shopping flows', () => {
     expect(order).toMatchObject({ district: 'ঢাকা', area: 'savar-dhaka', deliveryZone: 'sub_dhaka', delivery: 100, address: 'House 7, College Road, Savar' });
   });
 
-  test('a rate that is too cheap for the city cannot be taken, a dearer one can', async ({ page, request }) => {
+  test('the customer picks the rate: neither the city nor the address changes it afterwards', async ({ page, request }) => {
     await addViaProductPage(page, 'led-desk-lamp');
     await page.goto('/checkout');
-    await fillDelivery(page, { city: 'Rajshahi' });
-    await expect(page.getByRole('radio', { name: /^Inside Dhaka/ })).toBeDisabled();
-    await page.getByText('Inside Dhaka', { exact: true }).click({ force: true });
-    await expect(chosenRate(page)).toHaveText(`Outside Dhaka${price(130)}`);
-
-    // Kushtia has a Mirpur as well: its customer picks "Outside Dhaka" and that is what is charged.
-    await writeCity(page, 'Mirpur');
+    await openSummary(page);
+    // What the owner ran into: "Dhaka" as the city, a town elsewhere in the address.
+    await fillDelivery(page, { city: 'Dhaka', address: 'Malotinagar bogura' });
     await expect(chosenRate(page)).toHaveText(`Inside Dhaka${price(70)}`);
-    await page.getByText('Outside Dhaka', { exact: true }).click();
-    await expect(chosenRate(page)).toHaveText(`Outside Dhaka${price(130)}`);
+    await expect(shippingRates(page).locator('input:enabled')).toHaveCount(3);
+
+    for (const [area, charge] of [['Dhaka sub-area', 100], ['Outside Dhaka', 130], ['Inside Dhaka', 70], ['Dhaka sub-area', 100]] as const) {
+      await page.getByText(area, { exact: true }).click();
+      await expect(chosenRate(page)).toHaveText(`${area}${price(charge)}`);
+      await expect(summaryLine(page, 'Total')).toContainText(price(1150 + charge));
+    }
+    await writeCity(page, 'Rajshahi');
+    await expect(chosenRate(page)).toHaveText(`Dhaka sub-area${price(100)}`);
+
+    // Even a cheaper one than the city has: what the page says is what is charged.
+    await page.getByText('Inside Dhaka', { exact: true }).click();
     await orderButton(page).click();
     await expect(page).toHaveURL(/order-confirmed/);
-    expect((await (await request.get('/__mock/orders')).json())[0]).toMatchObject({ delivery: 130, deliveryZone: 'outside_dhaka', district: 'Mirpur' });
+    expect((await (await request.get('/__mock/orders')).json())[0]).toMatchObject({ delivery: 70, total: 1220, deliveryZone: 'inside_dhaka', address: 'Malotinagar bogura, Rajshahi' });
+  });
+
+  test('an iPhone keeps the City field focused while a rate is tapped: the tap counts all the same', async ({ page }) => {
+    await addViaProductPage(page, 'led-desk-lamp');
+    await page.goto('/checkout');
+    await page.locator('#co-city').pressSequentially('Kalibari');
+    await page.getByRole('radio', { name: /^Outside Dhaka/ }).evaluate((radio: HTMLInputElement) => radio.click()); // no focus moves
+    await expect(page.locator('#co-city')).toBeFocused();
+    await expect(chosenRate(page)).toHaveText(`Outside Dhaka${price(130)}`);
   });
 
   test('a city we do not know: the customer picks the rate before ordering', async ({ page, request }) => {
@@ -592,10 +607,10 @@ test.describe('shopping flows', () => {
     await expect(chosenRate(page)).toHaveText(`Inside Dhaka${price(70)}`);
     await fillDelivery(page, { city: 'Kalibari', address: 'House 5' });
     await expect(chosenRate(page)).toHaveCount(0);
-    await expect(page.getByText('Is this address inside or outside Dhaka city? Please choose.')).toBeVisible();
+    await expect(page.getByText('Please choose the option for your area.')).toBeVisible();
     await expect(summaryLine(page, 'Shipping')).toHaveText('Choose a shipping method');
     await orderButton(page).click();
-    await expect(page.getByText('Please choose Inside Dhaka or Outside Dhaka')).toBeVisible();
+    await expect(page.getByText('Please choose a shipping method', { exact: true })).toBeVisible();
     await expect(page.locator('#co-shipping')).toBeFocused();
     expect(await (await request.get('/__mock/orders')).json()).toHaveLength(0);
 
@@ -607,12 +622,12 @@ test.describe('shopping flows', () => {
     await expect(page.getByText('House 5, Kalibari', { exact: true })).toBeVisible();
   });
 
-  test('"Dhaka" as the city and Savar in the address is the sub-area; Enter never orders at another price than shown', async ({ page, request }) => {
+  test('Enter in the City field never orders at another price than shown', async ({ page, request }) => {
     await addViaProductPage(page, 'led-desk-lamp');
     await page.goto('/checkout');
     await openSummary(page);
-    await fillDelivery(page, { address: 'House 7, College Road, Savar' });
-    await expect(chosenRate(page)).toHaveText(`Dhaka sub-area${price(100)}`);
+    await fillDelivery(page);
+    await expect(chosenRate(page)).toHaveText(`Inside Dhaka${price(70)}`);
 
     // A misspelled city is only judged when the field is left, so Enter first shows its rate.
     await page.locator('#co-city').fill('Mymensinghh');
@@ -654,7 +669,7 @@ test.describe('shopping flows', () => {
     await expect(page.getByRole('alert').filter({ hasText: 'We could not place your order' })).toBeVisible();
     await expect(page).toHaveURL(/\/checkout/);
     await expect(page.getByLabel('First name (optional)', { exact: true })).toHaveValue('টেস্ট');
-    await expect(page.getByLabel('Address', { exact: true })).toHaveValue('FAIL টেস্ট ঠিকানা');
+    await expect(page.getByLabel('Full address with thana', { exact: true })).toHaveValue('FAIL টেস্ট ঠিকানা');
     expect(await (await request.get('/__mock/orders')).json()).toHaveLength(0);
   });
 

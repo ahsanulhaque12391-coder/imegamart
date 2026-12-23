@@ -1,9 +1,7 @@
 import type { ReactNode } from 'react';
 import { AlertCircle, ChevronDown, CircleHelp, Copy } from 'lucide-react';
-import type { CityPlace } from '@/lib/cityMatch';
 import { fullName, type CheckoutDraft } from '@/lib/checkoutDraft';
-import { ratesFor } from '@/lib/deliveryPlace';
-import type { DeliveryZone } from '@/lib/districts';
+import { DELIVERY_ZONES, type DeliveryZone } from '@/lib/districts';
 import { useI18n } from '@/lib/i18n';
 import { useFormat } from '@/lib/format';
 import { cn } from '@/lib/utils';
@@ -209,15 +207,10 @@ export function DeliveryFields({ idPrefix, form, errors, onChange, onToggle, onF
   );
 }
 
-/**
- * Two rates, and the city chooses: a town around Dhaka turns the first one
- * into the sub-area's, and a rate that is too cheap for the city cannot be taken. The
- * customer chooses when we do not know the city.
- */
-export function ShippingRates({ idPrefix, zone, place, cityWritten, chargeFor, error, onPick }: {
+/** The three rates. The typed city selects one beforehand; the customer picks, whatever the city or the address says. */
+export function ShippingRates({ idPrefix, zone, cityWritten, chargeFor, error, onPick }: {
   idPrefix: string;
   zone: DeliveryZone | '';
-  place: CityPlace | null;
   cityWritten: boolean;
   /** What delivery to a zone costs this order, free delivery applied; null until the rates have loaded. */
   chargeFor: (zone: DeliveryZone) => number | null;
@@ -236,9 +229,9 @@ export function ShippingRates({ idPrefix, zone, place, cityWritten, chargeFor, e
     <section aria-labelledby={id('shipping-title')}>
       <SectionTitle id={id('shipping-title')} small>{t('checkout.shippingMethod')}</SectionTitle>
       <div className="mgroup" role="radiogroup" aria-labelledby={id('shipping-title')} aria-describedby={error ? id('shipping-error') : undefined}>
-        {ratesFor(place).map(({ zone: z, available }, i) => (
-          <label key={i} className={cn('mgroup-row font-medium', z === zone && 'mgroup-row-on', !available && 'cursor-not-allowed text-muted-foreground')}>
-            <input id={i === 0 ? id('shipping') : undefined} type="radio" name={id('shipping')} value={z} checked={z === zone} disabled={!available}
+        {DELIVERY_ZONES.map((z, i) => (
+          <label key={z} className={cn('mgroup-row font-medium', z === zone && 'mgroup-row-on')}>
+            <input id={i === 0 ? id('shipping') : undefined} type="radio" name={id('shipping')} value={z} checked={z === zone}
               onChange={() => onPick(z)} className="mradio" />
             <span className="min-w-0 flex-1">{label(z)}</span>
             <span className="shrink-0 tabular-nums">{price(z)}</span>
