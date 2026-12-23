@@ -84,6 +84,10 @@ $pdo->exec("INSERT INTO orders (order_id, customer_name, customer_phone, distric
             VALUES ('IMTESTKNOWN', 'Test Order', '01775242690', 'ঢাকা', 'y', 350, 60, 0, 410, 'cod', 'confirmed')");
 purchaseSaveContext($pdo, 'IMTESTKNOWN', ['visitor_id' => 'visitor-test']);
 T::same([], trackingKnownCustomer($pdo, 'visitor-test'), 'a browser whose only order is a test order matches nobody');
+$pdo->exec("INSERT INTO orders (order_id, customer_name, customer_phone, district, address, subtotal, delivery, discount, total, payment, status)
+            VALUES ('IMSHOPNUMBER', 'Rahima Khatun', '+8801318736644', 'ঢাকা', 'y', 350, 60, 0, 410, 'cod', 'confirmed')");
+purchaseSaveContext($pdo, 'IMSHOPNUMBER', ['visitor_id' => 'visitor-shop']);
+T::same([], trackingKnownCustomer($pdo, 'visitor-shop'), "nor does one whose order is under the shop's own number: no name, no city");
 
 T::group('purchase/confirm: test order blocked by default, override sends');
 $blocked = purchaseDispatchOrder($pdo, 'IMTESTKNOWN');

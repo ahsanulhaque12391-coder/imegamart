@@ -128,9 +128,10 @@ function trackingKnownCustomer(PDO $pdo, string $visitorId): array
     if (!$row) {
         return [];
     }
-    $keys = [];
+    // Under the shop's own number it is a test, or an order the staff typed in: nobody to match.
     $phone = normalizePhoneForTracking((string) $row['customer_phone']);
-    if ($phone !== '' && !trackingIsShopPhone($row['customer_phone'])) { $keys['ph'] = hash('sha256', $phone); $keys['ph_tt'] = hash('sha256', '+' . $phone); }
+    if ($phone === '' || trackingIsShopPhone($row['customer_phone'])) return [];
+    $keys = ['ph' => hash('sha256', $phone), 'ph_tt' => hash('sha256', '+' . $phone)];
     $parts = preg_split('/\s+/', trim((string) $row['customer_name'])) ?: [];
     if (($parts[0] ?? '') !== '') $keys['fn'] = hash('sha256', mb_strtolower($parts[0]));
     if (count($parts) > 1) $keys['ln'] = hash('sha256', mb_strtolower(implode(' ', array_slice($parts, 1))));

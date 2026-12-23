@@ -2,9 +2,12 @@
 // The tag libraries come through Node; Chrome itself can reach only this test shop, so nothing gets to Google, Meta or TikTok.
 import { execFileSync } from 'node:child_process';
 import { writeFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
 import { chromium } from '@playwright/test';
 const OUT = process.argv[2]; const ONLY = (process.argv[3] || '').split(',').filter(Boolean); const B = 'http://immbd.example';
 const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36';
+const UA_PHONE = 'Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Mobile Safari/537.36';
+const sha = (v) => (v ? createHash('sha256').update(v).digest('hex') : ''); const tail = (o) => Object.entries(o).filter(([, v]) => v).map(([k, v]) => `${k}~${String(v).slice(-5)}`).join(' ');
 const sql = (q) => execFileSync('docker', ['exec', 'db', 'mariadb', '-uroot', '--default-character-set=utf8mb4', 'imegamart_local', '-N', '-e', q]).toString().trim();
 // The public half of the live setting; no access token, so the shop's own relay sends nothing on either.
 const cfg = { fbPixelId: '1686401559576057', fbPixelEnabled: true, gtmId: 'GTM-T6WG27D3', gtmEnabled: true, ga4Id: 'G-8FT8N01G1W', ga4Enabled: true, tiktokPixelId: 'DB9IQ8RC77UB3AQV2VHG', tiktokPixelEnabled: true };
@@ -39,7 +42,7 @@ async function visit(label, { phone = false, init, patch } = {}) {
     if (/(^|\.)facebook\.com$/.test(u.hostname) && u.pathname.startsWith('/tr')) {
       const p = new URLSearchParams(u.search);
       if (post.includes('form-data; name=')) for (const m of post.matchAll(/name="([^"]+)"\r?\n\r?\n([\s\S]*?)\r?\n--/g)) p.set(m[1], m[2]); else for (const [k, v] of new URLSearchParams(post)) p.set(k, v);
-      return add('Meta browser', p.get('ev'), p.get('eid'), { ids: short(p.get('cd[content_ids]')), value: p.get('cd[value]') || '', user: [...p.keys()].filter((k) => /^ud/.test(k)).join(' ') + (p.get('fbp') ? ' fbp' : '') + (p.get('fbc') ? ' fbc' : ''), url: short((p.get('dl') || '').replace(B, '')) });
+      return add('Meta browser', p.get('ev'), p.get('eid'), { ids: short(p.get('cd[content_ids]')), value: p.get('cd[value]') || '', user: [...p.keys()].filter((k) => /^ud/.test(k)).join(' ') + (p.get('fbp') ? ' fbp' : '') + (p.get('fbc') ? ' fbc' : '') + ` ${tail({ xid: p.get('ud[external_id]'), ph: p.get('ud[ph]'), em: p.get('ud[em]') })}`, url: short((p.get('dl') || '').replace(B, '')) });
     }
     if (u.hostname === 'analytics.tiktok.com') {
       const j = parse(post); if (!j) { const k = `${u.hostname}${u.pathname} (unread body ${post.length})`; other.set(k, (other.get(k) || 0) + 1); return undefined; }
@@ -51,11 +54,11 @@ async function visit(label, { phone = false, init, patch } = {}) {
       return undefined;
     }
     const own = u.hostname === 'immbd.example' && u.pathname.match(/\/api\/track\/(facebook|tiktok)\.php$/)?.[1];
-    if (own) { const j = parse(post) || {}; return add(own === 'facebook' ? 'Meta server' : 'TikTok server', j.event_name, j.event_id, { ids: short(j.custom_data?.content_ids), value: j.custom_data?.value ?? '', user: Object.keys(j.user_data || {}).filter((k) => j.user_data[k] && k !== 'client_user_agent').join(' '), url: short((j.page_url || '').replace(B, '')) }); }
+    if (own) { const j = parse(post) || {}; return add(own === 'facebook' ? 'Meta server' : 'TikTok server', j.event_name, j.event_id, { ids: short(j.custom_data?.content_ids), value: j.custom_data?.value ?? '', user: Object.keys(j.user_data || {}).filter((k) => j.user_data[k] && k !== 'client_user_agent').join(' ') + ` ${tail({ xid: sha(j.user_data?.external_id), ph: j.user_data?.ph, em: j.user_data?.em })}`, url: short((j.page_url || '').replace(B, '')) }); }
     if (u.hostname !== 'immbd.example') { const k = `${u.hostname}${u.pathname}`; other.set(k, (other.get(k) || 0) + 1); }
     return undefined;
   };
-  const c = await browser.newContext({ userAgent: phone ? undefined : UA, viewport: phone ? { width: 390, height: 780 } : { width: 1366, height: 768 }, isMobile: phone, hasTouch: phone });
+  const c = await browser.newContext({ userAgent: phone ? UA_PHONE : UA, viewport: phone ? { width: 390, height: 780 } : { width: 1366, height: 768 }, isMobile: phone, hasTouch: phone });
   await c.route('**/*', async (r) => {
     const q = r.request(), u = new URL(q.url()); if (u.hostname === 'immbd.example') { note(q, u); return r.continue(); }
     if (isLib(u, q.method())) { const f = await lib(u.href); return r.fulfill({ status: f.status, contentType: f.type, headers: { 'access-control-allow-origin': '*' }, body: patch ? patch(u, f.body) : f.body }); }

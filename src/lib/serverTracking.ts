@@ -84,39 +84,40 @@ function getConsistentExternalId(): string {
 const MATCH_KEY = 'imm_match';
 type MatchKeys = Pick<ServerEventPayload['user_data'], 'em' | 'ph' | 'ph_tt' | 'fn' | 'ln' | 'city'>;
 
-function storedMatch(): MatchKeys {
+function forgetMatch() {
   try {
-    return JSON.parse(localStorage.getItem(MATCH_KEY) || '{}') as MatchKeys;
+    localStorage.removeItem(MATCH_KEY);
+  } catch { /* storage blocked */ }
+}
+
+/** The details a customer typed in this browser. A record without a phone, or with the shop's own,
+ *  was left by a test order and is forgotten whole: its name, city and email went out with every
+ *  visit from that browser (Meta: "duplicate client Emails", 98% of PageView, 2026-12-22). */
+async function storedMatch(): Promise<MatchKeys> {
+  let stored: MatchKeys = {};
+  try {
+    stored = (JSON.parse(localStorage.getItem(MATCH_KEY) || '{}') || {}) as MatchKeys;
   } catch {
     return {};
   }
-}
-
-/** Drop stored shop phone/email hashes left by an earlier test order or by
- *  Meta AAM scraping the footer mailbox. Anonymous visitors send no em/ph. */
-async function cleanStoredMatch(): Promise<MatchKeys> {
-  const stored = storedMatch();
-  if (!stored.ph && !stored.ph_tt && !stored.em) return stored;
+  if (!Object.keys(stored).length) return {};
   const shopHashes = new Set<string>();
-  for (const phone of SHOP_PHONES) {
-    shopHashes.add(await sha256(phone));
-    shopHashes.add(await sha256('+' + phone));
-  }
+  for (const phone of SHOP_PHONES) shopHashes.add(await sha256(phone));
   for (const email of SHOP_EMAILS) shopHashes.add(await sha256(email));
-  let changed = false;
-  for (const key of ['ph', 'ph_tt', 'em'] as const) {
-    if (stored[key] && shopHashes.has(stored[key]!)) { delete stored[key]; changed = true; }
+  if (!stored.ph || shopHashes.has(stored.ph)) {
+    forgetMatch();
+    return {};
   }
-  if (changed) {
-    try {
-      localStorage.setItem(MATCH_KEY, JSON.stringify(stored));
-    } catch { /* storage blocked */ }
-  }
+  if (stored.em && shopHashes.has(stored.em)) delete stored.em;
   return stored;
 }
 
-async function buildUserData(userData?: { name?: string; phone?: string; email?: string; district?: string }): Promise<ServerEventPayload['user_data']> {
+async function buildUserData(typedIn?: { name?: string; phone?: string; email?: string; district?: string }): Promise<ServerEventPayload['user_data']> {
   const externalId = getConsistentExternalId();
+  // Under the shop's own number it is a test order: nothing typed with it is a customer's.
+  const testOrder = isShopPhone(typedIn?.phone);
+  if (testOrder) forgetMatch();
+  const userData = testOrder ? undefined : typedIn;
 
   const result: ServerEventPayload['user_data'] = {
     client_user_agent: typeof navigator !== 'undefined' ? navigator.userAgent : undefined,
@@ -131,7 +132,7 @@ async function buildUserData(userData?: { name?: string; phone?: string; email?:
   if (email) {
     result.em = await sha256(email);
   }
-  if (userData?.phone && !isShopPhone(userData.phone)) {
+  if (userData?.phone) {
     const normalized = normalizePhone(userData.phone);
     if (normalized) {
       result.ph = await sha256(normalized);
@@ -150,13 +151,15 @@ async function buildUserData(userData?: { name?: string; phone?: string; email?:
   result.country = 'BD';
 
   const typed: MatchKeys = { em: result.em, ph: result.ph, ph_tt: result.ph_tt, fn: result.fn, ln: result.ln, city: result.city };
-  if (typed.ph || typed.em) {
+  if (typed.ph) {
+    const before = await storedMatch();
     try {
-      localStorage.setItem(MATCH_KEY, JSON.stringify({ ...(await cleanStoredMatch()), ...JSON.parse(JSON.stringify(typed)) }));
+      // Another phone is another customer: nothing of the one before stays with it.
+      localStorage.setItem(MATCH_KEY, JSON.stringify({ ...(before.ph === typed.ph ? before : {}), ...JSON.parse(JSON.stringify(typed)) }));
     } catch { /* storage blocked: this event still carries them */ }
   } else {
     // Only fill what this event lacks; anything typed now wins.
-    for (const [key, value] of Object.entries(await cleanStoredMatch()) as [keyof MatchKeys, string][]) {
+    for (const [key, value] of Object.entries(await storedMatch()) as [keyof MatchKeys, string][]) {
       if (value && !result[key]) result[key] = value;
     }
   }
@@ -292,7 +295,7 @@ export async function sendTikTokCAPI(eventName: string, eventId: string, userDat
 }
 
 let lastMetaIdentified = '';
-/** Meta advanced matching: hashed phone/email re-init, once per value. */
+/** Meta advanced matching: the hashed phone/email for the browser's own copies, once per value. */
 export async function identifyMeta(phone: string, email?: string) {
   if (isShopPhone(phone)) return;
   const normalized = normalizePhone(phone);
@@ -301,14 +304,16 @@ export async function identifyMeta(phone: string, email?: string) {
   if (key === lastMetaIdentified) return;
   lastMetaIdentified = key;
   const config = await trackingConfigReady();
-  const fbq = (window as unknown as { fbq?: (...a: unknown[]) => void }).fbq;
+  const fbq = (window as unknown as { fbq?: ((...a: unknown[]) => void) & { instance?: { pixelsByID?: Record<string, { userData?: Record<string, string> }> } } }).fbq;
   if (!config.fbPixelId || !fbq) return;
   const ids: Record<string, string> = { ph: await sha256(normalized) };
   const cleanEmail = customerEmail(email);
   if (cleanEmail) ids.em = await sha256(cleanEmail);
-  const fpc = getFirstPartyCookie();
-  if (fpc) ids.external_id = await sha256(fpc);
-  fbq('init', config.fbPixelId, ids);
+  // The library ignores a second init of a pixel it already runs ("Duplicate Pixel ID"), so the
+  // details go onto the running one; before it has loaded, the init waits in its queue.
+  const running = fbq.instance?.pixelsByID?.[config.fbPixelId];
+  if (running) Object.assign((running.userData ??= {}), ids);
+  else fbq('init', config.fbPixelId, ids);
 }
 
 let lastIdentified = '';
