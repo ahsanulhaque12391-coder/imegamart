@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { customerEmail, isShopEmail, isShopPhone } from '@/lib/shopIdentity';
 import { buildUserData, dlPurchase, dlViewItem, pushDataLayerEvent } from '@/lib/dataLayer';
@@ -19,9 +20,7 @@ describe('shop identity gating (duplicate em/ph audit 2026-12-22)', () => {
   });
 
   it('buildUserData drops shop em/ph, keeps real customer', () => {
-    const shop = buildUserData({ name: 'Test Order', phone: '01318736644', email: 'hello@immbd.com' });
-    expect(shop?.email).toBeUndefined();
-    expect(shop?.phone_number).toBeUndefined();
+    expect(buildUserData({ name: 'Test Order', phone: '01318736644', email: 'owner@example.com' })).toBeUndefined();
     const real = buildUserData({ name: 'Rahim Uddin', phone: '01712345678', email: 'rahim@example.com' });
     expect(real?.email).toBe('rahim@example.com');
     expect(real?.phone_number).toBe('+8801712345678');
@@ -65,5 +64,24 @@ describe('begin_checkout_click dedupe', () => {
     trackBeginCheckoutClick('cart_page', 2550, 1);
     expect(dl().filter((e) => e.event === 'begin_checkout_click')).toHaveLength(2);
     vi.useRealTimers();
+  });
+});
+
+describe('what the security rule lets through', () => {
+  const rule = (name: string) => new RegExp(`^ {4}${name} ([^;]+);`, 'm').exec(readFileSync('public/.htaccess', 'utf8'))![1].split(' ');
+
+  it('the hidden form Meta posts its long events with', () => {
+    // Without it the browser dropped 16 of a visit's 19 Meta events: ViewContent, AddToCart, most PageViews.
+    expect(rule('form-action')).toContain('https://www.facebook.com');
+    expect(rule('frame-src')).toContain('https://www.facebook.com');
+  });
+});
+
+describe('the products of a list seen earlier', () => {
+  it('do not stay on a later event that has none', () => {
+    (window as unknown as { dataLayer: Entry[] }).dataLayer = [];
+    pushDataLayerEvent('view_item_list', { ecommerce: { items: [{ item_id: '101' }] } });
+    pushDataLayerEvent('contact_whatsapp');
+    expect(dl().slice(-3)).toEqual([{ ecommerce: null }, { user_data: null }, expect.objectContaining({ event: 'contact_whatsapp' })]);
   });
 });

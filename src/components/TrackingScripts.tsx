@@ -6,6 +6,7 @@ import { generateEventId } from '@/lib/eventId';
 import { sendServerSideEvent } from '@/lib/serverTracking';
 import { primeTrackingIdentity } from '@/lib/trackingUtils';
 import { getAdminPath } from '@/lib/adminPath';
+import { HOME_TITLE } from '@/lib/homeTitle';
 
 /** Which ids a config actually carries — the thing that decides what loads. */
 const configKey = (c: ReturnType<typeof getTrackingConfig>) =>
@@ -320,6 +321,7 @@ export default function TrackingScripts() {
     };
     const pageLocation = window.location.href;
     const titleBefore = document.title;
+    const hasOwnTitle = () => document.title !== titleBefore && (location.pathname === '/' || document.title !== HOME_TITLE);
     let pageViewSent = false;
     const sendPageView = () => {
       if (pageViewSent) return;
@@ -329,14 +331,14 @@ export default function TrackingScripts() {
       pushDataLayerEvent('page_view', {
         event_id: eventId, // GTM's Meta PageView tag dedups against the CAPI PageView below
         page_path: pagePath,
-        page_title: isFirstRoute || document.title !== titleBefore ? document.title : fallbackTitle(),
+        page_title: isFirstRoute || hasOwnTitle() ? document.title : fallbackTitle(),
         page_location: pageLocation,
       });
       // No direct gtag page_view: GTM's GA4 tag sends the dataLayer one above,
       // and GA4 Enhanced Measurement must have history page-views OFF (account setting).
     };
     const titleObserver = new MutationObserver(() => {
-      if (document.title !== titleBefore) sendPageView();
+      if (hasOwnTitle()) sendPageView();
     });
     titleObserver.observe(document.head, { subtree: true, childList: true, characterData: true });
     const titleTimer = window.setTimeout(sendPageView, 1500);

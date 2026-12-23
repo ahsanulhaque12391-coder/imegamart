@@ -58,7 +58,7 @@ function ensureDataLayer(): Record<string, unknown>[] {
 
 /**
  * Generic, scalable push function.
- * Clears ecommerce object before every ecommerce push (GTM best practice).
+ * Clears the ecommerce object before every push.
  */
 export function pushDataLayerEvent(
   eventName: string,
@@ -67,10 +67,9 @@ export function pushDataLayerEvent(
   const dl = ensureDataLayer();
   if (typeof window === 'undefined') return;
 
-  // Clear stale ecommerce data
-  if (payload.ecommerce) {
-    dl.push({ ecommerce: null });
-  }
+  // GTM keeps the last ecommerce object: without this a WhatsApp click carried the products of the
+  // list seen before it.
+  dl.push({ ecommerce: null });
   // GTM's dataLayer model keeps the last user_data forever: without this,
   // every later event (PageView included) re-sends the checkout customer's
   // email/phone, and Meta reports one duplicate identity for all visitors.
@@ -132,16 +131,16 @@ function buildUserData(form: {
   district?: string;
 }): UserData | undefined {
   if (!form.name && !form.phone && !form.email) return undefined;
+  // Under the shop's own number it is a test order: nothing typed with it is a customer's.
+  if (isShopPhone(form.phone)) return undefined;
 
   const nameParts = (form.name || '').trim().split(/\s+/);
-  // The shop's own number/mailbox (test orders, footer) is never a customer
-  // match key; an anonymous visitor sends no em/ph at all.
   const phoneDigits = (form.phone || '').replace(/[^0-9]/g, '');
   const email = customerEmail(form.email);
 
   return {
     ...(email && { email }),
-    ...(form.phone && !isShopPhone(form.phone) && { phone_number: '+88' + phoneDigits.replace(/^88/, '') }),
+    ...(form.phone && { phone_number: '+88' + phoneDigits.replace(/^88/, '') }),
     ...(nameParts[0] && { first_name: nameParts[0] }),
     ...(nameParts.length > 1 && { last_name: nameParts.slice(1).join(' ') }),
     ...(form.district && { city: form.district }),

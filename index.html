@@ -151,7 +151,9 @@
           // Never the shop's own phone/mailbox hash (test orders / footer):
           // that is Meta's duplicate email/phone diagnostic.
           var shopHashes = ["301b651097d113413197836a70e2b02af6746df7d04469ba539717854533cd11", "9b041198745bd0cbd56dd8850e9c4c4fcbccc83278aae2d4ca3a482608701212", "93a1b2df5cfa42db266408c4cc76018a163beacc262917831df2e309e2b52933", "2fc727172a1a91e3a08194ebe9c4f36a1aa8de9982e7b9ad8b24c15fbcecaa04", "d7bfc4863d3501998d2d4d800d934f12832da4a79e8c21f3547c0970c7b36d8b", "58956ce322e9b42e2be38bc7294b384df66ebffeab4666a216045b7b67bb0c00", "b2f32371abd36013bb092329da6aa80e0d924bad9efd9132043b466e18792108", "cd314097a8a85ec5404f1b624d227caaf592b7cb461b2f3f95e28c5705cfe0b5"];
-          ["ph", "em", "fn", "ln"].forEach(function (k) { if (/^[a-f0-9]{64}$/.test(known[k] || "") && shopHashes.indexOf(known[k]) === -1) am[k] = known[k]; });
+          var usable = function (k) { return /^[a-f0-9]{64}$/.test(known[k] || "") && shopHashes.indexOf(known[k]) === -1; };
+          // No customer's phone in it: left by a test order (serverTracking.ts forgets it).
+          if (usable("ph")) ["ph", "em", "fn", "ln"].forEach(function (k) { if (usable(k)) am[k] = known[k]; });
         } catch (e) {}
         // The id is written literally (as in Meta's own snippet); some checkers only read that form.
         fbq('init', '%VITE_META_PIXEL_ID%', am);

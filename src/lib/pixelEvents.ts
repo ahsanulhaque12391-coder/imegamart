@@ -152,7 +152,7 @@ export function trackContact(product?: { id: string; name: string; price: number
     ? { content_ids: [product.id], content_name: product.name, content_type: 'product_group', value: product.price, currency: 'BDT' }
     : {};
 
-  withEventId(eventId, () => pushDataLayerEvent('contact_whatsapp', product ? { items: [toGA4Item(product)] } : {}));
+  withEventId(eventId, () => pushDataLayerEvent('contact_whatsapp', product ? { ecommerce: { currency: 'BDT', value: product.price, items: [toGA4Item(product)] } } : {}));
 
   if (config.fbPixelEnabled && config.fbPixelId) fbq('track', 'Contact', cd, getFbTrackOpts(eventId));
   if (config.tiktokPixelEnabled && config.tiktokPixelId) {
