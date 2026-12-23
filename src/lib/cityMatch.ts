@@ -90,9 +90,9 @@ function sound(name: string): string {
     .replace(/([aeiou])w(?=[aeiou])/g, '$1b').replace(/w/g, '')
     .replace(/([bcdfgjklmnprst])h/g, '$1')
     .replace(/[aeiouy]+/g, 'a')
-    .replace(/[\u0981\u09cd\u200c\u200d]/g, '').replace(/[\u09a1\u09a2]\u09bc/g, 'র').replace(/\u09af\u09bc/g, '')
+    .replace(/\u0981|\u09cd|\u200c|\u200d/g, '').replace(/[\u09a1\u09a2]\u09bc/g, 'র').replace(/\u09af\u09bc/g, '')
     .replace(/ণ/g, 'ন').replace(/[শষ]/g, 'স').replace(/য/g, 'জ').replace(/ৎ/g, 'ত').replace(/ঙ/g, 'ং')
-    .replace(/[\u0985-\u0994\u09be-\u09cc]+/g, 'া')
+    .replace(/(?:[\u0985-\u0994]|[\u09be-\u09cc])+/g, 'া')
     .replace(/(.)\1+/gu, '$1')
     .replace(/[aা]$/, '');
 }

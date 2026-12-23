@@ -273,7 +273,7 @@ export function BillingFields({ idPrefix, form, errors, onChange, onToggle, onFo
         <div>
           {row(false, t('checkout.billingDifferent'))}
           {!same && (
-            <div className="grid grid-cols-2 gap-2.5 rounded-b-[11px] bg-[#F5F5F6] p-3.5">
+            <div className="mgroup-panel grid grid-cols-2 gap-2.5">
               <CountryField id={id('billingCountry')} />
               <TextField id={id('billingFirstName')} label={t('checkout.firstName')} value={form.billingFirstName}
                 onChange={(v) => onChange('billingFirstName', v)} onFocus={onFocus} autoComplete="billing given-name" maxLength={60} />
@@ -360,7 +360,7 @@ export function PaymentMethodPicker({ name, options, value, onChange, codBlocked
                 {o.id !== 'cod' && <PaymentLogo method={o.id as WalletMethodId} size="sm" />}
               </label>
               {selected && (
-                <div className="space-y-4 rounded-b-[11px] bg-[#F5F5F6] p-3.5 text-[15px] leading-relaxed">
+                <div className="mgroup-panel space-y-3 text-sm leading-relaxed">
                   <p id={descId}>{describe(o)}</p>
                   {children}
                 </div>

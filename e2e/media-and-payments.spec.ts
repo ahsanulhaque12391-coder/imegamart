@@ -219,7 +219,8 @@ test.describe('payment logos', () => {
     await expect(picker.getByRole('radio', { name: /Nagad/ })).toBeDisabled();
     await expect(picker.locator('[id$="-nagad-desc"]')).toHaveText('Not available right now');
     for (const label of ['bKash', 'Rocket', 'upay']) await expect(picker.getByRole('radio', { name: new RegExp(label) })).toBeEnabled();
-    await expect(picker.getByText(/Send money from your/).first()).toBeVisible();
+    await picker.getByRole('radio', { name: /Rocket/ }).check();
+    await expect(picker.getByText(/Send the money from your Rocket app/)).toBeVisible();
     expect(remote, 'no logo is fetched from a provider site').toEqual([]);
   });
 
@@ -227,9 +228,7 @@ test.describe('payment logos', () => {
     await toCheckout(page);
     await page.getByRole('radio', { name: /Rocket/ }).check();
     await expect(page.getByText('Rocket number')).toBeVisible();
-    // The footer is deliberately cut to one line on /checkout and
-    // /order-confirmed (Footer.MINIMAL_ON), so the full footer — the one that
-    // carries the logos — has to be read on an ordinary page.
+    // The checkout has no footer: the one that carries the logos is on every ordinary page.
     await page.goto('/');
     const footer = page.locator('footer');
     await expect(footer.getByRole('img', { name: 'bKash logo' })).toBeVisible();

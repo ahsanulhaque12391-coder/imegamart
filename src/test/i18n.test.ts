@@ -1,3 +1,4 @@
+import { readFileSync, readdirSync } from 'node:fs';
 import { describe, it, expect } from 'vitest';
 import { useI18n } from '@/lib/i18n';
 import { translationsEn } from '@/lib/translationsEn';
@@ -38,6 +39,13 @@ describe('i18n strings', () => {
     for (const [key, value] of entries) {
       expect(names(value.bn), `${key}: bn/en placeholders differ`).toEqual(names(value.en));
     }
+  });
+
+  it('has a text for every key the pages ask for', () => {
+    const files = readdirSync('src', { recursive: true, encoding: 'utf8' }).filter((f) => /\.tsx?$/.test(f) && !/^test\/|^test\\|translations/.test(f));
+    const missing = files.flatMap((f) => [...readFileSync(`src/${f}`, 'utf8').matchAll(/\bt\('([a-zA-Z]+\.[\w.]+)'/g)].filter((m) => !(m[1] in translations)).map((m) => `${f}: ${m[1]}`));
+    expect(files.length).toBeGreaterThan(100);
+    expect(missing).toEqual([]);
   });
 
   it('actually substitutes the values it is given', () => {

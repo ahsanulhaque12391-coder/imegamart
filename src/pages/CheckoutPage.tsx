@@ -733,9 +733,6 @@ export default function CheckoutPage({ embedded = false, embeddedItem, armed = t
         </div>
       )}
       <form id="checkout-form" noValidate onSubmit={(e) => { e.preventDefault(); void handleSubmit(); }} className="space-y-8">
-        <input type="text" name="website_url" value={honeypot} onChange={(e) => setHoneypot(e.target.value)}
-          className="absolute -left-[9999px] h-0 w-0 opacity-0" tabIndex={-1} autoComplete="off" aria-hidden="true" />
-
         <div className="space-y-8" onBlur={lead.onFieldBlur}>
           <ContactFields {...fields} onBlur={handleContactBlur} aside={!customer && (
             <Link to="/login" state={{ from: pathname + search, phone: form.phone || normalizeBdPhone(form.contact) }}
@@ -797,7 +794,7 @@ export default function CheckoutPage({ embedded = false, embeddedItem, armed = t
               {linesOpen && <div className="space-y-5 rounded-xl bg-[#F5F5F6] p-4 pt-5"><OrderLines items={items} />{totals}</div>}
             </>
           )}
-          <div ref={errorSummaryRef} tabIndex={-1} className="scroll-mt-24 outline-none" aria-live="assertive">
+          <div ref={errorSummaryRef} tabIndex={-1} className={cn('scroll-mt-24 outline-none', !apiError && '!mt-0')} aria-live="assertive">
             {apiError && (
               <div role="alert" className="flex gap-2 rounded-xl border border-destructive/40 bg-destructive/5 p-3 text-[15px] text-destructive">
                 <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0" aria-hidden="true" />
@@ -817,6 +814,8 @@ export default function CheckoutPage({ embedded = false, embeddedItem, armed = t
           <p className="text-[13px] leading-snug text-muted-foreground">
             {t('checkout.agree')} <Link to="/terms" className="underline underline-offset-2">{t('footer.terms')}</Link> {t('checkout.agreeAnd')} <Link to="/return-policy" className="underline underline-offset-2">{t('footer.returnPolicy')}</Link>.
           </p>
+          <input type="text" name="website_url" value={honeypot} onChange={(e) => setHoneypot(e.target.value)}
+            className="absolute -left-[9999px] h-0 w-0 opacity-0" tabIndex={-1} autoComplete="off" aria-hidden="true" />
         </div>
       </form>
     </>

@@ -65,10 +65,10 @@ test('nothing asks for consent; one debounced minimal draft is saved automatical
 test('partial input sends nothing, and nothing is sent per keystroke', async ({ page }) => {
   const seen = draftRequests(page);
   await toCheckout(page);
-  await page.getByLabel('First name', { exact: true }).pressSequentially('টেস্ট', { delay: 30 });
+  await page.getByLabel('First name (optional)', { exact: true }).pressSequentially('টেস্ট', { delay: 30 });
   await page.getByLabel('Last name', { exact: true }).pressSequentially('গ্রাহক', { delay: 30 });
-  await page.getByLabel('Mobile number', { exact: true }).pressSequentially('01712', { delay: 30 });
-  await page.getByLabel('Mobile number', { exact: true }).blur();
+  await page.getByLabel('Phone', { exact: true }).pressSequentially('01712', { delay: 30 });
+  await page.getByLabel('Phone', { exact: true }).blur();
   await page.waitForTimeout(1500);
   expect(seen).toHaveLength(0);
 });
@@ -78,7 +78,7 @@ test('replacing the number with an invalid one tells the server to forget the de
   await toCheckout(page);
   await fillForm(page);
   await expect.poll(() => seen.length, { timeout: 5000 }).toBe(1);
-  const phone = page.getByLabel('Mobile number', { exact: true });
+  const phone = page.getByLabel('Phone', { exact: true });
   await phone.fill('0171');
   await phone.blur();
   await expect.poll(() => seen.length, { timeout: 5000 }).toBe(2);

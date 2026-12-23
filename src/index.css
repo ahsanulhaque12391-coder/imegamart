@@ -199,7 +199,7 @@
     @apply border-brand-ink focus:border-brand-ink focus:ring-brand-ink;
   }
   .mfield-label {
-    @apply pointer-events-none absolute left-3 top-1/2 max-w-[calc(100%-1.5rem)] -translate-y-1/2 truncate text-[15px] leading-5 text-muted-foreground transition-all duration-100;
+    @apply pointer-events-none absolute left-3 top-1/2 max-w-[calc(100%-1.5rem)] -translate-y-1/2 truncate text-sm leading-5 text-muted-foreground transition-all duration-100;
   }
   .mfield-control:focus ~ .mfield-label,
   .mfield-control:not(:placeholder-shown) ~ .mfield-label,
@@ -230,11 +230,19 @@
     @apply rounded-b-[11px];
   }
   .mgroup-row-on {
-    @apply bg-accent/40;
+    @apply z-[1] bg-accent/40;
   }
   .mgroup-row-on::after {
     @apply pointer-events-none absolute -inset-px border border-primary content-[''];
     border-radius: inherit;
+  }
+
+  /** What opens under a chosen row. */
+  .mgroup-panel {
+    @apply bg-[#F5F5F6] p-3.5;
+  }
+  .mgroup > :last-child > .mgroup-panel {
+    @apply rounded-b-[11px];
   }
 
   .mradio,
