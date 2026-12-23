@@ -7,6 +7,7 @@ import { CartProvider } from '@/contexts/CartContext';
 import { MobileMenuProvider } from '@/contexts/MobileMenuContext';
 import { CustomerAuthProvider } from '@/contexts/CustomerAuthContext';
 import Header from '@/components/layout/Header';
+import CheckoutHeader from '@/components/layout/CheckoutHeader';
 const Footer = lazy(() => import('@/components/layout/Footer'));
 const MobileBottomNav = lazy(() => import('@/components/layout/MobileBottomNav'));
 const FloatingCart = lazy(() => import('@/components/layout/FloatingCart'));
@@ -240,32 +241,37 @@ function useLoadSettings() {
   }, [loaded]);
 }
 
-function PublicLayout({ children, loader = <PageLoader /> }: { children: React.ReactNode; loader?: React.ReactNode }) {
+/** `bare`: the checkout, with only the logo and the cart around it. One layout for both, so that TrackingScripts stays mounted between pages. */
+function PublicLayout({ children, loader = <PageLoader />, bare = false }: { children: React.ReactNode; loader?: React.ReactNode; bare?: boolean }) {
   const { pathname } = useLocation();
   const deferred = useDeferredMount();
   return (
     <div className="flex min-h-screen flex-col overflow-x-clip">
       <TrackingScripts />
       {/* A printed page (the invoice on Track order) carries the page only, not the shop chrome. */}
-      <div className="contents print:hidden"><Header /></div>
-      {/* Full-viewport minimum keeps the footer below the fold while a page loads (no layout shift). */}
-      <main id="main-content" tabIndex={-1} className="min-h-[100dvh] flex-1 outline-none">
+      <div className="contents print:hidden">{bare ? <CheckoutHeader /> : <Header />}</div>
+      {/* Full-viewport minimum keeps the footer below the fold while a page loads (no layout shift).
+          The checkout has no footer: it is taller than the screen by itself, or a page that fits
+          the screen would count as "scrolled 90%" (see index.html, #root). */}
+      <main id="main-content" tabIndex={-1} className={bare ? 'flex min-h-[130dvh] flex-1 flex-col bg-white outline-none' : 'min-h-[100dvh] flex-1 outline-none'}>
         {/* One boundary per route: a crash in a page keeps the header, footer and
             navigation alive, and moving to another route resets it. */}
         <ErrorBoundary key={pathname}>
           <Suspense fallback={loader}>{children}</Suspense>
         </ErrorBoundary>
       </main>
-      <div className="contents print:hidden">
-        {/* Each late part has its own boundary; without one it holds back the whole layout.
-            The footer's place is kept while it loads: below the fold, so nobody sees it, but a
-            page that fits the screen would count as "scrolled 90%" (see index.html, #root). */}
-        <Suspense fallback={<div className="min-h-[50dvh]" />}><Footer /></Suspense>
-        <Suspense fallback={null}><MobileBottomNav /></Suspense>
-        {deferred && <Suspense fallback={null}><MobileMenuDrawer /></Suspense>}
-        {deferred && <Suspense fallback={null}><FloatingCart /></Suspense>}
-        {deferred && <Suspense fallback={null}><WhatsAppButton /></Suspense>}
-      </div>
+      {!bare && (
+        <div className="contents print:hidden">
+          {/* Each late part has its own boundary; without one it holds back the whole layout.
+              The footer's place is kept while it loads: below the fold, so nobody sees it, but a
+              page that fits the screen would count as "scrolled 90%" (see index.html, #root). */}
+          <Suspense fallback={<div className="min-h-[50dvh]" />}><Footer /></Suspense>
+          <Suspense fallback={null}><MobileBottomNav /></Suspense>
+          {deferred && <Suspense fallback={null}><MobileMenuDrawer /></Suspense>}
+          {deferred && <Suspense fallback={null}><FloatingCart /></Suspense>}
+          {deferred && <Suspense fallback={null}><WhatsAppButton /></Suspense>}
+        </div>
+      )}
     </div>
   );
 }
@@ -324,7 +330,7 @@ function AppRoutes() {
       <Route path="/shop" element={<PublicLayout><ShopPage /></PublicLayout>} />
       <Route path="/product/:slug" element={<PublicLayout loader={<ProductSkeleton />}><ProductPage /></PublicLayout>} />
       <Route path="/cart" element={<PublicLayout><CartPage /></PublicLayout>} />
-      <Route path="/checkout" element={<PublicLayout><CheckoutPage /></PublicLayout>} />
+      <Route path="/checkout" element={<PublicLayout bare><CheckoutPage /></PublicLayout>} />
       <Route path="/contact" element={<PublicLayout><ContactPage /></PublicLayout>} />
       <Route path="/faq" element={<PublicLayout><FAQPage /></PublicLayout>} />
       <Route path="/shipping-policy" element={<PublicLayout><ShippingPolicy /></PublicLayout>} />

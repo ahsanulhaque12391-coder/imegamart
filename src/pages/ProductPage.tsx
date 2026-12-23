@@ -585,7 +585,7 @@ export default function ProductPage() {
           <section id="pdp-checkout" className="mt-12 scroll-mt-20 rounded-card border border-border bg-card p-4 md:p-6" aria-labelledby="pdp-checkout-title">
             <h2 id="pdp-checkout-title" className="mb-4 text-xl font-bold md:text-2xl">{t('product.orderHere')}</h2>
             <Suspense fallback={<div className="skeleton h-64 rounded-card" />}>
-              <CheckoutPage embedded armed={checkoutArmed} embeddedItem={{ productId: product.id, quantity, size: selectedSize, color: selectedColor }} />
+              <CheckoutPage embedded armed={checkoutArmed} ready={ensureOptions} embeddedItem={{ productId: product.id, quantity, size: selectedSize, color: selectedColor }} />
             </Suspense>
           </section>
         )}

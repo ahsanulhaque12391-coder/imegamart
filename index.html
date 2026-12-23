@@ -28,6 +28,16 @@
     @media(min-width:768px){.boot-photo{max-width:768px;padding-top:66px;grid-template-columns:1fr 1fr;gap:40px}}
     @media(min-width:1024px){.boot-photo{max-width:1024px;padding:66px 32px 0;grid-template-columns:minmax(0,1fr) 520px}}
     @media(min-width:1280px){.boot-photo{max-width:1280px;gap:56px}}
+    /* Checkout: its own header and edges (CheckoutHeader.tsx, .checkout-width in index.css); the
+       summary is a bar on phones and the grey side from 1024px. */
+    .boot-co{box-sizing:border-box;margin:0 auto;max-width:612px;padding:0 16px}
+    .boot-co i{display:block;height:50px;margin-bottom:10px;border-radius:12px;background:#EEF0F3}
+    .boot-co b{display:block;padding:24px 0 12px;font-size:20px;line-height:28px;font-weight:600}
+    .boot-co b~b{padding-top:60px}
+    .boot-two{display:grid;grid-template-columns:repeat(auto-fit,minmax(max(157px,calc(50% - 6px)),1fr));gap:0 10px}
+    .boot-bar{background:#F5F5F6;border-bottom:1px solid #E5E7EB;font-size:15px;line-height:60px}
+    @media(min-width:1024px){.boot-co{max-width:980px;padding:0}.boot-co i,.boot-two{max-width:500px}.boot-co b:first-child{padding-top:40px}.boot-bar{display:none}
+      .boot-side{background:linear-gradient(90deg,#fff calc(50% + 50px),#F5F5F6 0)}}
     /* Skip link: hidden by THIS inline CSS, not Tailwind's sr-only — the app
        stylesheet loads later, so on hard refresh the unstyled link flashed
        at the top-left. Visible only when keyboard-focused. */
@@ -422,51 +432,25 @@
       </div><!--/boot-page-->
     </div></div>
     <script>
-      // Checkout gets its own paint-first shell: the home hero skeleton meant
-      // the meaningful checkout paint waited for the whole bundle (mobile LCP
-      // 6.8s). Same geometry as the real page (header, title, summary card,
-      // form fields) so React's swap shifts nothing.
+      // Checkout gets its own paint-first shell: the home hero skeleton meant the
+      // meaningful checkout paint waited for the whole bundle (mobile LCP 6.8s).
+      // Real text, not grey bars, because LCP is the largest text block; the same
+      // geometry as the real page, so React's swap shifts nothing.
       if (location.pathname === "/checkout") {
         var root = document.getElementById("root");
         if (root) {
-          // Real text, not grey bars: LCP is the largest text block, and the
-          // old skeleton's only text was the 30px title — so LCP waited for
-          // React (bundle + CSS + route chunk) at ~6s on a throttled phone.
-          // The cart lives in localStorage, so the shell can paint the same
-          // empty state / order summary React will paint, at first paint.
-          var esc = function (v) { return String(v == null ? "" : v).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); };
-          var items = [];
-          try {
-            var parsed = JSON.parse(localStorage.getItem("imegamart_cart") || "[]");
-            if (Array.isArray(parsed)) items = parsed.filter(function (i) { return i && i.product && typeof i.product.name === "string" && typeof i.product.price === "number" && i.quantity > 0; });
-          } catch (e) { items = []; }
-          var buyNow = /[?&]mode=buynow(?:&|$)/.test(location.search);
-          var head = '<div aria-hidden="true" style="min-height:150vh;background:#F8F9FA">'
-            + '<div class="boot-head"></div>'
-            + '<div class="boot-wrap" style="max-width:1152px">'
-            + '<p style="margin:8px 0 20px;font-size:28px;line-height:1.2;font-weight:800;color:#121826">Checkout</p>';
-          if (!items.length && !buyNow) {
-            root.innerHTML = head
-              + '<div style="border:1px solid #E5E7EB;border-radius:16px;background:#fff;padding:32px;text-align:center">'
-              + '<p style="margin:0;font-size:18px;line-height:1.4;font-weight:600;color:#121826">Your cart is empty</p>'
-              + '<p style="margin:4px 0 0;font-size:14px;line-height:1.5;color:#5B6270">Add products to your cart to place an order.</p>'
-              + '<p style="margin:20px auto 0;width:110px;padding:10px 0;border-radius:10px;background:#D71A28;color:#fff;font-size:14px;font-weight:600">Shop</p>'
-              + '</div></div></div>';
-          } else {
-            var lines = items.slice(0, 4).map(function (i) {
-              return '<p style="margin:0 0 10px;font-size:16px;line-height:1.45;color:#121826">' + esc(i.product.name) + ' <span style="color:#5B6270">× ' + esc(i.quantity) + ' — ৳' + esc(Math.round(i.product.price * i.quantity).toLocaleString("en-US")) + '</span></p>';
-            }).join("");
-            var subtotal = items.reduce(function (sum, i) { return sum + i.product.price * i.quantity; }, 0);
-            root.innerHTML = head
-              + '<div style="border:1px solid #E5E7EB;border-radius:16px;background:#F6F7F9;padding:20px;margin-bottom:24px">'
-              + (lines || '<div style="height:20px;width:55%;border-radius:6px;background:#E8EBEF"></div>')
-              + (subtotal ? '<p style="margin:14px 0 0;font-size:18px;font-weight:700;color:#121826">Subtotal ৳' + esc(Math.round(subtotal).toLocaleString("en-US")) + '</p>' : '')
-              + '</div>'
-              + '<div style="height:52px;border-radius:12px;background:#EEF0F3;margin-bottom:14px"></div>'
-              + '<div style="height:52px;border-radius:12px;background:#EEF0F3;margin-bottom:14px"></div>'
-              + '<div style="height:52px;border-radius:12px;background:#EEF0F3"></div>'
-              + '</div></div>';
-          }
+          // The cart lives in localStorage: an empty one can be said at first paint.
+          var full = /[?&]mode=buynow(?:&|$)/.test(location.search);
+          try { full = full || JSON.parse(localStorage.getItem("imegamart_cart") || "[]").length > 0; } catch (e) { /* treat as empty */ }
+          root.innerHTML = '<div aria-hidden="true" style="min-height:150vh;background:#fff;color:#121826;font-family:Inter,system-ui,sans-serif">'
+            + '<div style="border-bottom:1px solid #E5E7EB;background:#fff"><div class="boot-co" style="display:flex;align-items:center;height:64px">'
+            + '<img src="/brand/imm-logo-horizontal.svg" alt="" width="169" height="28" style="height:28px;width:auto;max-width:170px"></div></div>'
+            + (full
+              ? '<div class="boot-bar"><div class="boot-co">Order summary</div></div>'
+                + '<div class="boot-side" style="min-height:130vh"><div class="boot-co"><b>Contact</b><i></i><i></i><b>Delivery</b><i></i><div class="boot-two"><i></i><i></i></div><i></i><div class="boot-two"><i></i><i></i></div></div></div>'
+              : '<div class="boot-co" style="padding-top:48px;text-align:center"><p style="margin:0;font-size:18px;line-height:1.6;font-weight:600">Your cart is empty</p>'
+                + '<p style="margin:4px 0 0;font-size:14px;line-height:1.6;color:#4C5361">Add products to your cart to place an order.</p></div>')
+            + '</div>';
         }
       }
     </script>

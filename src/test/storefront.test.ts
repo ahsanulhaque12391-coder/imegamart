@@ -6,12 +6,13 @@ import { translationsBn } from '@/lib/translationsBn';
 const translations = Object.fromEntries(Object.keys(translationsEn).map(k => [k, { en: translationsEn[k], bn: translationsBn[k] }]));
 import { getDiscountPercent, stripEmoji, formatPrice, formatNumber } from '@/lib/format';
 import { normalizeBdWhatsApp, resolveWhatsAppNumber, numberFromWhatsAppUrl } from '@/lib/whatsapp';
-import { normalizeBdPhone, BD_MOBILE_RE } from '@/lib/checkoutDraft';
+import { emptyDraft, normalizeBdPhone, BD_MOBILE_RE } from '@/lib/checkoutDraft';
 import { summarizeReviews } from '@/hooks/useReviewSummary';
 import { availablePaymentMethods } from '@/hooks/useSettings';
 import { walletSendAmount, TXN_ID_RE, normalizeTxnId, paymentMethodLabel } from '@/lib/paymentMethods';
 import { isLiveEndDate, isFlashSaleLive } from '@/lib/offers';
-import { validateDelivery, payableAmount, friendlyOrderError } from '@/components/checkout/CheckoutFields';
+import { validateDelivery, friendlyOrderError } from '@/components/checkout/CheckoutFields';
+import { payableAmount } from '@/components/checkout/OrderSummary';
 import type { Review } from '@/types';
 
 const SRC = path.resolve(__dirname, '..');
@@ -95,41 +96,36 @@ describe('checkout input handling', () => {
     expect(BD_MOBILE_RE.test(normalizeBdPhone('01212345678'))).toBe(false);
   });
 
-  it('validates each Shopify checkout field separately', () => {
+  it('validates each checkout field separately', () => {
     const t = (k: string) => k;
-    // The phone message is the literal Bangla string rather than an i18n key:
-    // it must match what orders.php returns byte-for-byte, so a server
-    // rejection reads identically to the inline hint.
-    expect(validateDelivery({ name: '', firstName: '', lastName: '', contact: 'not-an-email', phone: '123', area: '', district: '', zone: '', address: ' ' }, t)).toEqual({
-      firstName: 'error.nameRequired',
-      lastName: 'error.lastNameRequired',
+    const good = { ...emptyDraft, phone: '০১৭১২৮৪৫৬৩০', lastName: 'রহিম', address: 'বাসা ১', city: 'Gazipur' };
+    const check = (more: Partial<typeof good>, zone: 'outside_dhaka' | '' = 'outside_dhaka') => validateDelivery({ ...good, ...more }, zone, t);
+    // The phone message is a literal string rather than an i18n key: it must match what
+    // orders.php returns byte-for-byte, so a server rejection reads identically to the inline hint.
+    expect(validateDelivery({ ...emptyDraft, phone: '123', email: 'not-an-email', address: ' ' }, 'inside_dhaka', t)).toEqual({
       phone: 'Enter a valid 11-digit mobile number.',
-      district: 'error.cityRequired',
+      email: 'error.emailInvalid',
+      lastName: 'error.nameRequired',
       address: 'error.addressRequired',
+      city: 'error.cityRequired',
     });
-    // Apartment and postal code are optional, as on Shopify; the city/district
-    // alone prices the shipping zone.
-    expect(validateDelivery(
-      { name: 'রহিম উদ্দিন', firstName: 'রহিম', lastName: 'উদ্দিন', contact: 'rahim@example.com', phone: '০১৭১২৮৪৫৬৩০', area: 'গাজীপুর', district: 'গাজীপুর', zone: 'outside_dhaka', address: 'বাসা ১' }, t,
-    )).toEqual({});
-    // Contact may be a mobile number instead of an email.
-    expect(validateDelivery(
-      { name: 'রহিম উদ্দিন', firstName: 'রহিম', lastName: 'উদ্দিন', contact: '01712845630', phone: '01712845630', area: 'ঢাকা', district: 'ঢাকা', zone: 'inside_dhaka', address: 'বাসা ১, রোড ২' }, t,
-    )).toEqual({});
-    // A district we do not ship to cannot price anything.
-    expect(validateDelivery(
-      { name: 'রহিম উদ্দিন', firstName: 'রহিম', lastName: 'উদ্দিন', phone: '০১৭১২৮৪৫৬৩০', area: 'মঙ্গল', district: 'মঙ্গল', zone: 'outside_dhaka', address: 'বাসা ১' }, t,
-    )).toEqual({ district: 'error.cityRequired' });
+    expect(check({})).toEqual({});
+    // The phone number is needed; the email may stay empty.
+    expect(check({ email: 'rahim@example.com' })).toEqual({});
+    expect(check({ email: 'rahim@example.com', phone: '' })).toEqual({ phone: 'Enter a valid 11-digit mobile number.' });
+    // One name is enough, in either box.
+    expect(check({ firstName: 'রহিম', lastName: '' })).toEqual({});
+    // A city we do not know, and no rate picked for it.
+    expect(check({ city: 'Kalibari' }, '')).toEqual({ shipping: 'error.shippingRequired' });
     // A different billing address must actually be written.
-    expect(validateDelivery(
-      { name: 'রহিম উদ্দিন', firstName: 'রহিম', lastName: 'উদ্দিন', phone: '০১৭১২৮৪৫৬৩০', area: 'ঢাকা', district: 'ঢাকা', zone: 'inside_dhaka', address: 'বাসা ১', billingSame: false, billingAddress: '' }, t,
-    )).toEqual({ billingAddress: 'error.billingAddressRequired' });
+    expect(check({ billingSame: false })).toEqual({ billingAddress: 'error.billingAddressRequired' });
   });
 
-  it('labels totals as excluding delivery until the charge is known', () => {
-    expect(payableAmount({ subtotal: 1000, delivery: null, zone: '', deliveryKnown: true })).toEqual({ includesDelivery: false, amount: 1000 });
-    expect(payableAmount({ subtotal: 1000, delivery: 70, zone: 'inside_dhaka', deliveryKnown: true })).toEqual({ includesDelivery: true, amount: 1070 });
-    expect(payableAmount({ subtotal: 1000, discount: 100, delivery: null, zone: 'inside_dhaka', deliveryKnown: false })).toEqual({ includesDelivery: false, amount: 900 });
+  it('adds the delivery once it is known', () => {
+    expect(payableAmount({ subtotal: 1000, delivery: null })).toBe(1000);
+    expect(payableAmount({ subtotal: 1000, delivery: 70 })).toBe(1070);
+    expect(payableAmount({ subtotal: 1000, discount: 100, delivery: 0 })).toBe(900);
+    expect(payableAmount({ subtotal: 100, discount: 500, delivery: 0 })).toBe(0);
   });
 
   it('keeps customer-facing server errors and replaces technical ones', () => {

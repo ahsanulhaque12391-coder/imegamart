@@ -7,10 +7,7 @@
  * stored: the price, name and stock are re-read from the catalogue on arrival,
  * so a stale tab can never check out at yesterday's price.
  *
- * It is a LIST, not one line, because checkout offers an upsell. Before that
- * it was a single object, and the upsell button added to the cart instead —
- * a basket this order never reads, so the item silently never got bought.
- * The cart still stays untouched by Buy Now, which is the whole point of it.
+ * The cart stays untouched by Buy Now, which is the whole point of it.
  *
  * sessionStorage, not localStorage: it is scoped to this tab and this visit.
  */
@@ -22,10 +19,6 @@ export interface BuyNowItem {
   quantity: number;
   size?: string;
   color?: string;
-}
-
-function sameLine(a: BuyNowItem, b: BuyNowItem): boolean {
-  return a.productId === b.productId && a.size === b.size && a.color === b.color;
 }
 
 function parseItem(raw: unknown): BuyNowItem | null {
@@ -41,43 +34,21 @@ function parseItem(raw: unknown): BuyNowItem | null {
   };
 }
 
-export function setBuyNowItems(items: BuyNowItem[]): void {
+/** Start a Buy Now with one line, replacing anything a previous one left. */
+export function setBuyNowItem(item: BuyNowItem): void {
   try {
-    sessionStorage.setItem(KEY, JSON.stringify(items));
+    sessionStorage.setItem(KEY, JSON.stringify([item]));
   } catch { /* storage unavailable — checkout falls back to the empty state */ }
 }
 
-/** Start a Buy Now with one line, replacing anything a previous one left. */
-export function setBuyNowItem(item: BuyNowItem): void {
-  setBuyNowItems([item]);
-}
-
+/** One line; a checkout that was open before 23 Dec 2026 may still hold more. */
 export function loadBuyNowItems(): BuyNowItem[] {
   try {
-    const raw = sessionStorage.getItem(KEY);
-    if (!raw) return [];
-    const parsed: unknown = JSON.parse(raw);
-    // A single object is the pre-upsell shape: a checkout already in flight
-    // when this shipped still loads instead of emptying itself.
-    const list = Array.isArray(parsed) ? parsed : [parsed];
-    return list.map(parseItem).filter((i): i is BuyNowItem => i !== null);
+    const parsed: unknown = JSON.parse(sessionStorage.getItem(KEY) ?? '[]');
+    return (Array.isArray(parsed) ? parsed : [parsed]).map(parseItem).filter((i): i is BuyNowItem => i !== null);
   } catch {
     return [];
   }
-}
-
-/** The first line, for callers that only ever deal in one. */
-export function loadBuyNowItem(): BuyNowItem | null {
-  return loadBuyNowItems()[0] ?? null;
-}
-
-/** Add a line, or raise the quantity when that exact option is already there. */
-export function addBuyNowItem(item: BuyNowItem): void {
-  const items = loadBuyNowItems();
-  const existing = items.find((i) => sameLine(i, item));
-  if (existing) existing.quantity += item.quantity;
-  else items.push(item);
-  setBuyNowItems(items);
 }
 
 export function clearBuyNowItem(): void {

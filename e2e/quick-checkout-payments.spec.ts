@@ -1,5 +1,5 @@
 import { test, expect, type Page, type Locator } from '@playwright/test';
-import { chooseCity, fillDelivery, orderButton, shippingRow } from './checkout';
+import { chosenRate, fillDelivery, openSummary, orderButton, writeCity } from './checkout';
 
 /**
  * Buy Now payment selection against the mock API — no real payments. Fixtures:
@@ -36,7 +36,7 @@ test.beforeEach(async ({ page, request }) => {
 test('Buy Now opens its own checkout route with only the chosen product', async ({ page }) => {
   await openBuyNow(page);
   // One line, not the cart: the cart was never touched on the way here.
-  await expect(page.getByRole('heading', { name: /অর্ডার সারাংশ|Order summary/ }).first()).toBeVisible();
+  await openSummary(page);
   await expect(page.locator('aside li')).toHaveCount(1);
 });
 
@@ -55,8 +55,15 @@ test('all four wallets are shown with their logos; the whole card selects; unava
   await form.getByRole('img', { name: 'upay logo' }).click();
   await expect(radio(form, 'upay')).toBeChecked();
   await expect(form.getByText('01800000000')).toBeVisible();
-  // One order button, whatever the method; with a wallet it says "Place order" and the amount.
-  await expect(orderButton(page)).toHaveText(`Place order · ৳1,150`);
+  // Opens under its row, and the button stays the same.
+  await expect(form.getByText('Send the money from your upay app', { exact: false })).toBeVisible();
+  await expect(orderButton(page)).toHaveText('Complete order');
+  // Without a city the delivery is not certain, and money sent for a total that changes later comes up short.
+  await expect(form.getByText('Send (incl. charge)')).toHaveCount(0);
+  await writeCity(page, 'Sylhet');
+  await expect(form.getByText('Send (incl. charge)').locator('..')).toContainText('৳1,280');
+  await writeCity(page, 'Kalibari');
+  await expect(form.getByText('Send (incl. charge)')).toHaveCount(0);
 
   // An unavailable card cannot steal the selection.
   await form.getByText('Nagad', { exact: true }).click({ force: true });
@@ -87,7 +94,7 @@ test('switching methods keeps every field; wallet evidence is checked inline; on
   await expect(form.locator('#co-payment-phone')).toHaveCount(0);
   await radio(form, 'upay').check();
   await expect(form.locator('#co-payment-phone')).toHaveValue('01812345678');
-  await expect(page.getByLabel('First name', { exact: true })).toHaveValue('টেস্ট');
+  await expect(page.getByLabel('First name (optional)', { exact: true })).toHaveValue('টেস্ট');
 
   const action = orderButton(page);
   await action.click();
@@ -111,15 +118,16 @@ test('switching methods keeps every field; wallet evidence is checked inline; on
 test('a reload keeps the city and what was typed', async ({ page }) => {
   await openBuyNow(page);
   await fillDelivery(page);
-  await chooseCity(page, 'Savar');
+  await writeCity(page, 'Savar');
 
   // The route survives a reload — the whole point of not being a modal.
   await page.reload();
   await expect(page).toHaveURL(/\/checkout\?mode=buynow/);
-  await expect(page.getByLabel('First name', { exact: true })).toHaveValue('টেস্ট');
+  await expect(page.getByLabel('First name (optional)', { exact: true })).toHaveValue('টেস্ট');
   await expect(page.getByLabel('Address', { exact: true })).toHaveValue('বাসা ১২, রোড ৩, ধানমন্ডি');
-  await expect(page.getByLabel('City / District', { exact: true })).toHaveValue('savar-dhaka');
-  await expect(shippingRow(page)).toContainText('Dhaka sub-area');
+  await expect(page.getByLabel('City', { exact: true })).toHaveValue('Savar');
+  await expect(chosenRate(page)).toContainText('Dhaka sub-area');
+  await openSummary(page);
   await expect(page.locator('aside li')).toHaveCount(1);
 });
 
@@ -133,7 +141,7 @@ test('layout: no sideways scroll, 16px inputs, a reachable 44px+ action', async 
     .evaluateAll((els) => els.map((e) => parseFloat(getComputedStyle(e).fontSize)));
   expect(Math.min(...sizes)).toBeGreaterThanOrEqual(16);
   const action = orderButton(page);
-  await action.scrollIntoViewIfNeeded(); // on a wide screen it closes the form; on a phone it is always in the bottom bar
+  await action.scrollIntoViewIfNeeded();
   await expect(action).toBeInViewport();
   expect((await action.boundingBox())!.height).toBeGreaterThanOrEqual(44);
 });

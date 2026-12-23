@@ -206,12 +206,13 @@ test.describe('payment logos', () => {
         filter: getComputedStyle(img).filter,
         ratioNatural: img.naturalWidth / img.naturalHeight,
         ratioShown: img.getBoundingClientRect().width / img.getBoundingClientRect().height,
-        enough: img.src.endsWith('.svg') || img.naturalHeight >= img.getBoundingClientRect().height * Math.min(window.devicePixelRatio, 2),
+        enough: /\.svg$|^data:image\/svg/.test(img.src) || img.naturalHeight >= img.getBoundingClientRect().height * Math.min(window.devicePixelRatio, 2),
       }));
       // Vite inlines small files (the bKash SVG, the 94×94 upay PNG) as data: URIs; larger PNGs are bundled files.
       expect(info.src.startsWith('/') || /^data:image\/(svg\+xml|png)[;,]/.test(info.src), `${label}: served from this site, not hotlinked`).toBe(true);
       expect(info.filter, `${label}: no CSS filter`).toBe('none');
-      expect(Math.abs(info.ratioShown - info.ratioNatural) < 0.05 || info.src.endsWith('.svg'), `${label}: proportions preserved`).toBe(true);
+      // An SVG draws itself by its viewBox, whatever the box: bKash's file says 88×40 around a 122×54 drawing.
+      expect(Math.abs(info.ratioShown - info.ratioNatural) < 0.05 || /\.svg$|^data:image\/svg/.test(info.src), `${label}: proportions preserved`).toBe(true);
       expect(info.enough, `${label}: enough pixels for the size shown`).toBe(true);
       await expect(picker.getByText(label, { exact: true })).toBeVisible();
     }
@@ -219,7 +220,8 @@ test.describe('payment logos', () => {
     await expect(picker.getByRole('radio', { name: /Nagad/ })).toBeDisabled();
     await expect(picker.locator('[id$="-nagad-desc"]')).toHaveText('Not available right now');
     for (const label of ['bKash', 'Rocket', 'upay']) await expect(picker.getByRole('radio', { name: new RegExp(label) })).toBeEnabled();
-    await expect(picker.getByText(/Send money from your/).first()).toBeVisible();
+    await picker.getByRole('radio', { name: /Rocket/ }).check();
+    await expect(picker.getByText(/Send the money from your Rocket app/)).toBeVisible();
     expect(remote, 'no logo is fetched from a provider site').toEqual([]);
   });
 
@@ -227,9 +229,7 @@ test.describe('payment logos', () => {
     await toCheckout(page);
     await page.getByRole('radio', { name: /Rocket/ }).check();
     await expect(page.getByText('Rocket number')).toBeVisible();
-    // The footer is deliberately cut to one line on /checkout and
-    // /order-confirmed (Footer.MINIMAL_ON), so the full footer — the one that
-    // carries the logos — has to be read on an ordinary page.
+    // The checkout has no footer: the one that carries the logos is on every ordinary page.
     await page.goto('/');
     const footer = page.locator('footer');
     await expect(footer.getByRole('img', { name: 'bKash logo' })).toBeVisible();

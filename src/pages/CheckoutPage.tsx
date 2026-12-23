@@ -1,21 +1,24 @@
 import { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import { getErrorMessage } from '@/lib/errors';
-import { useNavigate, useSearchParams, Link } from 'react-router-dom';
+import { useLocation, useNavigate, useSearchParams, Link } from 'react-router-dom';
 import { Helmet } from 'react-helmet-async';
 import { toast } from 'sonner';
-import { ChevronRight, AlertTriangle, Loader2, Minus, Plus, Trash2, ShieldCheck } from 'lucide-react';
+import { AlertTriangle, ChevronDown, Loader2, Tag } from 'lucide-react';
 import { createOrder as createOrderApi, ApiError } from '@/services/api';
 import { createIdempotencyKeeper, orderSignature } from '@/lib/idempotency';
 import { useCart, getAvailableStock, computeCouponDiscount, couponEligibleSubtotal } from '@/contexts/CartContext';
+import { useCustomerAuth } from '@/contexts/CustomerAuthContext';
 import { useProducts } from '@/hooks/useProducts';
 import { useDeliveryCharges, usePaymentGateways, useContactInfo, type PaymentMethodId } from '@/hooks/useSettings';
+import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { Button } from '@/components/ui/button';
 import StatusNotice from '@/components/common/StatusNotice';
 import OptimizedImage from '@/components/ui/optimized-image';
-import CheckoutUpsell from '@/components/conversion/CheckoutUpsell';
-import { DeliveryFields, BillingFields, PaymentMethodPicker, OrderTotals, WalletPaymentPanel, FIELD_ORDER, validateDelivery, validateWalletPayment, friendlyOrderError, payableAmount, type FieldErrors, type WalletPaymentValues, type WalletFieldErrors } from '@/components/checkout/CheckoutFields';
+import { ContactFields, DeliveryFields, ShippingRates, BillingFields, PaymentMethodPicker, WalletPaymentPanel, SectionTitle, FIELD_ORDER, emailError, validateDelivery, validateWalletPayment, friendlyOrderError, type FieldErrors, type FormFieldsProps, type WalletPaymentValues, type WalletFieldErrors } from '@/components/checkout/CheckoutFields';
+import { OrderLines, OrderTotals, payableAmount, variantText } from '@/components/checkout/OrderSummary';
+import CouponField from '@/components/checkout/CouponField';
 import { isWalletMethod, normalizeTxnId, paymentOptions } from '@/lib/paymentMethods';
-import { evaluatePhoneField } from '@/lib/phone';
+import { evaluatePhoneField, toAsciiDigits } from '@/lib/phone';
 import { useSiteSettings } from '@/lib/siteSettings';
 import { trackOrderPlaced, trackPurchase, trackInitiateCheckout, trackAddPaymentInfo, trackAddShippingInfo, toGA4Item } from '@/lib/pixelEvents';
 import { trackFormStarted, trackFormCompleted, trackCheckoutError } from '@/lib/funnelTracking';
@@ -24,17 +27,20 @@ import { checkPhone, shouldBlockCOD, recordOrder, type FraudRecord } from '@/lib
 import { createBkashPayment, storePendingOrder } from '@/services/bkashService';
 import { storePayPulsePending } from '@/services/paypulseService';
 import { getBkashPaymentType } from '@/services/paymentConfig';
-import { deliveryPlace, type DeliveryZone } from '@/lib/districts';
+import type { AreaNames } from '@/lib/areas';
+import type { CityPlace } from '@/lib/cityMatch';
+import type { DeliveryZone } from '@/lib/districts';
+import { deliveryAddress, loadAreaNames, orderPlace, placeOf, zoneOf } from '@/lib/deliveryPlace';
 import { zoneRate } from '@/lib/deliveryCharge';
-import { loadBuyNowItems, addBuyNowItem, clearBuyNowItem, setBuyNowItems } from '@/lib/buyNowItem';
+import { loadBuyNowItems, clearBuyNowItem } from '@/lib/buyNowItem';
 import { getClickIds } from '@/lib/clickIds';
 import { identifyTikTok, identifyMeta } from '@/lib/serverTracking';
-import CouponField from '@/components/checkout/CouponField';
 import { useI18n } from '@/lib/i18n';
 import { useFormat } from '@/lib/format';
-import { loadCheckoutDraft, saveCheckoutDraft, clearCheckoutDraft, deliveryAddress, normalizeBdPhone, BD_MOBILE_RE, type CheckoutDraft } from '@/lib/checkoutDraft';
+import { cn } from '@/lib/utils';
+import { loadCheckoutDraft, saveCheckoutDraft, clearCheckoutDraft, rememberDetails, fullName, normalizeBdPhone, type CheckoutDraft } from '@/lib/checkoutDraft';
 import { useCheckoutLeadCapture } from '@/hooks/useCheckoutLeadCapture';
-import type { CartItem, Product } from '@/types';
+import type { CartItem } from '@/types';
 
 interface CheckoutPageProps {
   /** Rendered inside a product page instead of as the /checkout route. */
@@ -43,6 +49,8 @@ interface CheckoutPageProps {
   embeddedItem?: { productId: string; quantity: number; size?: string; color?: string };
   /** Embedded only: the customer pressed Buy Now, so begin-checkout tracking may fire. */
   armed?: boolean;
+  /** Embedded only: false when the product still needs a size or colour; the product page then says so at its pickers. */
+  ready?: () => boolean;
 }
 
 /**
@@ -55,17 +63,14 @@ function isMaybeReceived(err: unknown): boolean {
   return err instanceof TypeError || (err instanceof Error && (err.name === 'AbortError' || err.name === 'TimeoutError'));
 }
 
-export default function CheckoutPage({ embedded = false, embeddedItem, armed = true }: CheckoutPageProps = {}) {
-  const {
-    items: cartItems, subtotal: cartSubtotal, couponDiscount: cartCouponDiscount,
-    clearCart, appliedCoupon, addToCart, updateQuantity, removeFromCart,
-  } = useCart();
+export default function CheckoutPage({ embedded = false, embeddedItem, armed = true, ready }: CheckoutPageProps = {}) {
+  const { items: cartItems, subtotal: cartSubtotal, couponDiscount: cartCouponDiscount, clearCart, appliedCoupon } = useCart();
   const [searchParams] = useSearchParams();
-  // Catalogue deferral: on the plain /checkout route the form + summary paint
-  // from the cart alone; the product list (upsell + stock re-check) arms after
-  // idle or first interaction so it stays off the LCP/TBT window. Buy Now and
-  // the embedded product-page checkout resolve their line from it, so they
-  // arm immediately.
+  // Deferral: on the plain /checkout route the form + summary paint from the
+  // cart alone; the product list (stock re-check) and the names of the thanas
+  // arm after idle or first interaction so they stay off the LCP/TBT window.
+  // Buy Now and the embedded product-page checkout resolve their line from the
+  // product list, so they arm immediately.
   const [catalogArmed, setCatalogArmed] = useState(embedded);
   useEffect(() => {
     if (catalogArmed) return;
@@ -94,10 +99,6 @@ export default function CheckoutPage({ embedded = false, embeddedItem, armed = t
   const paymentCancelled = searchParams.get('payment') === 'cancelled';
   const { data: deliveryCharges } = useDeliveryCharges();
 
-  // Bumped whenever the Buy Now lines change in sessionStorage, which React
-  // cannot see on its own.
-  const [buyNowRevision, setBuyNowRevision] = useState(0);
-
   // Only the identity is stored; price, name and stock come from the catalogue
   // on every render, so a tab left open cannot check out at a stale price.
   const buyNowLines = useMemo<CartItem[]>(() => {
@@ -114,7 +115,7 @@ export default function CheckoutPage({ embedded = false, embeddedItem, armed = t
       return [{ product, quantity: Math.min(stored.quantity, available), selectedVariant: variant }];
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [buyNowMode, allProducts, buyNowRevision, embedded, embeddedItem?.productId, embeddedItem?.quantity, embeddedItem?.size, embeddedItem?.color]);
+  }, [buyNowMode, allProducts, embedded, embeddedItem?.productId, embeddedItem?.quantity, embeddedItem?.size, embeddedItem?.color]);
 
   // Memoised: this array is an effect dependency, and a fresh one each render
   // would re-fire the begin_checkout tracking on every keystroke.
@@ -127,8 +128,6 @@ export default function CheckoutPage({ embedded = false, embeddedItem, armed = t
     ? items.reduce((sum, i) => sum + i.product.price * i.quantity, 0)
     : cartSubtotal;
   const couponDiscount = buyNowMode ? computeCouponDiscount(appliedCoupon, couponEligibleSubtotal(appliedCoupon, items)) : cartCouponDiscount;
-  // The catalogue has to arrive before a missing product means "gone".
-  const catalogueReady = allProducts.length > 0;
   const { data: gateways } = usePaymentGateways();
   const siteSettings = useSiteSettings();
   const { data: contactInfo } = useContactInfo();
@@ -136,12 +135,17 @@ export default function CheckoutPage({ embedded = false, embeddedItem, armed = t
   const paymentChoices = paymentOptions(gateways, siteSettings.payment);
   const methods = paymentChoices.filter((o) => o.available).map((o) => o.id);
   const navigate = useNavigate();
+  const { pathname, search } = useLocation();
+  const { customer } = useCustomerAuth();
   const { t } = useI18n();
   const fmt = useFormat();
   const [form, setForm] = useState<CheckoutDraft>(loadCheckoutDraft);
+  /** From lg up the summary stands beside the form; below it is a bar on top and the total above the button. */
+  const wide = useMediaQuery('(min-width: 1024px)');
+  const [summaryOpen, setSummaryOpen] = useState(false);
+  const [linesOpen, setLinesOpen] = useState(false);
+  const [couponOpen, setCouponOpen] = useState(false);
   const [honeypot, setHoneypot] = useState('');
-  const [note, setNote] = useState('');
-  const [termsAgreed, setTermsAgreed] = useState(true);
   const [payment, setPayment] = useState<PaymentMethodId>('cod');
   const [errors, setErrors] = useState<FieldErrors>({});
   const [loading, setLoading] = useState(false);
@@ -162,23 +166,34 @@ export default function CheckoutPage({ embedded = false, embeddedItem, armed = t
   // the customer actually changes the number.
   const [serverPhoneError, setServerPhoneError] = useState('');
   const phoneVerdict = evaluatePhoneField(form.phone, phoneTouched);
-  const phoneBlocksSubmit = serverPhoneError !== ''
-    || phoneVerdict.verdict === 'invalid' || phoneVerdict.verdict === 'blocked';
+  const phone = normalizeBdPhone(form.phone);
+  const email = emailError(form.email, t) ? '' : form.email.trim();
   const trackedCheckout = useRef(false);
+
+  // ── Delivery ────────────────────────────────────────────────────────────
+  const [areas, setAreas] = useState<AreaNames | null>(null);
+  useEffect(() => { if (catalogArmed) void loadAreaNames().then(setAreas); }, [catalogArmed]);
+  // A half-written city must not move the delivery charge: while it is being
+  // typed only a name we know counts, the rest is judged when the field is left.
+  const [cityFocused, setCityFocused] = useState(false);
+  const found = useMemo(
+    () => placeOf({ city: form.city, address: form.address, postalCode: form.postalCode }, areas, !cityFocused),
+    [form.city, form.address, form.postalCode, areas, cityFocused],
+  );
+  const delivered = useRef<{ place: CityPlace | null; zone: DeliveryZone | '' }>({ place: null, zone: 'inside_dhaka' });
+  if (found || !cityFocused) delivered.current = { place: found, zone: zoneOf(form, found) };
+  const { place, zone } = delivered.current;
+
   // Match keys for the checkout events: only a complete, valid phone is ever
   // sent (the relays hash it); name/district go along when present.
-  const formRef = useRef(form);
-  formRef.current = form;
   const trackedUser = () => {
-    const f = formRef.current;
-    const phone = normalizeBdPhone(f.phone);
-    if (!BD_MOBILE_RE.test(phone)) return undefined;
-    return { phone, ...(f.email?.trim() ? { email: f.email.trim() } : {}), ...(f.name.trim() ? { name: f.name.trim() } : {}), ...(f.district ? { district: f.district } : {}) };
+    if (!phone) return undefined;
+    const name = fullName(form);
+    return { phone, ...(email ? { email } : {}), ...(name ? { name } : {}), ...(place?.district ? { district: place.district } : {}) };
   };
   useEffect(() => {
-    const phone = normalizeBdPhone(form.phone);
-    if (BD_MOBILE_RE.test(phone)) { void identifyTikTok(phone, form.email?.trim() || undefined); void identifyMeta(phone, form.email?.trim() || undefined); }
-  }, [form.phone, form.email]);
+    if (phone) { void identifyTikTok(phone, email || undefined); void identifyMeta(phone, email || undefined); }
+  }, [phone, email]);
   const formStarted = useRef(false);
   const submittingRef = useRef(false);
   const placedRef = useRef(false);
@@ -195,12 +210,8 @@ export default function CheckoutPage({ embedded = false, embeddedItem, armed = t
   const errorSummaryRef = useRef<HTMLDivElement>(null);
 
   // Automatic draft capture: only name, phone and product/option/quantity leave the browser.
-  const leadItems = items.map((i) => ({
-    productId: i.product.id,
-    variant: i.selectedVariant ? [i.selectedVariant.size, i.selectedVariant.color].filter(Boolean).join(' / ') : '',
-    quantity: i.quantity,
-  }));
-  const lead = useCheckoutLeadCapture({ source: buyNowMode ? 'buy_now' : 'cart', name: form.name, phone: form.phone, items: leadItems, active: !placedRef.current });
+  const leadItems = items.map((i) => ({ productId: i.product.id, variant: variantText(i), quantity: i.quantity }));
+  const lead = useCheckoutLeadCapture({ source: buyNowMode ? 'buy_now' : 'cart', name: fullName(form), phone: form.phone, items: leadItems, active: !placedRef.current });
 
   // Nothing to buy → back where it came from (but not while a success screen
   // is being shown). Buy Now waits for the catalogue before deciding the
@@ -211,15 +222,42 @@ export default function CheckoutPage({ embedded = false, embeddedItem, armed = t
 
   useEffect(() => { saveCheckoutDraft(form); }, [form]);
 
+  // Signing in fills in what the account knows; what is already typed stays.
+  useEffect(() => {
+    if (!customer) return;
+    const [first = '', ...rest] = customer.name.trim().split(/\s+/);
+    setForm((f) => ({
+      ...f,
+      phone: f.phone || customer.phone,
+      address: f.address || customer.address || '',
+      ...(fullName(f) ? {} : { firstName: rest.length ? first : '', lastName: rest.length ? rest.join(' ') : first }),
+    }));
+  }, [customer]);
+
   useEffect(() => {
     getBkashPaymentType().then((type) => setBkashMerchantMode(type === 'merchant')).catch(() => {});
     if (items.length > 0 && armed && !trackedCheckout.current) {
-      const ecomItems = items.map((i) => toGA4Item({ id: i.product.id, name: i.product.name, price: i.product.price, category: i.product.category }, i.quantity));
-      trackInitiateCheckout(subtotal, itemCount, ecomItems, undefined, trackedUser());
+      trackInitiateCheckout(subtotal, itemCount, ecomItems(), undefined, trackedUser());
       // begin_checkout click is tracked on the cart page button — not here (avoids duplicates).
       trackedCheckout.current = true;
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [items, subtotal, itemCount, armed]);
+
+  // A number that was typed or filled in on sign-in is checked once.
+  const checkedPhone = useRef(phone);
+  useEffect(() => {
+    if (checkedPhone.current === phone) return;
+    checkedPhone.current = phone;
+    setFraudRecord(phone ? checkPhone(phone) : null);
+    setCodBlocked(phone !== '' && shouldBlockCOD(phone));
+    if (!phone) return;
+    fetch('/api/fraud-check.php', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ phone }),
+    }).then((res) => (res.ok ? res.json() : null)).then((json) => {
+      if (json?.codBlocked && checkedPhone.current === phone) setCodBlocked(true);
+    }).catch(() => {});
+  }, [phone]);
 
   const methodsKey = methods.join(',');
   useEffect(() => {
@@ -228,7 +266,6 @@ export default function CheckoutPage({ embedded = false, embeddedItem, armed = t
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [methodsKey, codBlocked, payment]);
 
-  const deliveryKnown = Boolean(deliveryCharges);
   /**
    * What delivery costs THIS order.
    *
@@ -240,21 +277,14 @@ export default function CheckoutPage({ embedded = false, embeddedItem, armed = t
    * actually submitted, would charge for it anyway. Same rule, same numbers,
    * applied to the subtotal that is really being bought.
    */
-  const chargeFor = useCallback((zone: DeliveryZone | ''): number | null => {
-    if (!deliveryCharges || !zone) return null;
+  const chargeFor = (z: DeliveryZone): number | null => {
+    if (!deliveryCharges) return null;
     if (deliveryCharges.freeDeliveryMinAmount && subtotal >= deliveryCharges.freeDeliveryMinAmount) return 0;
-    return zoneRate(deliveryCharges, zone);
-  }, [deliveryCharges, subtotal]);
-
-  // It follows from the chosen city / district, by the same map orders.php charges from.
-  const { zone } = form;
-  const delivery = chargeFor(zone);
-  const { amount: payable, includesDelivery } = payableAmount({ subtotal, discount: couponDiscount, delivery, zone, deliveryKnown });
-  const orderTotal = Math.max(0, subtotal - couponDiscount + (delivery ?? 0));
-
-  const cartIds = new Set(items.map((i) => i.product.id));
-  const cartCategories = new Set(items.map((i) => i.product.categorySlug));
-  const upsellProducts = allProducts.filter((p) => cartCategories.has(p.categorySlug) && !cartIds.has(p.id) && p.stock > 0 && !p.variants?.some((v) => v.size || v.color)).slice(0, 3);
+    return zoneRate(deliveryCharges, z);
+  };
+  const delivery = zone ? chargeFor(zone) : null;
+  const amounts = { subtotal, discount: couponDiscount, code: appliedCoupon?.code, delivery };
+  const orderTotal = payableAmount(amounts);
 
   const handleFormFocus = useCallback(() => {
     if (!formStarted.current) { trackFormStarted('checkout'); formStarted.current = true; }
@@ -262,108 +292,46 @@ export default function CheckoutPage({ embedded = false, embeddedItem, armed = t
 
   const ecomItems = () => items.map((i) => toGA4Item({ id: i.product.id, name: i.product.name, price: i.product.price, category: i.product.category }, i.quantity));
 
-  const handleChange = (field: keyof CheckoutDraft, value: string) => {
+  /** Once per rate, when the city is written or a rate is picked, not on every letter. */
+  const trackedZone = useRef('');
+  const noteShipping = (z: DeliveryZone | '') => {
+    if (!z || trackedZone.current === z) return;
+    trackedZone.current = z;
+    trackAddShippingInfo(ecomItems(), subtotal, z, trackedUser());
+  };
+
+  const handleChange: FormFieldsProps['onChange'] = (field, value) => {
     // Bangla digits typed on a Bangla keyboard become ASCII as they are typed,
     // so the 01XXXXXXXXX validation sees the number the customer meant.
-    if (field === 'phone' || field === 'billingPhone') value = value.replace(/[০-৯]/g, (d) => String('০১২৩৪৫৬৭৮৯'.indexOf(d)));
-    setForm((f) => {
-      const next: CheckoutDraft = { ...f, [field]: value };
-      // Shopify fields, derived server values: first+last = name, and the
-      // contact field feeds email or phone depending on what was typed.
-      if (field === 'firstName' || field === 'lastName') {
-        next.name = `${next.firstName ?? ''} ${next.lastName ?? ''}`.trim();
-      }
-      return next;
-    });
-    if (field !== 'phone') setErrors((e) => ({ ...e, [field]: undefined }));
+    if (['phone', 'postalCode', 'billingPhone', 'billingPostalCode'].includes(field)) value = toAsciiDigits(value);
+    // Another city, another rate.
+    setForm((f) => ({ ...f, [field]: value, ...(field === 'city' ? { picked: '' } : {}) }));
+    if (field === 'phone') {
+      setPhoneTouched(false);     // stop judging until they finish or leave the field
+      setServerPhoneError('');    // a changed number deserves a fresh verdict
+    } else {
+      setErrors((e) => ({ ...e, [field]: undefined, ...(field === 'city' ? { shipping: undefined } : {}) }));
+    }
     setApiError('');
     setMaybeReceived(false);
-    if (field === 'phone') {
-      const raw = value;
-      if (field === 'phone') {
-        setPhoneTouched(false);     // stop judging until they finish or leave the field
-        setServerPhoneError('');    // a changed number deserves a fresh verdict
-      }
-      const clean = normalizeBdPhone(raw);
-      if (BD_MOBILE_RE.test(clean)) {
-        setFraudRecord(checkPhone(clean));
-        setCodBlocked(shouldBlockCOD(clean));
-        fetch('/api/fraud-check.php', {
-          method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ phone: clean }),
-        }).then((res) => (res.ok ? res.json() : null)).then((json) => {
-          if (json?.codBlocked && normalizeBdPhone(formRef.current.phone) === clean) setCodBlocked(true);
-        }).catch(() => {});
-      } else if (field === 'phone') {
-        setFraudRecord(null);
-        setCodBlocked(false);
-      }
-    }
   };
 
-  const handleToggle = (field: 'marketing' | 'saveInfo' | 'billingSame', value: boolean) => {
-    setForm((f) => ({ ...f, [field]: value }));
+  const handleToggle: FormFieldsProps['onToggle'] = (field, value) => setForm((f) => ({ ...f, [field]: value }));
+
+  const handleCityBlur = () => {
+    setCityFocused(false);
+    if (form.city.trim()) noteShipping(zoneOf(form, placeOf(form, areas)));
   };
 
-  /** The chosen city / district fixes the district the order stores and the zone it is charged at. */
-  const handlePlaceChange = useCallback((value: string) => {
-    const place = deliveryPlace(value);
-    setForm((f) => ({ ...f, area: value, district: place?.district ?? '', zone: place?.zone ?? '' }));
-    setErrors((e) => ({ ...e, district: undefined }));
-    setApiError('');
-    if (place) trackAddShippingInfo(ecomItems(), subtotal, place.zone, trackedUser());
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [subtotal, items]);
-
-  const changeQty = (item: CartItem, next: number) => {
-    if (buyNowMode) {
-      if (embedded) return;
-      const lines = loadBuyNowItems().map((l) =>
-        l.productId === item.product.id && (l.size ?? '') === (item.selectedVariant?.size ?? '') && (l.color ?? '') === (item.selectedVariant?.color ?? '')
-          ? { ...l, quantity: next } : l).filter((l) => l.quantity > 0);
-      setBuyNowItems(lines);
-      setBuyNowRevision((n) => n + 1);
-      return;
-    }
-    if (next <= 0) removeFromCart(item.product.id, item.selectedVariant);
-    else updateQuantity(item.product.id, next, item.selectedVariant);
-  };
-
-  /**
-   * Add an upsell to THIS order.
-   *
-   * In Buy Now mode that is not the cart. It used to be: the button called
-   * addToCart(), the cart is not what a Buy Now checkout reads, and so the
-   * product was never in the summary, never in the total, and never in the
-   * order — while the button showed a tick. It went to the cart to be found
-   * later, which is not what "add" meant here.
-   *
-   * Returns whether the line was actually added, so the button can keep
-   * showing a plus when stock refused it.
-   */
-  const handleUpsellAdd = (product: Product): boolean => {
-    if (buyNowMode) {
-      if (getAvailableStock(product) <= 0) {
-        toast.error(t('toast.stockLimit'));
-        return false;
-      }
-      addBuyNowItem({ productId: product.id, quantity: 1 });
-      setBuyNowRevision((n) => n + 1);
-      toast.success(t('toast.added'));
-      return true;
-    }
-    if (addToCart(product)) {
-      toast.success(t('toast.added'));
-      return true;
-    }
-    toast.error(t('toast.stockLimit'));
-    return false;
+  const handlePick = (picked: DeliveryZone) => {
+    setForm((f) => ({ ...f, picked }));
+    setErrors((e) => ({ ...e, shipping: undefined }));
+    noteShipping(picked);
   };
 
   const fail = (fieldErrors: FieldErrors) => {
     setErrors(fieldErrors);
-    // A bad phone number takes focus even when other fields are also empty:
-    // it is the one the server will refuse outright.
-    const target = fieldErrors.phone ? 'phone' : FIELD_ORDER.find((f) => fieldErrors[f]);
+    const target = FIELD_ORDER.find((f) => fieldErrors[f]);
     window.requestAnimationFrame(() => {
       const el = target ? document.getElementById(`co-${target}`) : null;
       if (el) {
@@ -393,27 +361,49 @@ export default function CheckoutPage({ embedded = false, embeddedItem, armed = t
   }, [t]);
 
   const handleSubmit = async () => {
-    if (isHoneypotFilled(honeypot) || submittingRef.current || loading || bkashLoading || redirecting) return;
+    if (submittingRef.current || loading || bkashLoading || redirecting) return;
+    submittingRef.current = true;
+    try { await placeOrder(); } finally { submittingRef.current = false; }
+  };
+
+  const placeOrder = async () => {
+    if (isHoneypotFilled(honeypot)) return;
+    if (ready && !ready()) {
+      trackCheckoutError('validation', 'No size or colour chosen', orderTotal);
+      return;
+    }
 
     // On submit an incomplete number IS an error, so judge eagerly from here on.
     // validateDelivery() below applies the same rule, which keeps every other
     // field's error visible instead of short-circuiting on the phone alone.
     setPhoneTouched(true);
 
+    // The city for good: every name is known by now, or the customer picks.
+    const names = areas ?? await Promise.race([loadAreaNames(), new Promise<null>((done) => setTimeout(done, 2000, null))]);
+    const at = placeOf(form, names);
+    const finalZone = zoneOf(form, at);
+    if (names !== areas) setAreas(names);
+    setCityFocused(false);
+
+    if (serverPhoneError) {
+      fail({ phone: serverPhoneError });
+      return;
+    }
     if (fraudRecord?.isBlacklisted) {
       fail({ phone: t('checkout.blacklisted') });
       trackCheckoutError('fraud_blocked', 'Blacklisted phone', orderTotal);
       return;
     }
-    const fieldErrors = validateDelivery(form, t);
-    if (Object.keys(fieldErrors).length) {
+    const fieldErrors = validateDelivery(form, finalZone, t);
+    if (Object.keys(fieldErrors).length || !finalZone) {
       fail(fieldErrors);
       trackCheckoutError('validation', Object.values(fieldErrors).join(', '), orderTotal);
       return;
     }
-    if (!termsAgreed) {
-      setApiError(t('checkout.termsRequired'));
-      window.requestAnimationFrame(() => document.getElementById('co-terms')?.focus());
+    // Enter was pressed while the city was still being written: show the new total first.
+    if (finalZone !== zone) {
+      setApiError(t('checkout.chargeChanged'));
+      window.requestAnimationFrame(() => errorSummaryRef.current?.focus());
       return;
     }
     trackFormCompleted('checkout', orderTotal);
@@ -440,22 +430,24 @@ export default function CheckoutPage({ embedded = false, embeddedItem, armed = t
       setWalletErrors({});
     }
 
+    noteShipping(finalZone);
     trackAddPaymentInfo(orderTotal, payment, ecomItems(), trackedUser());
 
-    const f: CheckoutDraft = {
-      name: sanitizeHTML(`${form.firstName ?? ''} ${form.lastName ?? ''}`.trim() || form.name.trim()),
-      phone: sanitizePhone(normalizeBdPhone(form.phone)),
-      area: form.area,
-      district: sanitizeHTML(form.district),
-      zone,
-      address: sanitizeHTML(deliveryAddress(form)),
+    const { area, district } = orderPlace(form, at, finalZone);
+    const f = {
+      name: sanitizeHTML(fullName(form)),
+      phone: sanitizePhone(phone),
+      area: sanitizeHTML(area),
+      district: sanitizeHTML(district),
+      zone: finalZone,
+      address: sanitizeHTML(deliveryAddress(form, at, district, names)),
     };
     const extraNote = [
-      note.trim(),
-      form.marketing ? 'Marketing opt-in: yes' : '',
-      form.billingSame === false
-        ? `Billing address: ${[form.billingAddress, form.billingApartment, deliveryPlace(form.billingCity ?? '')?.bn, form.billingPostalCode, form.billingPhone].filter(Boolean).join(', ')}`
-        : '',
+      form.emailOffers && email ? 'Wants offers by email' : '',
+      form.billingSame ? '' : `Billing address: ${[
+        fullName({ firstName: form.billingFirstName, lastName: form.billingLastName }),
+        form.billingAddress, form.billingCity, form.billingPostalCode, form.billingPhone,
+      ].map((part) => part.trim()).filter(Boolean).join(', ')}`,
     ].filter(Boolean).join(' | ');
     // Client reference — orders.php generates the real unique order ID.
     const clientRef = 'IM' + Date.now().toString().slice(-8);
@@ -464,7 +456,7 @@ export default function CheckoutPage({ embedded = false, embeddedItem, armed = t
       productName: i.product.name,
       quantity: i.quantity,
       price: i.product.price,
-      variant: i.selectedVariant ? [i.selectedVariant.size, i.selectedVariant.color].filter(Boolean).join(' / ') : undefined,
+      variant: variantText(i) || undefined,
     }));
     const signature = orderSignature({
       items: lineItems.map((l) => ({ productId: l.productId, quantity: l.quantity, variant: l.variant })),
@@ -478,7 +470,7 @@ export default function CheckoutPage({ embedded = false, embeddedItem, armed = t
       couponCode: appliedCoupon?.code, status: 'pending', createdAt: new Date().toISOString(),
       idempotencyKey,
       ...(extraNote ? { note: sanitizeHTML(extraNote) } : {}),
-      ...(form.email?.trim() ? { customerEmail: form.email.trim() } : {}),
+      ...(email ? { customerEmail: email } : {}),
       // Attribution for the server-side Purchase event. Absent keys are simply
       // not sent — an order with no ad click carries nothing.
       ...getClickIds(),
@@ -513,6 +505,7 @@ export default function CheckoutPage({ embedded = false, embeddedItem, armed = t
           };
           bkashOrderRef.current = existing;
           try { lead.finish(); } catch { /* best effort */ } // the order exists now; this draft is complete
+          rememberDetails(form);
         }
         orderStage = false;
         const result = await createBkashPayment(existing.orderId);
@@ -539,7 +532,6 @@ export default function CheckoutPage({ embedded = false, embeddedItem, armed = t
       return;
     }
 
-    submittingRef.current = true;
     setLoading(true);
     setApiError('');
     setMaybeReceived(false);
@@ -562,7 +554,7 @@ export default function CheckoutPage({ embedded = false, embeddedItem, armed = t
       const confirmedDiscount = Number(apiResult?.discount ?? couponDiscount);
       const summaryItems = items.map((i) => ({
         productId: i.product.id, productName: i.product.name, quantity: i.quantity, price: i.product.price,
-        variant: i.selectedVariant ? [i.selectedVariant.size, i.selectedVariant.color].filter(Boolean).join(' / ') : undefined,
+        variant: variantText(i) || undefined,
         image: i.product.images[0],
       }));
 
@@ -576,6 +568,7 @@ export default function CheckoutPage({ embedded = false, embeddedItem, armed = t
         placedRef.current = true;
         setRedirecting(true);
         lead.finish(); // the order exists; this draft is complete
+        rememberDetails(form);
         // Carried across the redirect in sessionStorage, so the address and
         // phone never travel through the payment page's URL or referrer.
         try {
@@ -625,7 +618,8 @@ export default function CheckoutPage({ embedded = false, embeddedItem, armed = t
       try {
         lead.finish(); // before clearCart(), so an empty cart is not read as "discard"
         if (buyNowMode) clearBuyNowItem(); else clearCart();
-        if (form.saveInfo) saveCheckoutDraft(form); else clearCheckoutDraft();
+        rememberDetails(form);
+        clearCheckoutDraft();
       } catch (cleanupErr) {
         console.error('[Checkout] cleanup failed:', cleanupErr);
       }
@@ -661,255 +655,198 @@ export default function CheckoutPage({ embedded = false, embeddedItem, armed = t
       window.requestAnimationFrame(() => errorSummaryRef.current?.focus());
     } finally {
       setLoading(false);
-      submittingRef.current = false;
     }
   };
+
+  const head = !embedded && (
+    <Helmet>
+      <title>Checkout | I Mega Mart</title>
+      <meta name="robots" content="noindex, nofollow" />
+    </Helmet>
+  );
 
   if (items.length === 0) {
     // Buy Now: the product is resolved from the catalogue. Say so while it
     // loads, and offer a retry when it fails — never a blank page.
     if (buyNowMode && catalogPending) {
       return (
-        <div className={embedded ? 'space-y-3' : 'container py-8'} aria-busy="true" aria-live="polite">
+        <div className={embedded ? 'space-y-3' : 'checkout-width space-y-3 py-8'} aria-busy="true" aria-live="polite">
           <div className="skeleton h-7 w-40" />
-          <div className="skeleton h-12 w-full" />
-          <div className="skeleton h-12 w-full" />
-          <div className="skeleton h-24 w-full" />
+          <div className="skeleton h-12 w-full max-w-[500px]" />
+          <div className="skeleton h-12 w-full max-w-[500px]" />
+          <div className="skeleton h-24 w-full max-w-[500px]" />
         </div>
       );
     }
     if (buyNowMode && catalogError) {
       return (
-        <div className={embedded ? '' : 'container py-8'}>
+        <div className={embedded ? '' : 'checkout-width py-8'}>
           <StatusNotice tone="error" title={t('checkout.productLoadFailed')} description={t('status.catalogDesc')}
             action={<Button onClick={() => void refetchCatalog()}>{t('common.retry')}</Button>} />
         </div>
       );
     }
     return (
-      <div className={embedded ? '' : 'container max-w-6xl py-4 md:py-10'}>
-        {!embedded && (
-          <Helmet>
-            <title>Checkout | I Mega Mart</title>
-            <meta name="robots" content="noindex, nofollow" />
-          </Helmet>
-        )}
-        <h1 className="mb-5">{t('checkout.title')}</h1>
-        <div className="rounded-2xl border border-border bg-white p-8 text-center">
-          <p className="text-lg font-semibold text-[#121826]">{t('cart.empty')}</p>
-          <p className="mt-1 text-sm text-muted-foreground">{t('cart.emptyDesc')}</p>
-          <Button asChild className="mt-5"><Link to="/shop">{t('nav.shop')}</Link></Button>
-        </div>
+      <div className={embedded ? '' : 'checkout-width py-12 text-center'}>
+        {head}
+        <h1 className="sr-only">{t('checkout.title')}</h1>
+        <p className="text-lg font-semibold">{t('cart.empty')}</p>
+        <p className="mt-1 text-sm text-muted-foreground">{t('cart.emptyDesc')}</p>
+        <Button asChild className="mt-5"><Link to="/shop">{t('nav.shop')}</Link></Button>
       </div>
     );
   }
 
   const busy = loading || bkashLoading || redirecting;
-  // Submission stays disabled while the phone field is known-bad; the rest of
-  // checkout keeps working so nothing the customer typed is lost.
-  const submitDisabled = busy || phoneBlocksSubmit;
-  // The amount goes on the button itself: the last thing read before the tap
-  // should be what it costs, not a total that lives further up the page.
-  const baseCta = payment === 'bkash' && bkashMerchantMode ? t('checkout.bkashPay') : payment === 'cod' ? t('checkout.codCta', { amount: fmt.price(payable) }) : t('checkout.confirm');
+  const gatewayPayment = payment === 'bkash' && bkashMerchantMode;
   // Two distinct waits, said out loud: the order being created, then the
   // payment page being opened. A single "processing…" through both reads as a
   // frozen button on a slow connection and invites a second tap.
   const ctaLabel = redirecting ? t('checkout.openingPayment')
     : bkashLoading ? t('checkout.bkashProcessing')
     : loading ? t('checkout.creatingOrder')
-    : payment === 'cod' ? baseCta : `${baseCta} · ${fmt.price(payable)}`;
-  const hasFieldErrors = Object.values(errors).some(Boolean);
+    : gatewayPayment ? t('checkout.bkashPay') : t('checkout.complete');
 
-  return (
+  const fields: FormFieldsProps = { idPrefix: 'co', form, errors, onChange: handleChange, onToggle: handleToggle, onFocus: handleFormFocus };
+  const count = t('cart.items', { count: fmt.number(itemCount) });
+  const totals = <OrderTotals {...amounts} pending={zone ? t('checkout.deliveryUnknown') : t('checkout.deliveryPending')} />;
+  const summary = <div className="space-y-5"><OrderLines items={items} /><CouponField idPrefix="co" />{totals}</div>;
+
+  const formColumn = (
     <>
-      {!embedded && (
-        <Helmet>
-          <title>Checkout | I Mega Mart</title>
-          <meta name="robots" content="noindex, nofollow" />
-        </Helmet>
+      {paymentCancelled && !apiError && (
+        <div role="status" className="mb-6 flex gap-2 rounded-xl border border-warning/40 bg-warning/5 p-3 text-[15px]">
+          <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-warning" aria-hidden="true" />
+          {t('checkout.paymentCancelled')}
+        </div>
       )}
+      <form id="checkout-form" noValidate onSubmit={(e) => { e.preventDefault(); void handleSubmit(); }} className="space-y-8">
+        <div className="space-y-8" onBlur={lead.onFieldBlur}>
+          <ContactFields {...fields} onPhoneBlur={() => setPhoneTouched(true)} onEmailBlur={() => setErrors((e) => ({ ...e, email: emailError(form.email, t) }))} aside={!customer && (
+            <Link to="/login" state={{ from: pathname + search, phone: form.phone }}
+              className="tap-safe text-sm text-brand-ink underline-offset-4 hover:underline">{t('nav.signIn')}</Link>
+          )} />
+          <DeliveryFields {...fields} onCityFocus={() => setCityFocused(true)} onCityBlur={handleCityBlur} />
+        </div>
 
-      <div className={embedded ? '' : 'container max-w-6xl py-4 pb-44 md:py-10 lg:pb-16'}>
-        {!embedded && <nav aria-label="Breadcrumb" className="mb-4 flex items-center gap-1.5 text-sm text-muted-foreground">
-          <Link to={buyNowMode ? '/shop' : '/cart'} className="tap-safe tap-safe-x inline-flex min-h-6 min-w-6 items-center justify-center hover:text-foreground">
-            {buyNowMode ? t('nav.shop') : t('nav.cart')}
-          </Link>
-          <ChevronRight className="h-4 w-4" aria-hidden="true" />
-          <span className="font-medium text-foreground" aria-current="page">{t('checkout.title')}</span>
-        </nav>}
-        {/* Inside a product page the product name is the h1. */}
-        {embedded ? <h2 className="mb-5">{t('checkout.title')}</h2> : <h1 className="mb-5">{t('checkout.title')}</h1>}
+        <ShippingRates idPrefix="co" zone={zone} place={place} cityWritten={form.city.trim() !== ''} chargeFor={chargeFor} error={errors.shipping} onPick={handlePick} />
 
-        {/* grid-cols-1, not a bare grid: without it the single phone column grows to
-            its widest content (~378px) and html/body's overflow-x:hidden cuts the
-            right edge of every field and price off on phones narrower than that. */}
-        <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1.15fr)_minmax(360px,0.85fr)] lg:gap-0 lg:overflow-hidden lg:rounded-[20px] lg:border lg:border-border lg:bg-white lg:shadow-[0_18px_50px_-24px_rgba(18,24,38,0.25)]">
-          <div className="space-y-7 lg:p-8">
-            {paymentCancelled && !apiError && (
-              <div role="status" className="flex gap-2 rounded-lg border border-warning/40 bg-warning/5 p-3 text-[15px]">
-                <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-warning" aria-hidden="true" />
-                {t('checkout.paymentCancelled')}
+        <section aria-labelledby="co-payment-title">
+          <SectionTitle id="co-payment-title">{t('checkout.paymentTitle')}</SectionTitle>
+          <p className="mb-3 text-sm text-muted-foreground">{t('checkout.paymentSecure')}</p>
+          <PaymentMethodPicker
+            name="co-payment" options={paymentChoices} value={payment} codBlocked={codBlocked}
+            bkashGateway={bkashMerchantMode}
+            onChange={(m) => { setPayment(m); setWalletErrors({}); }}
+          >
+            {isWalletMethod(payment) && !gatewayPayment && (
+              <WalletPaymentPanel
+                idPrefix="co"
+                method={payment}
+                settings={siteSettings.payment}
+                orderTotal={form.city.trim() && delivery !== null ? orderTotal : null}
+                values={wallet}
+                errors={walletErrors}
+                onChange={(patch) => {
+                  setWallet((cur) => ({ ...cur, ...patch }));
+                  setWalletErrors((cur) => ({ ...cur, ...Object.fromEntries(Object.keys(patch).map((k) => [k, ''])) }));
+                }}
+                onCopyNumber={copyNumber}
+              />
+            )}
+          </PaymentMethodPicker>
+        </section>
+
+        <BillingFields {...fields} />
+
+        <div className="space-y-3">
+          {!wide && (
+            <>
+              {couponOpen || appliedCoupon ? <CouponField idPrefix="co-end" autoFocus={!appliedCoupon} /> : (
+                <button type="button" onClick={() => setCouponOpen(true)} className="inline-flex h-9 items-center gap-2 rounded-xl border border-[#D5D9E0] bg-white px-3 text-sm font-semibold">
+                  <Tag className="h-4 w-4" aria-hidden="true" />{t('checkout.addDiscount')}
+                </button>
+              )}
+              <button type="button" aria-expanded={linesOpen} onClick={() => setLinesOpen((open) => !open)} className="flex w-full items-center gap-3 text-left">
+                <OptimizedImage src={items[0].product.images[0]} alt="" widths={[128]} sizes="44px" fit="cover" placeholder={false}
+                  className="aspect-square h-11 w-11 shrink-0 overflow-hidden rounded-[10px] border border-border bg-photo" />
+                <span className="min-w-0 flex-1">
+                  <span className="block text-lg font-semibold leading-6">{delivery === null ? t('checkout.totalExclDelivery') : t('checkout.totalLabel')}</span>
+                  <span className="block text-sm leading-5 text-muted-foreground">{count}</span>
+                </span>
+                <span className="inline-flex shrink-0 items-center gap-1.5 text-lg font-semibold tabular-nums">
+                  <span className="text-xs font-normal text-muted-foreground">BDT</span>{fmt.price(orderTotal)}
+                  <ChevronDown className={cn('h-4 w-4 transition-transform', linesOpen && 'rotate-180')} aria-hidden="true" />
+                </span>
+              </button>
+              {linesOpen && <div className="space-y-5 rounded-xl bg-[#F5F5F6] p-4 pt-5"><OrderLines items={items} />{totals}</div>}
+            </>
+          )}
+          <div ref={errorSummaryRef} tabIndex={-1} className={cn('scroll-mt-24 outline-none', !apiError && '!mt-0')} aria-live="assertive">
+            {apiError && (
+              <div role="alert" className="flex gap-2 rounded-xl border border-destructive/40 bg-destructive/5 p-3 text-[15px] text-destructive">
+                <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0" aria-hidden="true" />
+                <span>
+                  {apiError}
+                  {maybeReceived && (
+                    <> <Link to="/track-order" className="font-semibold underline underline-offset-4">{t('error.checkTrackOrder')}</Link></>
+                  )}
+                </span>
               </div>
             )}
-            <div ref={errorSummaryRef} tabIndex={-1} className="outline-none" aria-live="assertive">
-              {(apiError || hasFieldErrors) && (
-                <div role="alert" className="flex gap-2 rounded-lg border border-destructive/40 bg-destructive/5 p-3 text-[15px] text-destructive">
-                  <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0" aria-hidden="true" />
-                  <span>
-                    {apiError || t('error.fixFields')}
-                    {maybeReceived && (
-                      <> <Link to="/track-order" className="font-semibold underline underline-offset-4">{t('error.checkTrackOrder')}</Link></>
-                    )}
-                  </span>
-                </div>
-              )}
-            </div>
-
-            <input type="text" name="website_url" value={honeypot} onChange={(e) => setHoneypot(e.target.value)}
-              className="absolute -left-[9999px] h-0 w-0 opacity-0" tabIndex={-1} autoComplete="off" aria-hidden="true" />
-
-            {/* No cards and no numbered steps. A checkout that is one column
-                of fields does not need boxes drawn around parts of itself —
-                the headings already say where one answer ends and the next
-                begins, and every border was another line competing with the
-                form for attention. */}
-
-            <form id="checkout-form" noValidate onSubmit={(e) => { e.preventDefault(); void handleSubmit(); }} className="space-y-7">
-              <div className="checkout-fields" onBlur={lead.onFieldBlur}>
-                <DeliveryFields
-                  idPrefix="co" form={form} errors={errors} onChange={handleChange}
-                  onToggle={handleToggle}
-                  onFocus={handleFormFocus} onPhoneBlur={() => setPhoneTouched(true)}
-                  onPlaceChange={handlePlaceChange} chargeFor={chargeFor}
-                />
-              </div>
-
-              <section aria-labelledby="co-step-2">
-                <h2 id="co-step-2" className="mb-1 text-lg font-semibold tracking-tight text-[#121826]">{t('checkout.paymentTitle')}</h2>
-                <p className="mb-3 flex items-center gap-1.5 text-sm text-muted-foreground">
-                  <ShieldCheck className="h-4 w-4 shrink-0 text-success" aria-hidden="true" />
-                  {t('checkout.paymentSecure')}
-                </p>
-                <PaymentMethodPicker
-                  name="co-payment" options={paymentChoices} value={payment} codBlocked={codBlocked}
-                  bkashGateway={bkashMerchantMode}
-                  onChange={(m) => { setPayment(m); setWalletErrors({}); }}
-                />
-                {isWalletMethod(payment) && !(payment === 'bkash' && bkashMerchantMode) && (
-                  <div className="mt-4">
-                    <WalletPaymentPanel
-                      idPrefix="co"
-                      method={payment}
-                      settings={siteSettings.payment}
-                      orderTotal={orderTotal}
-                      values={wallet}
-                      errors={walletErrors}
-                      onChange={(patch) => {
-                        setWallet((cur) => ({ ...cur, ...patch }));
-                        setWalletErrors((cur) => ({ ...cur, ...Object.fromEntries(Object.keys(patch).map((k) => [k, ''])) }));
-                      }}
-                      onCopyNumber={copyNumber}
-                    />
-                  </div>
-                )}
-              </section>
-
-              <div className="checkout-fields">
-                <BillingFields idPrefix="co" form={form} errors={errors} onChange={handleChange}
-                  onToggle={handleToggle} onFocus={handleFormFocus} />
-              </div>
-
-              <div>
-                <div className="mfield mfield--tall checkout-fields">
-                  <textarea id="co-note" name="order-note" rows={2} maxLength={500} placeholder=" "
-                    value={note} onChange={(e) => setNote(e.target.value)} className="mfield-control resize-y" />
-                  <label htmlFor="co-note" className="mfield-label">{t('checkout.note')}</label>
-                </div>
-                <p className="mt-1 text-right text-xs text-muted-foreground tabular-nums">{fmt.number(note.length)} / {fmt.number(500)}</p>
-              </div>
-
-              <label className="flex cursor-pointer items-start gap-2.5 text-sm text-muted-foreground">
-                <input id="co-terms" type="checkbox" checked={termsAgreed} onChange={(e) => setTermsAgreed(e.target.checked)} className="mt-0.5 h-5 w-5 shrink-0 accent-primary" />
-                <span>{t('checkout.termsAgree')} (<Link to="/terms" className="font-medium text-foreground underline underline-offset-4">{t('footer.terms')}</Link> {t('checkout.agreeAnd')} <Link to="/return-policy" className="font-medium text-foreground underline underline-offset-4">{t('footer.returnPolicy')}</Link>)</span>
-              </label>
-              <Button type="submit" size="lg" className="hidden h-14 w-full rounded-xl bg-[#121826] text-base font-semibold shadow-none hover:bg-primary lg:inline-flex" disabled={submitDisabled} aria-busy={busy || undefined}>
-                {busy && <Loader2 className="animate-spin" aria-hidden="true" />}{ctaLabel}
-              </Button>
-              <p className="flex items-center justify-center gap-1.5 text-center text-[13px] text-muted-foreground">
-                <ShieldCheck className="h-4 w-4 shrink-0 text-success" aria-hidden="true" />
-                <span>{t('checkout.trustLine')}{contactInfo?.phone ? <> • {t('checkout.hotline')} <a href={`tel:${contactInfo.phone}`} className="whitespace-nowrap font-semibold text-foreground tabular-nums">{contactInfo.phone}</a></> : null}</span>
-              </p>
-            </form>
           </div>
-
-          <aside className="order-first lg:order-none lg:sticky lg:top-24 lg:self-stretch" aria-labelledby="co-summary">
-            <div className="h-full rounded-2xl border border-border bg-[#F6F7F9] p-5 md:p-7 lg:rounded-none lg:border-0 lg:border-l">
-              <h2 id="co-summary" className="sr-only">{t('checkout.summary')}</h2>
-            <section aria-labelledby="co-review" className="mb-5">
-              <h2 id="co-review" className="mb-3 text-lg font-semibold tracking-tight text-[#121826]">{t('checkout.summary')} ({t('cart.items', { count: fmt.number(itemCount) })})</h2>
-              <ul className="divide-y divide-border">
-                {items.map((item, idx) => (
-                  <li key={`${item.product.id}-${idx}`} className="flex gap-3 py-3 first:pt-0 last:pb-0">
-                    <span className="relative shrink-0"><OptimizedImage src={item.product.images[0]} alt="" widths={[128]} sizes="64px" fit="cover" placeholder={false} className="aspect-square h-16 w-16 overflow-hidden rounded-xl border border-border bg-photo" /><span className="absolute -right-2 -top-2 flex h-6 min-w-6 items-center justify-center rounded-full bg-[#121826] px-1 text-xs font-bold text-white ring-2 ring-white">{fmt.number(item.quantity)}</span></span>
-                    <div className="min-w-0 flex-1">
-                      <p className="line-clamp-2 text-[15px] font-medium leading-snug">{item.product.name}</p>
-                      {(item.selectedVariant?.size || item.selectedVariant?.color) && (
-                        <p className="text-sm text-muted-foreground">{[item.selectedVariant.size, item.selectedVariant.color].filter(Boolean).join(' / ')}</p>
-                      )}
-                      <p className="text-sm text-muted-foreground tabular-nums">{fmt.price(item.product.price)} {t('cart.each')}</p>
-                      <div className="mt-1.5 flex items-center gap-2">
-                        <span className="inline-flex items-center rounded-lg border border-border">
-                          <button type="button" aria-label="-" className="flex h-9 w-9 items-center justify-center disabled:opacity-40" disabled={embedded} onClick={() => changeQty(item, item.quantity - 1)}><Minus className="h-4 w-4" aria-hidden="true" /></button>
-                          <span className="min-w-7 text-center text-[15px] font-semibold tabular-nums">{fmt.number(item.quantity)}</span>
-                          <button type="button" aria-label="+" className="flex h-9 w-9 items-center justify-center disabled:opacity-40" disabled={embedded} onClick={() => changeQty(item, item.quantity + 1)}><Plus className="h-4 w-4" aria-hidden="true" /></button>
-                        </span>
-                        {!embedded && (
-                          <button type="button" aria-label={t('cart.removeShort')} className="ml-auto flex h-9 w-9 items-center justify-center text-muted-foreground hover:text-destructive" onClick={() => changeQty(item, 0)}><Trash2 className="h-4 w-4" aria-hidden="true" /></button>
-                        )}
-                      </div>
-                    </div>
-                    <span className="shrink-0 text-[15px] font-semibold tabular-nums">{fmt.price(item.product.price * item.quantity)}</span>
-                  </li>
-                ))}
-              </ul>
-            </section>
-
-              <section className="mb-5 border-t border-border pt-5">
-                <CouponField idPrefix="co" />
-              </section>
-              {appliedCoupon && <p className="mb-2 text-sm font-medium text-success">{t('cart.couponApplied', { code: appliedCoupon.code })}</p>}
-              <OrderTotals subtotal={subtotal} discount={couponDiscount} delivery={delivery} zone={zone} deliveryKnown={deliveryKnown} />
-              {zone && <p className="mt-2 text-sm font-medium text-foreground" role="status">{t(`zone.${zone}.time`)}</p>}
-              <p className="mt-3 text-sm text-muted-foreground">{t('checkout.serverConfirm')}</p>
-            </div>
-          </aside>
-
-          {/* After the summary, not before it. On a phone these columns stack,
-              so sitting between the form and the total put a "add another
-              product" card at exactly the moment the customer was deciding to
-              pay. As a third grid child it lands under the form on desktop and
-              below the summary on a phone. */}
-          {upsellProducts.length > 0 && (
-            <section className="surface p-4 md:p-6"><CheckoutUpsell products={upsellProducts} onAdd={handleUpsellAdd} /></section>
-          )}
-        </div>
-      </div>
-
-      {/* Phone/tablet action bar (the tab bar is hidden on this route). Embedded in a
-          product page it sits in normal flow under the form instead. */}
-      <div data-sticky-bar className={embedded ? 'mt-4 rounded-card border border-border bg-card p-4 lg:hidden' : 'fixed inset-x-0 bottom-0 z-40 border-t border-border bg-card px-4 pt-3 pb-[max(env(safe-area-inset-bottom),12px)] shadow-overlay lg:hidden'}>
-        <div className="mx-auto max-w-2xl">
-          <div className="mb-2 flex items-baseline justify-between gap-3">
-            <span className="text-sm text-muted-foreground">{includesDelivery ? t('checkout.total') : t('checkout.totalExclDelivery')}</span>
-            <span className="text-lg font-bold tabular-nums">{fmt.price(payable)}</span>
-          </div>
-          {/* On a 320px phone the text takes two lines instead of running over the button's edges. */}
-          <Button type="submit" form="checkout-form" size="lg" className="h-14 w-full whitespace-normal text-balance rounded-xl bg-[#121826] px-3 text-base font-semibold leading-tight shadow-none hover:bg-primary" disabled={submitDisabled} aria-busy={busy || undefined}>
+          {/* data-sticky-bar: inside a product page the floating chat button steps aside for it. */}
+          <Button type="submit" size="lg" data-sticky-bar className="h-[52px] w-full rounded-xl bg-[#121826] text-[17px] shadow-none hover:bg-primary" disabled={busy} aria-busy={busy || undefined}>
             {busy && <Loader2 className="animate-spin" aria-hidden="true" />}{ctaLabel}
           </Button>
-          <p className="mt-1.5 text-center text-xs text-muted-foreground">{t('checkout.trustLine')}{contactInfo?.phone ? <> • {t('checkout.hotline')} <span className="whitespace-nowrap">{contactInfo.phone}</span></> : null}</p>
+          <p className="text-[13px] leading-snug text-muted-foreground">
+            {t('checkout.agree')} <Link to="/terms" className="underline underline-offset-2">{t('footer.terms')}</Link> {t('checkout.agreeAnd')} <Link to="/return-policy" className="underline underline-offset-2">{t('footer.returnPolicy')}</Link>.
+          </p>
+          <input type="text" name="website_url" value={honeypot} onChange={(e) => setHoneypot(e.target.value)}
+            className="absolute -left-[9999px] h-0 w-0 opacity-0" tabIndex={-1} autoComplete="off" aria-hidden="true" />
         </div>
-      </div>
+      </form>
     </>
+  );
+
+  // Inside a product page: no edges of its own, and the product is on screen already.
+  if (embedded) {
+    return (
+      <div className="grid grid-cols-1 gap-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,380px)]">
+        <div className="min-w-0">{formColumn}</div>
+        {wide && <aside aria-label={t('checkout.summary')}><div className="sticky top-24 rounded-xl bg-[#F5F5F6] p-6">{summary}</div></aside>}
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex flex-1 flex-col bg-white lg:grid lg:grid-cols-[calc(50%+50px)_minmax(0,1fr)]">
+      {head}
+      {!wide && (
+        <aside aria-label={t('checkout.summary')} className="border-b border-border bg-[#F5F5F6]">
+          <button type="button" aria-expanded={summaryOpen} onClick={() => setSummaryOpen((open) => !open)} className="checkout-width flex h-[60px] items-center justify-between gap-4">
+            <span className="inline-flex items-center gap-1.5 text-[15px] text-brand-ink">
+              {t('checkout.summary')}<ChevronDown className={cn('h-4 w-4 transition-transform', summaryOpen && 'rotate-180')} aria-hidden="true" />
+            </span>
+            <span className="text-lg font-semibold tabular-nums">{fmt.price(orderTotal)}</span>
+          </button>
+          {summaryOpen && <div className="checkout-width pb-5 pt-3">{summary}</div>}
+        </aside>
+      )}
+      <div className="checkout-width py-6 lg:mx-0 lg:ml-auto lg:max-w-[540px] lg:py-10 lg:pr-10">
+        <h1 className="sr-only">{t('checkout.title')}</h1>
+        {formColumn}
+        <nav aria-label={t('checkout.policies')} className="mt-10 flex flex-wrap gap-x-5 gap-y-1 text-sm text-brand-ink">
+          <Link to="/privacy-policy" className="tap-safe underline-offset-4 hover:underline">{t('footer.privacyPolicy')}</Link>
+          <Link to="/shipping-policy" className="tap-safe underline-offset-4 hover:underline">{t('footer.shippingPolicy')}</Link>
+          {contactInfo?.phone && <a href={`tel:${contactInfo.phone.replace(/[^\d+]/g, '')}`} className="tap-safe underline-offset-4 hover:underline">{contactInfo.phone}</a>}
+        </nav>
+      </div>
+      {wide && (
+        <aside aria-label={t('checkout.summary')} className="border-l border-border bg-[#F5F5F6]">
+          <div className="sticky top-0 max-w-[440px] py-10 pl-10">{summary}</div>
+        </aside>
+      )}
+    </div>
   );
 }

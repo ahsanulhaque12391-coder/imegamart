@@ -2,8 +2,8 @@
  * Single source of truth for Bangladesh delivery areas.
  *
  * Run `node bin/gen-areas.mjs` to regenerate every consumer:
- *   - src/lib/districts.ts          (browser: the checkout's City / District list)
- *   - src/lib/areas.ts              (browser: thana names on older orders)
+ *   - src/lib/districts.ts          (browser: district names, the towns around Dhaka)
+ *   - src/lib/areas.ts              (browser: thana names, to know a typed city and to read an order back)
  *   - public/api/utils/areas.php    (server: authoritative delivery pricing)
  *   - e2e/fixtures/areas.zones.json (mock API: same pricing as the real server)
  *
@@ -486,9 +486,9 @@ const BANNER = `/**
 const dhakaTowns = areas.filter((a) => a.zone === 'sub_dhaka'); // already A to Z
 
 const districtsTs = `${BANNER}
- * What the checkout's City / District list offers, and the delivery zone of each
- * entry. public/api/utils/areas.php is generated from the same source, so the
- * price quoted here is the price orders.php recalculates.
+ * The 64 districts and the towns around Dhaka. public/api/utils/areas.php is
+ * generated from the same source, so the price quoted from these is the price
+ * orders.php recalculates.
  */
 
 export type DeliveryZone = 'inside_dhaka' | 'sub_dhaka' | 'outside_dhaka';
@@ -502,7 +502,7 @@ export const DELIVERY_ZONES: DeliveryZone[] = ['inside_dhaka', 'sub_dhaka', 'out
  */
 export const DISTRICTS: { bn: string; en: string }[] = ${districtListLiteral};
 
-/** True when this is a district the checkout offers. */
+/** True for the name of one of the 64 districts. */
 export function isKnownDistrict(districtBn: string): boolean {
   return DISTRICTS.some((d) => d.bn === districtBn);
 }
@@ -512,52 +512,27 @@ export function districtLabelEn(districtBn: string): string {
   return DISTRICTS.find((d) => d.bn === districtBn)?.en ?? districtBn;
 }
 
-export interface DeliveryPlace {
-  /** What the list stores: a district's Bengali name, or the id of a town in Dhaka district. */
-  value: string;
-  en: string;
-  bn: string;
-  /** The Bengali district name orders.district stores. */
-  district: string;
-  zone: DeliveryZone;
-}
-
-/**
- * Dhaka district has two rates: the city, and the towns around it. The customer
- * selects the town itself and its rate follows; nobody has to know the word
- * "sub-area". These come first in the list, so that a customer in Savar sees
- * Savar next to "Dhaka city".
- */
-export const DHAKA_PLACES: DeliveryPlace[] = [
-  { value: "ঢাকা", en: "Dhaka city", bn: "ঢাকা", district: "ঢাকা", zone: 'inside_dhaka' },
-${dhakaTowns.map((a) => `  { value: '${a.id}', en: ${JSON.stringify(a.name)}, bn: ${JSON.stringify(a.nameBn)}, district: "ঢাকা", zone: 'sub_dhaka' },`).join('\n')}
+/** The towns of Dhaka district outside the city: they are charged the sub-area rate. */
+export const DHAKA_TOWNS: { id: string; en: string; bn: string }[] = [
+${dhakaTowns.map((a) => `  { id: '${a.id}', en: ${JSON.stringify(a.name)}, bn: ${JSON.stringify(a.nameBn)} },`).join('\n')}
 ];
-
-/** Every other district, A to Z in the English the customer reads. */
-export const OTHER_DISTRICTS: DeliveryPlace[] = DISTRICTS
-  .filter((d) => d.bn !== 'ঢাকা')
-  .map((d): DeliveryPlace => ({ value: d.bn, en: d.en, bn: d.bn, district: d.bn, zone: 'outside_dhaka' }))
-  .sort((a, b) => a.en.localeCompare(b.en));
-
-const PLACES = new Map([...DHAKA_PLACES, ...OTHER_DISTRICTS].map((p) => [p.value, p]));
-
-/** The entry behind a stored value; undefined for anything the list does not offer. */
-export function deliveryPlace(value: string): DeliveryPlace | undefined {
-  return PLACES.get(value);
-}
 `;
 
 const areasTs = `${BANNER}
- * The names of ${areas.length} thanas and neighbourhoods. Older orders store one of
- * these ids; the checkout now offers only the districts and the towns around
- * Dhaka (districts.ts), so this list is loaded just where an order is read back.
+ * The names of ${areas.length} thanas and neighbourhoods. The checkout knows a typed
+ * city by them, and an order stores the id of the one it found. 40 KB, so it is
+ * loaded only where a city is typed or an order is read back.
  */
 import { isKnownDistrict } from './districts';
 
-/** id: [English name, Bengali name] */
-const NAMES: Record<string, [string, string]> = {
-${areas.map((a) => `  '${a.id}': [${JSON.stringify(a.name)}, ${JSON.stringify(a.nameBn)}],`).join('\n')}
+/** Bengali name of the district: { id: [English name, Bengali name] } */
+export type AreaNames = Record<string, Record<string, [string, string]>>;
+
+export const AREAS: AreaNames = {
+${districtsBn.map(([bn]) => `  ${JSON.stringify(bn)}: {\n${areas.filter((a) => a.districtBn === bn).map((a) => `    '${a.id}': [${JSON.stringify(a.name)}, ${JSON.stringify(a.nameBn)}],`).join('\n')}\n  },`).join('\n')}
 };
+
+const NAMES: Record<string, [string, string]> = Object.assign({}, ...Object.values(AREAS));
 
 /**
  * What to SHOW for a stored thana, anywhere an order is read back.

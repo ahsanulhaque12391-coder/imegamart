@@ -70,19 +70,8 @@ function NewsletterForm() {
   );
 }
 
-/**
- * Routes where the full footer is replaced by a one-line reassurance.
- *
- * On a phone the site footer is 1,042px — 31% of the whole checkout page —
- * of navigation, policies, a newsletter signup and social links, sitting
- * directly under the order summary. Every one of those is a way out of the
- * purchase at the moment the customer is trying to finish it, and on a 3.9-
- * screen form it is a third of the scrolling for nothing.
- *
- * The policy links people actually want mid-checkout (delivery, returns) stay,
- * as plain text links.
- */
-const MINIMAL_ON = ['/checkout', '/order-confirmed'];
+/** The thank-you page: one line instead of the full footer, which is 1,042px of ways out on a phone. The checkout has no footer at all. */
+const MINIMAL_ON = '/order-confirmed';
 
 export default function Footer() {
   const { data: contact } = useContactInfo();
@@ -115,12 +104,10 @@ export default function Footer() {
   const socialLabels = { facebook: 'Facebook', instagram: 'Instagram', youtube: 'YouTube' } as const;
   const socials = (settings.socialLinks || []).filter((s) => s.enabled && s.url.trim());
 
-  // Mid-purchase: one line of reassurance and the two policies a buyer
-  // actually checks before paying. Extra bottom space keeps it clear of the
-  // sticky order bar.
-  if (MINIMAL_ON.some((path) => location.pathname.startsWith(path))) {
+  // One line and the two policies a buyer checks. The extra space keeps it clear of the phone's bottom bar.
+  if (location.pathname.startsWith(MINIMAL_ON)) {
     return (
-      <footer className="border-t border-border bg-card pb-44 lg:pb-0">
+      <footer className="border-t border-border bg-card pb-20 md:pb-0">
         <div className="container flex flex-wrap items-center justify-center gap-x-5 gap-y-2 py-5 text-center text-sm text-muted-foreground">
           <span>© {new Date().getFullYear()} {settings.siteName || 'I Mega Mart'}</span>
           <Link to="/shipping-policy" className="tap-safe underline-offset-4 hover:text-foreground hover:underline">{t('footer.shippingPolicy')}</Link>
