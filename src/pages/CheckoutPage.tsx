@@ -739,7 +739,7 @@ export default function CheckoutPage({ embedded = false, embeddedItem, armed = t
                 idPrefix="co"
                 method={payment}
                 settings={siteSettings.payment}
-                orderTotal={orderTotal}
+                orderTotal={form.city.trim() && delivery !== null ? orderTotal : null}
                 values={wallet}
                 errors={walletErrors}
                 onChange={(patch) => {

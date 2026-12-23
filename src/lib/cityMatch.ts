@@ -1,7 +1,7 @@
 /**
  * Knows a typed city, so that the city decides the delivery charge.
  *
- * The checkout asks for "City" in free text, as on Shopify. People write it in two
+ * The checkout asks for "City" in free text. People write it in two
  * scripts and many spellings (Comilla, Cumilla, কুমিল্লা), with the thana ("Sreepur,
  * Gazipur") or with the division ("Gazipur, Dhaka"). findPlace() says which place it
  * is; null means "not sure", and then the customer picks the rate.
@@ -92,7 +92,7 @@ function sound(name: string): string {
     .replace(/[aeiouy]+/g, 'a')
     .replace(/\u0981|\u09cd|\u200c|\u200d/g, '').replace(/[\u09a1\u09a2]\u09bc/g, 'র').replace(/\u09af\u09bc/g, '')
     .replace(/ণ/g, 'ন').replace(/[শষ]/g, 'স').replace(/য/g, 'জ').replace(/ৎ/g, 'ত').replace(/ঙ/g, 'ং')
-    .replace(/(?:[\u0985-\u0994]|[\u09be-\u09cc])+/g, 'া')
+    .replace(/[\u09be-\u09cc]|[\u0985-\u0994]/g, 'া')
     .replace(/(.)\1+/gu, '$1')
     .replace(/[aা]$/, '');
 }

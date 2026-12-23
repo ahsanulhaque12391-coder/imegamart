@@ -27,6 +27,7 @@ for (const [w, h, phone] of [[1536, 674, false], [390, 780, true]]) for (const l
     if (up) { await page.evaluate((y) => window.scrollTo({ top: y, behavior: 'instant' }), up); await page.waitForTimeout(450); }
     const n = await page.evaluate(() => window.__t.length);
     if (open === 'back') await page.goBack({ waitUntil: 'commit' });
+    else if (open === 'buy') await page.evaluate(() => [...document.querySelectorAll('button')].find((b) => b.textContent.trim() === 'Buy Now').click());
     else if (!(await page.evaluate((h) => { const l = [...document.querySelectorAll(`a[href^="${h}"]`)].filter((x) => x.getClientRects().length && new URL(x.href).pathname !== location.pathname); const x = l[Math.floor(l.length / 2)]; x?.click(); return Boolean(x); }, open))) { console.log(`no link for ${what} on ${page.url()}`); return; }
     await page.waitForTimeout(700); await page.evaluate(() => window.scrollBy({ top: 60, behavior: 'instant' })); // a small first scroll of a reader
     await page.waitForTimeout(3000 + latency * 4);
@@ -40,6 +41,8 @@ for (const [w, h, phone] of [[1536, 674, false], [390, 780, true]]) for (const l
     const n = await page.evaluate(() => window.__t.length); for (const y of [0.3, 0.6, 1]) { await page.evaluate((x) => window.scrollTo({ top: document.documentElement.scrollHeight * x, behavior: 'instant' }), y); await page.waitForTimeout(500); }
     await page.waitForTimeout(800); const t = await page.evaluate((k) => window.__t.slice(k), n); const got = t.filter((x) => x.includes('gtm.scrollDepth')).length; if (got !== 1) missed++; console.log(`${got === 1 ? 'ok   ' : 'WRONG'} ${w}px, ${latency} ms: a product read to its real end is counted ${got} time(s)`);
   }
+  await go('product to the checkout, with Buy Now', 'buy');
+  await go('back to the product', 'back');
   await go('product to the shop', '/shop');
   await go('shop to a product, after scrolling down and up again', '/product/', 0.75, 200);
   await go('back to the shop', 'back');

@@ -192,14 +192,19 @@
   .mfield {
     @apply relative;
   }
+  /** Two fields beside each other wherever both labels fit, else one below the other. */
+  .mfields {
+    @apply grid gap-2.5;
+    grid-template-columns: repeat(auto-fit, minmax(max(157px, calc(50% - 6px)), 1fr));
+  }
   .mfield-control {
-    @apply block h-[50px] w-full rounded-xl border border-[#D5D9E0] bg-white px-3 pb-1 pt-5 text-base leading-6 text-foreground transition-shadow focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary disabled:cursor-not-allowed disabled:bg-secondary disabled:text-muted-foreground;
+    @apply block h-[50px] w-full rounded-xl border border-[#D5D9E0] bg-white px-[11px] pb-1 pt-5 text-base leading-6 text-foreground transition-shadow focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary disabled:cursor-not-allowed disabled:bg-secondary disabled:text-muted-foreground;
   }
   .mfield-control[aria-invalid="true"] {
     @apply border-brand-ink focus:border-brand-ink focus:ring-brand-ink;
   }
   .mfield-label {
-    @apply pointer-events-none absolute left-3 top-1/2 max-w-[calc(100%-1.5rem)] -translate-y-1/2 truncate text-sm leading-5 text-muted-foreground transition-all duration-100;
+    @apply pointer-events-none absolute left-[11px] top-1/2 max-w-[calc(100%-20px)] -translate-y-1/2 truncate text-sm leading-5 text-muted-foreground transition-all duration-100;
   }
   .mfield-control:focus ~ .mfield-label,
   .mfield-control:not(:placeholder-shown) ~ .mfield-label,

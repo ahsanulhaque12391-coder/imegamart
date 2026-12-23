@@ -42,51 +42,56 @@ const words = async (page, path) => {
   check(JSON.stringify(served) === JSON.stringify(shown), `${path}: same title, description and address before and after the app runs${JSON.stringify(served) === JSON.stringify(shown) ? '' : ` ${JSON.stringify(served)} / ${JSON.stringify(shown)}`}`);
 };
 const bangla = (text) => text.split('\n').filter((l) => /[\u0985-\u09b9\u09be-\u09cc]/.test(l));
-const button = (page) => page.locator('#checkout-form button[type="submit"], button[form="checkout-form"]').filter({ visible: true });
+const button = (page) => page.getByRole('button', { name: 'Complete order', exact: true });
+const writeCity = async (page, city) => { await page.getByLabel('City', { exact: true }).fill(city); await page.getByLabel('City', { exact: true }).blur(); await page.waitForTimeout(400); };
+const rates = async (page) => { const s = page.locator('section[aria-labelledby="co-shipping-title"]'); const all = (await s.innerText()).replace(/\n+/g, ' / '); const on = await s.locator('label').evaluateAll((ls) => ls.filter((l) => l.querySelector('input').checked).map((l) => l.innerText.replace(/\s*\n\s*/g, ' ')).join(' + ')); return { all, on, off: await s.locator('input:disabled').count() }; };
 
 // ── three orders ──
 sql("INSERT INTO site_settings (setting_key, setting_value) VALUES ('order_number_next', '26511') ON DUPLICATE KEY UPDATE setting_value = '26511'");
 const ctx = await browser.newContext(phone(360, 760));
-const shipping = (page) => page.locator('section[aria-labelledby="co-shipping-title"]');
-async function order({ slug, tel, city, address, shots }) {
+async function order({ slug, tel, city, address, want, pick, email, shots }) {
   sql('DELETE FROM order_guard_attempts');
   const page = await ctx.newPage(); const errs = []; watch(page, errs);
   await page.goto(`${B}/product/${slug}`); await page.getByRole('button', { name: 'Buy Now', exact: true }).first().click();
-  await page.waitForURL('**/checkout**'); await page.locator('#co-phone').fill(tel);
-  await page.locator('#co-firstName').fill('Rahima'); await page.locator('#co-lastName').fill('Khatun'); await page.locator('#co-address').fill(address);
+  await page.waitForURL('**/checkout**'); await page.waitForTimeout(500);
   const before = Number(sql('SELECT COUNT(*) FROM orders'));
-  check((await shipping(page).innerText()).includes('Select your city / district above'), 'before a city is chosen the shipping row says what to do');
-  await button(page).click(); await page.waitForTimeout(700);
-  check(await page.getByText('Please choose your city / district', { exact: true }).isVisible() && Number(sql('SELECT COUNT(*) FROM orders')) === before, 'without a city the order is stopped');
+  check(await page.getByLabel('Phone number', { exact: true }).count() === 1 && await page.getByLabel('Email (optional)', { exact: true }).count() === 1, 'phone and email are two fields');
   if (shots) await shots.empty?.(page);
-  await page.locator('#co-district').selectOption({ label: city }); await page.waitForTimeout(400);
-  const row = (await shipping(page).innerText()).replace(/\n+/g, ' / ');
-  console.log(`-- ${city}: ${row}`);
-  check(await shipping(page).locator('input').count() === 0 && !/Ashulia|Keraniganj|Dhamrai/.test(row), 'nothing to pick there, and no list of towns');
+  await button(page).click(); await page.waitForTimeout(700);
+  check(await page.getByText('Please enter your city', { exact: true }).isVisible() && Number(sql('SELECT COUNT(*) FROM orders')) === before, 'an empty form is stopped and says what is missing');
+  if (shots) await shots.errors?.(page);
+  await page.getByLabel('Phone number', { exact: true }).fill(tel); if (email) await page.getByLabel('Email (optional)', { exact: true }).fill(email);
+  await page.getByLabel('First name (optional)', { exact: true }).fill('Rahima'); await page.getByLabel('Last name', { exact: true }).fill('Khatun'); await page.getByLabel('Address', { exact: true }).fill(address);
+  await writeCity(page, city); let row = await rates(page);
+  if (pick) {
+    check(row.on === '' && row.off === 0, `${city}: not known, so nothing is chosen for the customer (${row.all})`);
+    await button(page).click(); await page.waitForTimeout(600); check(Number(sql('SELECT COUNT(*) FROM orders')) === before, 'and without a rate the order is stopped');
+    await page.getByRole('radio', { name: pick }).check(); await page.waitForTimeout(300); row = await rates(page);
+  }
+  console.log(`-- ${city}: ${row.all}  [chosen: ${row.on}]`); check(row.on.includes(want), `${city}: the chosen rate is ${want}`);
   if (shots) await shots.picked?.(page);
   await button(page).click(); await page.waitForURL('**/order-confirmed**'); await page.waitForTimeout(1500);
   const id = await page.locator('p.font-mono').first().innerText();
-  const saved = sql(`SELECT district, delivery_zone, subtotal, delivery, total, delivery_area, address FROM orders WHERE order_id='${id}'`);
-  const left = bangla(await page.locator('body').innerText()).filter((l) => !l.includes(address)); // what the customer wrote stays as written
+  const saved = sql(`SELECT district, delivery_zone, subtotal, delivery, total, delivery_area, address, COALESCE(customer_email, '-') FROM orders WHERE order_id='${id}'`);
+  const left = bangla(await page.locator('body').innerText()).filter((l) => !l.includes(address) && !l.includes(city)); // what the customer wrote stays as written
   check(left.length === 0, `thank-you page is English${left.length ? `, but has: ${left.join(' | ')}` : ''}`);
   if (shots) await shots.thanks?.(page);
   check(errs.length === 0, `no errors on the way ${errs.join(' ; ')}`);
   await page.close(); return [id, ...saved.split('\t')];
 }
-const near = async (page, sel, up) => { await page.locator(sel).evaluate((e, u) => window.scrollTo({ top: e.getBoundingClientRect().top + scrollY - u, behavior: 'instant' }), up); await page.waitForTimeout(500); };
-const shot = (name) => async (page) => { await page.mouse.move(2, 2); await page.evaluate(() => document.activeElement.blur()); await near(page, '#co-district', 130); await page.screenshot({ path: `${OUT}/owner-${name}.png` }); };
+const shot = (name, sel = 'main') => async (page) => { await page.mouse.move(2, 2); await page.evaluate(() => document.activeElement.blur()); await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' })); await page.waitForTimeout(400); await page.screenshot({ path: `${OUT}/owner-${name}.png`, fullPage: true }); };
 const rows = [
-  ['Dhaka city', 'inside_dhaka', '80.00', 'ঢাকা', 'House 12, Road 3, Dhanmondi', await order({ slug: 'table-ball-happy-winner', tel: '01812845634', city: 'Dhaka city', address: 'House 12, Road 3, Dhanmondi', shots: { empty: shot('1-before'), picked: shot('2-dhaka') } })],
-  ['Savar', 'sub_dhaka', '100.00', 'savar-dhaka', 'House 7, College Road, Savar', await order({ slug: 'led-desk-lamp', tel: '01712845633', city: 'Savar', address: 'House 7, College Road', shots: { picked: async (page) => {
-    await shot('3-savar')(page);
-    // The list itself: a phone draws it in its own style, so it is opened here on the page.
-    await page.locator('#co-district').evaluate((e) => { const c = e.cloneNode(true); c.id = 'open-list'; c.size = 14; c.removeAttribute('class'); c.style.cssText = 'display:block;width:320px;font:16px Inter,sans-serif;padding:8px;border:1px solid #d5d9e0;border-radius:12px;background:#fff'; const w = document.createElement('div'); w.id = 'open-wrap'; w.style.cssText = 'position:fixed;inset:0;z-index:99999;background:#f8f9fa;padding:20px'; w.append(c); document.body.append(w); });
-    await page.waitForTimeout(300); await page.locator('#open-list').screenshot({ path: `${OUT}/owner-4-list.png` }); await page.evaluate(() => document.getElementById('open-wrap').remove()); },
+  ['Dhanmondi', 'inside_dhaka', '80.00', 'dhanmondi-dhaka', 'ঢাকা', 'House 12, Road 3, Dhanmondi', 'rahima@example.com', await order({ slug: 'table-ball-happy-winner', tel: '01812845634', city: 'Dhanmondi', want: '৳80', address: 'House 12, Road 3', email: 'rahima@example.com', shots: { empty: shot('1-empty'), errors: shot('2-errors'), picked: shot('3-dhaka') } })],
+  ['Dhaka', 'inside_dhaka', '80.00', '', 'ঢাকা', 'House 12, Road 3, Banani', '-', await order({ slug: 'led-desk-lamp', tel: '01812845637', city: 'Dhaka', want: '৳80', address: 'House 12, Road 3, Banani' })],
+  ['Savar', 'sub_dhaka', '100.00', 'savar-dhaka', 'ঢাকা', 'House 7, College Road, Savar', '-', await order({ slug: 'led-desk-lamp', tel: '01712845633', city: 'Savar', want: '৳100', address: 'House 7, College Road', shots: { picked: shot('4-savar'),
     thanks: async (page) => { await page.evaluate(() => window.scrollTo(0, 0)); await page.waitForTimeout(5000); await page.screenshot({ path: `${OUT}/owner-5-thanks.png` }); await page.screenshot({ path: `${OUT}/thanks-full.jpg`, type: 'jpeg', quality: 70, fullPage: true }); } } })],
-  ['Ashulia, written in Bangla', 'sub_dhaka', '100.00', 'ashulia-dhaka', 'বাসা ৫, জামগড়া, আশুলিয়া', await order({ slug: 'led-desk-lamp', tel: '01612845636', city: 'Ashulia', address: 'বাসা ৫, জামগড়া, আশুলিয়া' }).catch((e) => ['', String(e).slice(0, 200)])],
-  ['Gazipur', 'outside_dhaka', '130.00', 'গাজীপুর', 'House 9, Tongi Bazar', await order({ slug: 'led-desk-lamp', tel: '01912845635', city: 'Gazipur', address: 'House 9, Tongi Bazar' })],
+  ['Ashulia, written in Bangla', 'sub_dhaka', '100.00', 'ashulia-dhaka', 'ঢাকা', 'বাসা ৫, জামগড়া, আশুলিয়া', '-', await order({ slug: 'led-desk-lamp', tel: '01612845636', city: 'আশুলিয়া', want: '৳100', address: 'বাসা ৫, জামগড়া, আশুলিয়া' })],
+  ['Gazipur', 'outside_dhaka', '130.00', '', 'গাজীপুর', 'House 9, Tongi Bazar', '-', await order({ slug: 'led-desk-lamp', tel: '01912845635', city: 'Gazipur', want: '৳130', address: 'House 9, Tongi Bazar' })],
+  ['Sreepur, Gazipur: the thana goes along', 'outside_dhaka', '130.00', null, 'গাজীপুর', 'House 9, Sreepur', '-', await order({ slug: 'led-desk-lamp', tel: '01912845638', city: 'Sreepur, Gazipur', want: '৳130', address: 'House 9' })],
+  ['a city nobody knows, outside', 'outside_dhaka', '130.00', '', 'Kalibari', 'House 2', '-', await order({ slug: 'led-desk-lamp', tel: '01912845639', city: 'Kalibari', want: '৳130', pick: /Outside Dhaka/, address: 'House 2' })],
+  ['a city nobody knows, inside', 'inside_dhaka', '80.00', 'Kalibari', 'ঢাকা', 'House 2, Kalibari', '-', await order({ slug: 'led-desk-lamp', tel: '01912845640', city: 'Kalibari', want: '৳80', pick: /Inside Dhaka/, address: 'House 2' })],
 ];
-for (const [name, zone, want, area, address, row] of rows) check(row[2] === zone && row[4] === want && Number(row[5]) === Number(row[3]) + Number(want) && row[6] === area && row[7] === address, `${name}: ${row.join(' | ')}`);
+for (const [name, zone, want, area, district, address, mail, row] of rows) check(row[1] === district && row[2] === zone && row[4] === want && Number(row[5]) === Number(row[3]) + Number(want) && (area === null || row[6] === area) && row[7] === address && row[8] === mail, `${name}: ${row.join(' | ')}`);
 
 // ── every page, five widths ──
 const pages = ['/', '/shop', '/shop?cat=kids-games', '/product/step-first-walker-moon-light', '/cart', '/checkout', '/track-order', '/contact', '/faq', '/about', '/shipping-policy', '/return-policy', '/refund-policy', '/privacy-policy', '/terms', '/login', '/wishlist', '/no-such-page'];
@@ -128,7 +133,7 @@ for (const w of [390, 1280]) {
       check(JSON.parse(sql("SELECT setting_value FROM site_settings WHERE setting_key='delivery_charges'")).suburbDhaka === 110, 'a new sub-area rate is saved and the others stay: ' + sql("SELECT setting_value FROM site_settings WHERE setting_key='delivery_charges'"));
       { // the shop quotes and charges the new rate at once
         const s2 = await (await browser.newContext(phone(390))).newPage(); await s2.goto(`${B}/product/led-desk-lamp`); await s2.getByRole('button', { name: 'Buy Now', exact: true }).first().click(); await s2.waitForURL('**/checkout**');
-        await s2.locator('#co-district').selectOption({ label: 'Savar' }); await s2.waitForTimeout(400); const now = (await shipping(s2).innerText()).replace(/\n+/g, ' / '); check(now.includes('110'), `after saving, the checkout says: ${now}`); await s2.context().close();
+        await writeCity(s2, 'Savar'); const now = await rates(s2); check(now.on.includes('110'), `after saving, the checkout says: ${now.on}`); await s2.context().close();
       }
       // back the way the owner would do it: by the form, which also makes the server forget the old rates
       await page.locator('#delivery-suburbDhaka').fill('100'); await page.getByRole('button', { name: /Save/ }).last().click(); await page.waitForTimeout(1200);

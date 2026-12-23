@@ -1,9 +1,9 @@
 import { DHAKA_TOWNS, districtLabelEn, type DeliveryZone } from './districts';
 
 /**
- * What the customer typed at the checkout. The fields are those of a Shopify checkout
- * (Contact → Delivery → Shipping method → Payment → Billing address), at the owner's
- * request; what orders.php needs is derived from them when the order is sent.
+ * What the customer typed at the checkout (Contact → Delivery → Shipping method →
+ * Payment → Billing address, the order the owner asked for). What orders.php needs is
+ * derived from it when the order is sent.
  */
 export interface CheckoutDraft {
   phone: string;

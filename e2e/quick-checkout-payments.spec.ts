@@ -58,6 +58,12 @@ test('all four wallets are shown with their logos; the whole card selects; unava
   // Opens under its row, and the button stays the same.
   await expect(form.getByText('Send the money from your upay app', { exact: false })).toBeVisible();
   await expect(orderButton(page)).toHaveText('Complete order');
+  // Without a city the delivery is not certain, and money sent for a total that changes later comes up short.
+  await expect(form.getByText('Send (incl. charge)')).toHaveCount(0);
+  await writeCity(page, 'Sylhet');
+  await expect(form.getByText('Send (incl. charge)').locator('..')).toContainText('৳1,280');
+  await writeCity(page, 'Kalibari');
+  await expect(form.getByText('Send (incl. charge)')).toHaveCount(0);
 
   // An unavailable card cannot steal the selection.
   await form.getByText('Nagad', { exact: true }).click({ force: true });

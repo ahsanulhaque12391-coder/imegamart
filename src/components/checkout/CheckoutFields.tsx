@@ -106,11 +106,11 @@ function TextField({ id, label, value, onChange, onFocus, onBlur, error, hint, t
   );
 }
 
-/** The shop delivers in Bangladesh only: it is shown, as on Shopify, and has nothing to choose. */
+/** The shop delivers in Bangladesh only: it is shown, and has nothing to choose. */
 function CountryField({ id }: { id: string }) {
   const { t } = useI18n();
   return (
-    <div className="mfield mfield--filled col-span-2">
+    <div className="mfield mfield--filled col-span-full">
       <select id={id} name={id} autoComplete="country" value="BD" onChange={() => {}} className="mfield-control appearance-none pr-10">
         <option value="BD">{t('checkout.bangladesh')}</option>
       </select>
@@ -189,7 +189,7 @@ export function DeliveryFields({ idPrefix, form, errors, onChange, onToggle, onF
   return (
     <section aria-labelledby={id('delivery-title')}>
       <div className="mb-3"><SectionTitle id={id('delivery-title')}>{t('checkout.deliveryTitle')}</SectionTitle></div>
-      <div className="mb-1.5 grid grid-cols-2 gap-2.5">
+      <div className="mfields mb-1.5">
         <CountryField id={id('country')} />
         <TextField id={id('firstName')} label={t('checkout.firstName')} value={form.firstName}
           onChange={(v) => onChange('firstName', v)} onFocus={onFocus} autoComplete="given-name" maxLength={60} />
@@ -198,7 +198,7 @@ export function DeliveryFields({ idPrefix, form, errors, onChange, onToggle, onF
           autoComplete="family-name" maxLength={60} required />
         <TextField id={id('address')} label={t('checkout.address')} value={form.address}
           onChange={(v) => onChange('address', v)} onFocus={onFocus} error={errors.address}
-          autoComplete="street-address" maxLength={500} required className="col-span-2" />
+          autoComplete="street-address" maxLength={500} required className="col-span-full" />
         <TextField id={id('city')} label={t('checkout.city')} value={form.city}
           onChange={(v) => onChange('city', v)} onFocus={() => { onFocus?.(); onCityFocus(); }} onBlur={onCityBlur} error={errors.city}
           autoComplete="address-level2" maxLength={CITY_MAX} required />
@@ -212,7 +212,7 @@ export function DeliveryFields({ idPrefix, form, errors, onChange, onToggle, onF
 }
 
 /**
- * Two rates, as on Alloy, but the city chooses: a town around Dhaka turns the first one
+ * Two rates, and the city chooses: a town around Dhaka turns the first one
  * into the sub-area's, and a rate that is too cheap for the city cannot be taken. The
  * customer chooses when we do not know the city.
  */
@@ -274,7 +274,7 @@ export function BillingFields({ idPrefix, form, errors, onChange, onToggle, onFo
         <div>
           {row(false, t('checkout.billingDifferent'))}
           {!same && (
-            <div className="mgroup-panel grid grid-cols-2 gap-2.5">
+            <div className="mgroup-panel mfields !p-3">
               <CountryField id={id('billingCountry')} />
               <TextField id={id('billingFirstName')} label={t('checkout.firstName')} value={form.billingFirstName}
                 onChange={(v) => onChange('billingFirstName', v)} onFocus={onFocus} autoComplete="billing given-name" maxLength={60} />
@@ -282,13 +282,13 @@ export function BillingFields({ idPrefix, form, errors, onChange, onToggle, onFo
                 onChange={(v) => onChange('billingLastName', v)} onFocus={onFocus} autoComplete="billing family-name" maxLength={60} />
               <TextField id={id('billingAddress')} label={t('checkout.address')} value={form.billingAddress}
                 onChange={(v) => onChange('billingAddress', v)} onFocus={onFocus} error={errors.billingAddress}
-                autoComplete="billing street-address" maxLength={300} required className="col-span-2" />
+                autoComplete="billing street-address" maxLength={300} required className="col-span-full" />
               <TextField id={id('billingCity')} label={t('checkout.city')} value={form.billingCity}
                 onChange={(v) => onChange('billingCity', v)} onFocus={onFocus} autoComplete="billing address-level2" maxLength={CITY_MAX} />
               <TextField id={id('billingPostalCode')} label={t('checkout.postalCode')} value={form.billingPostalCode}
                 onChange={(v) => onChange('billingPostalCode', v)} onFocus={onFocus} autoComplete="billing postal-code" inputMode="numeric" maxLength={10} />
               <TextField id={id('billingPhone')} label={t('checkout.phoneOptional')} value={form.billingPhone}
-                onChange={(v) => onChange('billingPhone', v)} onFocus={onFocus} type="tel" autoComplete="billing tel" inputMode="tel" maxLength={20} className="col-span-2" />
+                onChange={(v) => onChange('billingPhone', v)} onFocus={onFocus} type="tel" autoComplete="billing tel" inputMode="tel" maxLength={20} className="col-span-full" />
             </div>
           )}
         </div>
@@ -402,7 +402,8 @@ interface WalletPaymentPanelProps {
   idPrefix: string;
   method: WalletMethodId;
   settings: PaymentSettings;
-  orderTotal: number;
+  /** null until the delivery is certain: money sent for a total that changes later comes up short. */
+  orderTotal: number | null;
   values: WalletPaymentValues;
   errors: WalletFieldErrors;
   onChange: (patch: Partial<WalletPaymentValues>) => void;
@@ -421,7 +422,6 @@ export function WalletPaymentPanel({
   const id = (s: string) => `${idPrefix}-${s}`;
   const label = walletLabel(method);
   const number = walletNumber(method, settings);
-  const sendAmount = walletSendAmount(method, orderTotal, settings);
 
   // paymentOptions() marks a wallet without a number unavailable, so this is a safety net only.
   if (!number) {
@@ -442,16 +442,18 @@ export function WalletPaymentPanel({
             <Copy aria-hidden="true" />
           </Button>
         </div>
-        <dl className="mt-3 grid grid-cols-2 gap-3 border-t border-border pt-3">
-          <div>
-            <dt className="text-sm text-muted-foreground">{t('checkout.orderAmount')}</dt>
-            <dd className="font-semibold tabular-nums">{fmt.price(orderTotal)}</dd>
-          </div>
-          <div>
-            <dt className="text-sm text-muted-foreground">{t('checkout.sendAmount')}</dt>
-            <dd className="font-bold tabular-nums text-brand-ink">{fmt.price(sendAmount)}</dd>
-          </div>
-        </dl>
+        {orderTotal === null ? <p className="mt-3 border-t border-border pt-3">{t('checkout.amountPending')}</p> : (
+          <dl className="mt-3 grid grid-cols-2 gap-3 border-t border-border pt-3">
+            <div>
+              <dt className="text-muted-foreground">{t('checkout.orderAmount')}</dt>
+              <dd className="font-semibold tabular-nums">{fmt.price(orderTotal)}</dd>
+            </div>
+            <div>
+              <dt className="text-muted-foreground">{t('checkout.sendAmount')}</dt>
+              <dd className="font-bold tabular-nums text-brand-ink">{fmt.price(walletSendAmount(method, orderTotal, settings))}</dd>
+            </div>
+          </dl>
+        )}
       </div>
       <TextField id={id('payment-phone')} label={t('checkout.senderNumber')} value={values.paymentPhone}
         onChange={(v) => onChange({ paymentPhone: v })} error={errors.paymentPhone}

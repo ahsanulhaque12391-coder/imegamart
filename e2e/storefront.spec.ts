@@ -278,7 +278,7 @@ test.describe('shopping flows', () => {
     await addViaProductPage(page, 'smart-watch-fitness');
     await page.goto('/checkout');
     await openSummary(page);
-    // As on Alloy: Inside Dhaka is selected and in the total from the start.
+    // Inside Dhaka is selected and in the total from the start.
     await expect(chosenRate(page)).toHaveText(`Inside Dhaka${price(70)}`);
     await expect(summaryLine(page, 'Total')).toContainText(price(2490 + 70));
     // Nagad is switched off in the fixtures: shown, marked unavailable, not selectable.

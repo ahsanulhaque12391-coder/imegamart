@@ -206,12 +206,13 @@ test.describe('payment logos', () => {
         filter: getComputedStyle(img).filter,
         ratioNatural: img.naturalWidth / img.naturalHeight,
         ratioShown: img.getBoundingClientRect().width / img.getBoundingClientRect().height,
-        enough: img.src.endsWith('.svg') || img.naturalHeight >= img.getBoundingClientRect().height * Math.min(window.devicePixelRatio, 2),
+        enough: /\.svg$|^data:image\/svg/.test(img.src) || img.naturalHeight >= img.getBoundingClientRect().height * Math.min(window.devicePixelRatio, 2),
       }));
       // Vite inlines small files (the bKash SVG, the 94×94 upay PNG) as data: URIs; larger PNGs are bundled files.
       expect(info.src.startsWith('/') || /^data:image\/(svg\+xml|png)[;,]/.test(info.src), `${label}: served from this site, not hotlinked`).toBe(true);
       expect(info.filter, `${label}: no CSS filter`).toBe('none');
-      expect(Math.abs(info.ratioShown - info.ratioNatural) < 0.05 || info.src.endsWith('.svg'), `${label}: proportions preserved`).toBe(true);
+      // An SVG draws itself by its viewBox, whatever the box: bKash's file says 88×40 around a 122×54 drawing.
+      expect(Math.abs(info.ratioShown - info.ratioNatural) < 0.05 || /\.svg$|^data:image\/svg/.test(info.src), `${label}: proportions preserved`).toBe(true);
       expect(info.enough, `${label}: enough pixels for the size shown`).toBe(true);
       await expect(picker.getByText(label, { exact: true })).toBeVisible();
     }

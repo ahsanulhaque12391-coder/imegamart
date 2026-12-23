@@ -32,9 +32,11 @@
        summary is a bar on phones and the grey side from 1024px. */
     .boot-co{box-sizing:border-box;margin:0 auto;max-width:612px;padding:0 16px}
     .boot-co i{display:block;height:50px;margin-bottom:10px;border-radius:12px;background:#EEF0F3}
-    .boot-co b{display:block;padding:24px 0 12px;font-size:20px;line-height:1.2;font-weight:600}
+    .boot-co b{display:block;padding:24px 0 12px;font-size:20px;line-height:28px;font-weight:600}
+    .boot-co b~b{padding-top:92px}
+    .boot-two{display:grid;grid-template-columns:repeat(auto-fit,minmax(max(157px,calc(50% - 6px)),1fr));gap:0 10px}
     .boot-bar{background:#F5F5F6;border-bottom:1px solid #E5E7EB;font-size:15px;line-height:60px}
-    @media(min-width:1024px){.boot-co{max-width:980px;padding:0}.boot-co i{max-width:500px}.boot-co b{padding-top:40px}.boot-bar{display:none}
+    @media(min-width:1024px){.boot-co{max-width:980px;padding:0}.boot-co i,.boot-two{max-width:500px}.boot-co b:first-child{padding-top:40px}.boot-bar{display:none}
       .boot-side{background:linear-gradient(90deg,#fff calc(50% + 50px),#F5F5F6 0)}}
     /* Skip link: hidden by THIS inline CSS, not Tailwind's sr-only — the app
        stylesheet loads later, so on hard refresh the unstyled link flashed
@@ -445,7 +447,7 @@
             + '<img src="/brand/imm-logo-horizontal.svg" alt="" width="169" height="28" style="height:28px;width:auto;max-width:170px"></div></div>'
             + (full
               ? '<div class="boot-bar"><div class="boot-co">Order summary</div></div>'
-                + '<div class="boot-side" style="min-height:130vh"><div class="boot-co"><b>Contact</b><i></i><b>Delivery</b><i></i><i></i><i></i><i></i><i></i></div></div>'
+                + '<div class="boot-side" style="min-height:130vh"><div class="boot-co"><b>Contact</b><i></i><i></i><b>Delivery</b><i></i><div class="boot-two"><i></i><i></i></div><i></i><div class="boot-two"><i></i><i></i></div></div></div>'
               : '<div class="boot-co" style="padding-top:48px;text-align:center"><p style="margin:0;font-size:18px;line-height:1.6;font-weight:600">Your cart is empty</p>'
                 + '<p style="margin:4px 0 0;font-size:14px;line-height:1.6;color:#4C5361">Add products to your cart to place an order.</p></div>')
             + '</div>';

@@ -134,7 +134,7 @@ describe('what the page shows is what the server charges', () => {
     expect(offered('Uttara')).toEqual(['inside_dhaka', 'outside_dhaka']);
     expect(offered('Savar')).toEqual(['sub_dhaka', 'outside_dhaka']);
     expect(offered('Sylhet')).toEqual(['inside_dhaka (off)', 'outside_dhaka']);
-    // Nothing written yet: Inside Dhaka is selected, as on Alloy.
+    // Nothing written yet: Inside Dhaka is selected.
     expect([zoneOf({ city: '', picked: '' }, null), zoneOf({ city: '', picked: 'outside_dhaka' }, null)]).toEqual(['inside_dhaka', 'outside_dhaka']);
   });
 });

@@ -19,7 +19,7 @@ export function placeOf(form: PlaceFields, areas: AreaNames | null, guess = true
  */
 export function zoneOf(form: Pick<CheckoutDraft, 'city' | 'picked'>, place: CityPlace | null): DeliveryZone | '' {
   if (place) return isDearer(form.picked, place.zone) ? form.picked : place.zone;
-  // Like Alloy, "Inside Dhaka" is selected until the city is written; an order needs a city.
+  // "Inside Dhaka" is selected until the city is written; an order needs a city.
   return form.picked || (form.city.trim() ? '' : 'inside_dhaka');
 }
 
