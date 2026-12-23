@@ -25,7 +25,7 @@ export default function TrackingTab({ tracking, setTracking, saving, onSave }: P
                 <h3 className="text-sm font-heading font-bold">Leave this browser out of tracking</h3>
                 <p className="text-xs text-muted-foreground mt-0.5">
                   {leftOut
-                    ? 'Your own visits and test orders from here do not go to Meta, TikTok, Google or Clarity. Every browser an admin signs in on is left out.'
+                    ? 'Your own visits from here do not go to Meta, TikTok, Google or Clarity. Every browser an admin signs in on is left out.'
                     : 'For up to 24 hours this browser is counted like a customer\'s, so you can test the tags: open the shop page again to start. After that it is left out again.'}
                 </p>
               </div>

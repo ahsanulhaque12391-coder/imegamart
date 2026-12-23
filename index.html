@@ -49,7 +49,7 @@
          id nothing loads and TrackingScripts falls back to the Admin -> Tracking id.
          Consent default is granted (no banner — owner decision 2026-12-22); privacy policy names these tags. -->
     <script>
-      // A browser an admin has signed in on is the shop's own (utils/cookies.php sets this cookie):
+      // A browser an admin has signed in on is the shop's own (utils/staff_browser.php sets this cookie):
       // its visits and test orders are not a customer's and go to no ad or analytics platform.
       // The value is the time until which it is counted all the same (Admin -> Tracking).
       window.__immStaff = (document.cookie.match(/(?:^|; )_imm_staff=(\d+)/) || [])[1] * 1000 <= Date.now();

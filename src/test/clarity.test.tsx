@@ -34,6 +34,13 @@ describe('Microsoft Clarity', () => {
     expect(document.getElementById('clarity-script')).toBeNull();
   });
 
+  it("never starts in the shop's own browser", () => {
+    vi.stubGlobal('__immLive', false); // index.html, for a browser an admin has signed in on
+    setup({ clarityId: 'abcd1234ef', clarityEnabled: true });
+    expect(document.getElementById('clarity-script')).toBeNull();
+    vi.unstubAllGlobals();
+  });
+
   it('never starts on a page that was loaded at the admin entry', () => {
     setResolvedAdminBase('/secret-admin');
     try {
