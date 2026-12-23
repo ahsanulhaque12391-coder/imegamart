@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { render, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
@@ -23,6 +24,10 @@ describe('page_view title', () => {
     document.title = 'Product X | I Mega Mart';
     await waitFor(() => expect(pageViews()).toHaveLength(1));
     expect(pageViews()[0].page_title).toBe('Product X | I Mega Mart');
+  });
+
+  it('knows the title index.html starts with', () => {
+    expect(readFileSync('index.html', 'utf8')).toContain(`<title>${HOME_TITLE.replace('&', '&amp;')}</title>`);
   });
 
   it('does not take the home title that shows for a moment between two pages', async () => {

@@ -68,7 +68,7 @@ describe('begin_checkout_click dedupe', () => {
 });
 
 describe('what the security rule lets through', () => {
-  const rule = (name: string) => new RegExp(`\\s${name} ([^;]+);`).exec(readFileSync('public/.htaccess', 'utf8'))![1].split(' ');
+  const rule = (name: string) => new RegExp(`^ {4}${name} ([^;]+);`, 'm').exec(readFileSync('public/.htaccess', 'utf8'))![1].split(' ');
 
   it('the hidden form Meta posts its long events with', () => {
     // Without it the browser dropped 16 of a visit's 19 Meta events: ViewContent, AddToCart, most PageViews.

@@ -1,4 +1,3 @@
-import { HOME_TITLE } from '@/lib/homeTitle';
 import { lazy, Suspense, useMemo } from 'react';
 import { Helmet } from 'react-helmet-async';
 import { useProducts } from '@/hooks/useProducts';
@@ -145,10 +144,10 @@ export default function HomePage() {
   return (
     <>
       <Helmet>
-        <title>{HOME_TITLE}</title>
+        <title>Baby Walker, Bouncer & Kids Toys in Bangladesh | I Mega Mart</title>
         <meta name="description" content="I Mega Mart (immbd.com) — buy baby walkers, musical bouncers and kids toys online in Bangladesh. Cash on delivery, 7-day returns and delivery nationwide." />
         <link rel="canonical" href={SITE_ORIGIN} />
-        <meta property="og:title" content={HOME_TITLE} />
+        <meta property="og:title" content="Baby Walker, Bouncer & Kids Toys in Bangladesh | I Mega Mart" />
         <meta property="og:description" content="Baby walkers, bouncers and kids toys in Bangladesh. Cash on delivery nationwide." />
         <meta property="og:url" content={SITE_ORIGIN} />
         <meta property="og:type" content="website" />
@@ -158,7 +157,7 @@ export default function HomePage() {
         <meta property="og:image:height" content="630" />
         <meta property="og:image:alt" content="I Mega Mart (immbd.com) — baby and kids products in Bangladesh, cash on delivery" />
         <meta name="twitter:card" content="summary_large_image" />
-        <meta name="twitter:title" content={HOME_TITLE} />
+        <meta name="twitter:title" content="Baby Walker, Bouncer & Kids Toys in Bangladesh | I Mega Mart" />
         <meta name="twitter:description" content="Baby walkers, bouncers and kids toys in Bangladesh. Cash on delivery nationwide." />
         <meta name="twitter:image" content={`${SITE_ORIGIN}/brand/og-image-v2.png`} />
       </Helmet>
