@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect, forwardRef, type ImgHTMLAttributes } from 'react';
+import { useState, useRef, useLayoutEffect, forwardRef, type ImgHTMLAttributes } from 'react';
 import { ImageOff } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useI18n } from '@/lib/i18n';
@@ -121,7 +121,10 @@ const OptimizedImage = forwardRef<HTMLDivElement, OptimizedImageProps>(({
 }, ref) => {
   const normalizedSrc = typeof src === 'string' ? src.trim() : '';
   const missing = !normalizedSrc || normalizedSrc === PLACEHOLDER_SRC;
-  const [loaded, setLoaded] = useState(false);
+  // 'here': the browser had the picture already, so it is shown at once instead of fading in. The first HTML
+  // has just shown it on the page a visitor lands on.
+  const [state, setState] = useState<'waiting' | 'loaded' | 'here'>('waiting');
+  const loaded = state !== 'waiting';
   const [error, setError] = useState(false);
   const imgRef = useRef<HTMLImageElement>(null);
   const noImageText = useI18n((s) => s.t)('common.noImage');
@@ -129,17 +132,13 @@ const OptimizedImage = forwardRef<HTMLDivElement, OptimizedImageProps>(({
   const effectiveLoading = priority ? 'eager' : (loading ?? 'lazy');
   const effectiveDecoding = priority ? 'sync' : (decoding ?? 'async');
 
-  useEffect(() => {
-    setLoaded(false);
+  useLayoutEffect(() => {
+    setState(imgRef.current?.complete && imgRef.current.naturalWidth > 0 ? 'here' : 'waiting');
     setError(false);
-    const checkComplete = () => {
-      if (imgRef.current?.complete && imgRef.current?.naturalWidth > 0) setLoaded(true);
-    };
-    checkComplete();
     // Some browsers (Brave, Firefox strict) may not fire onLoad reliably.
     const timer = setTimeout(() => {
-      checkComplete();
-      if (!imgRef.current?.complete) setLoaded(true);
+      const img = imgRef.current;
+      if (!img?.complete || img.naturalWidth > 0) setState((now) => (now === 'waiting' ? 'loaded' : now));
     }, 3000);
     return () => clearTimeout(timer);
   }, [normalizedSrc]);
@@ -196,13 +195,13 @@ const OptimizedImage = forwardRef<HTMLDivElement, OptimizedImageProps>(({
         decoding={effectiveDecoding as 'sync' | 'async' | 'auto'}
         // @ts-expect-error — fetchpriority is valid HTML but not yet in React types
         fetchpriority={priority ? 'high' : undefined}
-        onLoad={() => setLoaded(true)}
+        onLoad={() => setState((now) => (now === 'waiting' ? 'loaded' : now))}
         onError={() => setError(true)}
         className={cn(
           'h-full w-full',
           fit === 'contain' ? 'object-contain' : 'object-cover',
           priority ? '' : loaded ? 'opacity-100' : 'opacity-0',
-          !priority && 'transition-opacity duration-200',
+          !priority && state !== 'here' && 'transition-opacity duration-200',
         )}
         {...rest}
       />

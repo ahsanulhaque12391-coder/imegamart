@@ -6,6 +6,7 @@ import BannerSizeGuide from './BannerSizeGuide';
 import ImageUpload from '@/components/ui/image-upload';
 import { uploadImage } from '@/services/api';
 import { useSiteSettings, persistSiteSettings, type HeroTileSettings } from '@/lib/siteSettings';
+import { OFFERS_PATH } from '@/lib/storeLinks';
 
 const inputClass = 'w-full rounded-xl border border-gray-200 bg-white px-3 py-2.5 text-sm outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/15';
 const labelClass = 'mb-1 block text-[13px] font-semibold text-gray-700';
@@ -122,7 +123,7 @@ export function HotOfferManager() {
   const handleSave = async () => {
     setSaving(true);
     try {
-      await persistSiteSettings({ ...settings, hotOffer: { ...hot, link: hot.link.trim() || '/shop?offer=1' } });
+      await persistSiteSettings({ ...settings, hotOffer: { ...hot, link: hot.link.trim() || OFFERS_PATH } });
       toast.success('Hot Offer saved');
     } catch {
       toast.error('Could not save. Check your connection or sign in again.');
@@ -147,7 +148,7 @@ export function HotOfferManager() {
       </div>
       <div>
         <label className={labelClass} htmlFor="hot-link">Link</label>
-        <input id="hot-link" value={hot.link} placeholder="/shop?offer=1" onChange={(e) => setHot((p) => ({ ...p, link: e.target.value }))} className={inputClass} />
+        <input id="hot-link" value={hot.link} placeholder={OFFERS_PATH} onChange={(e) => setHot((p) => ({ ...p, link: e.target.value }))} className={inputClass} />
       </div>
       <Button onClick={handleSave} disabled={saving} className="rounded-xl">
         {saving ? <Loader2 className="mr-1 h-4 w-4 animate-spin" /> : <Save className="mr-1 h-4 w-4" />} Save Hot Offer

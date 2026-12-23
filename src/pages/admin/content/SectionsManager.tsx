@@ -10,6 +10,7 @@ import { defaultPromoBanners, mergePromoBanners } from '@/lib/promoBanners';
 import { defaultHomeSections, type HomeSectionConfig, type SectionFilterType } from '@/lib/siteSettings';
 import { useSiteSettings, persistSiteSettings } from '@/lib/siteSettings';
 import { loadSettings, defaultHeroSlides, defaultTrustItems, defaultContact, defaultFlash, ICON_SUGGESTIONS, FILTER_OPTIONS } from "./shared";
+import { Switch } from '@/components/ui/switch';
 
 export default function SectionsManager() {
   const settings = useSiteSettings();
@@ -240,12 +241,7 @@ export default function SectionsManager() {
 
                   <div className="flex items-center justify-between pt-2 border-t border-border/30">
                     <label className="flex items-center gap-2 text-xs cursor-pointer">
-                      <div className="relative inline-flex items-center">
-                        <input type="checkbox" checked={section.visible}
-                          onChange={e => updateSection(section.id, 'visible', e.target.checked)}
-                          className="sr-only peer" />
-                        <div className="w-8 h-4 bg-secondary rounded-full peer peer-checked:bg-primary transition-colors after:content-[''] after:absolute after:top-0.5 after:left-[2px] after:bg-background after:rounded-full after:h-3 after:w-3 after:transition-all peer-checked:after:translate-x-full" />
-                      </div>
+                      <Switch checked={section.visible} onCheckedChange={(on) => updateSection(section.id, 'visible', on)} />
                       <span className="font-medium">{section.visible ? 'Visible' : 'Hidden'}</span>
                     </label>
                     <button onClick={() => duplicateSection(section)} className="text-xs text-primary hover:underline font-medium">

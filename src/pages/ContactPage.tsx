@@ -1,13 +1,12 @@
 import { useState } from 'react';
-import { Helmet } from 'react-helmet-async';
 import { Phone, Mail, MapPin, MessageCircle, Send } from 'lucide-react';
+import { contact as words } from '../../public/api/utils/page_text.json';
 import { useContactInfo } from '@/hooks/useSettings';
 import { useSiteSettings } from '@/lib/siteSettings';
 import { resolveWhatsAppNumber, whatsappLink, formatBdPhoneForDisplay } from '@/lib/whatsapp';
-import { useShareImage } from '@/lib/shareImage';
-import { SITE_ORIGIN } from '@/lib/siteOrigin';
 import { Button } from '@/components/ui/button';
 import { FieldError } from '@/components/checkout/CheckoutFields';
+import PageHead from '@/components/seo/PageHead';
 import PolicyLayout from '@/components/common/PolicyLayout';
 import { trackContact } from '@/lib/pixelEvents';
 
@@ -19,17 +18,16 @@ import { trackContact } from '@/lib/pixelEvents';
 export default function ContactPage() {
   const { data: contact, isLoading } = useContactInfo();
   const settings = useSiteSettings();
-  const shareImage = useShareImage();
   const whatsapp = resolveWhatsAppNumber(contact, settings.whatsappUrl);
   const [form, setForm] = useState({ name: '', message: '' });
   const [errors, setErrors] = useState<{ name?: string; message?: string }>({});
   const [opened, setOpened] = useState(false);
 
   const channels = [
-    contact?.phone && { icon: Phone, label: 'Phone', value: contact.phone, href: `tel:${contact.phone.replace(/[^\d+]/g, '')}` },
-    whatsapp && { icon: MessageCircle, label: 'WhatsApp', value: formatBdPhoneForDisplay(whatsapp), href: whatsappLink(whatsapp), external: true },
-    contact?.email && { icon: Mail, label: 'Email', value: contact.email, href: `mailto:${contact.email}` },
-    contact?.address && { icon: MapPin, label: 'Address', value: contact.address },
+    contact?.phone && { icon: Phone, label: words.phone, value: contact.phone, href: `tel:${contact.phone.replace(/[^\d+]/g, '')}` },
+    whatsapp && { icon: MessageCircle, label: words.whatsapp, value: formatBdPhoneForDisplay(whatsapp), href: whatsappLink(whatsapp), external: true },
+    contact?.email && { icon: Mail, label: words.email, value: contact.email, href: `mailto:${contact.email}` },
+    contact?.address && { icon: MapPin, label: words.address, value: contact.address },
   ].filter(Boolean) as { icon: typeof Phone; label: string; value: string; href?: string; external?: boolean }[];
 
   const canCompose = Boolean(whatsapp || contact?.email);
@@ -52,17 +50,8 @@ export default function ContactPage() {
 
   return (
     <>
-      <Helmet>
-        <title>Contact | I Mega Mart</title>
-        <meta name="description" content="Contact I Mega Mart by phone, email or WhatsApp." />
-        <link rel="canonical" href={`${SITE_ORIGIN}/contact`} />
-        <meta property="og:title" content="Contact | I Mega Mart" />
-        <meta property="og:description" content="Contact I Mega Mart by phone, email or WhatsApp." />
-        <meta property="og:url" content={`${SITE_ORIGIN}/contact`} />
-        <meta property="og:image" content={shareImage} />
-        <meta name="twitter:card" content="summary_large_image" />
-      </Helmet>
-      <PolicyLayout title="Contact us">
+      <PageHead path="/contact" />
+      <PolicyLayout title={words.title}>
         {isLoading ? (
           <div className="grid gap-3 sm:grid-cols-2" aria-hidden="true">{[0, 1, 2].map((i) => <div key={i} className="skeleton h-20 rounded-card" />)}</div>
         ) : channels.length === 0 ? (
@@ -82,7 +71,7 @@ export default function ContactPage() {
               return (
                 <li key={c.label}>
                   {c.href ? (
-                    <a href={c.href} onClick={() => { if (c.label === 'WhatsApp') trackContact(); }} {...(c.external ? { target: '_blank', rel: 'noopener noreferrer' } : {})} className="surface flex min-h-[72px] items-center gap-3 p-4 transition-colors hover:border-foreground/30">{body}</a>
+                    <a href={c.href} onClick={() => { if (c.label === words.whatsapp) trackContact(); }} {...(c.external ? { target: '_blank', rel: 'noopener noreferrer' } : {})} className="surface flex min-h-[72px] items-center gap-3 p-4 transition-colors hover:border-foreground/30">{body}</a>
                   ) : (
                     <div className="surface flex min-h-[72px] items-center gap-3 p-4">{body}</div>
                   )}
@@ -95,9 +84,9 @@ export default function ContactPage() {
         {canCompose && (
           <form onSubmit={submit} noValidate className="surface space-y-4 p-4 md:p-6">
             <div>
-              <h2>Send a message</h2>
+              <h2>{words.write}</h2>
               <p className="text-[15px] text-muted-foreground">
-                {whatsapp ? 'Send opens the message in WhatsApp; send it from there.' : 'Send opens the message in your email app; send it from there.'}
+                {whatsapp ? words.viaWhatsapp : words.viaEmail}
               </p>
             </div>
             <div>

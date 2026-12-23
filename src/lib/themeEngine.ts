@@ -49,7 +49,7 @@ export const THEME_PRESETS: Record<string, ThemeConfig> = {
     nameBn: 'Modern Minimal',
     description: 'Clean whites, soft colors, spacious layout focused on product imagery',
     descriptionBn: 'Clean white, soft colours, focus on product photos',
-    // Storefront default — mirrors the tokens in src/index.css.
+    // Mirrors the tokens in src/index.css, which every page starts with; nothing is applied on load.
     colors: {
       background: '210 17% 98%',
       foreground: '222 36% 11%',
@@ -62,7 +62,7 @@ export const THEME_PRESETS: Record<string, ThemeConfig> = {
       secondary: '210 17% 98%',
       secondaryForeground: '222 36% 11%',
       muted: '210 17% 98%',
-      mutedForeground: '220 10% 40%',
+      mutedForeground: '220 12% 34%',
       accent: '356 80% 96%',
       accentForeground: '356 80% 39%',
       border: '220 13% 91%',
@@ -207,11 +207,6 @@ export function storeThemeId(id: string): void {
   } catch (e) { console.error('[App] Error:', e); }
 }
 
-export function getActiveTheme(): ThemeConfig {
-  const id = getStoredThemeId();
-  return THEME_PRESETS[id] || THEME_PRESETS.modern_minimal;
-}
-
 // ─── Custom theme merge ───
 
 export function createCustomTheme(baseId: string, overrides: Partial<ThemeConfig>): ThemeConfig {
@@ -222,11 +217,4 @@ export function createCustomTheme(baseId: string, overrides: Partial<ThemeConfig
     id: 'custom',
     colors: { ...base.colors, ...(overrides.colors || {}) },
   };
-}
-
-// ─── Initialize on load ───
-
-export function initTheme(): void {
-  const theme = getActiveTheme();
-  applyTheme(theme);
 }

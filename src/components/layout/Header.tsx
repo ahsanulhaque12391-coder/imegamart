@@ -10,6 +10,7 @@ import { useSiteSettings } from '@/lib/siteSettings';
 import { useContactInfo } from '@/hooks/useSettings';
 import { useI18n } from '@/lib/i18n';
 import { useFormat } from '@/lib/format';
+import { categoryPath } from '@/lib/storeLinks';
 import { useCustomerAuth } from '@/contexts/CustomerAuthContext';
 import SiteLogo from '@/components/layout/SiteLogo';
 // Instant search loads on first focus; the plain input is pixel-identical until then.
@@ -118,14 +119,14 @@ export default function Header() {
     setMobileSearchOpen(false);
   };
 
-  const activeCat = new URLSearchParams(location.search).get('cat');
-  const onShop = location.pathname === '/shop';
+  const here = location.pathname.toLowerCase();
+  const isOpen = (slug: string) => here === categoryPath(slug).toLowerCase();
   const cartLabel = itemCount > 0 ? t('nav.cartWithCount', { count: fmt.number(itemCount) }) : t('nav.cart');
   const phone = contact?.phone?.trim();
 
   const badge = (ref?: React.RefObject<HTMLSpanElement>) => itemCount > 0 && (
     <span ref={ref} aria-hidden="true"
-      className="absolute -right-2 -top-1.5 grid h-[18px] min-w-[18px] place-items-center rounded-full bg-primary px-1 text-[10px] font-bold text-white ring-2 ring-white">
+      className="absolute -right-2 -top-1.5 grid h-[18px] min-w-[18px] place-items-center rounded-full bg-primary px-1 text-[11px] font-bold text-white ring-2 ring-white">
       {itemCount > 99 ? '99+' : fmt.number(itemCount)}
     </span>
   );
@@ -154,7 +155,7 @@ export default function Header() {
           aria-label={t('search.open')} aria-expanded={mobileSearchOpen}>
           <Search className="h-6 w-6" strokeWidth={1.8} aria-hidden="true" />
         </button>
-        {settings.hotOffer.enabled && <Link to={settings.hotOffer.link || '/shop?offer=1'}
+        {settings.hotOffer.enabled && <Link to={settings.hotOffer.link}
           className={`mr-1 hidden shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg bg-gradient-to-r from-[#a8131e] to-primary font-bold tracking-tight text-white shadow-[0_6px_16px_-4px_rgba(215,26,40,.45)] transition-all duration-200 hover:-translate-y-[0.5px] hover:brightness-105 md:inline-flex ${floating ? 'h-9 px-3 text-xs' : 'h-10 px-4 text-[13px]'}`}>
           <Flame className={floating ? 'h-[18px] w-[18px]' : 'h-[22px] w-[22px]'} aria-hidden="true" />
           {settings.hotOffer.label.trim() || t('nav.hotOffer')}
@@ -239,7 +240,7 @@ export default function Header() {
         <div className="mx-auto flex min-h-[54px] max-w-7xl items-center gap-2 px-4 sm:px-6 lg:px-8">
           <div className="relative shrink-0" onMouseEnter={() => setCatOpen(true)} onMouseLeave={() => setCatOpen(false)}>
             <button type="button" onClick={() => setCatOpen((v) => !v)} aria-expanded={catOpen} aria-haspopup="true"
-              className="flex h-10 select-none items-center gap-2 rounded-xl bg-primary/10 pl-3 pr-3.5 text-[13px] font-semibold text-primary transition-colors hover:bg-primary/15">
+              className="flex h-10 select-none items-center gap-2 rounded-xl bg-primary/10 pl-3 pr-3.5 text-[13px] font-semibold text-brand-ink transition-colors hover:bg-primary/15">
               <LayoutGrid className="h-[18px] w-[18px]" aria-hidden="true" />
               {t('nav.allCategories')}
               <ChevronDown className={`h-3.5 w-3.5 transition-transform duration-200 ${catOpen ? 'rotate-180' : ''}`} aria-hidden="true" />
@@ -247,10 +248,10 @@ export default function Header() {
             {catOpen && (
               <div className="absolute left-0 top-full z-[100] min-w-[270px] pt-2">
                 <div className="rounded-2xl border border-gray-100 bg-white p-2 shadow-[0_20px_50px_-12px_rgba(15,23,42,0.25)]">
-                  {menuCategories.length === 0 && <p className="px-4 py-3 text-xs text-gray-400">{t('nav.categories')}</p>}
+                  {menuCategories.length === 0 && <p className="px-4 py-3 text-xs text-gray-500">{t('nav.categories')}</p>}
                   {menuCategories.map((c) => (
                     <div key={c.slug} className="group/sub relative">
-                      <Link to={`/shop?cat=${encodeURIComponent(c.slug)}`}
+                      <Link to={categoryPath(c.slug)}
                         className="flex items-center justify-between gap-3 rounded-xl px-2.5 py-2 text-[13px] font-medium text-gray-700 transition-colors hover:bg-gray-50 hover:text-primary">
                         <span className="flex min-w-0 items-center gap-3">
                           <span className="grid h-8 w-8 shrink-0 place-items-center overflow-hidden rounded-lg border border-gray-100 bg-gray-50 text-gray-600">
@@ -264,7 +265,7 @@ export default function Header() {
                         <div className="absolute left-full top-0 z-[101] hidden min-w-[220px] pl-2 group-hover/sub:block">
                           <div className="rounded-2xl border border-gray-100 bg-white p-1.5 shadow-2xl">
                             {c.children.map((k) => (
-                              <Link key={k.slug} to={`/shop?cat=${encodeURIComponent(k.slug)}`}
+                              <Link key={k.slug} to={categoryPath(k.slug)}
                                 className="block rounded-lg px-3 py-2 text-[13px] font-medium text-gray-600 transition-colors hover:bg-gray-50 hover:text-primary">
                                 {k.name}
                               </Link>
@@ -280,14 +281,14 @@ export default function Header() {
           </div>
           <span className="mx-2 h-5 w-px shrink-0 bg-gray-200" aria-hidden="true" />
           <div className="flex min-w-0 items-center overflow-x-auto [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-            <Link to="/shop" aria-current={onShop && !activeCat ? 'page' : undefined}
-              className={`whitespace-nowrap rounded-lg px-2.5 py-2 text-[13px] font-medium transition-colors hover:bg-black/5 hover:text-primary ${onShop && !activeCat ? 'text-primary' : 'text-gray-700'}`}>
+            <Link to="/shop" aria-current={here === '/shop' ? 'page' : undefined}
+              className={`whitespace-nowrap rounded-lg px-2.5 py-2 text-[13px] font-medium transition-colors hover:bg-black/5 hover:text-primary ${here === '/shop' ? 'text-primary' : 'text-gray-700'}`}>
               {t('nav.shop')}
             </Link>
             {menuCategories.map((c) => {
-              const active = onShop && (activeCat === c.slug || c.children.some((k) => k.slug === activeCat));
+              const active = isOpen(c.slug) || c.children.some((k) => isOpen(k.slug));
               return (
-                <Link key={c.slug} to={`/shop?cat=${encodeURIComponent(c.slug)}`} aria-current={active ? 'page' : undefined}
+                <Link key={c.slug} to={categoryPath(c.slug)} aria-current={active ? 'page' : undefined}
                   className={`whitespace-nowrap rounded-lg px-2.5 py-2 text-[13px] font-medium transition-colors hover:bg-black/5 hover:text-primary ${active ? 'text-primary' : 'text-gray-700'}`}>
                   {c.name}
                 </Link>

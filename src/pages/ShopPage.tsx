@@ -1,5 +1,5 @@
 import { useState, useMemo, useEffect, useRef } from 'react';
-import { useSearchParams, Link } from 'react-router-dom';
+import { Link, Navigate, useLocation, useParams, useSearchParams } from 'react-router-dom';
 import { Helmet } from 'react-helmet-async';
 import { SlidersHorizontal, X, ChevronRight } from 'lucide-react';
 import { useSiteSettings } from '@/lib/siteSettings';
@@ -14,8 +14,12 @@ import ProductGrid from '@/components/product/ProductGrid';
 import StatusNotice from '@/components/common/StatusNotice';
 import { Button } from '@/components/ui/button';
 import { trackViewItemList } from '@/lib/pixelEvents';
+import PageHead from '@/components/seo/PageHead';
+import { BreadcrumbJsonLd } from '@/components/seo/JsonLd';
+import NotFound from '@/pages/NotFound';
 import { useShareImage } from '@/lib/shareImage';
 import { SITE_ORIGIN } from '@/lib/siteOrigin';
+import { categoryPath, OFFERS_PATH, storeLink } from '@/lib/storeLinks';
 import { useI18n } from '@/lib/i18n';
 import { useFormat } from '@/lib/format';
 
@@ -25,6 +29,7 @@ const SORT_LABEL: Record<SortOption, string> = {
   default: 'shop.sortDefault', price_asc: 'shop.sortPriceAsc', price_desc: 'shop.sortPriceDesc', popular: 'shop.sortPopular',
 };
 const PAGE_SIZE = 12;
+const sideLink = (open: boolean) => `flex min-h-10 w-full items-center justify-between rounded-lg px-2.5 text-left text-[15px] hover:bg-secondary ${open ? 'bg-secondary font-semibold' : ''}`;
 
 const toNum = (v: string | null) => (v !== null && v !== '' && Number.isFinite(Number(v)) && Number(v) >= 0 ? Number(v) : null);
 
@@ -64,18 +69,21 @@ function FilterFields({ idPrefix, inStock, onStock, draft, setDraft, onApply }: 
   );
 }
 
+/** All products (/shop), one category (/collections/SLUG) and the offers (/offers), each narrowed down by the query string. */
 export default function ShopPage() {
   const { paginationStyle } = useSiteSettings();
   const shareImage = useShareImage();
   const { t } = useI18n();
   const fmt = useFormat();
   const [params, setParams] = useSearchParams();
-  const selectedCat = params.get('cat') || '';
+  const { slug: pageSlug = '' } = useParams<{ slug: string }>();
+  const { pathname, search } = useLocation();
+  const offersPage = pathname.toLowerCase().replace(/\/+$/, '') === OFFERS_PATH;
   const searchQuery = params.get('search') || '';
   const sortParam = params.get('sort') as SortOption;
   const sortBy: SortOption = SORTS.includes(sortParam) ? sortParam : 'default';
   const inStockOnly = params.get('stock') === '1';
-  const offerOnly = params.get('offer') === '1';
+  const offerOnly = offersPage || params.get('offer') === '1';
   const { data: flash } = useFlashSaleConfig();
   const flashLive = isFlashSaleLive(flash);
   const minPrice = toNum(params.get('min'));
@@ -89,7 +97,10 @@ export default function ShopPage() {
   useModalA11y(sheetOpen, sheetRef, () => setSheetOpen(false));
 
   const { data: products = [], isPending: isLoading, isError, refetch, fetchStatus } = useProducts();
-  const { data: categories = [], isPending: categoriesPending } = useCategories();
+  const { data: categories = [], isSuccess: categoriesKnown } = useCategories();
+  // Any letter case opens a category, as on the server.
+  const category = pageSlug ? categories.find((c) => c.slug.toLowerCase() === pageSlug.toLowerCase()) : undefined;
+  const selectedCat = category?.slug ?? pageSlug;
   const summaries = useReviewSummaries();
 
   /** Every filter change is a new history entry (reversible with Back) and resets to page 1. */
@@ -134,7 +145,7 @@ export default function ShopPage() {
     return result;
   }, [products, categories, selectedCat, searchQuery, sortBy, inStockOnly, offerOnly, flashLive, minPrice, maxPrice, summaries]);
 
-  const catName = categories.find((c) => c.slug === selectedCat)?.name;
+  const catName = category?.name;
   const listId = selectedCat || 'all_products';
   const listName = catName || 'All products';
 
@@ -147,55 +158,74 @@ export default function ShopPage() {
 
   const chips: { key: string; label: string; clear: Record<string, null> }[] = [];
   if (searchQuery) chips.push({ key: 'search', label: `“${searchQuery}”`, clear: { search: null } });
-  if (catName) chips.push({ key: 'cat', label: catName, clear: { cat: null } });
   if (inStockOnly) chips.push({ key: 'stock', label: t('shop.inStockOnly'), clear: { stock: null } });
-  if (offerOnly) chips.push({ key: 'offer', label: t('shop.offerOnly'), clear: { offer: null } });
+  if (offerOnly && !offersPage) chips.push({ key: 'offer', label: t('shop.offerOnly'), clear: { offer: null } });
   if (minPrice !== null || maxPrice !== null) {
     chips.push({ key: 'price', label: t('shop.priceChip', { min: fmt.price(minPrice ?? 0), max: maxPrice !== null ? fmt.price(maxPrice) : '∞' }), clear: { min: null, max: null } });
   }
   const filterCount = (inStockOnly ? 1 : 0) + (minPrice !== null || maxPrice !== null ? 1 : 0);
   const clearAll = () => setParams(new URLSearchParams(sortBy !== 'default' ? { sort: sortBy } : {}));
 
-  const heading = catName || (searchQuery ? t('shop.searchResults', { q: searchQuery }) : t('shop.allProducts'));
-  // Only a real category is a page of its own (boot.php decides the same way).
-  const canonical = `${SITE_ORIGIN}/shop${catName ? `?cat=${encodeURIComponent(selectedCat)}` : ''}`;
+  const heading = catName || (offersPage ? t('nav.offers') : searchQuery ? t('shop.searchResults', { q: searchQuery }) : t('shop.allProducts'));
+  // The same page narrowed down, or offers without any product, is not a page for search engines (boot.php decides the same way).
+  const narrowed = chips.length > 0 || page > 1 || sortBy !== 'default';
+  /** Another category keeps the filters, and starts at its first page. */
+  const inCategory = (path: string) => {
+    const keep = new URLSearchParams(params);
+    ['cat', 'offer', 'page'].forEach((key) => keep.delete(key));
+    return { pathname: path, search: keep.toString() };
+  };
 
-  const sortSelect = (
+  const sortSelect = (id: string) => (
     // min-w-0 all the way down: a w-auto <select> is sized by its longest
     // option, and with a shrink-0 label beside it the pair could not give any
     // width back. At 360px that pushed the row 18px past the screen.
     <div className="flex min-w-0 items-center gap-2">
-      <label htmlFor="shop-sort" className="shrink-0 text-sm font-medium text-muted-foreground">{t('shop.sort')}</label>
-      <select id="shop-sort" value={sortBy} onChange={(e) => update({ sort: e.target.value === 'default' ? null : e.target.value })}
+      <label htmlFor={id} className="shrink-0 text-sm font-medium text-muted-foreground">{t('shop.sort')}</label>
+      <select id={id} value={sortBy} onChange={(e) => update({ sort: e.target.value === 'default' ? null : e.target.value })}
         className="field-control min-h-11 w-auto min-w-0 py-2 pr-8">
         {SORTS.map((s) => <option key={s} value={s}>{t(SORT_LABEL[s])}</option>)}
       </select>
     </div>
   );
 
+  // A link from before December 2026, tapped inside the app; the server redirects the others.
+  const present = pageSlug || offersPage ? '' : storeLink(`/shop${search}`);
+  const oldCat = params.get('cat');
+  if (present && present !== `/shop${search}` && (!oldCat || categories.some((c) => c.slug === oldCat))) return <Navigate to={present} replace />;
+  if (pageSlug && categoriesKnown && !category) return <NotFound />;
+
   return (
     <>
       {/* boot.php has sent the category's own title; until its name is known, leave that one alone. */}
-      {!(selectedCat && categoriesPending) && (
+      {!pageSlug && <PageHead path={offersPage ? '/offers' : '/shop'} noindex={narrowed || (offersPage && !isLoading && filtered.length === 0)} />}
+      {category && (
         <Helmet>
-          <title>{catName ? `${catName} | I Mega Mart` : 'All products | I Mega Mart'}</title>
-          <meta name="description" content={catName ? `Shop ${catName} at I Mega Mart. Cash on delivery, nationwide delivery.` : 'Shop all products at I Mega Mart. Cash on delivery.'} />
-          <link rel="canonical" href={canonical} />
-          {(searchQuery || inStockOnly || offerOnly || minPrice !== null || maxPrice !== null || page > 1 || sortBy !== 'default') && <meta name="robots" content="noindex, follow" />}
-          <meta property="og:title" content={catName ? `${catName} | I Mega Mart` : 'All products | I Mega Mart'} />
-          <meta property="og:url" content={canonical} />
+          <title>{`${category.name} | I Mega Mart`}</title>
+          <meta name="description" content={`Shop ${category.name} at I Mega Mart. Cash on delivery, nationwide delivery.`} />
+          <link rel="canonical" href={`${SITE_ORIGIN}${categoryPath(category.slug)}`} />
+          {narrowed && <meta name="robots" content="noindex, follow" />}
+          <meta property="og:title" content={`${category.name} | I Mega Mart`} />
+          <meta property="og:url" content={`${SITE_ORIGIN}${categoryPath(category.slug)}`} />
           <meta property="og:image" content={shareImage} />
           <meta property="og:type" content="website" />
           <meta name="twitter:card" content="summary_large_image" />
         </Helmet>
+      )}
+      {category && (
+        <BreadcrumbJsonLd items={[
+          { name: t('nav.home'), url: SITE_ORIGIN },
+          { name: t('nav.shop'), url: `${SITE_ORIGIN}/shop` },
+          { name: category.name, url: `${SITE_ORIGIN}${categoryPath(category.slug)}` },
+        ]} />
       )}
 
       <div className="container py-4 md:py-6">
         <nav aria-label="Breadcrumb" className="mb-3 flex items-center gap-1.5 text-sm text-muted-foreground">
           <Link to="/" className="tap-safe tap-safe-x inline-flex min-h-6 min-w-6 items-center justify-center hover:text-foreground">{t('nav.home')}</Link>
           <ChevronRight className="h-4 w-4" aria-hidden="true" />
-          {catName ? <Link to="/shop" className="tap-safe tap-safe-x inline-flex min-h-6 min-w-6 items-center justify-center hover:text-foreground">{t('nav.shop')}</Link> : <span aria-current="page" className="text-foreground">{t('nav.shop')}</span>}
-          {catName && <><ChevronRight className="h-4 w-4" aria-hidden="true" /><span aria-current="page" className="text-foreground">{catName}</span></>}
+          {catName || offersPage ? <Link to="/shop" className="tap-safe tap-safe-x inline-flex min-h-6 min-w-6 items-center justify-center hover:text-foreground">{t('nav.shop')}</Link> : <span aria-current="page" className="text-foreground">{t('nav.shop')}</span>}
+          {(catName || offersPage) && <><ChevronRight className="h-4 w-4" aria-hidden="true" /><span aria-current="page" className="text-foreground">{catName || t('nav.offers')}</span></>}
         </nav>
 
         <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
@@ -203,31 +233,31 @@ export default function ShopPage() {
             <h1>{heading}</h1>
             {!isLoading && !isError && <p className="mt-1 text-[15px] text-muted-foreground" aria-live="polite">{t('shop.results', { count: fmt.number(filtered.length) })}</p>}
           </div>
-          <div className="hidden lg:block">{sortSelect}</div>
+          <div className="hidden lg:block">{sortSelect('shop-sort')}</div>
         </div>
 
         {shopCategories.length > 0 && (
-          <div className="-mx-4 mb-4 overflow-x-auto px-4 scrollbar-hide lg:hidden">
-            <div className="flex gap-2.5 pb-1" role="group" aria-label={t('shop.categoryNav')}>
-              <button type="button" className="chip" aria-pressed={!selectedCat} onClick={() => update({ cat: null })}>
+          <nav className="-mx-4 mb-4 overflow-x-auto px-4 scrollbar-hide lg:hidden" aria-label={t('shop.categoryNav')}>
+            <div className="flex gap-2.5 pb-1">
+              <Link to={inCategory('/shop')} className="chip" aria-current={!selectedCat && !offersPage ? 'true' : undefined}>
                 {t('shop.all')} <span className="text-xs opacity-75">{fmt.number(products.length)}</span>
-              </button>
+              </Link>
               {shopCategories.map((c) => (
-                <button key={c.slug} type="button" className="chip" aria-pressed={openCat?.slug === c.slug} onClick={() => update({ cat: c.slug })}>
+                <Link key={c.slug} to={inCategory(categoryPath(c.slug))} className="chip" aria-current={openCat?.slug === c.slug ? 'true' : undefined}>
                   {c.name} <span className="text-xs opacity-75">{fmt.number(c.count)}</span>
-                </button>
+                </Link>
               ))}
             </div>
             {openCat && openCat.children.length > 0 && (
-              <div className="mt-2 flex gap-2.5 pb-1" role="group" aria-label={openCat.name}>
+              <div className="mt-2 flex gap-2.5 pb-1">
                 {openCat.children.map((k) => (
-                  <button key={k.slug} type="button" className="chip" aria-pressed={selectedCat === k.slug} onClick={() => update({ cat: selectedCat === k.slug ? openCat.slug : k.slug })}>
+                  <Link key={k.slug} to={inCategory(categoryPath(selectedCat === k.slug ? openCat.slug : k.slug))} className="chip" aria-current={selectedCat === k.slug ? 'true' : undefined}>
                     {k.name} <span className="text-xs opacity-75">{fmt.number(k.count)}</span>
-                  </button>
+                  </Link>
                 ))}
               </div>
             )}
-          </div>
+          </nav>
         )}
 
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3 lg:hidden">
@@ -235,7 +265,7 @@ export default function ShopPage() {
             <SlidersHorizontal aria-hidden="true" />{t('shop.filter')}
             {filterCount > 0 && <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-primary px-1 text-xs text-primary-foreground">{fmt.number(filterCount)}</span>}
           </Button>
-          {sortSelect}
+          {sortSelect('shop-sort-phone')}
         </div>
 
         {chips.length > 0 && (
@@ -258,27 +288,14 @@ export default function ShopPage() {
                 <nav aria-label={t('shop.categoryNav')}>
                   <p className="mb-2 text-base font-semibold">{t('nav.categories')}</p>
                   <ul>
-                    <li>
-                      <button type="button" onClick={() => update({ cat: null })} aria-current={!selectedCat ? 'true' : undefined}
-                        className={`flex min-h-10 w-full items-center justify-between rounded-lg px-2.5 text-left text-[15px] hover:bg-secondary ${!selectedCat ? 'bg-secondary font-semibold' : ''}`}>
-                        {t('shop.all')}<span className="text-sm text-muted-foreground">{fmt.number(products.length)}</span>
-                      </button>
-                    </li>
+                    <li><Link to={inCategory('/shop')} aria-current={!selectedCat && !offersPage ? 'true' : undefined} className={sideLink(!selectedCat && !offersPage)}>{t('shop.all')}<span className="text-sm text-muted-foreground">{fmt.number(products.length)}</span></Link></li>
                     {shopCategories.map((c) => (
                       <li key={c.slug}>
-                        <button type="button" onClick={() => update({ cat: c.slug })} aria-current={selectedCat === c.slug ? 'true' : undefined}
-                          className={`flex min-h-10 w-full items-center justify-between rounded-lg px-2.5 text-left text-[15px] hover:bg-secondary ${selectedCat === c.slug ? 'bg-secondary font-semibold' : ''}`}>
-                          {c.name}<span className="text-sm text-muted-foreground">{fmt.number(c.count)}</span>
-                        </button>
+                        <Link to={inCategory(categoryPath(c.slug))} aria-current={selectedCat === c.slug ? 'true' : undefined} className={sideLink(selectedCat === c.slug)}>{c.name}<span className="text-sm text-muted-foreground">{fmt.number(c.count)}</span></Link>
                         {openCat?.slug === c.slug && c.children.length > 0 && (
                           <ul className="ml-3 border-l border-border pl-1">
                             {c.children.map((k) => (
-                              <li key={k.slug}>
-                                <button type="button" onClick={() => update({ cat: k.slug })} aria-current={selectedCat === k.slug ? 'true' : undefined}
-                                  className={`flex min-h-10 w-full items-center justify-between rounded-lg px-2.5 text-left text-[15px] hover:bg-secondary ${selectedCat === k.slug ? 'bg-secondary font-semibold' : ''}`}>
-                                  {k.name}<span className="text-sm text-muted-foreground">{fmt.number(k.count)}</span>
-                                </button>
-                              </li>
+                              <li key={k.slug}><Link to={inCategory(categoryPath(k.slug))} aria-current={selectedCat === k.slug ? 'true' : undefined} className={sideLink(selectedCat === k.slug)}>{k.name}<span className="text-sm text-muted-foreground">{fmt.number(k.count)}</span></Link></li>
                             ))}
                           </ul>
                         )}
@@ -312,6 +329,8 @@ export default function ShopPage() {
                 page={page}
                 onPageChange={(p) => update({ page: p > 1 ? String(p) : null }, true)}
                 gridClassName="grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3 xl:grid-cols-4"
+                headingAs="h2"
+                priorityCount={4}
                 emptyTitle={t('shop.noProducts')}
                 emptyDescription={t('shop.noProductsDesc')}
                 emptyAction={chips.length > 0 ? <Button variant="outline" onClick={clearAll}>{t('shop.clearFilters')}</Button> : undefined}

@@ -7,6 +7,7 @@ import { useSectionManager } from '@/hooks/useSectionManager';
 import type { Product } from '@/types';
 import type { HomeSectionConfig, SectionFilterType } from '@/lib/siteSettings';
 import { SITE_ORIGIN } from '@/lib/siteOrigin';
+import { categoryPath } from '@/lib/storeLinks';
 import { useI18n } from '@/lib/i18n';
 import { Button } from '@/components/ui/button';
 import StatusNotice from '@/components/common/StatusNotice';
@@ -30,7 +31,7 @@ const PromoBanners = lazy(() => import('@/components/home/PromoBanners'));
 const JsonLdSection = lazy(() => import('@/components/seo/JsonLd').then(m => ({
   default: () => (
     <>
-      <m.WebsiteJsonLd name="I Mega Mart" url={SITE_ORIGIN}description="Baby walkers, bouncers and kids toys in Bangladesh. Cash on delivery nationwide." />
+      <m.WebsiteJsonLd name="I Mega Mart" url={SITE_ORIGIN} description="Baby walkers, bouncers and kids toys in Bangladesh. Cash on delivery nationwide." />
       <m.OrganizationJsonLd />
     </>
   ),
@@ -95,7 +96,7 @@ export default function HomePage() {
 
   const renderSection = (section: HomeSectionConfig, idx: number) => {
     const list = sectionProducts.get(section.id) ?? [];
-    const showAllLink = section.categorySlug ? `/shop?cat=${encodeURIComponent(section.categorySlug)}` : '/shop';
+    const showAllLink = section.categorySlug ? categoryPath(section.categorySlug) : '/shop';
     return (
       <>
         <div className={`relative ${!section.visible ? 'opacity-50' : ''}`}>

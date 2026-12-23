@@ -2,12 +2,12 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { paymentMethodLabel } from '@/lib/paymentMethods';
 import { PaymentMethodName } from '@/components/payment/PaymentLogo';
 import { useLocation, useSearchParams, Link } from 'react-router-dom';
-import { Helmet } from 'react-helmet-async';
 import { CheckCircle, Copy, ArrowRight, PackageSearch, Loader2, XCircle, Clock, MessageCircle, Truck } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import OptimizedImage from '@/components/ui/optimized-image';
 import StatusNotice from '@/components/common/StatusNotice';
+import PageHead from '@/components/seo/PageHead';
 import { useI18n } from '@/lib/i18n';
 import { useFormat } from '@/lib/format';
 import confetti from '@/lib/confetti';
@@ -156,6 +156,7 @@ export default function OrderConfirmation() {
     // no amount of guessing at the reference changes that.
     return (
       <div className="container">
+        <PageHead path="/order-confirmed" />
         <StatusNotice title="No order found" description="Use the Track order page to see your order status."
           action={<><Button asChild><Link to="/track-order">{t('support.track')}</Link></Button><Button asChild variant="outline"><Link to="/shop">{t('cart.startShopping')}</Link></Button></>} />
       </div>
@@ -175,10 +176,7 @@ export default function OrderConfirmation() {
 
   return (
     <>
-      <Helmet>
-        <title>{failed ? 'Payment not completed' : 'Order placed'} | I Mega Mart</title>
-        <meta name="robots" content="noindex, nofollow" />
-      </Helmet>
+      <PageHead path="/order-confirmed" title={`${failed ? 'Payment not completed' : 'Order placed'} | I Mega Mart`} />
       {/* data-clarity-mask: Clarity's recordings never show this customer's name, phone or address. */}
       <div data-clarity-mask="True" className="container max-w-5xl py-8 md:py-12"><div className="overflow-hidden rounded-[20px] border border-border bg-white shadow-[0_18px_50px_-24px_rgba(18,24,38,0.25)] lg:grid lg:grid-cols-[minmax(0,1.15fr)_minmax(340px,0.85fr)]"><div className="p-5 md:p-8">
         {/* The headline states the SERVER's verdict, not the fact of arriving here. */}

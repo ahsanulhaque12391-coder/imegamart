@@ -209,7 +209,7 @@ test.describe('payment logos', () => {
         enough: /\.svg$|^data:image\/svg/.test(img.src) || img.naturalHeight >= img.getBoundingClientRect().height * Math.min(window.devicePixelRatio, 2),
       }));
       // Vite inlines small files (the bKash SVG, the 94×94 upay PNG) as data: URIs; larger PNGs are bundled files.
-      expect(info.src.startsWith('/') || /^data:image\/(svg\+xml|png)[;,]/.test(info.src), `${label}: served from this site, not hotlinked`).toBe(true);
+      expect(info.src.startsWith('/') || /^data:image\/(svg\+xml|png|webp)[;,]/.test(info.src), `${label}: served from this site, not hotlinked`).toBe(true);
       expect(info.filter, `${label}: no CSS filter`).toBe('none');
       // An SVG draws itself by its viewBox, whatever the box: bKash's file says 88×40 around a 122×54 drawing.
       expect(Math.abs(info.ratioShown - info.ratioNatural) < 0.05 || /\.svg$|^data:image\/svg/.test(info.src), `${label}: proportions preserved`).toBe(true);

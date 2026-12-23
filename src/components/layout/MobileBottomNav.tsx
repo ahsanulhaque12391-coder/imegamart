@@ -30,10 +30,11 @@ export default function MobileBottomNav() {
   const isActive = (href: string) => (href === '/' ? location.pathname === '/' : location.pathname.startsWith(href.split('?')[0]));
   const tabClass = (active: boolean) =>
     `flex min-w-0 flex-col items-center justify-center gap-1 px-1 pb-2 pt-2.5 transition-colors ${active ? 'text-primary' : 'text-slate-500'}`;
-  const labelClass = (active: boolean) => `text-[10.5px] leading-none ${active ? 'font-bold' : 'font-medium'}`;
+  const labelClass = (active: boolean) => `text-[11px] leading-none ${active ? 'font-bold' : 'font-medium'}`;
 
   const tab = (label: string, href: string, Icon: typeof Store) => {
-    const active = isActive(href) && !(href.includes('offer') && !location.search.includes('offer'));
+    // A category page belongs to the shop.
+    const active = isActive(href) || (href === '/shop' && isActive('/collections'));
     return (
       <Link key={href} to={href} aria-current={active ? 'page' : undefined} className={tabClass(active)}>
         <Icon className="h-[21px] w-[21px]" strokeWidth={active ? 2.1 : 1.8} aria-hidden="true" />
@@ -72,20 +73,20 @@ export default function MobileBottomNav() {
         className="pointer-events-auto relative rounded-t-[24px] border-t border-gray-200/80 bg-white/95 px-2 pb-[env(safe-area-inset-bottom)] shadow-[0_-8px_30px_rgba(15,23,42,0.09)] backdrop-blur-xl">
         <div className="mx-auto grid max-w-md grid-cols-5 items-end">
           {tab(t('nav.shop'), '/shop', Store)}
-          {settings.hotOffer.enabled ? tab(settings.hotOffer.label.trim() || t('nav.offers'), settings.hotOffer.link || '/shop?offer=1', Flame) : tab(t('nav.home'), '/', Home)}
+          {settings.hotOffer.enabled ? tab(settings.hotOffer.label.trim() || t('nav.offers'), settings.hotOffer.link, Flame) : tab(t('nav.home'), '/', Home)}
           <div className="flex flex-col items-center justify-end pb-2">
             <button type="button" onClick={() => setChatOpen((v) => !v)} aria-expanded={chatOpen} aria-label={t('nav.chat')}
               className="-mt-4 mb-1.5 flex h-12 w-12 items-center justify-center rounded-full bg-primary text-white ring-4 ring-white transition-transform duration-200 active:scale-95">
               {chatOpen ? <X className="h-[23px] w-[23px]" aria-hidden="true" /> : <MessageCircle className="h-[23px] w-[23px]" aria-hidden="true" />}
             </button>
-            <span className={`text-[10.5px] leading-none ${chatOpen ? 'font-bold text-primary' : 'font-medium text-slate-500'}`}>{t('nav.chat')}</span>
+            <span className={`text-[11px] leading-none ${chatOpen ? 'font-bold text-primary' : 'font-medium text-slate-500'}`}>{t('nav.chat')}</span>
           </div>
           <Link to="/cart" aria-current={cartActive ? 'page' : undefined} className={tabClass(cartActive)}
             aria-label={itemCount > 0 ? t('nav.cartWithCount', { count: fmt.number(itemCount) }) : t('nav.cart')}>
             <span className="relative">
               <ShoppingCart className="h-[21px] w-[21px]" strokeWidth={cartActive ? 2.1 : 1.8} aria-hidden="true" />
               {itemCount > 0 && (
-                <span aria-hidden="true" className="absolute -right-2 -top-1.5 grid h-4 min-w-[16px] place-items-center rounded-full bg-primary px-1 text-[9px] font-bold text-white">
+                <span aria-hidden="true" className="absolute -right-2 -top-1.5 grid h-[18px] min-w-[18px] place-items-center rounded-full bg-primary px-1 text-[11px] font-bold text-white">
                   {itemCount > 99 ? '99+' : fmt.number(itemCount)}
                 </span>
               )}

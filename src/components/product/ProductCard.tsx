@@ -24,14 +24,17 @@ interface ProductCardProps {
   listId?: string;
   listName?: string;
   index?: number;
+  headingAs?: 'h2' | 'h3';
+  /** On the screen when the page opens: the photo is fetched at once. */
+  priority?: boolean;
 }
 
 const IMG_SIZES = '(max-width: 640px) calc((100vw - 44px) / 2), (max-width: 1024px) 33vw, 252px';
 // Bottom action row (FIX-01 §4). With 4px at the sides "Cart" still fits beside its icon on a 320px phone.
-const outlineBtn = 'flex h-[34px] items-center justify-center gap-1 overflow-hidden rounded-lg bg-foreground px-1 text-[10.5px] font-bold leading-none text-background shadow-sm transition hover:bg-black active:scale-[.98] disabled:cursor-not-allowed disabled:opacity-50 sm:h-9 sm:text-[11.5px]';
-const primaryBtn = 'flex h-[34px] items-center justify-center gap-1 overflow-hidden rounded-lg bg-primary px-1 text-[10.5px] font-bold leading-none text-primary-foreground shadow-sm transition hover:bg-primary-hover active:scale-[.98] disabled:bg-secondary disabled:text-muted-foreground sm:h-9 sm:text-[11.5px]';
+const outlineBtn = 'flex h-[34px] items-center justify-center gap-1 overflow-hidden rounded-lg bg-foreground px-1 text-xs font-bold leading-none text-background shadow-sm transition hover:bg-black active:scale-[.98] disabled:cursor-not-allowed disabled:opacity-50 sm:h-9';
+const primaryBtn = 'flex h-[34px] items-center justify-center gap-1 overflow-hidden rounded-lg bg-primary px-1 text-xs font-bold leading-none text-primary-foreground shadow-sm transition hover:bg-primary-hover active:scale-[.98] disabled:bg-secondary disabled:text-muted-foreground sm:h-9';
 
-const ProductCard = forwardRef<HTMLElement, ProductCardProps>(function ProductCard({ product, listId, listName, index }, ref) {
+const ProductCard = forwardRef<HTMLElement, ProductCardProps>(function ProductCard({ product, listId, listName, index, headingAs: Heading = 'h3', priority = false }, ref) {
   const { addToCart } = useCart();
   const navigate = useNavigate();
   const [quickViewOpen, setQuickViewOpen] = useState(false);
@@ -87,6 +90,7 @@ const ProductCard = forwardRef<HTMLElement, ProductCardProps>(function ProductCa
             widths={[240, 320]}
             sizes={IMG_SIZES}
             fit="contain"
+            priority={priority}
             fallbackLabel
             className="absolute inset-0 p-2.5 transition-transform duration-500 ease-out group-hover:scale-[1.04]"
           />
@@ -102,11 +106,11 @@ const ProductCard = forwardRef<HTMLElement, ProductCardProps>(function ProductCa
             />
           )}
           {outOfStock ? (
-            <span className="absolute left-2 top-2 z-10 rounded-md bg-slate-900 px-2 py-0.5 text-[9.5px] font-bold text-white shadow-sm sm:text-[10.5px]">
+            <span className="absolute left-2 top-2 z-10 rounded-md bg-slate-900 px-2 py-0.5 text-[11px] font-bold text-white shadow-sm">
               {t('card.outOfStock')}
             </span>
           ) : discount > 0 ? (
-            <span className="absolute left-2 top-2 z-10 rounded-md bg-primary px-2 py-0.5 text-[9.5px] font-bold tabular-nums text-white shadow-sm sm:text-[10.5px]">
+            <span className="absolute left-2 top-2 z-10 rounded-md bg-primary px-2 py-0.5 text-[11px] font-bold tabular-nums text-white shadow-sm">
               {t('price.off', { pct: fmt.number(discount) })}
             </span>
           ) : null}
@@ -124,11 +128,11 @@ const ProductCard = forwardRef<HTMLElement, ProductCardProps>(function ProductCa
         )}
 
         <div className="flex min-w-0 flex-1 flex-col items-center px-0.5 pt-2.5 text-center">
-          <h3 className="w-full min-w-0 font-body text-[12.5px] font-semibold leading-[1.35] tracking-tight text-gray-900 sm:text-[13.5px]">
+          <Heading className="w-full min-w-0 font-body text-[12.5px] font-semibold leading-[1.35] tracking-tight text-gray-900 sm:text-[13.5px]">
             <Link to={href} onClick={handleSelectItem} className="line-clamp-2 min-h-[2.7em] break-words hover:opacity-80">
               {product.name}
             </Link>
-          </h3>
+          </Heading>
           <Price price={product.price} originalPrice={product.originalPrice} size="sm" showDiscount={false} className="mb-3 mt-1 flex-wrap justify-center gap-1.5 tabular-nums [&>span:first-child]:text-[14px] [&>span:first-child]:font-extrabold sm:[&>span:first-child]:text-[15.5px]" />
           {summary && <RatingInline average={summary.average} count={summary.count} className="text-xs" />}
           {hasMeta && (

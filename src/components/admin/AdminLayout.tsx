@@ -203,7 +203,7 @@ export default function AdminLayout() {
             <h1 className="!mb-0 min-w-0 flex-1 truncate font-heading !text-[15px] font-bold tracking-tight md:!text-base">
               {currentLabel}
             </h1>
-            <a href={settings.hotOffer.link || '/shop?offer=1'} target="_blank" rel="noopener noreferrer"
+            <a href={settings.hotOffer.link} target="_blank" rel="noopener noreferrer"
               className="hidden h-9 shrink-0 items-center gap-1.5 rounded-lg bg-gradient-to-r from-[#a8131e] to-primary px-3 text-xs font-bold text-white shadow-[0_6px_16px_-4px_rgba(215,26,40,.45)] transition hover:brightness-105 sm:inline-flex">
               <Flame className="h-4 w-4" aria-hidden="true" /> Hot Offer
             </a>

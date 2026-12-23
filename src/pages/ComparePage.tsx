@@ -1,4 +1,3 @@
-import { Helmet } from 'react-helmet-async';
 import { Link } from 'react-router-dom';
 import { X } from 'lucide-react';
 import { useProducts } from '@/hooks/useProducts';
@@ -6,6 +5,7 @@ import { useProductList, toggleListed } from '@/lib/productLists';
 import OptimizedImage from '@/components/ui/optimized-image';
 import Price from '@/components/common/Price';
 import StatusNotice from '@/components/common/StatusNotice';
+import PageHead from '@/components/seo/PageHead';
 import { Button } from '@/components/ui/button';
 import { useI18n } from '@/lib/i18n';
 
@@ -18,10 +18,7 @@ export default function ComparePage() {
   const specKeys = [...new Set(chosen.flatMap((p) => (p.specifications ?? []).map((s) => s.key)))];
   return (
     <>
-      <Helmet>
-        <title>{t('compare.title')} | I Mega Mart</title>
-        <meta name="robots" content="noindex, follow" />
-      </Helmet>
+      <PageHead path="/compare" />
       <div className="container py-4 md:py-8">
         <h1 className="mb-5">{t('compare.title')}</h1>
         {chosen.length > 0 ? (

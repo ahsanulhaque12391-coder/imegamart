@@ -209,7 +209,7 @@ export const translationsBn: Record<string, string> = {
   "cart.subtotal": "পণ্যের মূল্য",
   "cart.deliveryCharge": "ডেলিভারি চার্জ",
   "cart.atCheckout": "চেকআউটে যোগ হবে",
-  "cart.deliveryNote": "জেলা অনুযায়ী ডেলিভারি চার্জ চেকআউটে যোগ হবে।",
+  "cart.deliveryNote": "চেকআউটে আপনার বাছাই করা ডেলিভারি অপশনের চার্জ যোগ হবে।",
   "cart.discount": "কুপন ছাড়",
   "cart.totalExclDelivery": "মোট (ডেলিভারি ছাড়া)",
   "cart.placeOrder": "চেকআউটে যান",

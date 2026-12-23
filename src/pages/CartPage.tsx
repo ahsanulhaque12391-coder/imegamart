@@ -1,12 +1,12 @@
 import { useState, useEffect, useRef } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Helmet } from 'react-helmet-async';
 import { ShoppingBag, ArrowRight, Loader2, X, Tag, Banknote } from 'lucide-react';
 import { useCart } from '@/contexts/CartContext';
 import { Button } from '@/components/ui/button';
 import OptimizedImage from '@/components/ui/optimized-image';
 import QuantityStepper from '@/components/common/QuantityStepper';
 import StatusNotice from '@/components/common/StatusNotice';
+import PageHead from '@/components/seo/PageHead';
 import { FieldError } from '@/components/checkout/CheckoutFields';
 import { trackViewCart, toGA4Item } from '@/lib/pixelEvents';
 import { trackBeginCheckoutClick } from '@/lib/funnelTracking';
@@ -46,12 +46,7 @@ export default function CartPage() {
     else { setCouponError(''); setCouponCode(''); }
   };
 
-  const head = (
-    <Helmet>
-      <title>{`${t('nav.cart')}${itemCount ? ` (${itemCount})` : ''} | I Mega Mart`}</title>
-      <meta name="robots" content="noindex, nofollow" />
-    </Helmet>
-  );
+  const head = <PageHead path="/cart" title={itemCount ? `${t('nav.cart')} (${itemCount}) | I Mega Mart` : undefined} />;
 
   if (items.length === 0) {
     return (

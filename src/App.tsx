@@ -1,5 +1,5 @@
-import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { lazy, startTransition, Suspense, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { QueryClientProvider } from '@tanstack/react-query';
 import { BrowserRouter, Route, Routes, useLocation, useNavigationType, Navigate } from 'react-router-dom';
 import { HelmetProvider } from 'react-helmet-async';
 
@@ -19,34 +19,11 @@ import ErrorBoundary from '@/components/ErrorBoundary';
 import { ADMIN_PATH, resolveAdminBase } from '@/lib/adminPath';
 import { useSiteSettingsStore } from '@/lib/siteSettings';
 import { captureClickIds } from '@/lib/clickIds';
-import { getSettings, getProductBySlug, getReviews, getDeliveryCharges, getContactInfo } from '@/services/api';
-import { getPaymentGatewayConfig } from '@/services/paymentConfig';
-import ProductSkeleton from '@/components/product/ProductSkeleton';
+import { loadSettings, PUBLIC_PAGES, queryClient } from './publicPages';
 // Not lazy: it has to be in place before a page reports its own events.
 import TrackingScripts from '@/components/TrackingScripts';
 
-// Public pages
-const HomePage = lazy(() => import('./pages/Index'));
-const ShopPage = lazy(() => import('./pages/ShopPage'));
-const ProductPage = lazy(() => import('./pages/ProductPage'));
-const CartPage = lazy(() => import('./pages/CartPage'));
-const CheckoutPage = lazy(() => import('./pages/CheckoutPage'));
-const ContactPage = lazy(() => import('./pages/ContactPage'));
-const FAQPage = lazy(() => import('./pages/FAQPage'));
-const ShippingPolicy = lazy(() => import('./pages/ShippingPolicy'));
-const ReturnPolicy = lazy(() => import('./pages/ReturnPolicy'));
-const RefundPolicy = lazy(() => import('./pages/RefundPolicy'));
-const PrivacyPolicy = lazy(() => import('./pages/PrivacyPolicy'));
-const TermsPage = lazy(() => import('./pages/TermsPage'));
-const AboutPage = lazy(() => import('./pages/AboutPage'));
-const WishlistPage = lazy(() => import('./pages/WishlistPage'));
-const ComparePage = lazy(() => import('./pages/ComparePage'));
 const NotFound = lazy(() => import('./pages/NotFound'));
-const BkashCallback = lazy(() => import('./pages/BkashCallback'));
-const CustomerLoginPage = lazy(() => import('./pages/CustomerLoginPage'));
-const CustomerProfilePage = lazy(() => import('./pages/CustomerProfilePage'));
-const OrderConfirmation = lazy(() => import('./pages/OrderConfirmation'));
-const TrackOrderPage = lazy(() => import('./pages/TrackOrderPage'));
 
 // Admin pages
 const AdminLogin = lazy(() => import('./pages/admin/AdminLogin'));
@@ -75,46 +52,6 @@ const AdminMoney = lazy(() => import('./pages/admin/AdminMoney'));
 const AdminLeads = lazy(() => import('./pages/admin/AdminLeads'));
 const AdminDatabase = lazy(() => import('./pages/admin/AdminDatabase'));
 
-const queryClient = new QueryClient({
-  defaultOptions: {
-    queries: {
-      staleTime: 5 * 60_000,
-      gcTime: 10 * 60_000,
-      refetchOnWindowFocus: false,
-      retry: 1,
-      refetchOnMount: false,
-    },
-  },
-});
-
-// Start what the first screen needs while the route's code is still loading:
-// the public settings (they name the hero image — consumes the index.html
-// preload) and, on a product URL, that product (boot.php has its photo on screen).
-// Both reuse the exact queries the pages make, so nothing is fetched twice.
-if (typeof window !== 'undefined') {
-  void getSettings().catch(() => undefined);
-  if (window.location.pathname === '/checkout') {
-    // Checkout's critical data in parallel with the route chunk, not after it:
-    // delivery charges, payment gateways and contact info all derive from the
-    // settings fetch above / one small endpoint, so this costs no extra round
-    // trips and removes the render waterfall on phones.
-    void queryClient.prefetchQuery({ queryKey: ['deliveryCharges'], queryFn: getDeliveryCharges });
-    void queryClient.prefetchQuery({ queryKey: ['contactInfo'], queryFn: getContactInfo });
-    void queryClient.prefetchQuery({ queryKey: ['paymentGateways'], queryFn: getPaymentGatewayConfig });
-  }
-  const productSlug = window.location.pathname.match(/^\/product\/([^/?#]+)/)?.[1];
-  if (productSlug) {
-    // The rating row above the price comes from the reviews list; loading it
-    // with the product keeps the header from shifting when it arrives.
-    void queryClient.prefetchQuery({ queryKey: ['reviews'], queryFn: getReviews });
-    try {
-      const slug = decodeURIComponent(productSlug);
-      void queryClient.prefetchQuery({ queryKey: ['product', slug], queryFn: () => getProductBySlug(slug) });
-    } catch { /* malformed URL: the page handles it */ }
-  }
-}
-
-
 /** Mount non-critical chrome (toasters, floating buttons, drawer) after load+idle
  * or first interaction, so their chunks/parse stay off the TBT window. State
  * they read (cart/menu) lives in providers above, so opening the menu before
@@ -123,7 +60,7 @@ function useDeferredMount(): boolean {
   const [ready, setReady] = useState(false);
   useEffect(() => {
     let done = false;
-    const run = () => { if (!done) { done = true; setReady(true); } };
+    const run = () => { if (!done) { done = true; startTransition(() => setReady(true)); } };
     const events = ['pointerdown', 'keydown', 'touchstart'] as const;
     events.forEach(ev => window.addEventListener(ev, run, { once: true, passive: true }));
     let idle: ReturnType<typeof setTimeout> | number | undefined;
@@ -227,22 +164,16 @@ function ScrollManager() {
   return null;
 }
 
-// Load settings from API on app mount (applies favicon, logo, pagination style etc.)
+/** Logo, layout and favicon from the shop's settings, where landingReady has not loaded them (admin). */
 function useLoadSettings() {
   const loaded = useSiteSettingsStore((s) => s.loaded);
   useEffect(() => {
-    if (!loaded) {
-      import('./lib/siteSettings').then(m => {
-        m.loadSiteSettingsFromApi().then(settings => {
-          m.applyFavicon(settings.faviconUrl);
-        }).catch(() => {});
-      });
-    }
+    if (!loaded) void loadSettings();
   }, [loaded]);
 }
 
-/** `bare`: the checkout, with only the logo and the cart around it. One layout for both, so that TrackingScripts stays mounted between pages. */
-function PublicLayout({ children, loader = <PageLoader />, bare = false }: { children: React.ReactNode; loader?: React.ReactNode; bare?: boolean }) {
+/** One layout for the checkout (`bare`) and the other pages, so that TrackingScripts stays mounted between pages. */
+function PublicLayout({ children, loader = <PageLoader />, bare = false }: { children: ReactNode; loader?: ReactNode; bare?: boolean }) {
   const { pathname } = useLocation();
   const deferred = useDeferredMount();
   return (
@@ -277,27 +208,19 @@ function PublicLayout({ children, loader = <PageLoader />, bare = false }: { chi
 }
 
 /**
+ * Every address of the shop, and what is below it. A path like that cannot be the admin entry, so it
+ * never asks the resolver and is drawn without an extra round trip.
+ */
+function isKnownPublicPath(pathname: string): boolean {
+  const first = pathname.split('/')[1].toLowerCase();
+  return first === 'api' || PUBLIC_PAGES.some(({ path }) => path.split('/')[1] === first);
+}
+
+/**
  * Resolve the admin entry for this page load. The path is never in this bundle:
  * we ask the backend whether the URL we are already on is the admin entry, and
  * mount the admin routes only if it says yes. Every other URL sees nothing.
  */
-/**
- * Every storefront URL we already route. A path matching one of these cannot be
- * the admin entry, so it never probes the resolver and renders with no extra
- * round trip — ordinary browsing is completely unchanged.
- */
-const PUBLIC_PATH_PREFIXES = [
-  '/shop', '/product/', '/cart', '/checkout', '/track-order', '/contact', '/faq',
-  '/order-confirmed', '/shipping-policy', '/return-policy', '/refund-policy', '/privacy-policy',
-  '/login', '/profile', '/bkash/callback', '/terms', '/about', '/wishlist', '/compare', '/api/',
-];
-
-function isKnownPublicPath(pathname: string): boolean {
-  if (pathname === '/') return true;
-  return PUBLIC_PATH_PREFIXES.some((prefix) =>
-    prefix.endsWith('/') ? pathname.startsWith(prefix) : pathname === prefix || pathname.startsWith(prefix + '/'));
-}
-
 function useAdminPath() {
   const [adminPath, setAdminPath] = useState(ADMIN_PATH);
   // Only an unrecognised URL can be the admin entry, and only that case waits.
@@ -325,27 +248,9 @@ function AppRoutes() {
 
   return (
     <Routes>
-      {/* Public routes */}
-      <Route path="/" element={<PublicLayout><HomePage /></PublicLayout>} />
-      <Route path="/shop" element={<PublicLayout><ShopPage /></PublicLayout>} />
-      <Route path="/product/:slug" element={<PublicLayout loader={<ProductSkeleton />}><ProductPage /></PublicLayout>} />
-      <Route path="/cart" element={<PublicLayout><CartPage /></PublicLayout>} />
-      <Route path="/checkout" element={<PublicLayout bare><CheckoutPage /></PublicLayout>} />
-      <Route path="/contact" element={<PublicLayout><ContactPage /></PublicLayout>} />
-      <Route path="/faq" element={<PublicLayout><FAQPage /></PublicLayout>} />
-      <Route path="/shipping-policy" element={<PublicLayout><ShippingPolicy /></PublicLayout>} />
-      <Route path="/return-policy" element={<PublicLayout><ReturnPolicy /></PublicLayout>} />
-      <Route path="/refund-policy" element={<PublicLayout><RefundPolicy /></PublicLayout>} />
-      <Route path="/privacy-policy" element={<PublicLayout><PrivacyPolicy /></PublicLayout>} />
-      <Route path="/terms" element={<PublicLayout><TermsPage /></PublicLayout>} />
-      <Route path="/about" element={<PublicLayout><AboutPage /></PublicLayout>} />
-      <Route path="/wishlist" element={<PublicLayout><WishlistPage /></PublicLayout>} />
-      <Route path="/compare" element={<PublicLayout><ComparePage /></PublicLayout>} />
-      <Route path="/bkash/callback" element={<PublicLayout><BkashCallback /></PublicLayout>} />
-      <Route path="/order-confirmed" element={<PublicLayout><OrderConfirmation /></PublicLayout>} />
-      <Route path="/track-order" element={<PublicLayout><TrackOrderPage /></PublicLayout>} />
-      <Route path="/login" element={<PublicLayout><CustomerLoginPage /></PublicLayout>} />
-      <Route path="/profile" element={<PublicLayout><CustomerProfilePage /></PublicLayout>} />
+      {PUBLIC_PAGES.map(({ path, Page, Loader = PageLoader, bare }) => (
+        <Route key={path} path={path} element={<PublicLayout loader={<Loader />} bare={bare}><Page /></PublicLayout>} />
+      ))}
 
       {/* Admin routes — mounted ONLY when the entry path has been confirmed.
           Registering them with an empty base made `path=""` and `path="/login"`,
@@ -413,14 +318,14 @@ const App = () => (
         <CustomerAuthProvider>
           <CartProvider>
             <MobileMenuProvider>
-                              <BrowserRouter>
-                  <DeferredToasters />
-                  <ScrollManager />
-                  <Suspense fallback={<PageLoader />}>
-                    <AppRoutes />
-                  </Suspense>
-                </BrowserRouter>
-                          </MobileMenuProvider>
+              <BrowserRouter>
+                <DeferredToasters />
+                <ScrollManager />
+                <Suspense fallback={<PageLoader />}>
+                  <AppRoutes />
+                </Suspense>
+              </BrowserRouter>
+            </MobileMenuProvider>
           </CartProvider>
         </CustomerAuthProvider>
       </QueryClientProvider>

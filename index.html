@@ -4,46 +4,44 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <!-- The stylesheet arrives later (non-blocking). Until then the UA gives <body>
-         an 8px margin, which made the boot shell hero 364px wide instead of 380:
-         React's 380px copy then counted as a NEW, larger LCP. Same geometry from
-         the first paint on. -->
+         an 8px margin, which made the first picture narrower than the app's copy:
+         that copy then counted as a NEW, larger LCP. Same geometry from the first
+         paint on. boot.php adds the styles of the page's own first screen. -->
     <style>body{margin:0}
-    /* Boot shell geometry = real layout (CLS): phone header 56px, hero pt-16 px-12;
-       md utility 36 + main 66 + category 54 = 156px. Hero max-w-7xl. */
-    .boot-head{box-sizing:content-box;height:56px;background:#fff;border-bottom:1px solid #f3f4f6}
-    .boot-wrap{margin:0 auto;max-width:1280px;padding:16px 12px 0}
-    @media(min-width:640px){.boot-wrap{padding:20px 24px 0}}
-    @media(min-width:768px){.boot-head{height:156px}}
-    @media(min-width:1024px){.boot-head{height:156px}.boot-wrap{padding-left:32px;padding-right:32px}}
-    /* Product page (boot.php puts the photo in): the same grid as ProductPage.tsx, so the
-       photo stays where it is when React takes over. */
-    .boot-photo{box-sizing:border-box;display:grid;gap:24px;align-items:start;margin:0 auto;padding:56px 16px 0}
-    .boot-photo div{aspect-ratio:1;border-radius:12px;background:#EDEFF2;overflow:hidden}
-    .boot-photo img{display:block;width:100%;height:100%;object-fit:cover}
-    .boot-photo p{margin:0}
-    .boot-photo i{display:block;height:32px;margin-bottom:16px;border-radius:8px;background:#EEF0F3}
-    .boot-photo i:first-child{width:80%}
-    .boot-photo i:nth-child(2){width:40%}
-    @media(min-width:640px){.boot-photo{max-width:640px;padding:56px 24px 0}}
-    @media(min-width:768px){.boot-photo{max-width:768px;padding-top:66px;grid-template-columns:1fr 1fr;gap:40px}}
-    @media(min-width:1024px){.boot-photo{max-width:1024px;padding:66px 32px 0;grid-template-columns:minmax(0,1fr) 520px}}
-    @media(min-width:1280px){.boot-photo{max-width:1280px;gap:56px}}
-    /* Checkout: its own header and edges (CheckoutHeader.tsx, .checkout-width in index.css); the
-       summary is a bar on phones and the grey side from 1024px. */
-    .boot-co{box-sizing:border-box;margin:0 auto;max-width:612px;padding:0 16px}
-    .boot-co i{display:block;height:50px;margin-bottom:10px;border-radius:12px;background:#EEF0F3}
-    .boot-co b{display:block;padding:24px 0 12px;font-size:20px;line-height:28px;font-weight:600}
-    .boot-co b~b{padding-top:60px}
-    .boot-two{display:grid;grid-template-columns:repeat(auto-fit,minmax(max(157px,calc(50% - 6px)),1fr));gap:0 10px}
-    .boot-bar{background:#F5F5F6;border-bottom:1px solid #E5E7EB;font-size:15px;line-height:60px}
-    @media(min-width:1024px){.boot-co{max-width:980px;padding:0}.boot-co i,.boot-two{max-width:500px}.boot-co b:first-child{padding-top:40px}.boot-bar{display:none}
-      .boot-side{background:linear-gradient(90deg,#fff calc(50% + 50px),#F5F5F6 0)}}
+    /* Header and edges as in Header.tsx and Tailwind's container: phone 57px, from 768px 37 + 67 + 55. */
+    .boot-head{display:flex;align-items:center;gap:12px;box-sizing:border-box;height:57px;padding:0 16px;background:#fff;border-bottom:1px solid #f3f4f6;color:#374151}
+    .boot-head a{flex:1;color:inherit}.boot-head img{display:block;height:28px;width:auto;max-width:136px;margin:auto;object-fit:contain}
+    .boot-head svg{flex:none;width:24px;height:24px;margin:0 8px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}.boot-head svg:first-child{margin-left:0;margin-right:8px}.boot-head svg+svg{margin-left:2px}.boot-head i{display:none}
+    .b-c{box-sizing:border-box;margin:0 auto;padding:16px 16px 0}
+    @media(min-width:640px){.boot-head{padding:0 24px}.b-c{max-width:640px;padding:16px 24px 0}}
+    @media(min-width:768px){.boot-head{height:159px;padding-bottom:18px;background:linear-gradient(#f8f9fa 36px,#eef0f2 0 37px,#fff 0 103px,#f3f4f6 0 104px,#fff 0)}.boot-head a{flex:none}.boot-head img{height:36px}.boot-head svg{display:none}.boot-head i{display:block;flex:1;box-sizing:border-box;height:40px;margin:0 330px 0 8px;border:1px solid #e5e7eb;border-radius:10px;background:#f9fafb}.b-c{max-width:768px;padding-top:24px}}
+    @media(min-width:1024px){.boot-head{padding:0 max(32px,calc(50% - 640px)) 18px}.b-c{max-width:1024px;padding:24px 32px 0}}
+    @media(min-width:1280px){.b-c{max-width:1280px}}
+    .boot-g{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px;margin-top:20px}.boot-g i{aspect-ratio:3/4;border-radius:16px;background:#EEF0F3}
+    .boot-sr{position:absolute;width:1px;height:1px;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
     /* Skip link: hidden by THIS inline CSS, not Tailwind's sr-only — the app
        stylesheet loads later, so on hard refresh the unstyled link flashed
        at the top-left. Visible only when keyboard-focused. */
     .skip-link{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);clip-path:inset(50%);white-space:nowrap;border:0}
     .skip-link:focus{position:absolute;z-index:999;top:8px;left:8px;width:auto;height:auto;padding:8px 16px;margin:0;overflow:visible;clip:auto;clip-path:none;white-space:normal;background:#fff;color:#000;border-radius:8px;box-shadow:0 4px 16px rgba(0,0,0,.18);font:600 14px system-ui,sans-serif;text-decoration:none}
     </style>
+    <script>
+      // Until the web fonts are here the phone's own letters stand in their place. Made 2% wider than the
+      // web fonts' they break lines at the same words, and the app's copy of a text is never the larger one
+      // (Google would count the page as ready only when that one is painted). The numbers are the widths of
+      // the two samples in Inter and Montserrat at 100px.
+      (function (s) {
+        try {
+          var x = document.createElement("canvas").getContext("2d");
+          var fit = function (name, weight, sample, width) {
+            x.font = weight + " 100px system-ui,sans-serif";
+            s.setProperty(name, Math.min(1.25, Math.max(0.85, 1.02 * width / x.measureText(sample).width)).toFixed(4));
+          };
+          fit("--bf", 400, "Baby walkers, bouncers and kids toys: order online, pay in cash when it arrives.", 3754.4);
+          fit("--bh", 700, "Baby walkers and kids toys", 1420.7);
+        } catch (e) { /* the letters keep their own width */ }
+      })(document.documentElement.style);
+    </script>
     <!-- Google Tag Manager, in the page source so it starts before the app bundle and
          pixel checkers can see it. The id comes from VITE_GTM_ID at build time; with no
          id nothing loads and TrackingScripts falls back to the Admin -> Tracking id.
@@ -104,22 +102,30 @@
         var m = l.search.match(/[?&]fbclid=([A-Za-z0-9_-]{10,500})(?:&|$)/);
         if (m) set("_fbc", "fb.1." + Date.now() + "." + m[1]);
       })(document, location);
-      (function (w, d, id) {
+      (function (w, d, id, own) {
         if (!/^GTM-[A-Z0-9]+$/.test(id)) return;
         d.currentScript.id = "gtm-script"; // TrackingScripts sees this and does not load GTM twice
         w.dataLayer = w.dataLayer || [];
         w.gtag = w.gtag || function () { w.dataLayer.push(arguments); };
         w.gtag("consent", "default", { ad_storage: "granted", ad_user_data: "granted", ad_personalization: "granted", analytics_storage: "granted" });
         w.dataLayer.push({ "gtm.start": new Date().getTime(), event: "gtm.js" });
-        var s = d.createElement("script");
-        s.async = true;
-        s.src = "https://www.googletagmanager.com/gtm.js?id=" + id;
         // gtm.js + the gtag.js it pulls cost ~1.4s of phone main thread — most of
         // the Lighthouse blocking time. Everything pushed to dataLayer before it
         // loads is queued and processed when it does, so nothing is lost by
         // letting the page finish loading first.
-        w.__immWhenIdle(function () { if (w.__immLive) d.head.appendChild(s); });
-      })(window, document, "%VITE_GTM_ID%");
+        w.__immWhenIdle(function () {
+          // Cloudflare's tag gateway can put the same container at the top of every page by itself
+          // and then lists it here. Twice would be 400 KB for nothing.
+          if (!w.__immLive || (w.google_tags_first_party || []).indexOf(id) !== -1 || (w.google_tag_manager || {})[id]) return;
+          var add = function (src, onerror) { var s = d.createElement("script"); s.async = true; s.src = src; s.onerror = onerror || null; d.head.appendChild(s); };
+          var google = "https://www.googletagmanager.com/gtm.js?id=" + id;
+          if (!own) return add(google);
+          // The same container through the gateway's own path on this site, as Cloudflare writes it.
+          (w.google_tags_first_party = w.google_tags_first_party || []).push(id);
+          w.gtag("set", "developer_id.dY2E1Nz", true);
+          add(own, function () { w.google_tags_first_party = []; add(google); });
+        });
+      })(window, document, "%VITE_GTM_ID%", "%VITE_GTM_PATH%");
     </script>
     <!-- Meta Pixel base code in the page source, as Meta installs it, so Meta's own
          Pixel Helper / Data Advisor and pixel checkers find the pixel and its PageView.
@@ -213,258 +219,79 @@
     <link rel="icon" type="image/png" sizes="48x48" href="/brand/favicon-48.png" />
     <link rel="apple-touch-icon" href="/brand/apple-touch-icon.png" />
     <link rel="manifest" href="/manifest.json" />
-    <!-- Boot: fetch the public settings AND the product list while the app bundle
-         downloads (the app reuses both requests), and on the home page preload the
-         largest paint — the first hero image, or with no hero banner the first
-         product-card images — with the same srcset/sizes their <img> uses.
-         Any failure here is harmless. -->
-    <script>
-      (function () {
-        try {
-          var opts = { credentials: "include", headers: { "Content-Type": "application/json" } };
-          var asJson = function (r) { return r.ok ? r.json() : null; };
-          var none = function () { return null; };
-          // 8 s cap: a stalled boot request resolves null and the app simply fetches again itself.
-          var bootFetch = function (url) {
-            var o = { credentials: opts.credentials, headers: opts.headers };
-            try { if (window.AbortSignal && AbortSignal.timeout) o.signal = AbortSignal.timeout(8000); } catch (e) { /* no timeout support */ }
-            return fetch(url, o).then(asJson).catch(none);
-          };
-          var boot = bootFetch("/api/settings.php");
-          window.__imBootSettings = boot;
-          // main.tsx waits for this before React's first commit (2 s cap): the
-          // shell's hero <img> must have painted, or React's equal-sized copy
-          // becomes the LCP at commit time — 1-2 s later on a phone.
-          window.__immHeroPaint = new Promise(function (res) { window.__immHeroPainted = res; setTimeout(res, 2000); });
-          var settle = function () { if (window.__immHeroPainted) window.__immHeroPainted(); };
-          // Checkout: the catalogue only feeds Buy-Now resolution + upsell;
-          // fetching it in <head> competed with the checkout chunk/CSS/fonts.
-          // CheckoutPage arms its catalogue query after idle/interaction
-          // (immediately for Buy Now). Other pages keep the early fetch.
-          var prods = location.pathname === "/checkout" ? Promise.resolve(null) : bootFetch("/api/products.php");
-          window.__imBootProducts = prods;
-          // Checkout never shows categories; fetching them there only competed
-          // with the checkout chunk/CSS on a phone connection.
-          window.__imBootCategories = location.pathname === "/checkout" ? Promise.resolve(null) : bootFetch("/api/categories.php");
-          // Only the home page has a shell hero to wait for. Every other path
-          // (product pages from ads!) used to sit on the 2 s cap before React rendered.
-          if (location.pathname !== "/") {
-            settle();
-            return;
-          }
-          function preload(src, sizes, alsoSmallest) {
-            if (typeof src !== "string" || !src || src.indexOf("data:") === 0) return null;
-            var link = document.createElement("link");
-            link.rel = "preload";
-            link.as = "image";
-            link.setAttribute("fetchpriority", "high");
-            var q = src.indexOf("?");
-            var described = new RegExp("^(/(?:[^/?#]+/)*)([^/?#]+?)(?:\\.ll)?\\.(?:jpe?g|png|gif|webp)$", "i");
-            var m = q > 0 && src.charAt(0) === "/" ? src.slice(0, q).match(described) : null;
-            var params = q > 0 ? new URLSearchParams(src.slice(q + 1)) : null;
-            var iw = params ? Number(params.get("iw")) : 0;
-            var widths = params && params.get("v") ? params.get("v").split(",").map(Number).filter(function (w) { return w > 0 && w < iw; }).sort(function (a, b) { return a - b; }) : [];
-            if (m && iw > 0 && widths.length) {
-              link.setAttribute("imagesrcset", widths.map(function (w) { return m[1] + m[2] + ".w" + w + ".webp " + w + "w"; }).concat([src.slice(0, q) + " " + iw + "w"]).join(", "));
-              link.setAttribute("imagesizes", sizes);
-            } else if (src.indexOf("unsplash.com") !== -1) {
-              // Same srcset/sizes OptimizedImage builds, so the browser reuses
-              // this download instead of fetching the stored 1920px original.
-              var uu = new URL(src);
-              link.setAttribute("imagesrcset", [640, 960, 1280, 1920].map(function (w) {
-                uu.searchParams.set("w", String(w)); uu.searchParams.set("q", "75"); uu.searchParams.set("auto", "format");
-                return uu.toString() + " " + w + "w";
-              }).join(", "));
-              link.setAttribute("imagesizes", sizes);
-            } else {
-              link.href = src;
-            }
-            link.setAttribute("data-key", (m && iw > 0 && widths.length) ? link.getAttribute("imagesrcset") : src);
-            document.head.appendChild(link);
-            // The hero's blurred backdrop paints first (it is the LCP): start
-            // its smallest variant alongside the sharp image.
-            var smallest = null;
-            if (alsoSmallest && m && widths.length) {
-              smallest = m[1] + m[2] + ".w" + widths[0] + ".webp";
-              var l2 = document.createElement("link");
-              l2.rel = "preload";
-              l2.as = "image";
-              l2.setAttribute("fetchpriority", "high");
-              l2.href = smallest;
-              document.head.appendChild(l2);
-            }
-            return { srcset: link.getAttribute("imagesrcset") || "", href: link.href || src.split("?")[0], smallest: smallest };
-          }
-          // boot.php inlines the active slide into the HTML for "/" (plus its
-          // <link rel=preload>), so the hero paints without waiting for settings.
-          var injected = window.__imBootHero;
-          // This script runs in <head>; the shell box is in <body>. With the slide
-          // already known the promise would resolve before the box is parsed.
-          var whenShell = new Promise(function (res) {
-            var tick = function () { if (document.getElementById("boot-hero") || document.readyState !== "loading") res(); else setTimeout(tick, 10); };
-            tick();
-          });
-          Promise.all([injected ? Promise.resolve({ hero_slides: [injected] }) : boot, whenShell]).then(function (both) {
-            var s = both[0];
-            var slides = s && s.hero_slides;
-            if (typeof slides === "string") slides = JSON.parse(slides);
-            var first = null;
-            if (Array.isArray(slides)) {
-              for (var i = 0; i < slides.length; i++) {
-                if (slides[i] && slides[i].isActive && slides[i].image) { first = slides[i]; break; }
-              }
-            }
-            if (first) {
-              // Same sizes string the hero <img> uses (60vw: a 2.6x phone gets
-              // the 40 KB w960 file, which lands well inside main.tsx's 2 s wait).
-              // The React copy must choose the SAME candidate — a larger pick
-              // there would restart the LCP clock at React-commit time.
-              var heroSizes = "(min-width: 1024px) 1248px, 60vw";
-              var cand = preload(String(first.image), heroSizes, true);
-              // Paint the real banner inside the static shell BEFORE React
-              // boots: the largest paint then happens at image-load time, not
-              // after the whole bundle has executed. React's first render swaps
-              // in an <img> with identical srcset/sizes, so the same cached
-              // file is shown and nothing moves.
-              var box = document.getElementById("boot-hero");
-              if (box && cand) {
-                // Same layers the React Banner paints: a solid edge-colour fill
-                // (sampled from the image — never a blur) under the contained
-                // sharp image. Backgrounds do not count for LCP, so the image
-                // here IS the LCP and React's equal-sized copy never restarts it.
-                box.style.position = "relative";
-                // boot.php already put this <img> in the HTML for "/" (parser-discovered,
-                // the canonical LCP setup); otherwise build the same element now.
-                var im = box.querySelector("img");
-                var fresh = !im;
-                if (fresh) im = new Image();
-                im.alt = "";
-                // Same intrinsic-size attributes as React's <img>: Chrome sizes
-                // the LCP candidate from them, and a mismatch let React's copy
-                // register as "larger" and restart the LCP clock.
-                var dims = /[?&]iw=(\d+)&ih=(\d+)/.exec(String(first.image));
-                if (dims) { im.width = Number(dims[1]); im.height = Number(dims[2]); }
-                // async + decode(): a sync-decoded image painted in its load frame is not
-                // registered as an LCP candidate by Chrome, and with plain async decoding
-                // the load event fires before the pixels exist. Waiting for decode()
-                // makes the shell paint count, and React only takes over after it.
-                if (fresh) {
-                  im.decoding = "async";
-                  im.setAttribute("fetchpriority", "high");
-                  if (cand.srcset) { im.srcset = cand.srcset; im.sizes = heroSizes; }
-                  im.src = cand.href;
-                  im.style.cssText = "position:absolute;inset:0;width:100%;height:100%;object-fit:contain";
-                }
-                im.onerror = settle;
-                im.onload = function () {
-                  // Chrome confirms a paint asynchronously and DROPS a candidate whose
-                  // node was removed before that confirmation arrived. On a fast load
-                  // React's commit came first and the hero never counted as the LCP.
-                  // So React takes over only once the LCP API has reported this image
-                  // (browsers without the API: decoded + two frames).
-                  var go = function () { requestAnimationFrame(function () { requestAnimationFrame(settle); }); };
-                  var lcpApi = typeof PerformanceObserver !== "undefined" && (PerformanceObserver.supportedEntryTypes || []).indexOf("largest-contentful-paint") !== -1;
-                  if (lcpApi) {
-                    try {
-                      new PerformanceObserver(function (list) { if (list.getEntries().some(function (e) { return e.element === im; })) settle(); }).observe({ type: "largest-contentful-paint", buffered: true });
-                    } catch (e) { go(); }
-                  } else if (im.decode) im.decode().then(go, go); else go();
-                  try {
-                    var c = document.createElement("canvas");
-                    c.width = 10; c.height = 10;
-                    var x = c.getContext("2d", { willReadFrequently: true });
-                    if (!x) return;
-                    x.drawImage(im, 0, 0, 10, 10);
-                    var col = function (px) {
-                      var t = x.getImageData(px, 0, 1, 1).data, b = x.getImageData(px, 9, 1, 1).data;
-                      return "rgb(" + Math.round((t[0] + b[0]) / 2) + "," + Math.round((t[1] + b[1]) / 2) + "," + Math.round((t[2] + b[2]) / 2) + ")";
-                    };
-                    box.style.background = "linear-gradient(to right," + col(0) + " 0 50%," + col(9) + " 50% 100%)";
-                  } catch (e) { /* neutral background stays */ }
-                };
-                if (fresh) box.appendChild(im);
-                else if (im.complete && im.naturalWidth > 0) im.onload();
-              }
-              if (!(box && cand)) settle();
-              return;
-            }
-            settle();
-            // No hero banner: React will show the text fallback, which would
-            // only paint after the whole bundle runs. Paint the same words in
-            // the shell now — they become the LCP at first-paint time (React's
-            // identical, equal-sized copy never restarts the LCP clock).
-            var box = document.getElementById("boot-hero");
-            if (box) {
-              box.style.cssText += ";aspect-ratio:auto;background:#fff;border:1px solid #E5E7EB;border-radius:20px;padding:32px 24px";
-              box.innerHTML = '<p style="margin:0;font-size:32px;line-height:1.15;font-weight:800;letter-spacing:-0.02em;color:#121826">Everyday essentials in one place</p>'
-                + '<p style="margin:12px 0 0;max-width:36rem;font-size:17px;color:#5B6270">Order online and get delivery to any district in Bangladesh.</p>';
-            }
-            // ...and the product cards are the largest images — start them early.
-            prods.then(function (p) {
-              var list = p && p.data;
-              if (!Array.isArray(list)) return;
-              for (var j = 0; j < Math.min(2, list.length); j++) {
-                var img = list[j] && list[j].images && list[j].images[0];
-                if (img) preload(String(img), "(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 300px");
-              }
-            });
-          });
-        } catch (e) { /* the app loads settings itself */ }
-      })();
-    </script>
-    <!-- Self-hosted fonts (public/fonts): no Google Fonts requests. -->
-    <link rel="preload" href="/fonts/Inter-400-latin.woff2" as="font" type="font/woff2" crossorigin />
-    <link rel="preload" href="/fonts/Montserrat-700-latin.woff2" as="font" type="font/woff2" crossorigin />
-    <!-- Hind Siliguri Bengali (71 KB) is NOT preloaded: storefront is English-only
-         (src/lib/i18n.ts); fonts.css swap-loads it only if Bengali text renders. -->
-    <link href="/fonts/fonts.css" rel="stylesheet" media="print" onload="this.media='all'" />
-    <noscript><link href="/fonts/fonts.css" rel="stylesheet" /></noscript>
+    <!-- Self-hosted fonts (public/fonts): no Google Fonts requests. The first screen does not wait for them, it
+         is drawn with the phone's own letters; the two the app draws with first are asked for at the end of this file. -->
+    <style>
+      /* Also in fonts.css, which arrives too late for the first drawing. */
+      @font-face{font-family:Inter;font-weight:400 700;font-display:swap;src:url(/fonts/Inter-400-latin.woff2) format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+      @font-face{font-family:Montserrat;font-weight:700;font-display:swap;src:url(/fonts/Montserrat-700-latin.woff2) format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+    </style>
   </head>
   <body>
     <noscript><img height="1" width="1" style="display:none" alt="" src="https://www.facebook.com/tr?id=%VITE_META_PIXEL_ID%&ev=PageView&noscript=1" /></noscript>
     <a href="#main-content" class="skip-link">Skip to main content</a>
-    <!-- Paint-first shell: the browser shows this the moment HTML+CSS arrive,
-         instead of a white screen until the React bundle finishes executing.
-         React's first render replaces the whole #root, and since this shell is
+    <!-- The browser shows this the moment the HTML arrives, instead of a white screen until
+         the app has run. boot.php puts the page's own first screen in place of the grey one
+         (api/utils/first_page.php), and the checkout's in place of both.
+         React's first render replaces the whole #root, and since this is
          removed (not moved) that replacement adds nothing to CLS.
          150vh, not 100vh: Google's tag starts with the page (Cloudflare's tag gateway
          adds it) and at the load event asks how much of the page is on screen. A shell
          that fits the screen counted every visit as "scrolled 90%". -->
-    <div id="root"><div aria-hidden="true" style="min-height:150vh;background:#F8F9FA">
-      <div class="boot-head"></div>
-      <div class="boot-wrap" id="boot-page">
-        <div id="boot-hero" style="aspect-ratio:1718/916;border-radius:12px;background:#EEF0F3;overflow:hidden"></div>
-        <div style="margin-top:20px;height:24px;width:176px;border-radius:8px;background:#EEF0F3"></div>
-        <div style="margin-top:14px;display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px">
-          <div style="aspect-ratio:3/4;border-radius:20px;background:#EEF0F3"></div>
-          <div style="aspect-ratio:3/4;border-radius:20px;background:#EEF0F3"></div>
-          <div style="aspect-ratio:3/4;border-radius:20px;background:#EEF0F3"></div>
-          <div style="aspect-ratio:3/4;border-radius:20px;background:#EEF0F3"></div>
-        </div>
-      </div><!--/boot-page-->
-    </div></div>
+    <div id="root"><!--boot--><div style="min-height:150vh;background:#F8F9FA">
+      <div class="boot-head"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16M4 6h16M4 18h16" /></svg><a href="/"><img data-logo src="/brand/imm-logo-horizontal.svg" alt="I Mega Mart" width="169" height="28" /></a><i></i><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="8" /><path d="m21 21-4.3-4.3" /></svg><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="8" cy="21" r="1" /><circle cx="19" cy="21" r="1" /><path d="M2.05 2.05h2l2.66 12.42a2 2 0 0 0 2 1.58h9.78a2 2 0 0 0 1.95-1.57l1.65-7.43H5.12" /></svg></div>
+      <!--page--><div class="b-c" aria-hidden="true"><div style="height:32px;width:60%;border-radius:10px;background:#EEF0F3"></div><div class="boot-g"><i></i><i></i><i></i><i></i></div></div><!--/page-->
+    </div><!--/boot--></div>
     <script>
-      // Checkout gets its own paint-first shell: the home hero skeleton meant the
-      // meaningful checkout paint waited for the whole bundle (mobile LCP 6.8s).
-      // Real text, not grey bars, because LCP is the largest text block; the same
-      // geometry as the real page, so React's swap shifts nothing.
-      if (location.pathname === "/checkout") {
-        var root = document.getElementById("root");
-        if (root) {
-          // The cart lives in localStorage: an empty one can be said at first paint.
-          var full = /[?&]mode=buynow(?:&|$)/.test(location.search);
-          try { full = full || JSON.parse(localStorage.getItem("imegamart_cart") || "[]").length > 0; } catch (e) { /* treat as empty */ }
-          root.innerHTML = '<div aria-hidden="true" style="min-height:150vh;background:#fff;color:#121826;font-family:Inter,system-ui,sans-serif">'
-            + '<div style="border-bottom:1px solid #E5E7EB;background:#fff"><div class="boot-co" style="display:flex;align-items:center;height:64px">'
-            + '<img src="/brand/imm-logo-horizontal.svg" alt="" width="169" height="28" style="height:28px;width:auto;max-width:170px"></div></div>'
-            + (full
-              ? '<div class="boot-bar"><div class="boot-co">Order summary</div></div>'
-                + '<div class="boot-side" style="min-height:130vh"><div class="boot-co"><b>Contact</b><i></i><i></i><b>Delivery</b><i></i><div class="boot-two"><i></i><i></i></div><i></i><div class="boot-two"><i></i><i></i></div></div></div>'
-              : '<div class="boot-co" style="padding-top:48px;text-align:center"><p style="margin:0;font-size:18px;line-height:1.6;font-weight:600">Your cart is empty</p>'
-                + '<p style="margin:4px 0 0;font-size:14px;line-height:1.6;color:#4C5361">Add products to your cart to place an order.</p></div>')
-            + '</div>';
-        }
-      }
+      // The app takes over only when Chrome has reported the largest paint of what stands here: it confirms a
+      // paint a little later and drops a text or picture that is gone by then. On a page that starts with a
+      // picture that picture must be there first (or have loaded, where another one was larger). 2 s at most.
+      window.__immShellPaint = new Promise(function (res) {
+        setTimeout(res, 2000);
+        var im = document.querySelector("#root [data-first]"), soon = function () { setTimeout(res, 250); };
+        var can = window.PerformanceObserver && (PerformanceObserver.supportedEntryTypes || []).indexOf("largest-contentful-paint") !== -1;
+        if (can) new PerformanceObserver(function (l) {
+          if (l.getEntries().some(function (e) { return !im || (e.element && e.element.tagName === "IMG" && e.element.closest("#root")); })) res();
+        }).observe({ type: "largest-contentful-paint", buffered: true });
+        else if (!im) res();
+        if (im) { im.onerror = res; if (im.complete) soon(); else im.addEventListener("load", soon); }
+      });
+    </script>
+    <script>
+      // The app, and what it asks for first, load as soon as the page above has been painted. Until then its
+      // pictures have the line to themselves: a phone shows them about a second earlier. A page opened in a
+      // background tab is not painted, so 300 ms at most.
+      (function (d, w) {
+        var started = false;
+        var start = function () {
+          if (started) return;
+          started = true;
+          // The public settings, the product list and the categories; the app reuses all three. 8 s cap: a
+          // stalled request resolves null and the app asks again itself. Any failure here is harmless.
+          var ask = function (url) {
+            var o = { credentials: "include", headers: { "Content-Type": "application/json" } };
+            try { if (w.AbortSignal && AbortSignal.timeout) o.signal = AbortSignal.timeout(8000); } catch (e) { /* no timeout support */ }
+            return fetch(url, o).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; });
+          };
+          w.__imBootSettings = ask("/api/settings.php");
+          // The checkout shows neither (CheckoutPage asks for the products when it needs them).
+          if (location.pathname !== "/checkout") {
+            w.__imBootProducts = ask("/api/products.php");
+            w.__imBootCategories = ask("/api/categories.php");
+          }
+          if (d.fonts) { d.fonts.load("400 16px Inter"); d.fonts.load("700 16px Montserrat"); }
+          // The built files: bin/vite-first-page.mjs writes them here, boot.php adds those of this page.
+          var add = function (tag, about) { var e = d.createElement(tag); for (var k in about) e[k] = about[k]; d.head.appendChild(e); };
+          var files = ["/fonts/fonts.css"/*app*/];
+          var main = files.length > 1 && files.pop();
+          files.concat(w.__immPage || []).forEach(function (f) {
+            add("link", /\.css$/.test(f) ? { rel: "stylesheet", href: f } : { rel: "modulepreload", crossOrigin: "", fetchPriority: "low", href: f });
+          });
+          if (main) add("script", { type: "module", crossOrigin: "", fetchPriority: "low", src: main });
+        };
+        requestAnimationFrame(function () { setTimeout(start); });
+        setTimeout(start, 300);
+      })(document, window);
     </script>
     <script type="module" src="/src/main.tsx"></script>
   </body>

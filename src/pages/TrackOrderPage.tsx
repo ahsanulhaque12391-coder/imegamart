@@ -1,11 +1,11 @@
 import { useEffect, useState } from 'react';
 import { paymentMethodLabel } from '@/lib/paymentMethods';
 import { PaymentMethodName } from '@/components/payment/PaymentLogo';
-import { Helmet } from 'react-helmet-async';
 import { Link, useLocation, useSearchParams } from 'react-router-dom';
 import { Search, Package, Truck, CheckCircle, Clock, XCircle, MapPin, CreditCard, Loader2, Printer, ShieldCheck } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { FieldError } from '@/components/checkout/CheckoutFields';
+import PageHead from '@/components/seo/PageHead';
 import PolicyLayout from '@/components/common/PolicyLayout';
 import { areaLabelEn } from '@/lib/areas';
 import { districtLabelEn } from '@/lib/districts';
@@ -13,7 +13,6 @@ import { useI18n } from '@/lib/i18n';
 import { useFormat } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { normalizeBdPhone } from '@/lib/checkoutDraft';
-import { SITE_ORIGIN } from '@/lib/siteOrigin';
 
 /** Without an SMS login the server masks the name and leaves e-mail, address and district empty. */
 interface TrackedOrder {
@@ -123,11 +122,7 @@ export default function TrackOrderPage() {
 
   return (
     <>
-      <Helmet>
-        <title>{t('track.metaTitle')}</title>
-        <meta name="description" content={t('track.metaDesc')} />
-        <link rel="canonical" href={`${SITE_ORIGIN}/track-order`} />
-      </Helmet>
+      <PageHead path="/track-order" />
       <PolicyLayout title={t('track.title')}>
         <form onSubmit={handleTrack} noValidate className="surface space-y-4 p-4 md:p-6 print:hidden">
           <p className="text-[15px] text-muted-foreground">{t('track.subtitle')}</p>

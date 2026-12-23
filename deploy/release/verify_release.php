@@ -99,7 +99,7 @@ foreach ($assetJs as $path) {
 $logos = [];
 foreach (['bkash-logo-white.svg', 'nagad-logo.png', 'rocket-logo.png', 'upay-logo.png'] as $logo) {
     $stem = pathinfo($logo, PATHINFO_FILENAME);
-    $found = (bool) preg_grep('#^public_html/assets/' . preg_quote($stem, '#') . '-[^/]+\.(svg|png)$#', $rel);
+    $found = (bool) preg_grep('#^public_html/assets/' . preg_quote($stem, '#') . '-[^/]+\.(svg|png|webp)$#', $rel);
     $source = "$repo/src/assets/payment/$logo";
     if (!$found && substr($logo, -4) === '.png' && is_file($source)) {
         // An inlined PNG is the whole file as base64 (data:image/png;base64,…).

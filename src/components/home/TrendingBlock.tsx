@@ -14,7 +14,7 @@ export default function TrendingBlock({ products }: { products: Product[] }) {
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 md:grid-cols-4 lg:grid-cols-5 lg:gap-5">
         {items.map((p, i) => (
           <div key={p.id} className="h-full min-w-0">
-            <ProductCard product={p} listId="top_selling" listName={t('home.trendingTitle')} index={i} />
+            <ProductCard product={p} listId="top_selling" listName={t('home.trendingTitle')} index={i} priority={i < 2} />
           </div>
         ))}
       </div>

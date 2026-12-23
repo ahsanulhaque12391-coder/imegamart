@@ -33,6 +33,7 @@ import { trackViewContent, trackAddToCart, trackContact } from '@/lib/pixelEvent
 import { trackBeginCheckoutClick } from '@/lib/funnelTracking';
 import { flyToCart } from '@/lib/flyToCart';
 import { SITE_ORIGIN } from '@/lib/siteOrigin';
+import { categoryPath } from '@/lib/storeLinks';
 import { useI18n } from '@/lib/i18n';
 import { useFormat } from '@/lib/format';
 import { DELIVERY_ZONES } from '@/lib/districts';
@@ -294,7 +295,7 @@ export default function ProductPage() {
       <BreadcrumbJsonLd items={[
         { name: t('nav.home'), url: SITE_ORIGIN },
         { name: t('nav.shop'), url: `${SITE_ORIGIN}/shop` },
-        { name: product.category, url: `${SITE_ORIGIN}/shop?cat=${product.categorySlug}` },
+        ...(product.category && product.categorySlug ? [{ name: product.category, url: `${SITE_ORIGIN}${categoryPath(product.categorySlug)}` }] : []),
         { name: product.name, url: productUrl },
       ]} />
       <FaqJsonLd faqs={faqs} />
@@ -307,7 +308,7 @@ export default function ProductPage() {
           {product.category && (
             <>
               <ChevronRight className="h-4 w-4 shrink-0" aria-hidden="true" />
-              <Link to={`/shop?cat=${encodeURIComponent(product.categorySlug)}`} className="tap-safe min-w-0 truncate leading-6 hover:text-foreground">{product.category}</Link>
+              <Link to={product.categorySlug ? categoryPath(product.categorySlug) : '/shop'} className="tap-safe min-w-0 truncate leading-6 hover:text-foreground">{product.category}</Link>
             </>
           )}
         </nav>
@@ -349,7 +350,7 @@ export default function ProductPage() {
               {(viewersNow > 0 || viewedToday > 1) && (
                 <p className="flex flex-wrap gap-1.5">
                   {viewersNow > 0 && (
-                    <span className="inline-flex items-center gap-1.5 rounded-full bg-success/10 px-2.5 py-1 text-sm font-medium text-success">
+                    <span className="inline-flex items-center gap-1.5 rounded-full bg-success/10 px-2.5 py-1 text-sm font-medium text-[#166542]">
                       <Eye className="h-3.5 w-3.5" aria-hidden="true" />
                       {t('product.viewingNow', { count: fmt.number(viewersNow) })}
                     </span>

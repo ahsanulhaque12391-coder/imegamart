@@ -1,5 +1,7 @@
+import { startTransition } from "react";
 import { createRoot } from "react-dom/client";
 import App from "./App.tsx";
+import { landingReady } from "./publicPages";
 import "./index.css";
 
 function setupChunkLoadRecovery() {
@@ -55,28 +57,11 @@ function setupChunkLoadRecovery() {
 
 try { setupChunkLoadRecovery(); } catch (e) { console.warn("Chunk recovery setup failed:", e); }
 
-// Lazy-init to avoid circular dependency issues in production bundles
-function lazyInit() {
-  try {
-    import("./lib/siteSettings").then(m => m.applyFavicon()).catch(() => {});
-  } catch (e) { console.error('[App] Error:', e); }
-  try {
-    import("./lib/themeEngine").then(m => m.initTheme()).catch(() => {});
-  } catch (e) { console.error('[App] Error:', e); }
-  try {
-    import("./lib/security").then(m => m.generateCSRFToken()).catch(() => {});
-  } catch (e) { console.error('[App] Error:', e); }
-}
-
-lazyInit();
-
 // NOTE: CSP is handled via .htaccess HTTP header — do NOT inject CSP meta tag
 
-// The boot shell (index.html) paints the hero banner before the bundle runs; it
-// is the page's Largest Contentful Paint. Committing React before that paint
-// would replace the shell and make React's own copy the LCP, 1-2 s later on a
-// phone. index.html resolves this once the image is on screen (2 s cap).
-const heroPainted = (window as unknown as { __immHeroPaint?: Promise<void> }).__immHeroPaint ?? Promise.resolve();
+/** Whatever keeps the app waiting may do so only for so long. */
+const within = (ms: number, ready: Promise<unknown>) => Promise.race([ready, new Promise((resolve) => setTimeout(resolve, ms))]);
+
 // The stylesheet loads without blocking (vite.config "async-css"). Mounting before it
 // has arrived paints unstyled markup with the footer on screen, then shifts the whole page.
 const cssReady = new Promise<void>((resolve) => {
@@ -84,6 +69,15 @@ const cssReady = new Promise<void>((resolve) => {
   if (!link || link.sheet) return resolve(); // dev server has no such link
   link.addEventListener("load", () => resolve());
   link.addEventListener("error", () => resolve());
-  setTimeout(resolve, 4000); // a stalled stylesheet must not keep the shop blank
 });
-void Promise.all([heroPainted, cssReady]).then(() => { createRoot(document.getElementById("root")!).render(<App />); });
+
+// The first HTML (index.html, boot.php) already shows this page. The app takes its place in one
+// go: once Google's "largest paint" of the first HTML has been reported (index.html), with the
+// styles, the web fonts and the page's own content at hand. It is drawn in slices
+// (startTransition), so that a tap in the meantime does not wait for the whole page.
+const shellPainted = (window as unknown as { __immShellPaint?: Promise<void> }).__immShellPaint;
+const fontsReady = Promise.all(["400 16px Inter", "700 16px Montserrat"].map((font) => document.fonts?.load(font))).catch(() => undefined);
+void Promise.all([shellPainted, within(4000, Promise.all([cssReady, fontsReady, landingReady()]))]).then(() => {
+  const root = createRoot(document.getElementById("root")!);
+  startTransition(() => root.render(<App />));
+});

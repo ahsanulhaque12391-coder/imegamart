@@ -14,9 +14,10 @@ import { useSiteSettings } from '@/lib/siteSettings';
 import { resolveWhatsAppNumber, whatsappLink } from '@/lib/whatsapp';
 import { trackContact } from '@/lib/pixelEvents';
 import { useCustomerAuth } from '@/contexts/CustomerAuthContext';
+import { categoryPath } from '@/lib/storeLinks';
 
 const rowClass = 'mx-2 flex items-center gap-3 rounded-xl px-4 py-2.5 text-sm font-medium text-gray-700 transition-colors hover:bg-gray-50 hover:text-primary';
-const headingClass = 'px-4 py-2 text-xs font-bold uppercase tracking-wider text-gray-400';
+const headingClass = 'px-4 py-2 text-xs font-bold uppercase tracking-wider text-gray-500';
 
 /**
  * Phone menu drawer — slides in from the LEFT (85% wide, max 384px):
@@ -50,7 +51,7 @@ export default function MobileMenuDrawer() {
   const mainMenu = [
     { label: t('nav.home'), href: '/', Icon: Home },
     { label: t('nav.shop'), href: '/shop', Icon: Store },
-    ...(settings.hotOffer.enabled ? [{ label: settings.hotOffer.label.trim() || t('nav.hotOffer'), href: settings.hotOffer.link || '/shop?offer=1', Icon: Flame, hot: true }] : []),
+    ...(settings.hotOffer.enabled ? [{ label: settings.hotOffer.label.trim() || t('nav.hotOffer'), href: settings.hotOffer.link, Icon: Flame, hot: true }] : []),
     { label: t('nav.trackOrder'), href: '/track-order', Icon: PackageSearch },
     { label: t('nav.wishlist'), href: '/wishlist', Icon: Heart },
   ];
@@ -88,7 +89,7 @@ export default function MobileMenuDrawer() {
             <>
               <p className={`${headingClass} mt-2 border-t border-gray-100 px-4 py-4`}>{t('nav.categories')}</p>
               {menuCategories.map((c) => (
-                <Link key={c.slug} to={`/shop?cat=${encodeURIComponent(c.slug)}`} onClick={close}
+                <Link key={c.slug} to={categoryPath(c.slug)} onClick={close}
                   className="mx-2 flex items-center gap-3 rounded-lg px-4 py-2.5 text-sm font-medium text-gray-700 transition-colors hover:bg-primary/5 hover:text-primary">
                   <span className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-gray-100 text-gray-600 ring-1 ring-gray-200">
                     {c.image
