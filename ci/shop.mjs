@@ -161,6 +161,8 @@ for (const w of [390, 1280]) {
     }
   }
   { // the shop's own browser: the mark an admin's session leaves, and the switch that counts it for a day
+    // Made-up ids: on this address the page loads no tag library, and without a token the relays send nothing on.
+    sql(`INSERT INTO site_settings (setting_key, setting_value) VALUES ('tracking_config', '{"fbPixelId":"000000000000000","fbPixelEnabled":true,"tiktokPixelId":"CMOCKTIKTOK0000","tiktokPixelEnabled":true}') ON DUPLICATE KEY UPDATE setting_value = VALUES(setting_value)`);
     const box = page.getByLabel('Leave this browser out of tracking'); const openTab = async () => { await page.goto(`${B}/ci-admin/settings`); await page.getByText('Tracking', { exact: true }).last().click(); await box.waitFor({ state: 'attached' }); await page.waitForTimeout(700); }; await openTab();
     const mark = async () => (await c.cookies()).find((x) => x.name === '_imm_staff'); const first = await mark();
     check(first?.value === '1' && (first.expires - Date.now() / 1000) / 86400 > 364 && await box.isChecked(), `${w}px admin Tracking: this browser is left out for a year (${first?.value}, ${Math.round((first?.expires - Date.now() / 1000) / 86400)} days)`);

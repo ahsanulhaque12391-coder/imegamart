@@ -35,6 +35,7 @@ const short = (v, n = 60) => (v == null ? '' : String(typeof v === 'string' ? v 
 
 // Cloudflare's tag gateway puts Google's container into every page of the live shop, in front of our own code.
 const GATEWAY = `<script>(function(w,d,s,l){w[l]=w[l]||[];(function(){w[l].push(arguments);})('set','developer_id.dY2E1Nz',true);var f=d.getElementsByTagName(s)[0],j=d.createElement(s);j.async=true;j.src='https://www.googletagmanager.com/gtm.js?id=GTM-T6WG27D3';f.parentNode.insertBefore(j,f);})(window,document,'script','dataLayer');</script>`;
+let visits = 0; // the shop stops a fourth order from one phone
 async function visit(label, { phone = false, init, patch, gateway = false, staff = false } = {}) {
   if (ONLY.length && !ONLY.includes(label)) return;
   const hits = [], other = new Map(), said = new Set(); let at = 'landing'; const t0 = Date.now();
@@ -108,7 +109,7 @@ async function visit(label, { phone = false, init, patch, gateway = false, staff
   await step('cart', () => link('/cart'));
   await step('checkout', () => page.locator('main').getByRole('button', { name: /checkout/i }).first().click({ timeout: 8000 }));
   await step('typing details', async () => {
-    const f = (l) => page.getByLabel(l, { exact: true }); await f('Phone number').fill('01512845641'); await f('Email (optional)').fill('rahima@example.com'); await f('First name (optional)').fill('Rahima'); await f('Last name').fill('Khatun'); await f('Full address with thana').fill('House 1, Mirpur 10');
+    const f = (l) => page.getByLabel(l, { exact: true }); await f('Phone number').fill(`0151284564${++visits}`); await f('Email (optional)').fill('rahima@example.com'); await f('First name (optional)').fill('Rahima'); await f('Last name').fill('Khatun'); await f('Full address with thana').fill('House 1, Mirpur 10');
     await f('City').fill('Dhaka'); await f('City').blur();
   });
   await step('placing the order', async () => { await press('Complete order'); await page.waitForURL('**/order-confirmation**', { timeout: 15000 }).catch(() => page.waitForURL((x) => !x.pathname.startsWith('/checkout'), { timeout: 5000 })); }, 6000);

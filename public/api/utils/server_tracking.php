@@ -515,7 +515,7 @@ function purchaseDispatchOrder(PDO $pdo, string $orderId, bool $allowTestOrder =
         return $result;
     }
     // The shop's own number is a test, or a sale with no customer to match: nothing to report.
-    if (!$allowTestOrder && trackingIsShopPhone($order['customer_phone'] ?? '')) {
+    if (!orderIsTest($order) && trackingIsShopPhone($order['customer_phone'])) {
         $result['reason'] = 'shop_phone';
         serverLog("Purchase not sent: order=$orderId reason=shop_phone", 'WARN');
         return $result;
