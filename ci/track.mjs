@@ -59,32 +59,47 @@ async function visit(label, { phone = false, init, patch } = {}) {
   await c.route('**/*', async (r) => {
     const q = r.request(), u = new URL(q.url()); if (u.hostname === 'immbd.example') { note(q, u); return r.continue(); }
     if (isLib(u, q.method())) { const f = await lib(u.href); return r.fulfill({ status: f.status, contentType: f.type, headers: { 'access-control-allow-origin': '*' }, body: patch ? patch(u, f.body) : f.body }); }
-    note(q, u); return r.abort();
+    note(q, u);
+    // Answered as the platforms do (a refused request makes some libraries try a second address), still without sending anything.
+    if (/facebook\.com$/.test(u.hostname)) return r.fulfill({ status: 200, contentType: 'image/gif', headers: { 'access-control-allow-origin': '*' }, body: Buffer.from('R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7', 'base64') });
+    if (u.hostname === 'analytics.tiktok.com') return r.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: '{"code":0}' });
+    if (/google/.test(u.hostname)) return r.fulfill({ status: 204, headers: { 'access-control-allow-origin': '*' }, body: '' });
+    return r.abort();
   });
   // A beacon's body is hidden from the recorder; the same body in an ordinary request is not.
   await c.addInitScript(() => { navigator.sendBeacon = (url, data) => { Promise.resolve(data instanceof Blob ? data.text() : typeof data === 'string' ? data : new URLSearchParams(data).toString()).then((body) => fetch(url, { method: 'POST', body, mode: 'no-cors' }).catch(() => {})); return true; }; });
+  // What the page asks of Meta's pixel, and what the library does with it.
+  await c.addInitScript(() => {
+    window.__fb = []; const t0 = performance.now(); const say = (x) => window.__fb.push(`${Math.round(performance.now() - t0)}ms ${x}`); let wrapped = false, was = '';
+    setInterval(() => {
+      if (!wrapped && typeof window.fbq === 'function') { wrapped = true; const real = window.fbq; for (const a of real.queue || []) say(`queued ${JSON.stringify([...a]).slice(0, 170)}`); window.fbq = new Proxy(real, { apply(t, th, a) { say(`call ${JSON.stringify(a).slice(0, 170)}`); return Reflect.apply(t, th, a); } }); }
+      if (!wrapped) return; let st = ''; try { st = JSON.stringify(window.fbq.getState?.().pixels?.map((p) => ({ sent: p.eventCount, user: Object.keys(p.userData || {}).join() }))); } catch (e) { st = e.message; }
+      const now = `library ${window.fbq.callMethod ? 'in' : 'not in'}, waiting ${window.fbq.queue?.length}, ${st || ''}`; if (now !== was) { was = now; say(now); }
+    }, 20);
+  });
   if (init) await c.addInitScript(init);
   const page = await c.newPage(); page.on('pageerror', (e) => said.add(`page error: ${e.message.slice(0, 160)}`)); page.on('console', (m) => { if (/pixel|tiktok|gtm|duplicate/i.test(m.text())) said.add(`${m.type()}: ${m.text().slice(0, 200)}`); });
   const step = async (name, act, wait = 4200) => { at = name; try { await act(); } catch (e) { console.log(`   STEP FAILED ${name}: ${e.message.split('\n')[0].slice(0, 200)}`); } await page.waitForTimeout(wait); };
-  const link = (href) => page.evaluate((h) => { const l = [...document.querySelectorAll(`a[href^="${h}"]`)].find((x) => x.getClientRects().length && new URL(x.href).pathname !== location.pathname); if (!l) throw new Error(`no link to ${h}`); l.click(); }, href);
+  const link = (href, exact = false) => page.evaluate(([h, e]) => { const l = [...document.querySelectorAll(e ? `a[href="${h}"]` : `a[href^="${h}"]`)].find((x) => x.getClientRects().length && new URL(x.href).pathname !== location.pathname); if (!l) throw new Error(`no link to ${h}`); l.click(); }, [href, exact]);
   const press = (name) => page.getByRole('button', { name, exact: true }).first().click({ timeout: 8000 });
   await step('landing', async () => { await page.goto(`${B}/`, { waitUntil: 'load', timeout: 90000 }); await page.mouse.move(300, 300); await page.mouse.wheel(0, 60); if (phone) await page.touchscreen.tap(5, 400); }, 9000);
-  await step('shop', () => link('/shop'));
+  await step('shop', () => link('/shop', true));
   await step('product', () => link('/product/table-ball-happy-winner'));
   await step('add to cart', () => press('Add to Cart'));
   await step('cart', () => link('/cart'));
-  await step('checkout', () => link('/checkout'));
+  await step('checkout', () => page.locator('main').getByRole('button', { name: /checkout/i }).first().click({ timeout: 8000 }));
   await step('typing details', async () => {
     const f = (l) => page.getByLabel(l, { exact: true }); await f('Phone number').fill('01512845641'); await f('Email (optional)').fill('rahima@example.com'); await f('First name (optional)').fill('Rahima'); await f('Last name').fill('Khatun'); await f('Full address with thana').fill('House 1, Mirpur 10');
     await f('City').fill('Dhaka'); await f('City').blur();
   });
   await step('placing the order', async () => { await press('Complete order'); await page.waitForURL('**/order-confirmation**', { timeout: 15000 }).catch(() => page.waitForURL((x) => !x.pathname.startsWith('/checkout'), { timeout: 5000 })); }, 6000);
-  await step('home after the order', () => link('/'));
+  await step('home after the order', () => link('/', true));
   await step('second product', async () => { await link('/product/'); });
   await step('Buy Now', () => press('Buy Now'), 5000);
   await step('WhatsApp', () => page.evaluate(() => { const l = [...document.querySelectorAll('a[href*="wa.me"], a[href*="whatsapp"]')].find((x) => x.getClientRects().length); if (!l) throw new Error('no WhatsApp link'); l.removeAttribute('target'); l.addEventListener('click', (e) => e.preventDefault()); l.click(); }));
 
   console.log(`\n===== ${label} =====`);
+  const fb = await page.evaluate(() => window.__fb).catch((e) => [e.message]);
   let last = ''; for (const h of hits) { if (h.at !== last) { last = h.at; console.log(`-- ${h.at}`); } console.log(`   ${String(h.t).padStart(6)} ${h.via.padEnd(14)} ${h.name.padEnd(19)} id=${h.id ? h.id.slice(-8) : '-NONE-  '} ${[h.path, h.key, h.trigger && `trigger ${h.trigger}`, h.ids && `items ${h.ids}`, h.value !== '' && `value ${h.value}`, h.url, h.title && `"${h.title}"`, h.user && `[${h.user}]`].filter(Boolean).join(' ')}`); }
   const same = (n) => ({ Pageview: 'PageView' })[n] || n; const events = hits.filter((h) => !['TikTok browser'].includes(h.via) || h.path === 'pixel');
   for (const who of ['Meta', 'TikTok']) {
@@ -94,9 +109,11 @@ async function visit(label, { phone = false, init, patch } = {}) {
   }
   console.log(`== Google: ${JSON.stringify(Object.entries(hits.filter((h) => h.via === 'Google').reduce((a, h) => ({ ...a, [h.name]: (a[h.name] || 0) + 1 }), {})))}`);
   console.log(`== elsewhere: ${[...other].map(([k, n]) => `${k} x${n}`).join(', ')}`); for (const x of said) console.log(`== page said: ${x}`);
+  console.log('== Meta pixel in the page:'); for (const x of fb) console.log(`   ${x}`);
   await c.close();
 }
 await visit('as live');
 await visit('as live, phone', { phone: true });
-await visit('TikTok loaded by the shop only', { init: () => { window.__immTtqLoaded = true; } });
+await visit('container without its TikTok tags', { patch: (u, b) => (u.pathname === '/gtm.js' ? Buffer.from(b.toString().replace(/\["add",3,4\]/g, '["add",3]').replace(/\["add",2,5\]/g, '["add",2]')) : b) });
+await visit('Meta started once', { init: () => { document.addEventListener('DOMContentLoaded', () => { const x = document.createElement('template'); x.id = 'fb-pixel-script'; document.head.appendChild(x); }); } });
 await browser.close(); process.exit(0);
