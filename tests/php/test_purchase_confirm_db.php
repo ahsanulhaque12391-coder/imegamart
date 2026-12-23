@@ -89,6 +89,11 @@ $pdo->exec("INSERT INTO orders (order_id, customer_name, customer_phone, distric
 purchaseSaveContext($pdo, 'IMSHOPNUMBER', ['visitor_id' => 'visitor-shop']);
 T::same([], trackingKnownCustomer($pdo, 'visitor-shop'), "nor does one whose order is under the shop's own number: no name, no city");
 
+T::group("purchase/confirm: an order under the shop's own number is reported to nobody");
+$shopSale = purchaseDispatchOrder($pdo, 'IMSHOPNUMBER');
+T::same(['', 'shop_phone'], [$shopSale['event_id'], $shopSale['reason']], 'confirmed, but there is no customer to match');
+T::same(0, (int) $pdo->query("SELECT COUNT(*) FROM purchase_events WHERE order_id = 'IMSHOPNUMBER'")->fetchColumn(), 'no purchase identity is minted');
+
 T::group('purchase/confirm: test order blocked by default, override sends');
 $blocked = purchaseDispatchOrder($pdo, 'IMTESTKNOWN');
 T::same('', $blocked['event_id'], 'no Purchase for a test order by default');

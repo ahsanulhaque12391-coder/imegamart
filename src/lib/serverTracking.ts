@@ -5,6 +5,7 @@
  */
 import { trackingConfigReady } from '@/lib/trackingConfig';
 import { SHOP_EMAILS, SHOP_PHONES, customerEmail, isShopPhone } from '@/lib/shopIdentity';
+import { isStaffBrowser } from '@/lib/staffBrowser';
 import {
   isDuplicateEvent,
   isValidEventId,
@@ -335,6 +336,7 @@ export async function identifyTikTok(phone: string, email?: string) {
 
 /** Fire both CAPI endpoints for a given event */
 export function sendServerSideEvent(eventName: string, eventId: string, userData?: { name?: string; phone?: string; email?: string; district?: string }, customData?: ServerEventPayload['custom_data']) {
+  if (isStaffBrowser()) return; // the relays would drop it anyway
   sendFacebookCAPI(eventName, eventId, userData, customData);
   sendTikTokCAPI(eventName, eventId, userData, customData);
 }

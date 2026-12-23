@@ -9,12 +9,30 @@ import ImageUpload from '@/components/ui/image-upload';
 import { getAdminSession, hasAdminRole } from '@/lib/adminAuth';
 import { createAdminUser, getAdminUsers, updateAdminUser, deleteAdminUser, type AdminUser, type AdminRole, changePassword } from '@/services/api';
 import type { Dispatch, SetStateAction } from "react";
+import { Switch } from '@/components/ui/switch';
+import { isCountedForTesting, leaveBrowserOut } from '@/lib/staffBrowser';
 
 interface Props { tracking: TrackingConfigAdmin; setTracking: Dispatch<SetStateAction<TrackingConfigAdmin>>; saving: boolean; onSave: () => void; }
 
 export default function TrackingTab({ tracking, setTracking, saving, onSave }: Props) {
+  const [leftOut, setLeftOut] = useState(() => !isCountedForTesting());
   return (
     <>
+          {/* The shop's own visits: a cookie in this browser, so there is nothing to save */}
+          <div className="bg-background border rounded-lg p-4">
+            <div className="flex items-center justify-between gap-3">
+              <div>
+                <h3 className="text-sm font-heading font-bold">Leave this browser out of tracking</h3>
+                <p className="text-xs text-muted-foreground mt-0.5">
+                  {leftOut
+                    ? 'Your own visits from here do not go to Meta, TikTok, Google or Clarity. Every browser an admin signs in on is left out.'
+                    : 'For up to 24 hours this browser is counted like a customer\'s, so you can test the tags: open the shop page again to start. After that it is left out again.'}
+                </p>
+              </div>
+              <Switch checked={leftOut} onCheckedChange={(out) => { leaveBrowserOut(out); setLeftOut(out); }} aria-label="Leave this browser out of tracking" />
+            </div>
+          </div>
+
           {/* Facebook Pixel + CAPI */}
           <div className="bg-background border rounded-lg p-4 space-y-3">
             <div className="flex items-center justify-between">
