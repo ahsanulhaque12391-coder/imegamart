@@ -51,7 +51,7 @@ sql("INSERT INTO site_settings (setting_key, setting_value) VALUES ('order_numbe
 sql(`ALTER TABLE products ADD COLUMN IF NOT EXISTS inline_checkout TINYINT(1) DEFAULT 0; UPDATE products SET inline_checkout = 1, variants = '${JSON.stringify(['Red', 'Blue'].map((color, i) => ({ id: `c${i}`, size: '', color, colorHex: ['#d22', '#22d'][i], stock: 4 + i, price: 2550, sku: '', image: '', images: [] })))}' WHERE id = 101`); // as on the live shop: the order form inside the Moon Light page
 const ctx = await browser.newContext(phone(360, 760));
 async function order({ slug, tel, city, address, want, pick, repick, email, shots }) {
-  sql('DELETE FROM order_guard_attempts');
+  sql('DELETE FROM order_guard_attempts'); await new Promise((r) => setTimeout(r, 6500)); // orders.php takes ten a minute from one address
   const page = await ctx.newPage(); const errs = []; watch(page, errs);
   await page.goto(`${B}/product/${slug}`); await page.getByRole('button', { name: 'Buy Now', exact: true }).first().click();
   await page.waitForURL('**/checkout**'); await page.waitForTimeout(500);
