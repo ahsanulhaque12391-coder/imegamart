@@ -50,7 +50,7 @@ const rates = async (page) => { const s = page.locator('section[aria-labelledby=
 sql("INSERT INTO site_settings (setting_key, setting_value) VALUES ('order_number_next', '26511') ON DUPLICATE KEY UPDATE setting_value = '26511'");
 sql(`ALTER TABLE products ADD COLUMN IF NOT EXISTS inline_checkout TINYINT(1) DEFAULT 0; UPDATE products SET inline_checkout = 1, variants = '${JSON.stringify(['Red', 'Blue'].map((color, i) => ({ id: `c${i}`, size: '', color, colorHex: ['#d22', '#22d'][i], stock: 4 + i, price: 2550, sku: '', image: '', images: [] })))}' WHERE id = 101`); // as on the live shop: the order form inside the Moon Light page
 const ctx = await browser.newContext(phone(360, 760));
-async function order({ slug, tel, city, address, want, pick, email, shots }) {
+async function order({ slug, tel, city, address, want, pick, repick, email, shots }) {
   sql('DELETE FROM order_guard_attempts');
   const page = await ctx.newPage(); const errs = []; watch(page, errs);
   await page.goto(`${B}/product/${slug}`); await page.getByRole('button', { name: 'Buy Now', exact: true }).first().click();
@@ -62,13 +62,15 @@ async function order({ slug, tel, city, address, want, pick, email, shots }) {
   check(await page.getByText('Please enter your city', { exact: true }).isVisible() && Number(sql('SELECT COUNT(*) FROM orders')) === before, 'an empty form is stopped and says what is missing');
   if (shots) await shots.errors?.(page);
   await page.getByLabel('Phone number', { exact: true }).fill(tel); if (email) await page.getByLabel('Email (optional)', { exact: true }).fill(email);
-  await page.getByLabel('First name (optional)', { exact: true }).fill('Rahima'); await page.getByLabel('Last name', { exact: true }).fill('Khatun'); await page.getByLabel('Address', { exact: true }).fill(address);
+  await page.getByLabel('First name (optional)', { exact: true }).fill('Rahima'); await page.getByLabel('Last name', { exact: true }).fill('Khatun'); await page.getByLabel('Full address with thana', { exact: true }).fill(address);
   await writeCity(page, city); let row = await rates(page);
   if (pick) {
     check(row.on === '' && row.off === 0, `${city}: not known, so nothing is chosen for the customer (${row.all})`);
     await button(page).click(); await page.waitForTimeout(600); check(Number(sql('SELECT COUNT(*) FROM orders')) === before, 'and without a rate the order is stopped');
     await page.getByRole('radio', { name: pick }).check(); await page.waitForTimeout(300); row = await rates(page);
   }
+  if (repick) { await page.getByRole('radio', { name: repick }).check(); await page.waitForTimeout(300); row = await rates(page); }
+  check(row.off === 0 && ['Inside Dhaka', 'Dhaka sub-area', 'Outside Dhaka'].every((x) => row.all.includes(x)), 'three options, all open');
   console.log(`-- ${city}: ${row.all}  [chosen: ${row.on}]`); check(row.on.includes(want), `${city}: the chosen rate is ${want}`);
   if (shots) await shots.picked?.(page);
   await button(page).click(); await page.waitForURL('**/order-confirmed**'); await page.waitForTimeout(1500);
@@ -89,6 +91,9 @@ const rows = [
   ['Ashulia, written in Bangla', 'sub_dhaka', '100.00', 'ashulia-dhaka', 'ঢাকা', 'বাসা ৫, জামগড়া, আশুলিয়া', '-', await order({ slug: 'led-desk-lamp', tel: '01612845636', city: 'আশুলিয়া', want: '৳100', address: 'বাসা ৫, জামগড়া, আশুলিয়া' })],
   ['Gazipur', 'outside_dhaka', '130.00', '', 'গাজীপুর', 'House 9, Tongi Bazar', '-', await order({ slug: 'led-desk-lamp', tel: '01912845635', city: 'Gazipur', want: '৳130', address: 'House 9, Tongi Bazar' })],
   ['Sreepur, Gazipur: the thana goes along', 'outside_dhaka', '130.00', 'sreepur-gazipur', 'গাজীপুর', 'House 9, Sreepur', '-', await order({ slug: 'led-desk-lamp', tel: '01912845638', city: 'Sreepur, Gazipur', want: '৳130', address: 'House 9' })],
+  ['Dhaka as the city, Bogura in the address', 'inside_dhaka', '80.00', '', 'ঢাকা', 'Malotinagar bogura', '-', await order({ slug: 'led-desk-lamp', tel: '01912845642', city: 'Dhaka', want: 'Inside Dhaka ৳80', address: 'Malotinagar bogura' })],
+  ['Dhaka as the city, the customer picks the sub-area', 'sub_dhaka', '100.00', '', 'ঢাকা', 'House 7, Savar', '-', await order({ slug: 'led-desk-lamp', tel: '01912845643', city: 'Dhaka', want: 'Dhaka sub-area ৳100', repick: /Dhaka sub-area/, address: 'House 7, Savar' })],
+  ['Rajshahi, the customer picks Inside Dhaka', 'inside_dhaka', '80.00', 'Rajshahi', 'ঢাকা', 'House 9, Rajshahi', '-', await order({ slug: 'led-desk-lamp', tel: '01912845644', city: 'Rajshahi', want: 'Inside Dhaka ৳80', repick: /Inside Dhaka/, address: 'House 9' })],
   ['a city nobody knows, outside', 'outside_dhaka', '130.00', '', 'Kalibari', 'House 2', '-', await order({ slug: 'led-desk-lamp', tel: '01912845639', city: 'Kalibari', want: '৳130', pick: /Outside Dhaka/, address: 'House 2' })],
   ['a city nobody knows, inside', 'inside_dhaka', '80.00', 'Kalibari', 'ঢাকা', 'House 2, Kalibari', '-', await order({ slug: 'led-desk-lamp', tel: '01912845640', city: 'Kalibari', want: '৳80', pick: /Inside Dhaka/, address: 'House 2' })],
 ];
@@ -98,7 +103,7 @@ for (const [name, zone, want, area, district, address, mail, row] of rows) check
   sql('DELETE FROM order_guard_attempts'); const before = Number(sql('SELECT COUNT(*) FROM orders'));
   const page = await ctx.newPage(); const errs = []; watch(page, errs); await page.goto(`${B}/product/step-first-walker-moon-light`);
   await page.locator('#pdp-checkout form').waitFor({ state: 'attached' }); await page.getByLabel('Phone number', { exact: true }).fill('01512845641');
-  await page.getByLabel('Last name', { exact: true }).fill('Khatun'); await page.getByLabel('Address', { exact: true }).fill('House 1'); await writeCity(page, 'Mirpur 10, Dhaka');
+  await page.getByLabel('Last name', { exact: true }).fill('Khatun'); await page.getByLabel('Full address with thana', { exact: true }).fill('House 1'); await writeCity(page, 'Mirpur 10, Dhaka');
   await button(page).click(); await page.waitForTimeout(700);
   check(await page.getByText('Please choose Colour first').isVisible() && Number(sql('SELECT COUNT(*) FROM orders')) === before, 'inside a product page: without a colour there is no order, and the page says so');
   await page.getByRole('button', { name: 'Blue', exact: true }).click(); await page.waitForTimeout(300);

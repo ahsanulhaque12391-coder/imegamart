@@ -4,7 +4,7 @@ import { expect, type Page } from '@playwright/test';
 
 export const orderButton = (page: Page) => page.locator('#checkout-form button[type="submit"]');
 
-/** The two rows under "Shipping method". */
+/** The three rows under "Shipping method". */
 export const shippingRates = (page: Page) => page.getByRole('radiogroup', { name: 'Shipping method' });
 export const chosenRate = (page: Page) => shippingRates(page).locator('label').filter({ has: page.locator('input:checked') });
 
@@ -36,6 +36,6 @@ export async function fillContact(page: Page, phone = '01715839274') {
 /** Everything a cash-on-delivery order needs. */
 export async function fillDelivery(page: Page, { phone, address = 'বাসা ১২, রোড ৩, ধানমন্ডি', city = 'Dhaka' }: { phone?: string; address?: string; city?: string } = {}) {
   await fillContact(page, phone);
-  await page.getByLabel('Address', { exact: true }).fill(address);
+  await page.getByLabel('Full address with thana', { exact: true }).fill(address);
   await writeCity(page, city);
 }

@@ -2,13 +2,13 @@ import { readFileSync } from 'node:fs';
 import { describe, it, expect } from 'vitest';
 import { AREAS } from '@/lib/areas';
 import { findPlace } from '@/lib/cityMatch';
-import { deliveryAddress, orderPlace, placeOf, ratesFor, zoneOf } from '@/lib/deliveryPlace';
+import { deliveryAddress, orderPlace, placeOf, zoneOf } from '@/lib/deliveryPlace';
 import type { DeliveryZone } from '@/lib/districts';
 
-/** A typed city decides the delivery charge, so what people write has to end at the rate the server charges. */
+/** A typed city selects the delivery rate beforehand, so what people write has to end at the rate the server has for it. */
 const zones = { i: 'inside_dhaka', s: 'sub_dhaka', o: 'outside_dhaka' } as const;
 const server = JSON.parse(readFileSync('e2e/fixtures/areas.zones.json', 'utf8')) as Record<string, keyof typeof zones>;
-const find = (city: string, more = {}) => findPlace(city, { areas: AREAS, ...more });
+const find = (city: string) => findPlace(city, { areas: AREAS });
 
 describe('findPlace: which rate a typed city is', () => {
   it('gives every one of the 605 areas the rate the server has for it, in both scripts', () => {
@@ -67,20 +67,6 @@ describe('findPlace: which rate a typed city is', () => {
     for (const city of ['', ' ', 'Kalibari', 'Rampur', 'Village', 'Colony', 'College Road', 'Sadar', 'বাজার', 'Bangladesh', '01712345678', 'asdf']) expect(find(city), city).toBeNull();
   });
 
-  it('reads the town in the address or the postal code when the city is only "Dhaka", or unknown', () => {
-    const at = (address: string, postalCode = '', city = 'Dhaka') => { const p = find(city, { address, postalCode }); return p && [p.area || p.district, p.zone]; };
-    expect(at('House 7, College Road, Savar')).toEqual(['savar-dhaka', 'sub_dhaka']);
-    expect(at('বাসা ৭, কলেজ রোড, সাভার, ঢাকা-১৩৪০')).toEqual(['savar-dhaka', 'sub_dhaka']);
-    expect(at('house 7 college road savar')).toEqual(['savar-dhaka', 'sub_dhaka']);
-    expect(at('House 4, Tongi, Gazipur')).toEqual(['গাজীপুর', 'outside_dhaka']);
-    expect(at('Bank Colony', '১৩৪০')).toEqual(['ঢাকা', 'sub_dhaka']);
-    expect(at('House 4, Kalibari', '3500', 'Kalibari')).toEqual(['', 'outside_dhaka']);
-    // A road, a bus counter or a building named after a town is not that town.
-    for (const address of ['Shop 12, Chittagong Road', 'House 3, Savar Road', 'Savar bus counter, Gabtoli', 'Faridpur Bhaban, Motijheel', '12 Nawabganj, Lalbagh', '']) expect(at(address), address).toEqual(['ঢাকা', 'inside_dhaka']);
-    // What the city says itself is stronger.
-    expect(at('Lane 3, Savar', '1340', 'Mirpur')).toEqual(['mirpur-dhaka', 'inside_dhaka']);
-  });
-
   it('works for districts and the towns around Dhaka before the long list has loaded', () => {
     expect(['Dhaka', 'Savar', 'Comilla', 'Mirpur'].map((city) => findPlace(city)?.zone)).toEqual(['inside_dhaka', 'sub_dhaka', 'outside_dhaka', undefined]);
   });
@@ -95,7 +81,7 @@ describe('what the page shows is what the server charges', () => {
   };
   const order = (address: string, city: string, picked: DeliveryZone | '' = '', postalCode = '') => {
     const form = { address, city, postalCode, picked };
-    const place = placeOf(form, AREAS);
+    const place = placeOf(city, AREAS);
     const zone = zoneOf(form, place);
     if (!zone) return 'the customer picks';
     const { area, district } = orderPlace(form, place, zone);
@@ -121,20 +107,20 @@ describe('what the page shows is what the server charges', () => {
     expect(order('House 5', 'Kalibari', 'outside_dhaka')).toEqual(['outside_dhaka', '', 'Kalibari', 'House 5']);
   });
 
-  it('honours a dearer pick and never a cheaper one', () => {
+  it('takes the rate the customer picks, whatever the city says, and keeps the city in the address', () => {
     expect(order('House 5', 'Mirpur', 'outside_dhaka')).toEqual(['outside_dhaka', '', 'Mirpur', 'House 5']); // the one in Kushtia
-    expect(order('House 5', 'Chattogram', 'inside_dhaka')).toEqual(['outside_dhaka', '', 'চট্টগ্রাম', 'House 5']);
-    expect(order('House 5', 'Savar', 'inside_dhaka')).toEqual(['sub_dhaka', 'savar-dhaka', 'ঢাকা', 'House 5, Savar']);
+    expect(order('House 5', 'Chattogram', 'inside_dhaka')).toEqual(['inside_dhaka', 'Chattogram', 'ঢাকা', 'House 5, Chattogram']);
+    expect(order('House 5', 'Savar', 'inside_dhaka')).toEqual(['inside_dhaka', 'Savar', 'ঢাকা', 'House 5, Savar']);
+    expect(order('House 5', 'Gazipur', 'sub_dhaka')).toEqual(['sub_dhaka', 'Gazipur', 'ঢাকা', 'House 5, Gazipur']);
+    expect(order('House 5, Savar', 'Dhaka', 'sub_dhaka')).toEqual(['sub_dhaka', '', 'ঢাকা', 'House 5, Savar']);
+    expect(order('House 5', 'Dhaka', 'outside_dhaka')).toEqual(['outside_dhaka', '', 'Dhaka', 'House 5']);
   });
 
-  it('offers two rates: the sub-area takes the place of the city, a too cheap one is off', () => {
-    const offered = (city: string) => ratesFor(find(city)).map((rate) => `${rate.zone}${rate.available ? '' : ' (off)'}`);
-    expect(offered('')).toEqual(['inside_dhaka', 'outside_dhaka']);
-    expect(offered('Kalibari')).toEqual(['inside_dhaka', 'outside_dhaka']);
-    expect(offered('Uttara')).toEqual(['inside_dhaka', 'outside_dhaka']);
-    expect(offered('Savar')).toEqual(['sub_dhaka', 'outside_dhaka']);
-    expect(offered('Sylhet')).toEqual(['inside_dhaka (off)', 'outside_dhaka']);
-    // Nothing written yet: Inside Dhaka is selected.
-    expect([zoneOf({ city: '', picked: '' }, null), zoneOf({ city: '', picked: 'outside_dhaka' }, null)]).toEqual(['inside_dhaka', 'outside_dhaka']);
+  it('never reads the rate from the address', () => {
+    for (const address of ['Malotinagar bogura', 'House 7, College Road, Savar', 'House 4, Tongi, Gazipur']) expect(order(address, 'Dhaka', '', '5800')).toEqual(['inside_dhaka', '', 'ঢাকা', `${address}, Postal: 5800`]);
+  });
+
+  it('has Inside Dhaka selected until a city is written', () => {
+    expect([zoneOf({ city: '', picked: '' }, null), zoneOf({ city: '', picked: 'sub_dhaka' }, null)]).toEqual(['inside_dhaka', 'sub_dhaka']);
   });
 });

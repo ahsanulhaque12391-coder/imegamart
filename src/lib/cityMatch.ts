@@ -1,13 +1,10 @@
 /**
- * Knows a typed city, so that the city decides the delivery charge.
+ * Knows a typed city, so that its delivery rate is selected before the customer looks.
  *
- * The checkout asks for "City" in free text. People write it in two
- * scripts and many spellings (Comilla, Cumilla, কুমিল্লা), with the thana ("Sreepur,
- * Gazipur") or with the division ("Gazipur, Dhaka"). findPlace() says which place it
- * is; null means "not sure", and then the customer picks the rate.
- *
- * The shop never depends on it: orders.php prices the area it is sent from its own
- * list (order_pricing.php), and what is found here is on screen before the order.
+ * The checkout asks for "City" in free text. People write it in two scripts and many
+ * spellings (Comilla, Cumilla, কুমিল্লা), with the thana ("Sreepur, Gazipur") or with
+ * the division ("Gazipur, Dhaka"). findPlace() says which place it is; null means "not
+ * sure". It only suggests: the customer picks the rate.
  */
 import type { AreaNames } from './areas';
 import { DHAKA_TOWNS, DISTRICTS, districtLabelEn, type DeliveryZone } from './districts';
@@ -228,23 +225,10 @@ function placesIn(text: string, { exact, bySound, likely }: Index, guess: boolea
   return found;
 }
 
-/**
- * Which place a typed city is, or null when it is not clear.
- *
- * Someone in Savar or Gazipur may write "Dhaka" as the city and the town in the
- * address, so for "Dhaka", or a city we do not know, the end of the address and the
- * postal code count too.
- */
-export function findPlace(city: string, { areas = null, address = '', postalCode = '', guess = true }: {
-  areas?: AreaNames | null; address?: string; postalCode?: string; guess?: boolean;
-} = {}): CityPlace | null {
-  if (!city.trim()) return null;
-  const index = indexOf(areas);
-  const byAddress = () => placeAtEnd(address, index);
-  const byCode = placeOfPostalCode(postalCode);
-
-  const found = placesIn(city, index, guess);
-  if (!found.length) return byAddress() ?? byCode;
+/** Which place a typed city is, or null when it is not clear. */
+export function findPlace(city: string, { areas = null, guess = true }: { areas?: AreaNames | null; guess?: boolean } = {}): CityPlace | null {
+  const found = placesIn(city, indexOf(areas), guess);
+  if (!found.length) return null;
 
   const best = Math.min(...found.map((k) => k.kind));
   const top = found.filter((k) => k.kind === best).map((k) => k.place);
@@ -257,8 +241,6 @@ export function findPlace(city: string, { areas = null, address = '', postalCode
       return top.find((p) => p.area) ?? place;
     case Kind.Thana:
       return top.every((p) => p.district === place.district) ? place : { area: '', district: '', zone: 'outside_dhaka' };
-    case Kind.Dhaka:
-      return byAddress() ?? (byCode?.zone === 'sub_dhaka' ? byCode : place);
     default:
       return place;
   }
@@ -287,31 +269,4 @@ export function withoutDistrict(city: string, district: string): string {
     if (!from) return rest;
     rest = rest.slice(0, from.index).replace(/[^\p{L}\p{M}\p{N})]+$/u, '');
   }
-}
-
-/** The place an address ends with: "House 7, College Road, Savar" → Savar. "Chittagong Road" is a road, not Chattogram. */
-function placeAtEnd(address: string, { exact, bySound }: Index): CityPlace | null {
-  const words = wordsOf(address);
-  let dhaka: CityPlace | null = null;
-  while (words.length) {
-    const last = words[words.length - 1];
-    for (const name of [words.slice(-2).join(''), last]) {
-      if (EVERYWHERE.has(name)) continue; // Old Dhaka has a Nawabganj too
-      const place = (exact.get(name) ?? bySound.get(sound(name)))?.find((k) => k.kind === Kind.Town || k.kind === Kind.District)?.place;
-      if (place) return place;
-    }
-    const isDhaka = exact.get(last)?.find((k) => k.kind === Kind.Dhaka);
-    if (isDhaka) dhaka = isDhaka.place;
-    else if (!FILLER.has(last) || last === 'road' || last === 'রোড') break;
-    words.pop();
-  }
-  return dhaka;
-}
-
-/** Bangladesh Post: 1000–1299 is the city, 1300–1399 the rest of Dhaka district, everything above another district. */
-function placeOfPostalCode(postalCode: string): CityPlace | null {
-  const digits = postalCode.trim().replace(/[০-৯]/g, (d) => String('০১২৩৪৫৬৭৮৯'.indexOf(d)));
-  if (!/^[1-9]\d{3}$/.test(digits)) return null;
-  if (digits >= '1400') return { area: '', district: '', zone: 'outside_dhaka' };
-  return { area: '', district: DHAKA, zone: digits < '1300' ? 'inside_dhaka' : 'sub_dhaka' };
 }
