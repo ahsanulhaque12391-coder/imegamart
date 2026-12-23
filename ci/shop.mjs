@@ -48,6 +48,7 @@ const rates = async (page) => { const s = page.locator('section[aria-labelledby=
 
 // ── three orders ──
 sql("INSERT INTO site_settings (setting_key, setting_value) VALUES ('order_number_next', '26511') ON DUPLICATE KEY UPDATE setting_value = '26511'");
+sql('UPDATE products SET inline_checkout = 1 WHERE id = 101'); // as on the live shop: the order form inside the Moon Light page
 const ctx = await browser.newContext(phone(360, 760));
 async function order({ slug, tel, city, address, want, pick, email, shots }) {
   sql('DELETE FROM order_guard_attempts');
@@ -87,11 +88,25 @@ const rows = [
     thanks: async (page) => { await page.evaluate(() => window.scrollTo(0, 0)); await page.waitForTimeout(5000); await page.screenshot({ path: `${OUT}/owner-5-thanks.png` }); await page.screenshot({ path: `${OUT}/thanks-full.jpg`, type: 'jpeg', quality: 70, fullPage: true }); } } })],
   ['Ashulia, written in Bangla', 'sub_dhaka', '100.00', 'ashulia-dhaka', 'ঢাকা', 'বাসা ৫, জামগড়া, আশুলিয়া', '-', await order({ slug: 'led-desk-lamp', tel: '01612845636', city: 'আশুলিয়া', want: '৳100', address: 'বাসা ৫, জামগড়া, আশুলিয়া' })],
   ['Gazipur', 'outside_dhaka', '130.00', '', 'গাজীপুর', 'House 9, Tongi Bazar', '-', await order({ slug: 'led-desk-lamp', tel: '01912845635', city: 'Gazipur', want: '৳130', address: 'House 9, Tongi Bazar' })],
-  ['Sreepur, Gazipur: the thana goes along', 'outside_dhaka', '130.00', null, 'গাজীপুর', 'House 9, Sreepur', '-', await order({ slug: 'led-desk-lamp', tel: '01912845638', city: 'Sreepur, Gazipur', want: '৳130', address: 'House 9' })],
+  ['Sreepur, Gazipur: the thana goes along', 'outside_dhaka', '130.00', 'sreepur-gazipur', 'গাজীপুর', 'House 9, Sreepur', '-', await order({ slug: 'led-desk-lamp', tel: '01912845638', city: 'Sreepur, Gazipur', want: '৳130', address: 'House 9' })],
   ['a city nobody knows, outside', 'outside_dhaka', '130.00', '', 'Kalibari', 'House 2', '-', await order({ slug: 'led-desk-lamp', tel: '01912845639', city: 'Kalibari', want: '৳130', pick: /Outside Dhaka/, address: 'House 2' })],
   ['a city nobody knows, inside', 'inside_dhaka', '80.00', 'Kalibari', 'ঢাকা', 'House 2, Kalibari', '-', await order({ slug: 'led-desk-lamp', tel: '01912845640', city: 'Kalibari', want: '৳80', pick: /Inside Dhaka/, address: 'House 2' })],
 ];
-for (const [name, zone, want, area, district, address, mail, row] of rows) check(row[1] === district && row[2] === zone && row[4] === want && Number(row[5]) === Number(row[3]) + Number(want) && (area === null || row[6] === area) && row[7] === address && row[8] === mail, `${name}: ${row.join(' | ')}`);
+for (const [name, zone, want, area, district, address, mail, row] of rows) check(row[1] === district && row[2] === zone && row[4] === want && Number(row[5]) === Number(row[3]) + Number(want) && row[6] === (area || 'NULL') && row[7] === address && row[8] === mail, `${name}: ${row.join(' | ')}`);
+
+{ // ── from inside a product page ──
+  sql('DELETE FROM order_guard_attempts'); const before = Number(sql('SELECT COUNT(*) FROM orders'));
+  const page = await ctx.newPage(); const errs = []; watch(page, errs); await page.goto(`${B}/product/step-first-walker-moon-light`);
+  await page.locator('#pdp-checkout form').waitFor({ state: 'attached' }); await page.getByLabel('Phone number', { exact: true }).fill('01512845641');
+  await page.getByLabel('Last name', { exact: true }).fill('Khatun'); await page.getByLabel('Address', { exact: true }).fill('House 1'); await writeCity(page, 'Mirpur 10, Dhaka');
+  await button(page).click(); await page.waitForTimeout(700);
+  check(await page.getByText('Please choose Colour first').isVisible() && Number(sql('SELECT COUNT(*) FROM orders')) === before, 'inside a product page: without a colour there is no order, and the page says so');
+  await page.getByRole('button', { name: 'Blue', exact: true }).click(); await page.waitForTimeout(300);
+  await page.locator('#pdp-checkout').screenshot({ path: `${OUT}/owner-6-inside.png` });
+  await button(page).click(); await page.waitForURL('**/order-confirmed**'); await page.waitForTimeout(800); const id = await page.locator('p.font-mono').first().innerText();
+  const row = sql(`SELECT o.delivery_zone, o.delivery, o.total, o.delivery_area, o.address, i.variant FROM orders o JOIN order_items i ON i.order_id = o.id WHERE o.order_id='${id}'`).split('\t');
+  check(row[0] === 'inside_dhaka' && row[1] === '80.00' && row[2] === '2630.00' && row[5] === 'Blue', `inside a product page: ${id} | ${row.join(' | ')}`); check(errs.length === 0, `no errors on the way ${errs.join(' ; ')}`); await page.close();
+}
 
 // ── every page, five widths ──
 const pages = ['/', '/shop', '/shop?cat=kids-games', '/product/step-first-walker-moon-light', '/cart', '/checkout', '/track-order', '/contact', '/faq', '/about', '/shipping-policy', '/return-policy', '/refund-policy', '/privacy-policy', '/terms', '/login', '/wishlist', '/no-such-page'];

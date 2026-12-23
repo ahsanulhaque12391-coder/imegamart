@@ -309,7 +309,6 @@ export const translationsEn: Record<string, string> = {
   "checkout.city": "City",
   "checkout.postalCode": "Post code (optional)",
   "checkout.saveInfo": "Save this information for next time",
-  "checkout.smsOffers": "Text me with news and offers",
   "checkout.shippingMethod": "Shipping method",
   "checkout.rateInside": "Inside Dhaka",
   "checkout.pickRate": "Is this address inside or outside Dhaka city? Please choose.",

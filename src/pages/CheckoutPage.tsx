@@ -49,6 +49,8 @@ interface CheckoutPageProps {
   embeddedItem?: { productId: string; quantity: number; size?: string; color?: string };
   /** Embedded only: the customer pressed Buy Now, so begin-checkout tracking may fire. */
   armed?: boolean;
+  /** Embedded only: false when the product still needs a size or colour; the product page then says so at its pickers. */
+  ready?: () => boolean;
 }
 
 /**
@@ -61,7 +63,7 @@ function isMaybeReceived(err: unknown): boolean {
   return err instanceof TypeError || (err instanceof Error && (err.name === 'AbortError' || err.name === 'TimeoutError'));
 }
 
-export default function CheckoutPage({ embedded = false, embeddedItem, armed = true }: CheckoutPageProps = {}) {
+export default function CheckoutPage({ embedded = false, embeddedItem, armed = true, ready }: CheckoutPageProps = {}) {
   const { items: cartItems, subtotal: cartSubtotal, couponDiscount: cartCouponDiscount, clearCart, appliedCoupon } = useCart();
   const [searchParams] = useSearchParams();
   // Deferral: on the plain /checkout route the form + summary paint from the
@@ -366,6 +368,10 @@ export default function CheckoutPage({ embedded = false, embeddedItem, armed = t
 
   const placeOrder = async () => {
     if (isHoneypotFilled(honeypot)) return;
+    if (ready && !ready()) {
+      trackCheckoutError('validation', 'No size or colour chosen', orderTotal);
+      return;
+    }
 
     // On submit an incomplete number IS an error, so judge eagerly from here on.
     // validateDelivery() below applies the same rule, which keeps every other
@@ -438,7 +444,6 @@ export default function CheckoutPage({ embedded = false, embeddedItem, armed = t
     };
     const extraNote = [
       form.emailOffers && email ? 'Wants offers by email' : '',
-      form.smsOffers ? 'Wants offers by SMS' : '',
       form.billingSame ? '' : `Billing address: ${[
         fullName({ firstName: form.billingFirstName, lastName: form.billingLastName }),
         form.billingAddress, form.billingCity, form.billingPostalCode, form.billingPhone,

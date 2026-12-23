@@ -173,8 +173,6 @@ export function ContactFields({ idPrefix, form, errors, onChange, onToggle, onFo
       </div>
       <CheckRow id={id('emailOffers')} label={t('checkout.emailOffers')}
         checked={form.emailOffers} onChange={(v) => onToggle('emailOffers', v)} />
-      <CheckRow id={id('smsOffers')} label={t('checkout.smsOffers')}
-        checked={form.smsOffers} onChange={(v) => onToggle('smsOffers', v)} />
     </section>
   );
 }

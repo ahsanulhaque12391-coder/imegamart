@@ -18,7 +18,6 @@ export interface CheckoutDraft {
   /** The shipping method the customer tapped; '' = the city decides. */
   picked: DeliveryZone | '';
   emailOffers: boolean;
-  smsOffers: boolean;
   saveInfo: boolean;
   billingSame: boolean;
   billingFirstName: string;
@@ -31,7 +30,7 @@ export interface CheckoutDraft {
 
 export const emptyDraft: CheckoutDraft = {
   phone: '', email: '', firstName: '', lastName: '', address: '', city: '', postalCode: '', picked: '',
-  emailOffers: false, smsOffers: false, saveInfo: false,
+  emailOffers: false, saveInfo: false,
   billingSame: true, billingFirstName: '', billingLastName: '', billingAddress: '', billingCity: '', billingPostalCode: '', billingPhone: '',
 };
 

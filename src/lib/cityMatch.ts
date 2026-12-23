@@ -94,7 +94,7 @@ function sound(name: string): string {
     .replace(/ণ/g, 'ন').replace(/[শষ]/g, 'স').replace(/য/g, 'জ').replace(/ৎ/g, 'ত').replace(/ঙ/g, 'ং')
     .replace(/[\u09be-\u09cc]|[\u0985-\u0994]/g, 'া')
     .replace(/(.)\1+/gu, '$1')
-    .replace(/[aা]$/, '');
+    .replace(/(?:a|া)$/, '');
 }
 
 /** How many letters separate two sounds; more than `max` is just "more". */

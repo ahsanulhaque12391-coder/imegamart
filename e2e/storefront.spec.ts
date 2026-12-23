@@ -362,10 +362,10 @@ test.describe('shopping flows', () => {
     expect(await (await request.get('/__mock/orders')).json()).toHaveLength(0);
 
     await email.fill('rahim@example.com');
-    await page.getByLabel('Text me with news and offers').check();
+    await page.getByLabel('Email me with news and offers').check();
     const sent = page.waitForRequest((r) => r.url().includes('/api/orders.php') && r.method() === 'POST');
     await orderButton(page).click();
-    expect((await sent).postDataJSON()).toMatchObject({ customerName: 'রহিম', customerPhone: '01712845630', customerEmail: 'rahim@example.com', note: 'Wants offers by SMS', address: 'House 7, Uttara' });
+    expect((await sent).postDataJSON()).toMatchObject({ customerName: 'রহিম', customerPhone: '01712845630', customerEmail: 'rahim@example.com', note: 'Wants offers by email', address: 'House 7, Uttara' });
     await expect(page).toHaveURL(/order-confirmed/);
 
     // Without an email the order goes through as well.
@@ -684,6 +684,30 @@ test.describe('shopping flows', () => {
     // Buy Now never touched the cart.
     await page.goto('/cart');
     await expect(page.getByText('Your cart is empty')).toBeVisible();
+  });
+
+  test('the order form inside a product page: no order without a size, then it goes through from there', async ({ page, request }) => {
+    await page.route('**/api/products.php*', async (route) => {
+      const response = await route.fetch();
+      const body = (await response.text()).replaceAll('"slug":"cotton-casual-tshirt"', '"inline_checkout":1,"slug":"cotton-casual-tshirt"');
+      await route.fulfill({ response, body });
+    });
+    await page.goto('/product/cotton-casual-tshirt');
+    await expect(page.getByRole('heading', { name: 'Order this product here' })).toBeVisible();
+    await fillDelivery(page, { city: 'Savar' });
+    await expect(chosenRate(page)).toContainText('৳100');
+    await orderButton(page).click();
+    await expect(page.getByRole('alert').filter({ hasText: 'Size' })).toBeInViewport();
+    expect(await (await request.get('/__mock/orders')).json()).toHaveLength(0);
+
+    await page.getByRole('button', { name: 'XL', exact: true }).click();
+    await page.getByRole('button', { name: 'সাদা', exact: true }).click();
+    await expect(page.getByLabel('City', { exact: true })).toHaveValue('Savar');
+    await orderButton(page).click();
+    await expect(page).toHaveURL(/order-confirmed/);
+    const [order] = await (await request.get('/__mock/orders')).json();
+    expect(order).toMatchObject({ deliveryZone: 'sub_dhaka', delivery: 100 });
+    expect(order.items[0].variant).toContain('XL');
   });
 
   test('Buy Now: a cart left in the background cannot pay for its delivery', async ({ page, request }) => {

@@ -309,7 +309,6 @@ export const translationsBn: Record<string, string> = {
   "checkout.city": "শহর",
   "checkout.postalCode": "পোস্ট কোড (ঐচ্ছিক)",
   "checkout.saveInfo": "পরের বার ব্যবহারের জন্য এই তথ্য সেভ করুন",
-  "checkout.smsOffers": "নতুন পণ্য ও অফারের খবর মেসেজে পেতে চাই",
   "checkout.shippingMethod": "শিপিং পদ্ধতি",
   "checkout.rateInside": "ঢাকার ভেতরে",
   "checkout.pickRate": "ঠিকানাটি ঢাকা শহরের ভেতরে, না বাইরে? বেছে নিন।",
