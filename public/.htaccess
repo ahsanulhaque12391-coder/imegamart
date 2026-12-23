@@ -172,6 +172,8 @@ AddType font/woff2 .woff2
 
   # Content-Security-Policy — strict XSS protection
   # https://www.youtube.com serves the official IFrame Player API script.
+  # https://www.facebook.com in frame-src and form-action: the Meta Pixel posts every event that is
+  # too long for an address (most of ViewContent, AddToCart, PageView) as a form into a hidden frame.
   Header always set Content-Security-Policy "\
     default-src 'self'; \
     script-src 'self' 'unsafe-inline' 'unsafe-eval' https://www.googletagmanager.com https://www.google-analytics.com https://connect.facebook.net https://static.cloudflareinsights.com https://cdn.jsdelivr.net https://analytics.tiktok.com https://www.youtube.com https://www.clarity.ms https://*.clarity.ms; \
@@ -180,11 +182,11 @@ AddType font/woff2 .woff2
     img-src 'self' data: https: blob:; \
     font-src 'self' data:; \
     connect-src 'self' https: wss:; \
-    frame-src https://www.youtube-nocookie.com https://www.youtube.com https://player.vimeo.com https://tokenized-sandbox.bka.sh https://tokenized.pay.bka.sh https://checkout.pay.bka.sh; \
+    frame-src https://www.youtube-nocookie.com https://www.youtube.com https://player.vimeo.com https://tokenized-sandbox.bka.sh https://tokenized.pay.bka.sh https://checkout.pay.bka.sh https://www.facebook.com; \
     media-src 'self' https: blob:; \
     object-src 'none'; \
     base-uri 'self'; \
-    form-action 'self' https://tokenized.pay.bka.sh https://checkout.pay.bka.sh; \
+    form-action 'self' https://tokenized.pay.bka.sh https://checkout.pay.bka.sh https://www.facebook.com; \
     frame-ancestors 'none'; \
     upgrade-insecure-requests"
 </IfModule>
