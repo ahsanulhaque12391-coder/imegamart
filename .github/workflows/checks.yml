@@ -24,6 +24,7 @@ jobs:
 
   front:
     needs: plan
+    if: "!contains(needs.plan.outputs.jobs, ' live ')"
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
@@ -123,8 +124,26 @@ jobs:
         if: always()
         with: { name: results-nginx, path: results, retention-days: 3 }
 
+  live:
+    needs: plan
+    if: contains(needs.plan.outputs.jobs, ' live ')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix: { include: [{ what: pages, part: 0, parts: 3 }, { what: pages, part: 1, parts: 3 }, { what: pages, part: 2, parts: 3 }, { what: lh, part: 0, parts: 2 }, { what: lh, part: 1, parts: 2 }] }
+    env: { WHAT: "${{ matrix.what }}", PART: "${{ matrix.part }}", PARTS: "${{ matrix.parts }}" }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: bash ci/audit.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: "results-live-${{ matrix.what }}-${{ matrix.part }}", path: results, retention-days: 3 }
+
   publish:
-    needs: [plan, front, php, e2e, nginx, shop, ga]
+    needs: [plan, front, php, e2e, nginx, shop, ga, live]
     if: always() && needs.front.result != 'cancelled'
     runs-on: ubuntu-24.04
     steps:
