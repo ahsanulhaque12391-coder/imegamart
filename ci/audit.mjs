@@ -12,11 +12,11 @@ const mark = { name: '_imm_staff', value: '1', domain: HOST, path: '/', secure: 
 const say = (...a) => console.log(...a);
 const short = (u) => String(u).replace(B, '').replace(/^https?:\/\//, '').slice(0, 110);
 
-const browser = await chromium.launch({ channel: 'chrome' });
+const ANY = process.env.INSECURE ? { ignoreHTTPSErrors: true } : {}; const browser = await chromium.launch({ channel: 'chrome' });
 const size = (w) => (w < 700 ? { viewport: { width: w, height: w < 400 ? 740 : 823 }, deviceScaleFactor: 2.6, isMobile: true, hasTouch: true, userAgent: 'Mozilla/5.0 (Linux; Android 13; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Mobile Safari/537.36' }
   : { viewport: { width: w, height: 900 }, deviceScaleFactor: 1 });
 async function open(w, extra) {
-  const c = await browser.newContext(size(w)); await c.addCookies([mark]);
+  const c = await browser.newContext({ ...size(w), ...ANY }); await c.addCookies([mark]);
   // Not shown to customers as "viewing now", and no relay is called at all.
   await c.route(/product-presence|\/api\/track\/|\/g\/collect|\/g\/c\?/, (r) => r.fulfill({ status: 200, contentType: 'application/json', body: '{"success":true,"viewers":0}' }));
   await c.addInitScript(() => {
@@ -73,7 +73,7 @@ const facts = (page) => page.evaluate(() => {
 const axe = async (page) => { if (!AXE) return ['axe is not installed here']; await page.evaluate(AXE); return page.evaluate(async () => (await window.axe.run(document, { runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice'] } })).violations.map((v) => `${v.id} [${v.impact}] ${v.nodes.length}: ${v.nodes.slice(0, 5).map((n) => `${n.html.replace(/\s+/g, ' ').slice(0, 110)}${n.any?.[0]?.data?.contrastRatio ? ` {${n.any[0].data.fgColor} on ${n.any[0].data.bgColor} ${n.any[0].data.contrastRatio}}` : ''}`).join(' ~ ')}`)); };
 
 // ── the list of pages: the sitemap's own, and those it leaves out ──
-const map = await (await browser.newContext()).request.get(`${B}/sitemap.xml`).then((r) => r.text());
+const map = await (await browser.newContext(ANY)).request.get(`${B}/sitemap.xml`).then((r) => r.text());
 const fromMap = [...map.matchAll(/<loc>([^<]+)/g)].map((m) => m[1].replace(/&amp;/g, '&').replace(/^https?:\/\/[^/]+/, ''));
 const all = [...new Set([...fromMap, ...(process.env.PAGES || '').split(' ').filter(Boolean), '/cart', '/checkout', '/login', '/wishlist', '/compare', '/shop?offer=1', '/shop?search=walker', '/order-confirmed', '/no-such-page'])];
 const mine = all.filter((_, i) => i % PARTS === PART); if (!PART) say(`pages: ${all.length}; in the sitemap ${fromMap.length}\n${all.join('\n')}`);
@@ -90,6 +90,7 @@ for (const path of mine) {
       say(`${w}px: CLS ${m.cls}${m.shifts.length ? ` (${m.shifts.join(' | ')})` : ''}; largest: ${m.lcp?.el?.slice(0, 100)}`);
       if (w === 360) { row.facts = await facts(page); row.facts.links.forEach((l) => links.add(l)); row.facts.imgs.forEach((l) => images.add(l)); const { links: L, imgs, ...f } = row.facts; say(JSON.stringify({ ...f, links: L.length, imgs: imgs.length })); }
       for (const x of [w, ...more]) { if (x !== w) { await page.setViewportSize({ width: x, height: x < 700 ? 760 : 900 }); await page.waitForTimeout(350); } const bad = await layout(page); row.layout[x] = bad; bad.forEach((b) => { const k = b.replace(/\d+ px wider/, 'px wider'); (at[k] ||= []).push(x); }); }
+      if (w === 360) await page.screenshot({ path: `${OUT}/shot-${path.replace(/[^a-z0-9]+/gi, '_').slice(0, 50)}-360.jpg`, type: 'jpeg', quality: 45, fullPage: true }).catch(() => {});
       if (w === 412 || w === 1280) { await page.setViewportSize({ width: w, height: 823 }); await page.waitForTimeout(200); const a = await axe(page); row[`axe${w}`] = a; a.forEach((v) => say(`  axe ${w}: ${v}`)); }
     } catch (e) { say(`  could not finish at ${w}: ${String(e).slice(0, 160)}`); }
     errs.forEach((e) => row.errs.add(e)); await c.close();
@@ -101,7 +102,7 @@ for (const path of mine) {
 
 // ── every link and picture on those pages ──
 say('\n== links');
-const rq = (await browser.newContext()).request; const bad = [];
+const rq = (await browser.newContext(ANY)).request; const bad = [];
 for (const u of [...links].filter((l) => l.startsWith(B)).sort()) { const r = await rq.get(u, { headers: { Cookie: '_imm_staff=1' }, maxRedirects: 0 }).catch((e) => ({ status: () => String(e).slice(0, 60), headers: () => ({}) })); if (r.status() !== 200) bad.push(`${r.status()} ${short(u)}${r.headers().location ? ` -> ${short(r.headers().location)}` : ''}`); }
 say(`own links ${[...links].filter((l) => l.startsWith(B)).length}, not 200: ${bad.length ? `\n${bad.join('\n')}` : 'none'}`);
 say(`links to other sites: ${[...links].filter((l) => !l.startsWith(B)).map((l) => l.slice(0, 90)).join(' ; ')}`);

@@ -5,15 +5,16 @@ import puppeteer from 'puppeteer-core';
 import { writeFileSync } from 'node:fs';
 const B = (process.env.BASE || 'https://immbd.com').replace(/\/$/, ''); const OUT = process.argv[2];
 const PART = Number(process.env.PART || 0), PARTS = Number(process.env.PARTS || 1), RUNS = Number(process.env.RUNS || 1);
-const map = await fetch(`${B}/sitemap.xml`).then((r) => r.text());
-const all = [...new Set([...[...map.matchAll(/<loc>([^<]+)/g)].map((m) => m[1].replace(/&amp;/g, '&').replace(/^https?:\/\/[^/]+/, '')), ...(process.env.PAGES || '').split(' ').filter(Boolean), '/cart', '/checkout', '/login', '/wishlist'])];
+if (process.env.INSECURE) process.env.NODE_TLS_REJECT_UNAUTHORIZED = '0'; const TAG = process.env.TAG || 'live';
+const map = process.env.PAGES_ONLY ? '' : await fetch(`${B}/sitemap.xml`).then((r) => r.text());
+const all = process.env.PAGES_ONLY ? process.env.PAGES_ONLY.split(' ') : [...new Set([...[...map.matchAll(/<loc>([^<]+)/g)].map((m) => m[1].replace(/&amp;/g, '&').replace(/^https?:\/\/[^/]+/, '')), ...(process.env.PAGES || '').split(' ').filter(Boolean), '/cart', '/checkout', '/login', '/wishlist'])];
 const mine = all.filter((_, i) => i % PARTS === PART); const rows = []; let slow = 0;
 async function run(path, form) {
-  const browser = await puppeteer.launch({ executablePath: process.env.CHROME || '/usr/bin/google-chrome', headless: true, args: ['--no-sandbox', '--disable-dev-shm-usage'] });
+  const browser = await puppeteer.launch({ executablePath: process.env.CHROME || '/usr/bin/google-chrome', headless: true, args: ['--no-sandbox', '--disable-dev-shm-usage', ...(process.env.INSECURE ? ['--ignore-certificate-errors'] : [])] });
   try {
     await browser.setCookie({ name: '_imm_staff', value: '1', domain: new URL(B).hostname, path: '/', secure: B.startsWith('https'), sameSite: 'Lax' });
     const page = await browser.newPage();
-    const settings = { disableStorageReset: true, output: 'json', blockedUrlPatterns: ['*product-presence*', '*/api/track/*'] };
+    const settings = { disableStorageReset: true, output: 'json', blockedUrlPatterns: ['*product-presence*', '*/api/track/*', '*/g/collect*', '*google-analytics.com*', '*analytics.google.com*', '*doubleclick*', '*facebook*', '*tiktok*', '*clarity*'] };
     const cfg = form === 'desktop' ? { ...desktopConfig, settings: { ...desktopConfig.settings, ...settings } } : { extends: 'lighthouse:default', settings: { ...settings, ...(slow ? { throttling: { rttMs: 150, throughputKbps: 1638.4, requestLatencyMs: 562.5, downloadThroughputKbps: 1474.56, uploadThroughputKbps: 675, cpuSlowdownMultiplier: slow } } : {}) } };
     const { lhr } = await lighthouse(B + path, undefined, cfg, page); return lhr;
   } finally { await browser.close(); }
@@ -32,4 +33,4 @@ for (const path of mine) for (const form of ['mobile', 'desktop']) {
     const f = Object.values(l.audits).filter((a) => a.score !== null && a.score < 0.9 && !['metricSavings'].includes(a.scoreDisplayMode)).map((a) => a.id).filter((x) => !/first-contentful|largest-contentful|total-blocking|speed-index|interactive|cumulative|max-potential/.test(x)); console.log(`        to improve: ${f.join(' ')}`);
   }
 }
-writeFileSync(`${OUT}/lh-${PART}.json`, JSON.stringify(rows, null, 1));
+writeFileSync(`${OUT}/lh-${TAG}-${PART}.json`, JSON.stringify(rows, null, 1));
