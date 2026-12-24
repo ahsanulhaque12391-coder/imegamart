@@ -3,7 +3,8 @@
    the same width/height after swap, so font loading does not shift layout. */
 @font-face{font-family:'Inter Fallback';src:local('Arial'),local('Helvetica Neue'),local('Segoe UI');size-adjust:107%;ascent-override:90%;descent-override:22%;line-gap-override:0%}
 @font-face{font-family:'Montserrat Fallback';src:local('Arial'),local('Helvetica Neue');size-adjust:112%;ascent-override:92%;descent-override:24%;line-gap-override:0%}
-@font-face{font-family:'Hind Fallback';src:local('Noto Sans Bengali'),local('Arial');size-adjust:104%;ascent-override:96%;descent-override:28%;line-gap-override:0%}
+/* Android's own Bangla letters are 8% wider than Hind Siliguri's: without this a text breaks its lines anew when the web font arrives. */
+@font-face{font-family:'Hind Fallback';src:local('Noto Sans Bengali'),local('Noto Sans Bengali Regular'),local('NotoSansBengali-Regular'),local('Noto Sans Bengali UI'),local('NotoSansBengaliUI-Regular');size-adjust:92.4%;ascent-override:121%;descent-override:54%;line-gap-override:0%}
 @tailwind components;
 @tailwind utilities;
 

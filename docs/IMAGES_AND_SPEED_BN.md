@@ -121,4 +121,21 @@
 `unicodes=[0x9F3]`, `flavor='woff2'`, layout feature আর hinting ছাড়া, copyright-এর নাম রেখে। CSS-এর `@font-face`-এ data: হিসেবে
 রাখা যাবে না: তাতে প্রথম ছবিতে ওই ওজনের সব লেখা অদৃশ্য থাকে।
 
-@@SCORES@@
+**ফল (GitHub-এর মেশিনে, দোকানের নিজের পণ্য আর লেখা দিয়ে, Lighthouse 13, ফোন):**
+
+| পেজ | আগে | এখন | আগে, Google-এর container সহ | এখন, container সহ |
+|---|---|---|---|---|
+| হোম | 96 | 100 | 94 | 99 |
+| Shop | 97 | 100 | 79 | 99 |
+| MOON LIGHT | 98 | 100 | 91 | 96 |
+| Potty seat | 98 | 100 | 90 | 97 |
+| Cart | 97 | 100 | 90 | 99 |
+| Checkout | 97 | 100 | 89 | 97 |
+| Contact | 93 | 100 | 83 | 97 |
+| Policy, About, FAQ | 91-95 | 100 | - | - |
+
+- ৩০টা পেজেই ফোন আর computer-এ Performance, Accessibility, Best Practices ১০০। SEO-ও ১০০, শুধু cart, checkout, login আর wishlist-এ ৬৯:
+  এগুলো ইচ্ছা করেই Google থেকে আড়ালে রাখা (`noindex`)।
+- "Container সহ" মানে Cloudflare-এর tag gateway পেজ খোলার সাথে সাথেই Google-এর container বসালে, live-এ যেমন চলছে। এই কয়টা নম্বর যায়
+  Google-এর নিজের code চলতে।
+- এগুলো test copy-র মাপ। আসল visitor-এর মাপ আসে Search Console-এর Core Web Vitals-এ, live-এর প্রায় ২৮ দিন পরে।
