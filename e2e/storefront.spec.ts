@@ -194,7 +194,7 @@ test.describe('layout, touch targets and accessibility', () => {
   test('skip link moves focus to the main content', async ({ page, isMobile, browserName }) => {
     test.skip(isMobile || browserName === 'webkit', 'keyboard Tab order test (desktop Chrome/Firefox)');
     await page.goto('/');
-    await expect(page.locator('#main-content')).toBeAttached(); // the app has taken over from the first HTML
+    await expect(page.locator('#main-content[tabindex]')).toBeAttached(); // the app has taken over from the first HTML
     await page.keyboard.press('Tab');
     const skip = page.getByRole('link', { name: 'Skip to main content' });
     await expect(skip).toBeFocused();

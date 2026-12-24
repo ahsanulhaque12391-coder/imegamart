@@ -5,6 +5,9 @@ import { test, expect } from '@playwright/test';
  * painted. A silent failure here only shows up as a slower page, so it is asserted.
  */
 
+/** The main part as the app draws it; the first HTML's has no tabindex. */
+const APP = '#main-content[tabindex]';
+
 test.beforeEach(async ({ page, request }) => {
   await request.post('/__mock/reset');
   await request.post('/__mock/mode', { data: { mode: 'ok' } });
@@ -19,7 +22,7 @@ test('the app starts by itself and reuses what the page has asked for already', 
   page.on('pageerror', (e) => errors.push(String(e)));
   page.on('request', (r) => { const m = /\/api\/(settings|products|categories)\.php$/.exec(r.url()); if (m) asked.push(m[1]); });
   await page.goto('/');
-  await expect(page.locator('#main-content')).toBeVisible();
+  await expect(page.locator(APP)).toBeVisible();
   await page.waitForLoadState('networkidle');
   expect(errors, 'no page errors').toEqual([]);
   expect(asked.sort(), 'each is requested once').toEqual(['categories', 'products', 'settings']);
@@ -50,7 +53,7 @@ test("the page's main picture comes before the files of the app, which wait a se
   await page.unroute('**/main-picture.svg');
   await page.route('**/main-picture.svg', () => { /* no answer */ });
   await page.goto('/', { waitUntil: 'commit' });
-  await expect(page.locator('#main-content')).toBeVisible();
+  await expect(page.locator(APP)).toBeVisible();
 });
 
 test('the taka sign is there from the first drawing', async ({ page }) => {
@@ -61,7 +64,7 @@ test('the taka sign is there from the first drawing', async ({ page }) => {
   expect(await taka()).toEqual(['400 500 loaded', '600 900 loaded']);
   await page.unroute('**/assets/**');
   await page.goto('/product/premium-wireless-earbuds');
-  await expect(page.locator('#main-content')).toBeVisible();
+  await expect(page.locator(APP)).toBeVisible();
   for (const text of ['h1', 'main p']) expect(await page.locator(text).first().evaluate((el) => getComputedStyle(el).fontFamily)).toContain('Taka');
 });
 
@@ -85,7 +88,7 @@ test('a page that is still loading is taller than the screen', async ({ page }) 
   await page.route(/\/assets\/(?:[A-Z]|shop-)[^/]*\.js$/, () => { /* no answer */ });
   for (const path of ['/', '/product/premium-wireless-earbuds', '/checkout']) {
     await page.goto(path, { waitUntil: 'commit' });
-    await page.locator('#main-content').waitFor({ state: 'attached' });
+    await page.locator(APP).waitFor({ state: 'attached' });
     expect(await onScreen(), `${path}: while its parts are loading`).toBeLessThan(0.8);
   }
 });

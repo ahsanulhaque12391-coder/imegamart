@@ -41,7 +41,7 @@ const FP_CSS = [
         . '.b-cats a[aria-current]{border-color:#121826;background:#121826;color:#F8F9FA}'
         . '.b-bar{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:16px}.b-bar i{height:44px;padding:0 20px;border:1px solid #8C929E;border-radius:10px;background:#fff;font-size:B14;line-height:42px;font-style:normal;font-weight:600;white-space:nowrap}.b-bar i+i{width:199px;padding:0 14px;font-size:B16;font-weight:400}'
         . '@media(min-width:1024px){.b-l{display:grid;grid-template-columns:240px minmax(0,1fr);gap:0 32px;align-items:start}.b-bar{display:none}.b-cats{display:block;margin:0;padding:0}.b-cats h2{display:block;margin-bottom:8px;font-size:B16;line-height:24px;font-weight:600;letter-spacing:0}'
-        . '.b-cats a{display:flex;justify-content:space-between;height:40px;padding:0 10px;border:0;background:none;font-size:B15;line-height:40px;font-weight:400}.b-cats a[aria-current]{background:#F8F9FA;color:#121826;font-weight:600}.b-cats small{font-size:B14}}'
+        . '.b-cats a{display:flex;justify-content:space-between;height:40px;padding:0 10px;border:0;background:none;font-size:B15;line-height:40px;font-weight:400}.b-cats a[aria-current]{background:#F8F9FA;color:#121826;font-weight:600}.b-cats small{font-size:B14;color:#4C5361;opacity:1}}'
         . '@media(min-width:1280px){.b-g{grid-template-columns:repeat(4,minmax(0,1fr))}}',
     'doc' => '.b-d ul{list-style:disc}.b-d ol{list-style:decimal}.b-d{padding-top:24px}@media(min-width:768px){.b-d{max-width:768px;padding-top:40px}}'
         . '.b-d h1{margin-bottom:24px}.b-d section{margin-bottom:24px}.b-d h2{margin-bottom:8px;font-size:H18;font-weight:600}'
@@ -61,12 +61,12 @@ const FP_CSS = [
     'cart' => '.b .b-t{margin-bottom:15px}@media(min-width:768px){.b .b-t{margin-bottom:20px;padding-top:8px}}.b-t small{font-size:B18;font-weight:500;letter-spacing:0;color:#4C5361}.b-r{display:flex;gap:12px;min-height:169px;padding:16px 0;border-top:1px solid #E5E7EB}.b-r img,.b-r i{flex:none;width:80px;height:80px;border-radius:8px;background:#EEF0F3;object-fit:cover}'
         . '.b-r b{display:block;font-size:B15;line-height:20.6px;font-weight:400}.b-r span{display:block;margin-top:4px;font-size:B14;line-height:20px;color:#4C5361}',
     'product' => '.b-o{display:grid;gap:24px;align-items:start}.b-o>div{min-width:0}.b-ph{aspect-ratio:1;overflow:hidden;border-radius:12px;background:#EDEFF2}.b-ph img{width:100%;height:100%;object-fit:cover}'
-        . '.b .b-o h1{font-size:H24;line-height:30px}.b-o p{margin-top:8px;font-size:B15;line-height:24px}.b-pr{margin-top:20px!important}.b-pr b{font-size:B30!important;line-height:37.5px;font-weight:600}.b-pr s,.b-pr em{margin-left:8px;font-size:B16;font-style:normal}.b-pr em{font-weight:600;color:#B3141F}'
+        . '.b .b-o h1{font-size:H24;line-height:30px}.b-o p{margin-top:8px;font-size:B15;line-height:24px}.b-pr{margin-top:20px!important}.b-pr b{font-size:B30!important;line-height:37.5px;font-weight:600}.b-pr s,.b-pr em{margin-left:8px;font-size:B16;font-style:normal}.b-pr s{color:#4C5361}.b-pr em{font-weight:600;color:#B3141F}'
         . '.b-o p.b-txt{font-size:B16;line-height:25.6px;color:rgba(18,24,38,.85)}.b-ok{font-weight:500;color:#1D7C52}.b-o .b-z{height:48px;margin-top:20px}'
         . '@media(min-width:768px){.b-o{grid-template-columns:1fr 1fr;gap:40px}.b .b-o h1{font-size:H30;line-height:37.5px}.b-pr b{font-size:B34!important;line-height:42.5px}}@media(min-width:1024px){.b-o{grid-template-columns:minmax(0,1fr) minmax(0,520px)}}@media(min-width:1280px){.b-o{gap:56px}}'
         . '.b-th{display:flex;gap:8px;height:80px;padding-top:12px}.b-th i{width:64px;height:64px;border-radius:8px;background:#EDEFF2}.b-more{margin-top:40px;max-width:720px;content-visibility:auto;contain-intrinsic-size:auto 900px}.b-more ul{margin:0;padding-left:24px;list-style:disc}.b-more h2{margin:40px 0 12px}.b-more p,.b-more li{white-space:pre-line;line-height:28.8px;color:rgba(18,24,38,.9)}',
     'home' => '.b-hr{position:relative;aspect-ratio:1718/916;overflow:hidden;border-radius:12px;background:#EEF0F3}.b-hr img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}.b-hs{padding:16px 12px 14px}@media(min-width:640px){.b-hs{padding:20px 24px 14px}}'
-        . '.b-hs a{border-radius:12px;background:#121826}.b-hs a img{width:100%;height:100%;border-radius:12px;object-fit:cover}@media(max-width:1023px){.b-hs>a{display:none}}@media(min-width:1024px){.b-hs{display:grid;grid-template-columns:2.05fr 1fr;grid-template-rows:1fr 1fr;gap:14px;padding:20px 32px 14px}.b-hs .b-hr{grid-row:span 2}.b-hs.b-one{display:block}.b-hs>a{min-height:0;overflow:hidden}.b-hs>a:nth-child(2):last-child{grid-row:span 2}}'
+        . '.b-hs a{border-radius:12px;background:#121826;color:#fff}.b-hs a img{width:100%;height:100%;border-radius:12px;object-fit:cover}@media(max-width:1023px){.b-hs>a{display:none}}@media(min-width:1024px){.b-hs{display:grid;grid-template-columns:2.05fr 1fr;grid-template-rows:1fr 1fr;gap:14px;padding:20px 32px 14px}.b-hs .b-hr{grid-row:span 2}.b-hs.b-one{display:block}.b-hs>a{min-height:0;overflow:hidden}.b-hs>a:nth-child(2):last-child{grid-row:span 2}}'
         . '.b-tr{display:none}@media(min-width:768px){.b-tr{display:block;height:61px;margin:0 24px;border:1px solid #E5E7EB;border-radius:12px;background:#fff}}@media(min-width:1024px){.b-tr{margin:0 32px}}'
         . '.b-sec{padding:32px 16px 24px}.b-sec+.b-sec{padding-top:24px}.b-sec>h2{display:flex;justify-content:space-between;align-items:center;height:32px;margin-bottom:20px;font-size:H20;font-weight:800;letter-spacing:.01em;color:#111827}.b-sec>h2 a{padding:0 14px;border-radius:10px;background:#FBE8EA;font-family:Taka,system-ui,sans-serif;font-size:B12;line-height:32px;font-weight:700}'
         . '@media(min-width:640px){.b-sec{padding:40px 24px 32px}.b-sec+.b-sec{padding-top:32px}.b-sec>h2{margin-bottom:24px;font-size:H24}}@media(min-width:1024px){.b-sec{padding-left:32px;padding-right:32px}}'
@@ -458,7 +458,7 @@ a.slice(0,4).forEach(function(i){var r=el("div",null,box),u=String((i.product.im
 JS;
     $t = fpTexts()['say'];
     $words = json_encode(['title' => $t['cart.title'], 'one' => str_replace('{{count}}', '1', $t['cart.items_one']), 'many' => $t['cart.items'], 'each' => $t['cart.each']], JSON_UNESCAPED_UNICODE | JSON_HEX_TAG);
-    return ['css' => ['empty', 'cart'], 'html' => '<div class="b"><div id="boot-list" class="b-c" style="padding-top:0">' . fpNotice(fpSay('cart.empty'), fpSay('cart.emptyDesc'), '<a class="b-btn" href="/shop">' . fpSay('cart.startShopping') . '</a>')
+    return ['css' => ['empty', 'cart'], 'html' => '<div class="b"><div id="boot-list" class="b-c" style="padding-top:0"><h1 class="boot-sr">' . fpSay('cart.title') . '</h1>' . fpNotice(fpSay('cart.empty'), fpSay('cart.emptyDesc'), '<a class="b-btn" href="/shop">' . fpSay('cart.startShopping') . '</a>')
         . "</div></div><script>var SAY=$words;$script</script>"];
 }
 
@@ -475,7 +475,7 @@ function fpCheckout(string $logo): array
     $form = '<div class="b-sm"><div class="b-co">' . fpSay('checkout.summary') . '</div></div><div class="b-side" style="min-height:130vh"><div class="b-co"><b>' . fpSay('checkout.contactTitle') . '</b><i></i><i></i><b>' . fpSay('checkout.deliveryTitle')
         . '</b><i></i><div class="b-two"><i></i><i></i></div><i></i><div class="b-two"><i></i><i></i></div></div></div>';
     return ['css' => [], 'more' => $css, 'whole' => '<div class="b" style="min-height:150vh;background:#fff"><header style="border-bottom:1px solid #E5E7EB"><div class="b-co" style="display:flex;align-items:center;height:64px">' . $logo . '</div></header>'
-        . '<main id="boot-co"><div class="b-co b-0"><strong>' . fpSay('cart.empty') . '</strong><span>' . fpSay('cart.emptyDesc') . '</span></div></main></div>'
+        . '<main id="main-content"><h1 class="boot-sr">' . fpSay('checkout.title') . '</h1><div id="boot-co"><div class="b-co b-0"><strong>' . fpSay('cart.empty') . '</strong><span>' . fpSay('cart.emptyDesc') . '</span></div></div></main></div>'
         . '<script>(function(){var f=/[?&]mode=buynow(?:&|$)/.test(location.search);try{f=f||JSON.parse(localStorage.getItem("imegamart_cart")||"[]").length>0}catch(e){}if(f)document.getElementById("boot-co").innerHTML=' . json_encode($form, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG) . '})()</script>'];
 }
 
@@ -502,7 +502,7 @@ function fpHome(array $shop, array $tree, array $products, array $categories): a
         [$first, $rest] = explode(' ', fpSay($key), 2) + [1 => ''];
         return "<h2><span>$first <span style=\"color:#E0303D\">$rest</span></span><a href=\"/shop\">" . fpSay('common.viewAll') . '</a></h2>';
     };
-    $side = implode('', array_map(fn ($t) => '<a href="' . fpEsc($t['link'] ?: '/shop') . '">' . (($t['image'] ?? '') !== '' ? fpImg((string) $t['image'], '(min-width: 1280px) 394px, 339px', 1200, '', 'loading="lazy"') : '') . '</a>', $tiles));
+    $side = implode('', array_map(fn ($t) => '<a href="' . fpEsc($t['link'] ?: '/shop') . '">' . (($t['image'] ?? '') !== '' ? fpImg((string) $t['image'], '(min-width: 1280px) 394px, 339px', 1200, trim((string) ($t['title'] ?? '')) ?: 'I Mega Mart offer', 'loading="lazy"') : fpEsc((string) $t['title'])) . '</a>', $tiles));
     return ['css' => ['cards', 'home'], 'html' => '<div class="b" style="max-width:1280px;margin:0 auto"><h1 class="boot-sr">' . fpSay('home.title') . '</h1>'
         . ($hero !== null ? '<div class="b-hs' . ($tiles ? '' : ' b-one') . '"><div class="b-hr" id="boot-hero">' . fpImg($hero, FP_HERO_SIZES[$tiles ? 1 : 0], FP_HERO_MAX, '', 'fetchpriority="high" decoding="async" data-first') . "</div>$side</div>" : '<div style="height:14px"></div>')
         . '<div class="b-tr"></div>' . ($cats !== '' ? '<div class="b-sec">' . $title('home.featuredCategories') . "<div class=\"b-ct\">$cats</div></div>" : '')

@@ -154,6 +154,7 @@
     "cart.items": "{{count}} items",
     "cart.items_one": "{{count}} item",
     "cart.each": "each",
+    "checkout.title": "Checkout",
     "checkout.summary": "Order summary",
     "checkout.contactTitle": "Contact",
     "checkout.deliveryTitle": "Delivery",
