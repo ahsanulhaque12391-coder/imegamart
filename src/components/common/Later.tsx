@@ -1,7 +1,8 @@
 import { startTransition, useEffect, useState, type ReactElement, type ReactNode } from 'react';
 import { flushSync } from 'react-dom';
-import { useNavigationType } from 'react-router-dom';
+import { useLocation, useNavigationType } from 'react-router-dom';
 import { afterPaint } from '@/lib/afterPaint';
+import { scrollPositions } from '@/lib/scrollPositions';
 
 /** Parts that are still to be drawn, from the top of the page down. */
 let waiting: (() => void)[] = [];
@@ -27,8 +28,9 @@ export function drawRest(): void {
  * further down, must not find it empty: they get the whole page at once.
  */
 export default function Later({ children, fallback = null }: { children: ReactNode; fallback?: ReactNode }) {
-  const cameBack = useNavigationType() === 'POP';
-  const [due, setDue] = useState(() => window.innerWidth >= 768 || (cameBack && window.scrollY > 0));
+  const { key } = useLocation();
+  const openedOrBack = useNavigationType() === 'POP';
+  const [due, setDue] = useState(() => window.innerWidth >= 768 || (openedOrBack && (scrollPositions.get(key) ?? window.scrollY) > 0));
 
   useEffect(() => {
     if (due) return;

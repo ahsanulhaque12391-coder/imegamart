@@ -154,7 +154,7 @@ export default function ShopPage() {
       trackViewItemList(listId, listName, filtered.slice(0, 20));
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [listId, filtered.length]);
+  }, [pathname, listId, filtered.length]);
 
   const chips: { key: string; label: string; clear: Record<string, null> }[] = [];
   if (searchQuery) chips.push({ key: 'search', label: `“${searchQuery}”`, clear: { search: null } });

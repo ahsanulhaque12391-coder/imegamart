@@ -157,6 +157,7 @@ export default function OrderConfirmation() {
     return (
       <div className="container">
         <PageHead path="/order-confirmed" />
+        <h1 className="sr-only">No order found</h1>
         <StatusNotice title="No order found" description="Use the Track order page to see your order status."
           action={<><Button asChild><Link to="/track-order">{t('support.track')}</Link></Button><Button asChild variant="outline"><Link to="/shop">{t('cart.startShopping')}</Link></Button></>} />
       </div>

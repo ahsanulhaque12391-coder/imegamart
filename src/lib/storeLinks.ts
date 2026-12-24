@@ -5,6 +5,9 @@ export function categoryPath(slug: string): string {
 
 export const OFFERS_PATH = '/offers';
 
+/** The shop, a category or the offers: the pages that list products. In any letter case, as on the server. */
+export const isListPage = (pathname: string) => /^\/(?:shop|offers|collections\/[^/]+)\/?$/i.test(pathname);
+
 /**
  * A shop link as it was saved (menu button, banner), with the page's present address.
  *

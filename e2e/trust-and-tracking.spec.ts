@@ -48,6 +48,24 @@ test('a tap before the app has started takes the ad\'s words along', async ({ pa
   await expect(page).toHaveURL('/?utm_source=facebook&utm_campaign=eid&fbclid=E2EFB123');
 });
 
+test('every page that lists products reports its list once', async ({ page }) => {
+  const lists = () => page.evaluate(() => ((window as unknown as { dataLayer?: { event?: string; page_path?: string }[] }).dataLayer || [])
+    .filter((e) => e?.event === 'view_item_list').map((e) => e.page_path));
+  for (const path of ['/shop', '/collections/electronics', '/offers']) {
+    await page.goto(path);
+    await expect(page.locator('main a[href^="/product/"]').first()).toBeVisible();
+    await expect.poll(lists, path).toEqual([path]);
+  }
+  // From one to the next inside the app: each counts, coming back does not.
+  await page.goto('/shop');
+  await expect.poll(lists).toEqual(['/shop']);
+  await page.locator('a[href="/collections/electronics"]:visible').first().click();
+  await expect.poll(lists).toEqual(['/shop', '/collections/electronics']);
+  await page.goBack();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('All products');
+  expect(await lists()).toEqual(['/shop', '/collections/electronics']);
+});
+
 test('a completed order carries the click ids to the server', async ({ page, request }) => {
   await page.goto(`/product/${IN_STOCK}?fbclid=E2EFB123&ttclid=E2ETT456`);
   await page.getByRole('button', { name: 'Buy Now', exact: true }).click();

@@ -105,6 +105,8 @@ async function visit(label, { phone = false, init, patch, gateway = false, staff
   if (label.includes('admin')) await step('admin page', async () => { await page.goto(`${B}/ci-admin`, { waitUntil: 'load', timeout: 90000 }); await page.mouse.move(200, 200); await page.mouse.wheel(0, 60); await page.locator('input[type=password]').first().waitFor({ timeout: 15000 }); }, 9000);
   await step('landing', async () => { await page.goto(`${B}/`, { waitUntil: 'load', timeout: 90000 }); await page.mouse.move(300, 300); await page.mouse.wheel(0, 60); if (phone) await page.touchscreen.tap(5, 400); }, 9000);
   await step('shop', () => link('/shop', true));
+  await step('category', () => link('/collections/'));
+  await step('back to the shop', () => page.goBack());
   await step('product', () => link('/product/table-ball-happy-winner'));
   await step('add to cart', () => press('Add to Cart'));
   await step('cart', () => link('/cart'));

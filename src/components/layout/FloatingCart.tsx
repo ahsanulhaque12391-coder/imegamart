@@ -5,14 +5,13 @@ import { useCart } from '@/contexts/CartContext';
 import { useFloatingAvoid } from '@/hooks/useFloatingAvoid';
 import { useI18n } from '@/lib/i18n';
 import { useFormat } from '@/lib/format';
+import { isListPage } from '@/lib/storeLinks';
 
 /**
- * Desktop checkout shortcut while browsing (home and shop only), shown once the
+ * Desktop checkout shortcut while browsing (home and the pages that list products), shown once the
  * cart has items. It steps aside when the footer is on screen so it never sits
  * over footer links or contact details; the sticky header cart remains available.
  */
-const SHOWN_ON = ['/', '/shop'];
-
 export default function FloatingCart() {
   const { itemCount, subtotal } = useCart();
   const { t } = useI18n();
@@ -20,7 +19,7 @@ export default function FloatingCart() {
   const location = useLocation();
   const pillRef = useRef<HTMLAnchorElement>(null);
   const [footerVisible, setFooterVisible] = useState(false);
-  const onBrowsingPage = SHOWN_ON.includes(location.pathname);
+  const onBrowsingPage = location.pathname === '/' || isListPage(location.pathname);
   const covering = useFloatingAvoid(pillRef, itemCount > 0 && onBrowsingPage);
 
   useEffect(() => {

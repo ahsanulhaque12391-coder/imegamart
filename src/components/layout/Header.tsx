@@ -200,7 +200,7 @@ export default function Header() {
   return (
     <>
       {/* Utility bar */}
-      <div className="hidden border-b border-[#eef0f2] bg-[#f8f9fa] text-xs text-gray-600 md:block">
+      <aside aria-label={t('nav.help')} className="hidden border-b border-[#eef0f2] bg-[#f8f9fa] text-xs text-gray-600 md:block">
         <div className="mx-auto flex h-9 max-w-7xl items-center gap-6 px-4 sm:px-6 lg:px-8">
           {/* The thank-you page is English throughout (owner's decision). */}
           <span className="min-w-0 truncate font-medium">{t(location.pathname === '/order-confirmed' ? 'topbar.textEnglish' : 'topbar.text')}</span>
@@ -218,11 +218,11 @@ export default function Header() {
             </Link>
           </div>
         </div>
-      </div>
+      </aside>
 
       {/* Floating pill header on scroll */}
       {pill && (
-        <div aria-hidden={!scrolled}
+        <div role="region" aria-label={settings.siteName} aria-hidden={!scrolled}
           className={`fixed inset-x-0 top-0 z-50 transition-all duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] sm:top-3.5 ${scrolled ? 'visible translate-y-0 opacity-100' : 'invisible pointer-events-none -translate-y-full opacity-0'}`}>
           <div className="mx-auto max-w-7xl px-0 sm:px-4 lg:px-8">
             <div className="border-b border-gray-200/60 bg-white/95 px-4 shadow-[0_12px_40px_rgba(0,0,0,0.08),0_1px_3px_rgba(0,0,0,0.04)] backdrop-blur-2xl sm:rounded-full sm:border sm:border-white/80 sm:bg-white/85 sm:border-b-white/80 md:px-6">

@@ -1,3 +1,4 @@
+import { isListPage } from '@/lib/storeLinks';
 import { getTrackingConfig } from '@/lib/trackingConfig';
 import { generateEventId } from '@/lib/eventId';
 import { sendServerSideEvent } from '@/lib/serverTracking';
@@ -76,12 +77,12 @@ const seenListPages = new Set<string>();
 export function trackViewItemList(listId: string, listName: string, products: { id: string; name: string; price: number; category?: string }[]) {
   // Once per page per session: homepage has several product sections and
   // shop filters re-render, each firing its own list event made
-  // ViewItemList exceed PageView on Meta/TikTok/GA4. Category changes on
-  // /shop change the query string, so they still count as a new list view.
-  // List views only on the shop list page (category/search live there as
-  // query params). Home sections and related-product rows firing this made
-  // ViewItemList ≈ PageView on TikTok/Meta and polluted catalogue matching.
-  if (typeof location !== 'undefined' && location.pathname !== '/shop') return;
+  // ViewItemList exceed PageView on Meta/TikTok/GA4. Another category or
+  // search has another address, so it still counts as a new list view.
+  // List views only on the pages that list products. Home sections and
+  // related-product rows firing this made ViewItemList ≈ PageView on
+  // TikTok/Meta and polluted catalogue matching.
+  if (typeof location !== 'undefined' && !isListPage(location.pathname)) return;
   const key = typeof location !== 'undefined' ? location.pathname + location.search : listId;
   if (seenListPages.has(key)) return;
   seenListPages.add(key);

@@ -20,6 +20,7 @@ import ErrorBoundary from '@/components/ErrorBoundary';
 import { ADMIN_PATH, resolveAdminBase } from '@/lib/adminPath';
 import { useSiteSettingsStore } from '@/lib/siteSettings';
 import { captureClickIds } from '@/lib/clickIds';
+import { scrollPositions } from '@/lib/scrollPositions';
 import { loadSettings, PUBLIC_PAGES, queryClient } from './publicPages';
 // Not lazy: it has to be in place before a page reports its own events.
 import TrackingScripts from '@/components/TrackingScripts';
@@ -109,7 +110,6 @@ function PageLoader() {
 function ScrollManager() {
   const location = useLocation();
   const navType = useNavigationType();
-  const positions = useRef(new Map<string, number>());
   const prevPath = useRef(location.pathname);
   const deepest = useRef(0);
 
@@ -130,7 +130,7 @@ function ScrollManager() {
     const onScroll = () => {
       deepest.current = Math.max(deepest.current, window.scrollY);
       cancelAnimationFrame(raf);
-      raf = requestAnimationFrame(() => positions.current.set(key, window.scrollY));
+      raf = requestAnimationFrame(() => scrollPositions.set(key, window.scrollY));
     };
     window.addEventListener('scroll', onScroll, { passive: true });
     return () => { window.removeEventListener('scroll', onScroll); cancelAnimationFrame(raf); };
@@ -142,7 +142,7 @@ function ScrollManager() {
     const left = deepest.current;
     if (pathChanged) deepest.current = 0;
     if (navType === 'POP') {
-      const y = positions.current.get(location.key);
+      const y = scrollPositions.get(location.key);
       if (y === undefined) return;
       let tries = 0;
       let timer = 0;

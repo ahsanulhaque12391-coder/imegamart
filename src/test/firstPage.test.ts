@@ -2,7 +2,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { HERO_SIZES, HERO_WIDTHS } from '@/lib/heroPhoto';
 import { PHOTO_SIZES, PHOTO_WIDTHS } from '@/lib/productPhoto';
-import { OFFERS_PATH, categoryPath, storeLink } from '@/lib/storeLinks';
+import { OFFERS_PATH, categoryPath, isListPage, storeLink } from '@/lib/storeLinks';
 import { translationsEn } from '@/lib/translationsEn';
 import { PUBLIC_PAGES } from '@/publicPages';
 import heads from '../../public/api/utils/page_head.json';
@@ -48,6 +48,11 @@ describe('the address of a category and of the offers', () => {
   it('is its own', () => {
     expect(categoryPath('Combo Offer')).toBe('/collections/Combo%20Offer');
     expect(OFFERS_PATH).toBe('/offers');
+  });
+
+  it('is a page that lists products, for the reports and the cart button', () => {
+    for (const path of ['/shop', '/Shop/', '/offers', '/collections/baby-item-toys']) expect([path, isListPage(path)]).toEqual([path, true]);
+    for (const path of ['/', '/product/shop', '/collections/', '/shop/x', '/cart']) expect([path, isListPage(path)]).toEqual([path, false]);
   });
 
   it('takes the place of an old one saved in the admin', () => {
