@@ -53,7 +53,7 @@ async function visit(label, { phone = false, init, patch, gateway = false, staff
       return undefined;
     }
     if (/\/(g|j)\/collect/.test(u.pathname)) {
-      for (const line of post ? post.split('\n') : ['']) { const p = new URLSearchParams(`${u.search.slice(1)}&${line}`); if (p.get('en')) add('Google', p.get('en'), p.get('ep.event_id'), { key: p.get('_c') ? 'key event' : '', user: ['em', 'epn.x', 'uid'].filter((k) => p.get(k)).join(' '), value: p.get('epn.value') || '', ids: short([...p.keys()].filter((k) => /^pr\d+$/.test(k)).map((k) => p.get(k).split('~').find((x) => x.startsWith('id'))?.slice(2))), url: short((p.get('dl') || '').replace(B, '')), title: short(p.get('dt'), 40) }); }
+      for (const line of post ? post.split('\n') : ['']) { const all = new URLSearchParams(u.search), own = new URLSearchParams(line); const p = { get: (k) => own.get(k) ?? all.get(k), keys: () => [...new Set([...all.keys(), ...own.keys()])] }; if (p.get('en')) add('Google', p.get('en'), p.get('ep.event_id'), { key: p.get('_c') ? 'key event' : '', user: ['em', 'epn.x', 'uid'].filter((k) => p.get(k)).join(' '), value: p.get('epn.value') || '', ids: short([...p.keys()].filter((k) => /^pr\d+$/.test(k)).map((k) => p.get(k).split('~').find((x) => x.startsWith('id'))?.slice(2))), url: short((p.get('dl') || '').replace(B, '')), title: short(p.get('dt'), 40) }); }
       return undefined;
     }
     const own = u.hostname === 'immbd.example' && u.pathname.match(/\/api\/track\/(facebook|tiktok)\.php$/)?.[1];
