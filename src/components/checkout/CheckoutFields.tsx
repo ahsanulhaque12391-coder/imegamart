@@ -1,11 +1,12 @@
 import type { ReactNode } from 'react';
-import { AlertCircle, ChevronDown, CircleHelp, Copy } from 'lucide-react';
+import { ChevronDown, CircleHelp, Copy } from 'lucide-react';
 import { fullName, type CheckoutDraft } from '@/lib/checkoutDraft';
 import { DELIVERY_ZONES, type DeliveryZone } from '@/lib/districts';
 import { useI18n } from '@/lib/i18n';
 import { useFormat } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { normalizeBdPhone, BD_MOBILE_RE, evaluatePhoneField, PHONE_FORMAT_MESSAGE } from '@/lib/phone';
+import FieldError from '@/components/common/FieldError';
 import { Button } from '@/components/ui/button';
 import {
   TXN_ID_RE, normalizeTxnId, walletLabel, walletNumber, walletSendAmount,
@@ -53,16 +54,6 @@ export function friendlyOrderError(message: string | undefined, t: (k: string) =
     return t('error.network');
   }
   return message && /[.!।]$/.test(message.trim()) ? message : t('error.orderFailed');
-}
-
-export function FieldError({ id, message }: { id: string; message?: string }) {
-  if (!message) return null;
-  return (
-    <p id={id} className="field-error">
-      <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-      {message}
-    </p>
-  );
 }
 
 function TextField({ id, label, value, onChange, onFocus, onBlur, error, hint, type = 'text', autoComplete, inputMode, maxLength, required, className, inputClassName }: {

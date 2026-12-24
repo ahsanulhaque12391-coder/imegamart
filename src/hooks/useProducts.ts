@@ -1,23 +1,26 @@
-import { useQuery } from '@tanstack/react-query';
+import { queryOptions, useQuery } from '@tanstack/react-query';
 import { getProducts, getProductBySlug } from '@/services/api';
 import type { Product } from '@/types';
 
+// The queries by themselves: App.tsx asks for them before the first page is drawn.
+export const productsQuery = (opts?: { category?: string; search?: string }) => queryOptions<Product[]>({
+  queryKey: ['products', opts?.category, opts?.search],
+  queryFn: ({ signal }) => getProducts(opts, signal),
+  staleTime: 60_000,
+});
+
+export const productQuery = (slug: string) => queryOptions<Product | null>({
+  queryKey: ['product', slug],
+  queryFn: ({ signal }) => getProductBySlug(slug, signal),
+  staleTime: 60_000,
+});
+
 export function useProducts(opts?: { category?: string; search?: string; enabled?: boolean }) {
-  return useQuery<Product[]>({
-    queryKey: ['products', opts?.category, opts?.search],
-    queryFn: ({ signal }) => getProducts(opts, signal),
-    enabled: opts?.enabled ?? true,
-    staleTime: 60_000,
-  });
+  return useQuery({ ...productsQuery(opts), enabled: opts?.enabled ?? true });
 }
 
 export function useProduct(slug: string) {
-  return useQuery<Product | null>({
-    queryKey: ['product', slug],
-    queryFn: ({ signal }) => getProductBySlug(slug, signal),
-    enabled: !!slug,
-    staleTime: 60_000,
-  });
+  return useQuery({ ...productQuery(slug), enabled: !!slug });
 }
 
 export function useFeaturedProducts() {

@@ -49,7 +49,7 @@ export const THEME_PRESETS: Record<string, ThemeConfig> = {
     nameBn: 'Modern Minimal',
     description: 'Clean whites, soft colors, spacious layout focused on product imagery',
     descriptionBn: 'Clean white, soft colours, focus on product photos',
-    // Storefront default — mirrors the tokens in src/index.css.
+    // Mirrors the tokens in src/index.css, which every page starts with; nothing is applied on load.
     colors: {
       background: '210 17% 98%',
       foreground: '222 36% 11%',
@@ -62,7 +62,7 @@ export const THEME_PRESETS: Record<string, ThemeConfig> = {
       secondary: '210 17% 98%',
       secondaryForeground: '222 36% 11%',
       muted: '210 17% 98%',
-      mutedForeground: '220 10% 40%',
+      mutedForeground: '220 12% 34%',
       accent: '356 80% 96%',
       accentForeground: '356 80% 39%',
       border: '220 13% 91%',
@@ -106,13 +106,16 @@ const COLOR_MAP: Record<keyof ThemeColors, string> = {
 
 // ─── Fonts ───
 
-/** Every stack gets Noto Sans Bengali before its generic family so Bangla never falls back to a system font. */
+/**
+ * Every stack gets the taka sign's own letter (index.html) right after its first family and the Bangla
+ * fonts before its generic one, so that neither is looked for among the system fonts.
+ */
 function withBangla(stack: string): string {
-  if (stack.includes('Noto Sans Bengali') || stack.includes('Hind Siliguri')) return stack;
   const generic = /,\s*(sans-serif|serif|system-ui)\s*$/;
-  return generic.test(stack)
-    ? stack.replace(generic, ", 'Hind Siliguri', 'Noto Sans Bengali', $1")
-    : `${stack}, 'Hind Siliguri', 'Noto Sans Bengali', sans-serif`;
+  const full = stack.includes('Noto Sans Bengali') || stack.includes('Hind Siliguri') ? stack
+    : generic.test(stack) ? stack.replace(generic, ", 'Hind Siliguri', 'Noto Sans Bengali', $1")
+      : `${stack}, 'Hind Siliguri', 'Noto Sans Bengali', sans-serif`;
+  return full.replace(',', ', Taka,');
 }
 
 /** Fonts not loaded by index.html are fetched only when a preset that uses them is applied. */
@@ -207,11 +210,6 @@ export function storeThemeId(id: string): void {
   } catch (e) { console.error('[App] Error:', e); }
 }
 
-export function getActiveTheme(): ThemeConfig {
-  const id = getStoredThemeId();
-  return THEME_PRESETS[id] || THEME_PRESETS.modern_minimal;
-}
-
 // ─── Custom theme merge ───
 
 export function createCustomTheme(baseId: string, overrides: Partial<ThemeConfig>): ThemeConfig {
@@ -222,11 +220,4 @@ export function createCustomTheme(baseId: string, overrides: Partial<ThemeConfig
     id: 'custom',
     colors: { ...base.colors, ...(overrides.colors || {}) },
   };
-}
-
-// ─── Initialize on load ───
-
-export function initTheme(): void {
-  const theme = getActiveTheme();
-  applyTheme(theme);
 }

@@ -1,12 +1,13 @@
-import { Helmet } from 'react-helmet-async';
 import { useEffect, useState } from 'react';
 import { getErrorMessage } from '@/lib/errors';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useCustomerAuth } from '@/contexts/CustomerAuthContext';
 import { toast } from 'sonner';
 import { Loader2, ArrowLeft } from 'lucide-react';
+import { login as words } from '../../public/api/utils/page_text.json';
 import { Button } from '@/components/ui/button';
-import { FieldError } from '@/components/checkout/CheckoutFields';
+import PageHead from '@/components/seo/PageHead';
+import FieldError from '@/components/common/FieldError';
 import { normalizeBdPhone, BD_MOBILE_RE } from '@/lib/checkoutDraft';
 
 /** Mobile number + SMS code. The first login creates the account (httpOnly cookie session). */
@@ -61,7 +62,7 @@ export default function CustomerLoginPage() {
   const card = (title: string, subtitle: string, children: React.ReactNode) => (
     <div data-clarity-mask="True" className="container flex min-h-[70vh] items-start justify-center py-8 md:items-center md:py-12">
       <div className="surface w-full max-w-md p-5 md:p-8">
-        <Helmet><title>{title} | I Mega Mart</title><meta name="robots" content="noindex, nofollow" /></Helmet>
+        <PageHead path="/login" title={`${title} | I Mega Mart`} />
         <h1 className="text-2xl">{title}</h1>
         <p className="mb-6 mt-1 text-[15px] text-muted-foreground">{subtitle}</p>
         {children}
@@ -99,17 +100,17 @@ export default function CustomerLoginPage() {
     ));
   }
 
-  return card('Log in', 'Log in with your mobile number. We will send you a code by SMS. New here? Your account is created automatically.', (
+  return card(words.title, words.text, (
     <form onSubmit={requestCode} className="space-y-4">
       <div>
-        <label htmlFor="otp-phone" className="field-label">Mobile number</label>
+        <label htmlFor="otp-phone" className="field-label">{words.phone}</label>
         <input id="otp-phone" type="tel" inputMode="tel" autoComplete="tel" required value={phone}
           onChange={(e) => setPhone(e.target.value)} placeholder="01XXXXXXXXX"
           aria-describedby="otp-phone-error" aria-invalid={error ? true : undefined}
           className="field-control tabular-nums" />
       </div>
       <div aria-live="polite"><FieldError id="otp-phone-error" message={error} /></div>
-      {submitBtn('Send code')}
+      {submitBtn(words.send)}
     </form>
   ));
 }

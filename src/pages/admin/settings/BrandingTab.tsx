@@ -9,6 +9,7 @@ import ImageUpload from '@/components/ui/image-upload';
 import { getAdminSession, hasAdminRole } from '@/lib/adminAuth';
 import { createAdminUser, getAdminUsers, updateAdminUser, deleteAdminUser, type AdminUser, type AdminRole, changePassword } from '@/services/api';
 import type { Dispatch, SetStateAction } from "react";
+import { Switch } from '@/components/ui/switch';
 
 interface Props { branding: SiteSettings; setBranding: Dispatch<SetStateAction<SiteSettings>>; saving: boolean; onSave: () => void; }
 
@@ -111,15 +112,7 @@ export default function BrandingTab({ branding, setBranding, saving, onSave }: P
             </div>
             <label className="flex items-center justify-between gap-2 cursor-pointer">
               <span className="text-sm font-medium">Show the floating WhatsApp button</span>
-              <div className="relative inline-flex items-center">
-                <input
-                  type="checkbox"
-                  checked={branding.whatsappEnabled !== false}
-                  onChange={e => setBranding({ ...branding, whatsappEnabled: e.target.checked })}
-                  className="sr-only peer"
-                />
-                <div className="w-9 h-5 bg-secondary rounded-full peer peer-checked:bg-primary transition-colors after:content-[''] after:absolute after:top-0.5 after:left-[2px] after:bg-background after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:after:translate-x-full" />
-              </div>
+              <Switch checked={branding.whatsappEnabled !== false} onCheckedChange={(on) => setBranding({ ...branding, whatsappEnabled: on })} />
             </label>
             <div>
               <label htmlFor="whatsapp-url" className="text-sm font-medium mb-1 block">WhatsApp URL</label>
@@ -168,19 +161,15 @@ export default function BrandingTab({ branding, setBranding, saving, onSave }: P
                         placeholder={placeholder}
                       />
                     </div>
-                    <label className="relative inline-flex items-center cursor-pointer shrink-0" title={s.enabled ? 'Enabled' : 'Disabled'}>
-                      <input
-                        type="checkbox"
-                        checked={s.enabled}
-                        onChange={e => {
-                          const next = [...(branding.socialLinks || [])];
-                          next[idx] = { ...next[idx], enabled: e.target.checked };
-                          setBranding({ ...branding, socialLinks: next });
-                        }}
-                        className="sr-only peer"
-                      />
-                      <div className="w-9 h-5 bg-secondary rounded-full peer peer-checked:bg-primary transition-colors after:content-[''] after:absolute after:top-0.5 after:left-[2px] after:bg-background after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:after:translate-x-full" />
-                    </label>
+                    <Switch
+                      checked={s.enabled}
+                      onCheckedChange={(enabled) => {
+                        const next = [...(branding.socialLinks || [])];
+                        next[idx] = { ...next[idx], enabled };
+                        setBranding({ ...branding, socialLinks: next });
+                      }}
+                      aria-label={`Show the ${s.platform} link`}
+                    />
                     <Button
                       size="sm"
                       variant="ghost"
@@ -229,12 +218,7 @@ export default function BrandingTab({ branding, setBranding, saving, onSave }: P
             <p className="text-xs text-muted-foreground">Control the blur and opacity of the banner text overlay.</p>
 
             <label className="flex items-center gap-2 cursor-pointer">
-              <div className="relative inline-flex items-center">
-                <input type="checkbox" checked={branding.heroOverlay?.enabled ?? true}
-                  onChange={e => setBranding({ ...branding, heroOverlay: { ...(branding.heroOverlay || { blurLevel: 'sm', bgOpacity: 20 }), enabled: e.target.checked } })}
-                  className="sr-only peer" />
-                <div className="w-9 h-5 bg-secondary rounded-full peer peer-checked:bg-primary transition-colors after:content-[''] after:absolute after:top-0.5 after:left-[2px] after:bg-background after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:after:translate-x-full" />
-              </div>
+              <Switch checked={branding.heroOverlay?.enabled ?? true} onCheckedChange={(enabled) => setBranding({ ...branding, heroOverlay: { ...(branding.heroOverlay || { blurLevel: 'sm', bgOpacity: 20 }), enabled } })} />
               <span className="text-sm font-medium">Text overlay on</span>
             </label>
 

@@ -31,19 +31,21 @@ export default function WhatsAppButton() {
   if (!number) return null;
 
   return (
-    <a
-      ref={ref}
-      aria-hidden={covering || undefined}
-      tabIndex={covering ? -1 : undefined}
-      href={whatsappLink(number)}
-      target="_blank"
-      rel="noopener noreferrer"
-      onClick={() => trackContact()}
-      aria-label={t('whatsapp.label')}
-      title={t('whatsapp.label')}
-      className={`fixed bottom-6 right-6 z-30 hidden h-12 items-center gap-2 rounded-full bg-success px-4 font-semibold text-success-foreground shadow-overlay transition hover:scale-105 md:inline-flex ${covering ? 'pointer-events-none opacity-0' : ''}`}
-    >
-      <WhatsAppIcon className="h-6 w-6" /><span>Chat</span>
-    </a>
+    <aside aria-label="WhatsApp" className="contents">
+      <a
+        ref={ref}
+        aria-hidden={covering || undefined}
+        tabIndex={covering ? -1 : undefined}
+        href={whatsappLink(number)}
+        target="_blank"
+        rel="noopener noreferrer"
+        onClick={() => trackContact()}
+        aria-label={t('whatsapp.label')}
+        title={t('whatsapp.label')}
+        className={`fixed bottom-6 right-6 z-30 hidden h-12 items-center gap-2 rounded-full bg-success px-4 font-semibold text-success-foreground shadow-overlay transition hover:scale-105 md:inline-flex ${covering ? 'pointer-events-none opacity-0' : ''}`}
+      >
+        <WhatsAppIcon className="h-6 w-6" /><span>Chat</span>
+      </a>
+    </aside>
   );
 }

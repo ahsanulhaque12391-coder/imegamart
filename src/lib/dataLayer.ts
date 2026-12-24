@@ -56,6 +56,9 @@ function ensureDataLayer(): Record<string, unknown>[] {
   return window.dataLayer;
 }
 
+// The address and title Google's tags were last told.
+let toldPage = '';
+
 /**
  * Generic, scalable push function.
  * Clears the ecommerce object before every push.
@@ -75,6 +78,15 @@ export function pushDataLayerEvent(
   // email/phone, and Meta reports one duplicate identity for all visitors.
   if (!('user_data' in payload)) {
     dl.push({ user_data: null });
+  }
+
+  // The GA4 tags take the page's address from the browser at the moment they run, and Google's container
+  // starts with the visitor's first touch. When that is a tap leading to another page, the visit would begin
+  // there, without the utm_ words of the ad. So each event says which page it belongs to.
+  const page = { page_location: String(payload.page_location ?? window.location.href), page_title: String(payload.page_title ?? document.title) };
+  if (window.gtag && toldPage !== JSON.stringify(page)) {
+    toldPage = JSON.stringify(page);
+    window.gtag('set', page);
   }
 
   dl.push({

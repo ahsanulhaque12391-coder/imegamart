@@ -7,6 +7,7 @@ import { useI18n } from '@/lib/i18n';
 import { useFormat } from '@/lib/format';
 import OptimizedImage, { describedVariants } from '@/components/ui/optimized-image';
 import { categoryTree, familySlugs } from '@/lib/categoryTree';
+import { categoryPath } from '@/lib/storeLinks';
 import SectionHeader from '@/components/common/SectionHeader';
 
 // Round photo thumbnails, 72px on phones / 92px on desktop, label below (FIX-01 §3.5). Never a lucide icon in a grey box.
@@ -65,7 +66,7 @@ export default function CategorySlider() {
         {visible.map((c) => (
           <li key={c.slug} className="min-w-0">
             <Link
-              to={`/shop?cat=${encodeURIComponent(c.slug)}`}
+              to={categoryPath(c.slug)}
               className="group flex h-full min-w-0 flex-col items-center justify-between rounded-xl border border-gray-100/90 bg-white p-2.5 text-center shadow-[0_1px_4px_rgba(15,23,42,0.04)] transition-all duration-200 hover:-translate-y-0.5 hover:border-primary/35 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:p-3.5"
               aria-label={`${c.name}, ${t('home.productCount', { count: fmt.number(c.count) })}`}
             >

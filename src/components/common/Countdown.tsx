@@ -45,9 +45,9 @@ export default function Countdown({ endDate, label, className, variant = 'text' 
     return (
       <span className={cn('flex shrink-0 items-center gap-1 tabular-nums sm:gap-2', className)} role="timer" aria-live="off" aria-label={label}>
         {boxes.map((b, i) => (
-          <span key={i} className="min-w-[40px] rounded-lg border border-white/15 bg-black/15 px-1.5 py-1.5 sm:min-w-[56px] sm:px-3 text-center backdrop-blur-sm sm:min-w-[56px] sm:px-3">
+          <span key={i} className="min-w-[40px] rounded-lg border border-white/15 bg-black/15 px-1.5 py-1.5 text-center backdrop-blur-sm sm:min-w-[56px] sm:px-3">
             <span className="block text-sm font-black leading-none sm:text-base">{fmt.number(b.v)}</span>
-            <span className="mt-1 block text-[9px] font-medium leading-none text-white/85 sm:text-[10px]">{b.l}</span>
+            <span className="mt-1 block text-[11px] font-medium leading-none text-white/85">{b.l}</span>
           </span>
         ))}
       </span>

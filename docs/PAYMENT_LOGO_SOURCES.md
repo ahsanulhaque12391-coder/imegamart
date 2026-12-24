@@ -32,6 +32,10 @@ The site serves Rocket from `rocket-logo.webp`: the source PNG scaled proportion
 (twice the 76px slot) and saved as lossless WebP, 9.6 KB instead of 32 KB
 (SHA-256 `45f9cce06e37479de5dcdf1d68e3009ec456bc137624a2fad7ad40996f64b677`). The source PNG stays in the project.
 
+Nagad is served from `nagad-logo.webp` in the same way: scaled proportionally to 160×72 and saved as
+WebP with 128 colours, 2.8 KB instead of 12 KB (SHA-256
+`d1c87e2069df8629b1d9865a99d2a94ece6cb58f7337a052d63552f6d3931d1c`).
+
 ## How they are displayed
 
 - Proportional scaling only: each file is fitted inside the same slot

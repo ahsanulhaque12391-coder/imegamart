@@ -1,6 +1,7 @@
 import { useState, useRef, useEffect, useMemo, forwardRef } from 'react';
 import { ChevronRight, ChevronLeft } from 'lucide-react';
 import ProductCard from '@/components/product/ProductCard';
+import { CardsInSteps } from '@/components/common/Later';
 import StatusNotice from '@/components/common/StatusNotice';
 import type { Product } from '@/types';
 import { useI18n } from '@/lib/i18n';
@@ -33,6 +34,10 @@ interface ProductGridProps {
   /** Controlled page (page-based styles) — lets the shop keep the page in the URL. */
   page?: number;
   onPageChange?: (page: number) => void;
+  /** The cards' heading level: h2 where nothing stands between the page's h1 and the grid. */
+  headingAs?: 'h2' | 'h3';
+  /** So many first cards are on the screen when the page opens: their photos do not wait. */
+  priorityCount?: number;
 }
 
 const MOBILE_COLS: Record<number, string> = { 1: 'grid-cols-1', 2: 'grid-cols-2' };
@@ -79,6 +84,8 @@ function ProductGridImpl({
   disablePagination = false,
   page: controlledPage,
   onPageChange,
+  headingAs,
+  priorityCount = 0,
 }: ProductGridProps, ref: React.Ref<HTMLDivElement>) {
   const startCount = initialCount ?? pageSize;
   const stepCount = loadMoreCount ?? pageSize;
@@ -133,9 +140,11 @@ function ProductGridImpl({
   return (
     <div ref={setRefs} className="scroll-mt-24">
       <div className={gridClassName || DEFAULT_GRID}>
-        {visibleProducts.map((product, idx) => (
-          <ProductCard key={product.id} product={product} listId={listId} listName={listName} index={(currentPage - 1) * pageSize + idx} />
-        ))}
+        <CardsInSteps>
+          {visibleProducts.map((product, idx) => (
+            <ProductCard key={product.id} product={product} listId={listId} listName={listName} index={(currentPage - 1) * pageSize + idx} headingAs={headingAs} priority={idx < priorityCount} />
+          ))}
+        </CardsInSteps>
       </div>
 
       {showPager && isPageBased && (

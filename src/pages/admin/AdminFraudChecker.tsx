@@ -7,6 +7,7 @@ import {
 } from '@/lib/fraudChecker';
 import { checkAllCourierFraud, type CourierFraudResult } from '@/lib/courierFraudCheck';
 import { useToast } from '@/hooks/use-toast';
+import { Switch } from '@/components/ui/switch';
 
 // Pathao merchant-panel labels on a 5-step meter (level 0 = no history yet);
 // anything unlisted is shown as Pathao sent it, with no meter.
@@ -401,12 +402,7 @@ export default function AdminFraudChecker() {
           <div className="bg-background border rounded-lg p-4 space-y-3">
             <div className="flex items-center justify-between">
               <h3 className="text-sm font-heading font-bold">Fraud checker</h3>
-              <label className="relative inline-flex items-center cursor-pointer">
-                <input type="checkbox" checked={data.settings.enabled}
-                  onChange={e => updateSettings({ enabled: e.target.checked })}
-                  className="sr-only peer" />
-                <div className="w-9 h-5 bg-secondary rounded-full peer peer-checked:bg-primary transition-colors after:content-[''] after:absolute after:top-0.5 after:left-[2px] after:bg-background after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:after:translate-x-full" />
-              </label>
+              <Switch checked={data.settings.enabled} onCheckedChange={(enabled) => updateSettings({ enabled })} aria-label="Turn on the fraud checker" />
             </div>
 
             <div className="grid sm:grid-cols-2 gap-3">

@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom';
 import { usePromoBanners } from '@/hooks/useSettings';
 import OptimizedImage, { describedVariants } from '@/components/ui/optimized-image';
+import { storeLink } from '@/lib/storeLinks';
 
 /** Admin-configured banners only; nothing is shown when none are saved. */
 export default function PromoBanners() {
@@ -21,7 +22,7 @@ export default function PromoBanners() {
           return (
           <Link
             key={banner.id}
-            to={banner.ctaLink || '/shop'}
+            to={storeLink(banner.ctaLink || '/shop')}
             style={naturalAspect ? { aspectRatio: naturalAspect } : undefined}
             className={`group relative block w-full overflow-hidden rounded-2xl shadow-sm transition-shadow hover:shadow-md ${hasText ? 'aspect-[2/1] md:aspect-[4.5/1] bg-photo' : `${naturalAspect ? '' : 'aspect-[3.85/1]'} bg-[#f6e7d8]`}`}
           >

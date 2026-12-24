@@ -209,7 +209,7 @@ export const translationsEn: Record<string, string> = {
   "cart.subtotal": "Items subtotal",
   "cart.deliveryCharge": "Delivery",
   "cart.atCheckout": "Added at checkout",
-  "cart.deliveryNote": "Delivery is added at checkout based on your district.",
+  "cart.deliveryNote": "The delivery charge is added at checkout, for the delivery option you choose.",
   "cart.discount": "Coupon discount",
   "cart.totalExclDelivery": "Total (excl. delivery)",
   "cart.placeOrder": "Go to checkout",

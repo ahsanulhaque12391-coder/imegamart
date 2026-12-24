@@ -19,12 +19,12 @@ if ($sfDb === null || $sfSession === '') {
     return;
 }
 /** @return array{code:int, body:mixed, mark:?string} mark: the _imm_staff cookie the answer sets */
-$sfPost = static function (string $path, array $json, string $cookies = '') use ($sfBase): array {
+$sfPost = static function (string $path, array $json, string $cookies = '', string $agent = '') use ($sfBase): array {
     array_map('unlink', glob(sys_get_temp_dir() . '/rate_limits/*.json') ?: []);
     $ch = curl_init($sfBase . $path);
     curl_setopt_array($ch, [
         CURLOPT_POST => true, CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 30, CURLOPT_HEADER => true,
-        CURLOPT_HTTPHEADER => ['Content-Type: application/json', "Cookie: $cookies"], CURLOPT_POSTFIELDS => json_encode($json),
+        CURLOPT_HTTPHEADER => ['Content-Type: application/json', "Cookie: $cookies"], CURLOPT_USERAGENT => $agent, CURLOPT_POSTFIELDS => json_encode($json),
     ]);
     $raw = (string) curl_exec($ch);
     $head = substr($raw, 0, (int) curl_getinfo($ch, CURLINFO_HEADER_SIZE));
@@ -49,6 +49,7 @@ foreach (['facebook', 'tiktok'] as $sfRelay) {
     T::same(['success' => true, 'skipped' => 'staff'], $sfSend('_imm_staff=1'), "$sfRelay: nothing is forwarded");
     T::same(false, isset($sfSend('_imm_uid=abc.1234567890ab')['skipped']), "$sfRelay: a customer's event is");
     T::same(false, isset($sfSend("_imm_staff=$sfLater")['skipped']), "$sfRelay: and one from a browser being tested");
+    T::same('robot', $sfPost("/api/track/$sfRelay.php", ['event_name' => 'PageView', 'event_id' => 'evt-staff-http-2'], '', 'Mozilla/5.0 (Linux; Android 11; moto g power (2022)) Chrome/143.0.0.0 Mobile Safari/537.36')['body']['skipped'] ?? null, "$sfRelay: and none from a speed test");
 }
 
 T::group('http/staff-browser: an order');

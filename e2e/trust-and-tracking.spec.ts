@@ -29,8 +29,8 @@ test('an ad click id is captured on landing and survives navigation', async ({ p
     return raw ? JSON.parse(raw) as Record<string, string> : null;
   });
 
+  await expect.poll(async () => (await stored())?.fbclid).toBe('E2EFB123'); // as soon as the app runs
   const first = await stored();
-  expect(first?.fbclid).toBe('E2EFB123');
   expect(first?.ttclid).toBe('E2ETT456');
   // Meta will not attribute an fbc that is not in this exact shape.
   expect(first?.fbc).toMatch(/^fb\.1\.\d{13}\.E2EFB123$/);
@@ -39,6 +39,31 @@ test('an ad click id is captured on landing and survives navigation', async ({ p
   await page.goto('/shop');
   await page.goto(`/product/${IN_STOCK}`);
   expect((await stored())?.fbclid).toBe('E2EFB123');
+});
+
+test('a tap before the app has started takes the ad\'s words along', async ({ page }) => {
+  await page.route(/\/assets\/index-[^/]*\.js$/, (route) => route.abort());
+  await page.goto('/shop?sort=price_asc&utm_source=facebook&utm_campaign=eid&fbclid=E2EFB123');
+  await page.locator('.boot-head a').click();
+  await expect(page).toHaveURL('/?utm_source=facebook&utm_campaign=eid&fbclid=E2EFB123');
+});
+
+test('every page that lists products reports its list once', async ({ page }) => {
+  const lists = () => page.evaluate(() => ((window as unknown as { dataLayer?: { event?: string; page_path?: string }[] }).dataLayer || [])
+    .filter((e) => e?.event === 'view_item_list').map((e) => e.page_path));
+  for (const path of ['/shop', '/collections/electronics', '/offers']) {
+    await page.goto(path);
+    await expect(page.locator('main a[href^="/product/"]').first()).toBeVisible();
+    await expect.poll(lists, path).toEqual([path]);
+  }
+  // From one to the next inside the app: each counts, coming back does not.
+  await page.goto('/shop');
+  await expect.poll(lists).toEqual(['/shop']);
+  await page.locator('a[href="/collections/electronics"]:visible').first().click();
+  await expect.poll(lists).toEqual(['/shop', '/collections/electronics']);
+  await page.goBack();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('All products');
+  expect(await lists()).toEqual(['/shop', '/collections/electronics']);
 });
 
 test('a completed order carries the click ids to the server', async ({ page, request }) => {

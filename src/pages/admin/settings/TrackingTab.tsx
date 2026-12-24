@@ -40,10 +40,7 @@ export default function TrackingTab({ tracking, setTracking, saving, onSave }: P
                 <h3 className="text-sm font-heading font-bold">Facebook Pixel + CAPI</h3>
                 <p className="text-xs text-muted-foreground mt-0.5">Client-side pixel + server-side Conversion API for maximum event match quality</p>
               </div>
-              <label className="relative inline-flex items-center cursor-pointer">
-                <input type="checkbox" checked={tracking.fbPixelEnabled} onChange={e => setTracking({ ...tracking, fbPixelEnabled: e.target.checked })} className="sr-only peer" />
-                <div className="w-9 h-5 bg-secondary rounded-full peer peer-checked:bg-primary transition-colors after:content-[''] after:absolute after:top-0.5 after:left-[2px] after:bg-background after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:after:translate-x-full" />
-              </label>
+              <Switch checked={tracking.fbPixelEnabled} onCheckedChange={(on) => setTracking({ ...tracking, fbPixelEnabled: on })} aria-label="Turn on Facebook Pixel + CAPI" />
             </div>
             <div>
               <label htmlFor="fb-pixel" className="text-sm font-medium mb-1 block">Pixel ID</label>
@@ -72,10 +69,7 @@ export default function TrackingTab({ tracking, setTracking, saving, onSave }: P
                 <h3 className="text-sm font-heading font-bold">TikTok Pixel + Events API</h3>
                 <p className="text-xs text-muted-foreground mt-0.5">Track TikTok ad conversions with client + server events</p>
               </div>
-              <label className="relative inline-flex items-center cursor-pointer">
-                <input type="checkbox" checked={tracking.tiktokPixelEnabled} onChange={e => setTracking({ ...tracking, tiktokPixelEnabled: e.target.checked })} className="sr-only peer" />
-                <div className="w-9 h-5 bg-secondary rounded-full peer peer-checked:bg-primary transition-colors after:content-[''] after:absolute after:top-0.5 after:left-[2px] after:bg-background after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:after:translate-x-full" />
-              </label>
+              <Switch checked={tracking.tiktokPixelEnabled} onCheckedChange={(on) => setTracking({ ...tracking, tiktokPixelEnabled: on })} aria-label="Turn on TikTok Pixel + Events API" />
             </div>
             <div>
               <label htmlFor="tt-pixel" className="text-sm font-medium mb-1 block">Pixel ID</label>
@@ -94,10 +88,7 @@ export default function TrackingTab({ tracking, setTracking, saving, onSave }: P
                 <h3 className="text-sm font-heading font-bold">Google Tag Manager</h3>
                 <p className="text-xs text-muted-foreground mt-0.5">Manage all your tracking tags in one place</p>
               </div>
-              <label className="relative inline-flex items-center cursor-pointer">
-                <input type="checkbox" checked={tracking.gtmEnabled} onChange={e => setTracking({ ...tracking, gtmEnabled: e.target.checked })} className="sr-only peer" />
-                <div className="w-9 h-5 bg-secondary rounded-full peer peer-checked:bg-primary transition-colors after:content-[''] after:absolute after:top-0.5 after:left-[2px] after:bg-background after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:after:translate-x-full" />
-              </label>
+              <Switch checked={tracking.gtmEnabled} onCheckedChange={(on) => setTracking({ ...tracking, gtmEnabled: on })} aria-label="Turn on Google Tag Manager" />
             </div>
             <div>
               <label htmlFor="gtm-id" className="text-sm font-medium mb-1 block">Container ID</label>
@@ -117,10 +108,7 @@ export default function TrackingTab({ tracking, setTracking, saving, onSave }: P
                 <h3 className="text-sm font-heading font-bold">Google Analytics 4</h3>
                 <p className="text-xs text-muted-foreground mt-0.5">Track user behavior, conversions, and e-commerce events</p>
               </div>
-              <label className="relative inline-flex items-center cursor-pointer">
-                <input type="checkbox" checked={tracking.ga4Enabled} onChange={e => setTracking({ ...tracking, ga4Enabled: e.target.checked })} className="sr-only peer" />
-                <div className="w-9 h-5 bg-secondary rounded-full peer peer-checked:bg-primary transition-colors after:content-[''] after:absolute after:top-0.5 after:left-[2px] after:bg-background after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:after:translate-x-full" />
-              </label>
+              <Switch checked={tracking.ga4Enabled} onCheckedChange={(on) => setTracking({ ...tracking, ga4Enabled: on })} aria-label="Turn on Google Analytics 4" />
             </div>
             <div>
               <label htmlFor="ga4-id" className="text-sm font-medium mb-1 block">Measurement ID</label>
@@ -140,10 +128,7 @@ export default function TrackingTab({ tracking, setTracking, saving, onSave }: P
                 <h3 className="text-sm font-heading font-bold">Microsoft Clarity</h3>
                 <p className="text-xs text-muted-foreground mt-0.5">Session recordings and heatmaps of the shop pages (never the admin panel)</p>
               </div>
-              <label className="relative inline-flex items-center cursor-pointer">
-                <input type="checkbox" checked={!!tracking.clarityEnabled} onChange={e => setTracking({ ...tracking, clarityEnabled: e.target.checked })} className="sr-only peer" aria-label="Enable Microsoft Clarity" />
-                <div className="w-9 h-5 bg-secondary rounded-full peer peer-checked:bg-primary transition-colors after:content-[''] after:absolute after:top-0.5 after:left-[2px] after:bg-background after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:after:translate-x-full" />
-              </label>
+              <Switch checked={!!tracking.clarityEnabled} onCheckedChange={(on) => setTracking({ ...tracking, clarityEnabled: on })} aria-label="Turn on Microsoft Clarity" />
             </div>
             <div>
               <label htmlFor="clarity-id" className="text-sm font-medium mb-1 block">Project ID</label>

@@ -1,0 +1,190 @@
+{
+  "docs": {
+    "/shipping-policy": {
+      "title": "Shipping Policy",
+      "sections": [
+        { "h": "Delivery time", "b": [["ul", ["Dhaka city: 2-3 working days", "Dhaka sub-area and all other districts: 3-5 working days"]]] },
+        { "h": "Delivery charge", "b": [["slot", "delivery"], ["note", "These are the charges our server applies when you place the order."]] },
+        { "h": "Delivery process", "b": [["p", "We will call you to confirm your order. Once it ships we send you a tracking number. You can also check the status on the [Track order](/track-order) page."]] }
+      ]
+    },
+    "/return-policy": {
+      "title": "Return Policy",
+      "sections": [
+        { "b": [["p", "We offer a 7-day return policy. You can return a product within 7 days of receiving it."]] },
+        { "h": "Return conditions", "b": [["ul", ["The product must be unused and in its original packaging", "Full refund for wrong or damaged products", "For change-of-mind returns, the customer pays the return shipping"]]] },
+        { "h": "Return process", "b": [["ol", ["[Contact us](/contact)", "Get the return approved", "Send the product back", "Refund within 3-5 days of us receiving it (see the [refund policy](/refund-policy))"]]] }
+      ]
+    },
+    "/refund-policy": {
+      "title": "Refund Policy",
+      "sections": [
+        { "b": [["p", "We process refunds for products whose return has been approved."]] },
+        { "h": "Refund timeline", "b": [["ul", ["bKash/Nagad: 3-5 working days", "Bank transfer: 5-7 working days"]]] },
+        { "h": "Refund method", "b": [["p", "Refunds go back to the method you paid with. Cash on delivery orders are refunded by bKash/Nagad."]] }
+      ]
+    },
+    "/privacy-policy": {
+      "title": "Privacy Policy",
+      "sections": [
+        {
+          "h": "Information we collect",
+          "b": [
+            ["p", "When you place an order we ask for your name, mobile number and delivery address, and optionally your email. We use this only to process and deliver your order and to contact you about it."],
+            ["p", "Checkout-এ নাম ও মোবাইল নম্বর লিখে অর্ডার শেষ না করলে, আপনাকে ফোন করে সাহায্য করার জন্য আমরা আপনার নাম, নম্বর ও বাছাই করা পণ্যের তালিকা সর্বোচ্চ ৩০ দিন রাখি। তখন আপনার ঠিকানা রাখা হয় না।"],
+            ["p", "If you enter your name and mobile number at checkout but do not finish the order, we keep your name, number and the products you chose for up to 30 days, so that we can call and help you. Your address is not kept in that case."]
+          ]
+        },
+        { "h": "Sharing", "b": [["p", "We share your delivery details only with our courier partners so they can deliver your order. We also share the limited measurement information described below with our analytics and advertising service providers. We do not sell your information."]] },
+        {
+          "h": "Cookies and measurement",
+          "b": [
+            ["p", "আমরা cart ও অর্ডারের জন্য প্রয়োজনীয় কুকি ব্যবহার করি। এছাড়া website কীভাবে ব্যবহার হচ্ছে বুঝতে ও বিজ্ঞাপন মাপতে আমরা Google Analytics ও Google Tag Manager, Meta (Facebook/Instagram) Pixel ও Conversions API, TikTok Pixel ও Events API, এবং Microsoft Clarity ব্যবহার করি।"],
+            ["p", "We use cookies and similar technologies to keep your cart, remember your preferences, understand how visitors use our website, and measure our advertising, using Google Analytics and Google Tag Manager, Meta (Facebook and Instagram), TikTok, and Microsoft Clarity."],
+            ["p", "Checkout-এ সঠিক মোবাইল নম্বর লিখলে, অর্ডার করলে এবং অর্ডার নিশ্চিত হলে আমরা সীমিত কিছু তথ্য এই সেবাগুলোর সাথে share করতে পারি: পণ্য, অর্ডারের মূল্য, এবং আপনার মোবাইল নম্বর, email, নাম ও জেলার coded (hashed) রূপ। এতে বিজ্ঞাপন কাজ করছে কিনা মাপা যায় এবং একই অর্ডার দুইবার গোনা হয় না। পরের ভিজিট মেলানোর জন্য coded রূপগুলো আপনার browser-এও থাকে। আমরা আপনার তথ্য বিক্রি করি না।"],
+            ["p", "When you type a valid mobile number at checkout, when you place an order and when it is confirmed, we may share limited information with these services: the products, the order value, and a coded (hashed) form of your mobile number, email address, name and district. This lets us measure whether our advertisements work and avoid counting the same order twice. The coded values also stay in your browser, so that a later visit can be matched. We do not sell your personal information."],
+            ["p", "Microsoft Clarity website-এর ব্যবহার রেকর্ড করে। অর্ডার, Track Order ও অ্যাকাউন্ট পেজে আপনার তথ্য সেই রেকর্ডে ঢাকা থাকে।"],
+            ["p", "Microsoft Clarity records how the website is used. Your details on the order, Track Order and account pages are hidden in those recordings."],
+            ["p", "আপনি চাইলে browser settings থেকে কুকি clear বা block করতে পারবেন, তবে তাতে cart/checkout-এ সমস্যা হতে পারে। এ বিষয়ে কোনো প্রশ্ন থাকলে আমাদের email করুন।"],
+            ["p", "You can clear or block cookies in your browser settings; blocking cookies may affect cart and checkout features. If you have any question about this, email us at the address below."]
+          ]
+        },
+        { "h": "Contact", "b": [["p", "For any question about your information, email [hello@immbd.com](mailto:hello@immbd.com) or reach us through our [Contact](/contact) page."]] }
+      ]
+    },
+    "/terms": {
+      "title": "Terms & Conditions",
+      "sections": [
+        { "b": [["p", "These terms apply when you browse this website or place an order with I Mega Mart. By placing an order you agree to them."]] },
+        {
+          "h": "Orders",
+          "b": [["ul", [
+            "Placing an order is a request to buy. We may call or message you to confirm it before it is sent out.",
+            "We may cancel an order if the product is out of stock, the price or product details were shown wrongly by mistake, or we cannot reach you to confirm it. Any amount already paid for a cancelled order is refunded under the [refund policy](/refund-policy).",
+            "Please give a correct name, mobile number and delivery address. We are not responsible for a delay or a failed delivery caused by wrong details."
+          ]]]
+        },
+        {
+          "h": "Prices and payment",
+          "b": [["ul", [
+            "All prices are in Bangladeshi Taka (৳). The delivery charge is shown at checkout before you place the order.",
+            "You can pay with the payment methods shown at checkout. The final amount is confirmed by our server when the order is placed.",
+            "Offers and coupons can change or end without notice and cannot be exchanged for cash."
+          ]]]
+        },
+        { "h": "Delivery", "b": [["p", "Delivery areas, charges and times are described in the [shipping policy](/shipping-policy). Delivery times are estimates and can be affected by the courier, weather or public holidays."]] },
+        { "h": "Returns and refunds", "b": [["p", "Returns are handled under the [return policy](/return-policy) and refunds under the [refund policy](/refund-policy)."]] },
+        { "h": "Product information", "b": [["p", "We try to show every product accurately. Colours can look slightly different on your screen, and packaging can change without notice."]] },
+        { "h": "Your information", "b": [["p", "How we collect and use your information is explained in the [privacy policy](/privacy-policy)."]] },
+        { "h": "Governing law", "b": [["p", "These terms are governed by the laws of Bangladesh."]] },
+        { "h": "Questions or complaints", "b": [["p", "Reach us through the [contact page](/contact). Business details are on the [About us](/about) page."]] }
+      ]
+    },
+    "/about": {
+      "title": "About Us",
+      "sections": [
+        { "b": [["p", "I Mega Mart (immbd.com) is a Bangladesh online shop for baby, kids and family products. You order on this website and we deliver to your address anywhere in Bangladesh."]] },
+        {
+          "h": "How we work",
+          "b": [["ul", [
+            "Delivery areas, charges and times: [shipping policy](/shipping-policy)",
+            "Returns: [return policy](/return-policy); refunds: [refund policy](/refund-policy)",
+            "Ordering rules: [terms & conditions](/terms)"
+          ]]]
+        },
+        { "h": "Business details", "b": [["slot", "business"]] },
+        { "h": "Contact", "b": [["p", "Questions, order help or complaints: [contact us](/contact)."]] }
+      ]
+    }
+  },
+  "faq": [
+    ["How do I order?", "Choose a product and tap \"Buy now\" or \"Add to cart\". Then enter your name, mobile number, district and address to place the order."],
+    ["How long does delivery take?", "2-3 working days in Dhaka city and 3-5 working days in the Dhaka sub-area and all other districts."],
+    ["How can I pay?", "{{methods}}: you can use any method shown at checkout."],
+    ["Can I return a product?", "Yes, within 7 days of receiving it. The product must be unused. See the return policy for details."],
+    ["How much is delivery?", "{{delivery}}"],
+    ["How do I track my order?", "On the \"Track order\" page, enter the mobile number you ordered with to see the status. Once shipped, the tracking number appears there too."]
+  ],
+  "delivery": {
+    "inside": "Dhaka city: {{amount}}",
+    "suburb": "Dhaka sub-area ({{places}}): {{amount}}",
+    "outside": "All other districts: {{amount}}",
+    "free": "Free delivery on orders of {{amount}} or more",
+    "answer": "{{inside}} in Dhaka city, {{suburb}} in the Dhaka sub-area ({{places}}) and {{outside}} in all other districts.",
+    "unknown": "The delivery charge is shown at checkout once you choose your district."
+  },
+  "say": {
+    "nav.home": "Home",
+    "nav.shop": "Shop",
+    "nav.offers": "Offers",
+    "nav.wishlist": "Wishlist",
+    "nav.categories": "Categories",
+    "home.title": "I Mega Mart — online shop",
+    "home.featuredCategories": "Featured Categories",
+    "home.trendingTitle": "Top Selling Products",
+    "common.viewAll": "View all",
+    "shop.allProducts": "All products",
+    "shop.all": "All",
+    "shop.results": "{{count}} products",
+    "shop.results_one": "{{count}} product",
+    "shop.searchResults": "Results for “{{q}}”",
+    "shop.filter": "Filter",
+    "shop.sortDefault": "Newest (default)",
+    "card.outOfStock": "Out of stock",
+    "card.chooseOptions": "Choose options",
+    "price.off": "{{pct}}% off",
+    "product.soldCount": "{{count}} sold",
+    "product.addToCartShort": "Cart",
+    "product.buyNowShort": "Buy",
+    "product.brand": "Brand",
+    "product.sku": "Model / SKU",
+    "product.inStock": "In stock",
+    "product.outOfStock": "Out of stock",
+    "product.onlyLeft": "Only {{count}} left in stock",
+    "product.preorderAvailable": "Available to pre-order",
+    "product.boxContents": "What's in the box",
+    "product.specifications": "Specifications",
+    "product.description": "Description",
+    "product.faqTitle": "Frequently asked questions",
+    "product.related": "More in this category",
+    "cart.title": "Cart",
+    "cart.empty": "Your cart is empty",
+    "cart.emptyDesc": "Add products to your cart to place an order.",
+    "cart.startShopping": "Start shopping",
+    "cart.items": "{{count}} items",
+    "cart.items_one": "{{count}} item",
+    "cart.each": "each",
+    "checkout.title": "Checkout",
+    "checkout.summary": "Order summary",
+    "checkout.contactTitle": "Contact",
+    "checkout.deliveryTitle": "Delivery",
+    "wishlist.empty": "Your wishlist is empty",
+    "wishlist.emptyHint": "Tap “Add to wishlist” on a product and it is kept here, in this browser.",
+    "compare.title": "Compare products",
+    "compare.empty": "Nothing to compare yet",
+    "compare.emptyHint": "Tap “Add to compare” on a product page.",
+    "track.title": "Track your order",
+    "track.subtitle": "Enter the mobile number you used when ordering.",
+    "track.phone": "Mobile number",
+    "track.orderId": "Order ID",
+    "track.optional": "optional",
+    "track.trackBtn": "Find order",
+    "zone.sub_dhaka.places": "Savar, Ashulia, Keraniganj, Dhamrai, Dohar, Nawabganj"
+  },
+  "contact": {
+    "title": "Contact us",
+    "phone": "Phone",
+    "whatsapp": "WhatsApp",
+    "email": "Email",
+    "address": "Address",
+    "write": "Send a message",
+    "viaWhatsapp": "Send opens the message in WhatsApp; send it from there.",
+    "viaEmail": "Send opens the message in your email app; send it from there."
+  },
+  "login": {
+    "title": "Log in",
+    "text": "Log in with your mobile number. We will send you a code by SMS. New here? Your account is created automatically.",
+    "phone": "Mobile number",
+    "send": "Send code"
+  }
+}

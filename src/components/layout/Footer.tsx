@@ -122,8 +122,10 @@ export default function Footer() {
     );
   }
 
+  // The browser lays it out only when somebody scrolls near it. Its Bangla heading alone brought a
+  // font of 75 KB to every phone. The sizes are its height, for the scroll bar until then.
   return (
-    <footer className="relative mb-[60px] overflow-hidden pb-8 pt-14 md:mb-0"
+    <footer className="relative mb-[60px] overflow-hidden pb-8 pt-14 [contain-intrinsic-size:auto_1420px] [content-visibility:auto] md:mb-0 lg:[contain-intrinsic-size:auto_930px]"
       style={{ background: 'radial-gradient(60% 70% at 10% 85%, rgba(215,26,40,.14), transparent 70%), radial-gradient(55% 60% at 92% 30%, rgba(215,26,40,.10), transparent 70%), linear-gradient(180deg,#f8f9fa 0%,#fdf2f3 100%)' }}>
       <div className="relative mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
         <h2 className="mb-8 text-center text-2xl font-extrabold tracking-tight text-gray-900 sm:mb-10 sm:text-3xl lg:text-4xl">
@@ -205,16 +207,15 @@ export default function Footer() {
           </div>
 
           <div className="mt-8 flex flex-col items-center justify-between gap-4 border-t border-gray-100 pt-6 md:flex-row">
-            <p className="order-2 text-[13px] text-gray-400 md:order-1">© {new Date().getFullYear()} {settings.siteName}. {t('footer.rights')}</p>
+            <p className="order-2 text-[13px] text-gray-500 md:order-1">© {new Date().getFullYear()} {settings.siteName}. {t('footer.rights')}</p>
             <a
               href="https://growthmakersit.tech"
               target="_blank"
               rel="noopener noreferrer"
-              aria-label="Powered by Growth Makers IT"
               className="group order-3 inline-flex items-center gap-2 rounded-full border border-gray-100 bg-white py-1 pl-3 pr-1 shadow-sm transition-all hover:-translate-y-0.5 hover:border-primary/30 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
             >
-              <span className="text-[10px] font-extrabold tracking-wider text-slate-400">POWERED BY</span>
-              <span className="inline-flex items-center gap-1 rounded-full bg-gradient-to-r from-primary to-[#ff4d4f] px-2.5 py-1 text-[10px] font-extrabold tracking-wider text-white">
+              <span className="text-[11px] font-extrabold tracking-wider text-slate-500">POWERED BY</span>{' '}
+              <span className="inline-flex items-center gap-1 rounded-full bg-gradient-to-r from-primary to-[#ff4d4f] px-2.5 py-1 text-[11px] font-extrabold tracking-wider text-white">
                 GROWTH MAKERS IT
                 <ArrowUpRight className="h-3 w-3 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" aria-hidden="true" />
               </span>

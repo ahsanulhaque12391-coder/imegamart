@@ -30,10 +30,10 @@ if (!in_array($relayName, $relayAllowed, true)) {
     echo json_encode(['success' => false, 'error' => 'Event not accepted']);
     exit;
 }
-// The shop's own browser is not a customer: nothing it does is forwarded.
+// The shop's own browser and a robot are no customers: nothing they do is forwarded.
 require_once __DIR__ . '/../utils/staff_browser.php';
-if (isStaffBrowser()) {
-    echo json_encode(['success' => true, 'skipped' => 'staff']);
+if (isStaffBrowser() || isRobot()) {
+    echo json_encode(['success' => true, 'skipped' => isStaffBrowser() ? 'staff' : 'robot']);
     exit;
 }
 // Bangladesh carriers put many visitors behind one CGNAT address, so the

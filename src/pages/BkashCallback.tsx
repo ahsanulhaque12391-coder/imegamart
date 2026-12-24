@@ -3,6 +3,7 @@ import { useSearchParams, useNavigate } from 'react-router-dom';
 import { getPendingOrder, clearPendingOrder } from '@/services/bkashService';
 import { CheckCircle, XCircle, Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import PageHead from '@/components/seo/PageHead';
 import { trackOrderPlaced } from '@/lib/pixelEvents';
 import { recordOrder } from '@/lib/fraudChecker';
 import { clearCheckoutDraft } from '@/lib/checkoutDraft';
@@ -78,6 +79,7 @@ export default function BkashCallback() {
 
   return (
     <div className="container flex min-h-[60vh] items-center justify-center py-10">
+      <PageHead path="/bkash/callback" />
       <div className="surface w-full max-w-md space-y-4 p-6 text-center md:p-8" role={status === 'processing' ? 'status' : 'alert'}>
         {status === 'processing' && (
           <>

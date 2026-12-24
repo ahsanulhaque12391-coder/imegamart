@@ -1,4 +1,3 @@
-import { Helmet } from 'react-helmet-async';
 import { useState, useEffect } from 'react';
 import { getErrorMessage } from '@/lib/errors';
 import { useNavigate, Link } from 'react-router-dom';
@@ -6,6 +5,7 @@ import { useCustomerAuth } from '@/contexts/CustomerAuthContext';
 import { toast } from 'sonner';
 import { Loader2, LogOut, ChevronRight } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import PageHead from '@/components/seo/PageHead';
 import { useI18n } from '@/lib/i18n';
 import { useFormat } from '@/lib/format';
 import { cn } from '@/lib/utils';
@@ -97,7 +97,7 @@ export default function CustomerProfilePage() {
     <div data-clarity-mask="True" className="container max-w-2xl space-y-6 py-6 md:py-10">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <Helmet><title>My profile | I Mega Mart</title><meta name="robots" content="noindex, nofollow" /></Helmet>
+          <PageHead path="/profile" />
           <h1>My profile</h1>
           <p className="text-[15px] tabular-nums text-muted-foreground">{customer.phone}</p>
         </div>

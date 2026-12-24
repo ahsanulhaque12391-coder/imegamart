@@ -194,7 +194,7 @@ test.describe('layout, touch targets and accessibility', () => {
   test('skip link moves focus to the main content', async ({ page, isMobile, browserName }) => {
     test.skip(isMobile || browserName === 'webkit', 'keyboard Tab order test (desktop Chrome/Firefox)');
     await page.goto('/');
-    await expect(page.locator('#main-content')).toBeAttached(); // the app has taken over from the first HTML
+    await expect(page.locator('#main-content[tabindex]')).toBeAttached(); // the app has taken over from the first HTML
     await page.keyboard.press('Tab');
     const skip = page.getByRole('link', { name: 'Skip to main content' });
     await expect(skip).toBeFocused();
@@ -758,7 +758,7 @@ test.describe('shopping flows', () => {
     await page.getByRole('checkbox', { name: 'In stock only' }).first().check();
     await expect(page).toHaveURL(/stock=1/);
     await expect(page.getByRole('heading', { name: /ল্যাপটপ ব্যাকপ্যাক/ })).toHaveCount(0);
-    await page.getByLabel('Sort by').selectOption('price_asc');
+    await page.getByLabel('Sort by').filter({ visible: true }).selectOption('price_asc');
     await expect(page).toHaveURL(/sort=price_asc/);
     await page.getByRole('heading', { name: /স্টেইনলেস স্টিল পানির বোতল/ }).getByRole('link').click();
     await expect(page).toHaveURL(/stainless-steel-water-bottle/);

@@ -7,8 +7,10 @@ import { useSectionManager } from '@/hooks/useSectionManager';
 import type { Product } from '@/types';
 import type { HomeSectionConfig, SectionFilterType } from '@/lib/siteSettings';
 import { SITE_ORIGIN } from '@/lib/siteOrigin';
+import { categoryPath } from '@/lib/storeLinks';
 import { useI18n } from '@/lib/i18n';
 import { Button } from '@/components/ui/button';
+import Later from '@/components/common/Later';
 import StatusNotice from '@/components/common/StatusNotice';
 // Above the fold: imported eagerly so no Suspense placeholder swaps layout (CLS).
 import HeroCarousel from '@/components/home/HeroCarousel';
@@ -30,7 +32,7 @@ const PromoBanners = lazy(() => import('@/components/home/PromoBanners'));
 const JsonLdSection = lazy(() => import('@/components/seo/JsonLd').then(m => ({
   default: () => (
     <>
-      <m.WebsiteJsonLd name="I Mega Mart" url={SITE_ORIGIN}description="Baby walkers, bouncers and kids toys in Bangladesh. Cash on delivery nationwide." />
+      <m.WebsiteJsonLd name="I Mega Mart" url={SITE_ORIGIN} description="Baby walkers, bouncers and kids toys in Bangladesh. Cash on delivery nationwide." />
       <m.OrganizationJsonLd />
     </>
   ),
@@ -95,7 +97,7 @@ export default function HomePage() {
 
   const renderSection = (section: HomeSectionConfig, idx: number) => {
     const list = sectionProducts.get(section.id) ?? [];
-    const showAllLink = section.categorySlug ? `/shop?cat=${encodeURIComponent(section.categorySlug)}` : '/shop';
+    const showAllLink = section.categorySlug ? categoryPath(section.categorySlug) : '/shop';
     return (
       <>
         <div className={`relative ${!section.visible ? 'opacity-50' : ''}`}>
@@ -177,14 +179,15 @@ export default function HomePage() {
       ) : (
         <>
           <CategorySlider />
-          {isLoading ? (
+          <Later>{isLoading ? (
             <section className="mx-auto max-w-7xl px-4 py-6 sm:px-6 sm:py-8 lg:px-8" aria-hidden="true">
               <div className="skeleton mb-5 h-7 w-56" />
               <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 md:grid-cols-4 lg:grid-cols-5 lg:gap-5">
                 {[0,1,2,3,4].map(i => <div key={i} className="skeleton aspect-[3/4] rounded-2xl" />)}
               </div>
             </section>
-          ) : <TrendingBlock products={products} />}
+          ) : <TrendingBlock products={products} />}</Later>
+          <Later>
           {/* Offer and sections render together once both sources settle: the offer decides
               which products the sections de-duplicate, and appearing later would shift them. */}
           {!isLoading && !flashPending && flashLive && flashProducts.length > 0 && (<LazySection minHeight="320px"><FlashSale config={flash} products={flashProducts} /></LazySection>)}
@@ -221,6 +224,7 @@ export default function HomePage() {
 
           <TrustBar variant="mobile" />
           <LazySection minHeight="1px"><CustomerReviews /></LazySection>
+          </Later>
         </>
       )}
     </>

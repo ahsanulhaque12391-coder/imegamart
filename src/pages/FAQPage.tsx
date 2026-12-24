@@ -1,18 +1,17 @@
 import { useState } from 'react';
 import { Helmet } from 'react-helmet-async';
 import { ChevronDown } from 'lucide-react';
-import { useShareImage } from '@/lib/shareImage';
-import { SITE_ORIGIN } from '@/lib/siteOrigin';
+import { delivery as words, faq } from '../../public/api/utils/page_text.json';
 import { useDeliveryCharges, usePaymentGateways, availablePaymentMethods } from '@/hooks/useSettings';
 import { ALL_PAYMENT_METHODS, walletLabel } from '@/lib/paymentMethods';
 import { useSiteSettings } from '@/lib/siteSettings';
 import { formatPrice } from '@/lib/format';
 import { useI18n } from '@/lib/i18n';
+import PageHead from '@/components/seo/PageHead';
 import PolicyLayout from '@/components/common/PolicyLayout';
 
 export default function FAQPage() {
   const [openIdx, setOpenIdx] = useState<number | null>(0);
-  const shareImage = useShareImage();
   const { data: delivery } = useDeliveryCharges();
   const { t } = useI18n();
   const { data: gateways, isSuccess } = usePaymentGateways();
@@ -21,30 +20,19 @@ export default function FAQPage() {
   // Answers that depend on settings are generated from the same values checkout uses.
   const methodNames = (isSuccess ? availablePaymentMethods(gateways, siteSettings.payment) : ALL_PAYMENT_METHODS)
     .map((m) => (m === 'cod' ? 'Cash on delivery (COD)' : walletLabel(m)));
+  const price = (amount: number) => formatPrice(amount, 'en');
   const deliveryAnswer = delivery
-    ? `${formatPrice(delivery.insideDhaka, 'en')} in Dhaka city, ${formatPrice(delivery.suburbDhaka, 'en')} in the Dhaka sub-area (${t('zone.sub_dhaka.places')}) and ${formatPrice(delivery.outsideDhaka, 'en')} in all other districts.${delivery.freeDeliveryMinAmount ? ` Free delivery on orders of ${formatPrice(delivery.freeDeliveryMinAmount, 'en')} or more.` : ''}`
-    : 'The delivery charge is shown at checkout once you choose your district.';
+    ? words.answer.replace('{{inside}}', price(delivery.insideDhaka)).replace('{{suburb}}', price(delivery.suburbDhaka))
+      .replace('{{places}}', t('zone.sub_dhaka.places')).replace('{{outside}}', price(delivery.outsideDhaka))
+      + (delivery.freeDeliveryMinAmount ? ` ${words.free.replace('{{amount}}', price(delivery.freeDeliveryMinAmount))}.` : '')
+    : words.unknown;
 
-  const faqs = [
-    { q: 'How do I order?', a: 'Choose a product and tap "Buy now" or "Add to cart". Then enter your name, mobile number, district and address to place the order.' },
-    { q: 'How long does delivery take?', a: '2-3 working days in Dhaka city and 3-5 working days in the Dhaka sub-area and all other districts.' },
-    { q: 'How can I pay?', a: `${methodNames.join(', ')}: you can use any method shown at checkout.` },
-    { q: 'Can I return a product?', a: 'Yes, within 7 days of receiving it. The product must be unused. See the return policy for details.' },
-    { q: 'How much is delivery?', a: deliveryAnswer },
-    { q: 'How do I track my order?', a: 'On the "Track order" page, enter the mobile number you ordered with to see the status. Once shipped, the tracking number appears there too.' },
-  ];
+  const faqs = faq.map(([q, a]) => ({ q, a: a.replace('{{methods}}', methodNames.join(', ')).replace('{{delivery}}', deliveryAnswer) }));
 
   return (
     <>
+      <PageHead path="/faq" />
       <Helmet>
-        <title>FAQ | I Mega Mart</title>
-        <meta name="description" content="I Mega Mart FAQ: ordering, delivery, payment and returns." />
-        <link rel="canonical" href={`${SITE_ORIGIN}/faq`} />
-        <meta property="og:title" content="FAQ | I Mega Mart" />
-        <meta property="og:description" content="FAQ: ordering, delivery, returns" />
-        <meta property="og:url" content={`${SITE_ORIGIN}/faq`} />
-        <meta property="og:image" content={shareImage} />
-        <meta name="twitter:card" content="summary_large_image" />
         <script type="application/ld+json">{JSON.stringify({
           '@context': 'https://schema.org', '@type': 'FAQPage',
           mainEntity: faqs.map((f) => ({ '@type': 'Question', name: f.q, acceptedAnswer: { '@type': 'Answer', text: f.a } })),

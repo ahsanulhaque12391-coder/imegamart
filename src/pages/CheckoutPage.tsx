@@ -1,7 +1,6 @@
 import { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import { getErrorMessage } from '@/lib/errors';
 import { useLocation, useNavigate, useSearchParams, Link } from 'react-router-dom';
-import { Helmet } from 'react-helmet-async';
 import { toast } from 'sonner';
 import { AlertTriangle, ChevronDown, Loader2, Tag } from 'lucide-react';
 import { createOrder as createOrderApi, ApiError } from '@/services/api';
@@ -13,6 +12,7 @@ import { useDeliveryCharges, usePaymentGateways, useContactInfo, type PaymentMet
 import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { Button } from '@/components/ui/button';
 import StatusNotice from '@/components/common/StatusNotice';
+import PageHead from '@/components/seo/PageHead';
 import OptimizedImage from '@/components/ui/optimized-image';
 import { ContactFields, DeliveryFields, ShippingRates, BillingFields, PaymentMethodPicker, WalletPaymentPanel, SectionTitle, FIELD_ORDER, emailError, validateDelivery, validateWalletPayment, friendlyOrderError, type FieldErrors, type FormFieldsProps, type WalletPaymentValues, type WalletFieldErrors } from '@/components/checkout/CheckoutFields';
 import { OrderLines, OrderTotals, payableAmount, variantText } from '@/components/checkout/OrderSummary';
@@ -657,12 +657,7 @@ export default function CheckoutPage({ embedded = false, embeddedItem, armed = t
     }
   };
 
-  const head = !embedded && (
-    <Helmet>
-      <title>Checkout | I Mega Mart</title>
-      <meta name="robots" content="noindex, nofollow" />
-    </Helmet>
-  );
+  const head = !embedded && <PageHead path="/checkout" />;
 
   if (items.length === 0) {
     // Buy Now: the product is resolved from the catalogue. Say so while it

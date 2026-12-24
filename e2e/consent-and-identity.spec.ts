@@ -90,8 +90,9 @@ test("the shop's own browser is left out: an admin has signed in on it", async (
 test('the advertising cookies come from the server, so Safari cannot cut them to 7 days', async ({ page, context }) => {
   // Arrive the way an ad click does.
   await page.goto('/?fbclid=IwAR_e2e_click&ttclid=E.C.P.e2e');
-  // index.html writes a visitor id of its own first; _fbp only ever comes from the server.
-  await expect.poll(async () => (await context.cookies()).some((c) => c.name === '_fbp')).toBe(true);
+  // index.html writes the visitor id, _fbp and _fbc first, and the server takes them over; _ttclid only
+  // ever comes from the server.
+  await expect.poll(async () => (await context.cookies()).some((c) => c.name === '_ttclid')).toBe(true);
 
   const cookies = await context.cookies();
   const byName = Object.fromEntries(cookies.map((c) => [c.name, c]));
@@ -99,8 +100,7 @@ test('the advertising cookies come from the server, so Safari cannot cut them to
   // The click id is captured and shaped the way Meta expects.
   expect(byName._fbc?.value).toMatch(/^fb\.1\.\d+\.IwAR_e2e_click$/);
   expect(byName._ttclid?.value).toBe('E.C.P.e2e');
-  // _fbp is minted by the server, so a server-side conversion has a browser id
-  // to match on even before the pixel script loads.
+  // A server-side conversion has a browser id to match on even before the pixel script loads.
   expect(byName._fbp?.value).toMatch(/^fb\.1\.\d+\.\d+$/);
 
   // The lifetimes are the point. A script-written cookie would be capped to 7

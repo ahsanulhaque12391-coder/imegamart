@@ -5,7 +5,7 @@ import { submitReview } from '@/services/api';
 import { useI18n } from '@/lib/i18n';
 import { useFormat } from '@/lib/format';
 import { cn } from '@/lib/utils';
-import { FieldError } from '@/components/checkout/CheckoutFields';
+import FieldError from '@/components/common/FieldError';
 
 interface ReviewFormProps {
   productId: string;

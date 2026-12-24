@@ -5,6 +5,7 @@ import ProductCard from '@/components/product/ProductCard';
 import Countdown from '@/components/common/Countdown';
 import { useI18n } from '@/lib/i18n';
 import { stripEmoji } from '@/lib/format';
+import { OFFERS_PATH } from '@/lib/storeLinks';
 import { Link } from 'react-router-dom';
 
 interface FlashSaleProps { config: FlashSaleConfig; products: Product[]; }
@@ -26,7 +27,7 @@ export default function FlashSale({ config, products }: FlashSaleProps) {
         </div>
         <div className="flex shrink-0 items-center gap-2">
           <Countdown endDate={config.endDate} label={t('home.offerEnds')} variant="boxes" />
-          <Link to="/shop?offer=1" className="hidden shrink-0 rounded-lg bg-white/15 px-3.5 py-2 text-xs font-bold text-white transition-colors hover:bg-white hover:text-primary sm:inline-flex">
+          <Link to={OFFERS_PATH} className="hidden shrink-0 rounded-lg bg-white/15 px-3.5 py-2 text-xs font-bold text-white transition-colors hover:bg-white hover:text-primary sm:inline-flex">
             {t('common.viewAll')}
           </Link>
         </div>

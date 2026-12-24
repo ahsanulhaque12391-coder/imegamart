@@ -21,6 +21,10 @@ function withAmount(text: string, amount: string): ReactNode {
   return <>{text.slice(0, i)}<b className="font-semibold">{amount}</b>{text.slice(i + amount.length)}</>;
 }
 
+/** On phones, where the row is hidden, it is the gap under the banner. */
+const frameClass = 'mx-auto max-w-7xl px-3 pt-3.5 sm:px-6 lg:px-8';
+const rowClass = 'hidden rounded-xl border border-gray-200/80 bg-white px-6 py-3.5 shadow-[0_1px_3px_rgba(15,23,42,0.04)] md:block';
+
 /**
  * One quiet line of delivery/payment facts under the banner (FIX-01 §2):
  * hairlines above and below, no box, small ink icons, max 4 items. Uses the
@@ -28,8 +32,6 @@ function withAmount(text: string, amount: string): ReactNode {
  * only from verified settings (delivery charges that orders.php applies,
  * enabled payment methods). Never invents a claim.
  */
-const rowClass = 'hidden rounded-xl border border-gray-200/80 bg-white px-6 py-3.5 shadow-[0_1px_3px_rgba(15,23,42,0.04)] md:block';
-
 export default function TrustBar({ variant = 'strip' }: { variant?: 'strip' | 'mobile' }) {
   const { data: adminItems = [], isLoading: trustLoading } = useTrustBar();
   const { data: delivery, isLoading: deliveryLoading } = useDeliveryCharges();
@@ -41,7 +43,7 @@ export default function TrustBar({ variant = 'strip' }: { variant?: 'strip' | 'm
   // Hold the line's height while its sources load, so nothing below shifts when it fills in.
   if (trustLoading || deliveryLoading || gatewaysLoading) {
     if (variant === 'mobile') return null;
-    return <div className="mx-auto hidden max-w-7xl px-4 pt-3.5 sm:px-6 md:block lg:px-8" aria-hidden="true"><div className="min-h-[61px] rounded-xl border border-gray-200/80 bg-white" /></div>;
+    return <div className={frameClass} aria-hidden="true"><div className="hidden min-h-[61px] rounded-xl border border-gray-200/80 bg-white md:block" /></div>;
   }
 
   let items: Item[];
@@ -95,21 +97,19 @@ export default function TrustBar({ variant = 'strip' }: { variant?: 'strip' | 'm
   }
   const cols = items.length >= 5 ? 'grid-cols-5' : items.length === 4 ? 'grid-cols-4' : items.length === 3 ? 'grid-cols-3' : 'grid-cols-2';
   return (
-    <>
-      <section className="mx-auto max-w-7xl px-3 pt-3.5 sm:px-6 lg:px-8" aria-label={t('checkout.stepDetails')}>
-        <div className={rowClass}>
-          <ul className={`grid ${cols} gap-4`}>
-            {items.map(({ icon: Icon, text }, i) => (
-              <li key={i} className="flex min-w-0 items-center justify-center gap-2.5">
-                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
-                  <Icon className="h-[18px] w-[18px]" strokeWidth={1.8} aria-hidden="true" />
-                </span>
-                <span className="min-w-0 text-[13px] font-semibold leading-tight text-gray-800 lg:text-[13.5px]">{text}</span>
-              </li>
-            ))}
-          </ul>
-        </div>
+    <div className={frameClass}>
+      <section className={rowClass} aria-label={t('checkout.stepDetails')}>
+        <ul className={`grid ${cols} gap-4`}>
+          {items.map(({ icon: Icon, text }, i) => (
+            <li key={i} className="flex min-w-0 items-center justify-center gap-2.5">
+              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
+                <Icon className="h-[18px] w-[18px]" strokeWidth={1.8} aria-hidden="true" />
+              </span>
+              <span className="min-w-0 text-[13px] font-semibold leading-tight text-gray-800 lg:text-[13.5px]">{text}</span>
+            </li>
+          ))}
+        </ul>
       </section>
-    </>
+    </div>
   );
 }

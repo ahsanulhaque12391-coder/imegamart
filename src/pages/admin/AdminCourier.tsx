@@ -6,6 +6,7 @@ import { useToast } from '@/hooks/use-toast';
 import { invalidateCourierCache } from '@/lib/courierConfig';
 import { authFetch } from '@/lib/apiFetch';
 import DeliveryManager from './content/DeliveryManager';
+import { Switch } from '@/components/ui/switch';
 
 const API_BASE = '/api';
 const JSON_HEADERS = { 'Content-Type': 'application/json' };
@@ -48,6 +49,14 @@ interface SteadfastCreds {
 interface BkashCreds {
   app_key: string; app_secret: string; username: string; password: string; base_url: string;
 }
+
+/** A switch. `ariaLabel` names it when there is no visible label beside it. */
+const Toggle = ({ checked, onChange, label, ariaLabel }: { checked: boolean; onChange: (v: boolean) => void; label: string; ariaLabel?: string }) => (
+  <label className="flex items-center gap-2 cursor-pointer">
+    <Switch checked={checked} onCheckedChange={onChange} aria-label={label ? undefined : ariaLabel} />
+    <span className="text-sm font-medium">{label}</span>
+  </label>
+);
 
 export default function AdminCourier() {
   const [activeTab, setActiveTab] = useState<Tab>('pathao');
@@ -201,17 +210,6 @@ export default function AdminCourier() {
       </div>
     );
   };
-
-  /** A switch. `ariaLabel` names it when there is no visible label beside it. */
-  const Toggle = ({ checked, onChange, label, ariaLabel }: { checked: boolean; onChange: (v: boolean) => void; label: string; ariaLabel?: string }) => (
-    <label className="flex items-center gap-2 cursor-pointer">
-      <div className="relative inline-flex items-center">
-        <input type="checkbox" checked={checked} onChange={e => onChange(e.target.checked)} aria-label={label ? undefined : ariaLabel} className="sr-only peer" />
-        <div className="w-9 h-5 bg-secondary rounded-full peer peer-checked:bg-primary transition-colors after:content-[''] after:absolute after:top-0.5 after:left-[2px] after:bg-background after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:after:translate-x-full" />
-      </div>
-      <span className="text-sm font-medium">{label}</span>
-    </label>
-  );
 
   if (loading) {
     return <div className="flex items-center justify-center py-20"><Loader2 className="w-6 h-6 animate-spin text-muted-foreground" /></div>;

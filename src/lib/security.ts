@@ -2,10 +2,11 @@
  * Comprehensive security utilities for the application.
  *
  * 1. XSS / Input sanitization
- * 2. CSRF token helpers
- * 3. Rate limiting (client-side throttle)
- * 4. Content Security Policy meta injection
- * 5. Security headers helper for .htaccess
+ * 2. Rate limiting (client-side throttle)
+ * 3. Content Security Policy meta injection
+ * 4. Security headers helper for .htaccess
+ *
+ * The CSRF token of admin requests is in apiFetch.ts.
  */
 
 // ── 1. XSS & Input Sanitization ──
@@ -75,30 +76,7 @@ export function sanitizeEmail(email: string): string {
   return email.trim().toLowerCase().slice(0, 255);
 }
 
-// ── 2. CSRF Token ──
-
-let _csrfToken: string | null = null;
-
-export function generateCSRFToken(): string {
-  const array = new Uint8Array(32);
-  crypto.getRandomValues(array);
-  _csrfToken = Array.from(array, b => b.toString(16).padStart(2, '0')).join('');
-  sessionStorage.setItem('csrf_token', _csrfToken);
-  return _csrfToken;
-}
-
-export function getCSRFToken(): string {
-  if (_csrfToken) return _csrfToken;
-  const stored = sessionStorage.getItem('csrf_token');
-  if (stored) { _csrfToken = stored; return stored; }
-  return generateCSRFToken();
-}
-
-export function validateCSRFToken(token: string): boolean {
-  return token === getCSRFToken();
-}
-
-// ── 3. Client-side Rate Limiting (UX ONLY — NOT a security control) ──
+// ── 2. Client-side Rate Limiting (UX ONLY — NOT a security control) ──
 //
 // ⚠️ This is an in-memory, per-tab throttle. It is trivially bypassed (reload,
 // new tab, direct API call) and MUST NOT be relied on for security. Authoritative
@@ -129,11 +107,11 @@ export function isRateLimited(
   return false;
 }
 
-// ── 4. Content Security Policy ──
+// ── 3. Content Security Policy ──
 // NOTE: CSP is enforced via .htaccess HTTP headers in production.
 // Do NOT inject CSP meta tags — they conflict with server headers.
 
-// ── 5. Security Headers (.htaccess) ──
+// ── 4. Security Headers (.htaccess) ──
 
 export const SECURITY_HEADERS_HTACCESS = `
 # ── Security Headers ──
@@ -147,7 +125,7 @@ export const SECURITY_HEADERS_HTACCESS = `
 </IfModule>
 `;
 
-// ── 6. Session Fingerprinting (detect session hijacking) ──
+// ── 5. Session Fingerprinting (detect session hijacking) ──
 
 export function getSessionFingerprint(): string {
   const data = [
@@ -167,7 +145,7 @@ export function getSessionFingerprint(): string {
   return Math.abs(hash).toString(36);
 }
 
-// ── 7. Input length validation ──
+// ── 6. Input length validation ──
 
 export function validateInputLength(
   value: string,
@@ -179,7 +157,7 @@ export function validateInputLength(
   return { valid: true };
 }
 
-// ── 8. Honeypot field check (anti-bot) ──
+// ── 7. Honeypot field check (anti-bot) ──
 
 export function isHoneypotFilled(value: string): boolean {
   return value.trim().length > 0;

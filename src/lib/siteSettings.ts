@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import { getSettings, saveSetting } from '@/services/api';
 import type { PaginationStyle } from '@/components/product/ProductGrid';
+import { OFFERS_PATH, storeLink } from './storeLinks';
 
 const SETTINGS_KEY = 'imegamart_site_settings';
 
@@ -129,7 +130,7 @@ const defaultHeroTiles: [HeroTileSettings, HeroTileSettings] = [
   { enabled: true, title: 'Track Your Order', subtitle: 'অর্ডার ট্র্যাক করুন', link: '/track-order', image: '', tone: 'navy' },
 ];
 
-const defaultHotOffer: HotOfferSettings = { enabled: true, label: '', link: '/shop?offer=1' };
+const defaultHotOffer: HotOfferSettings = { enabled: true, label: '', link: OFFERS_PATH };
 
 const defaultHeaderLogo: HeaderLogoSettings = {
   heightMobile: 44,
@@ -218,7 +219,7 @@ function normalizeSettings(raw?: Partial<SiteSettings>): SiteSettings {
     payment: migratePayment(raw?.payment),
     heroOverlay: { ...defaultHeroOverlay, ...(raw?.heroOverlay || {}) },
     heroTiles: [0, 1].map((i) => { const tile = { ...defaultHeroTiles[i], ...((raw?.heroTiles as HeroTileSettings[] | undefined)?.[i] || {}) }; return { ...tile, image: normalizeAssetUrl(tile.image) }; }) as [HeroTileSettings, HeroTileSettings],
-    hotOffer: { ...defaultHotOffer, ...(raw?.hotOffer || {}) },
+    hotOffer: { ...defaultHotOffer, ...(raw?.hotOffer || {}), link: storeLink(raw?.hotOffer?.link?.trim() || OFFERS_PATH) },
     headerLogo: { ...defaultHeaderLogo, ...((raw?.headerLogo as Partial<HeaderLogoSettings>) || {}) },
     homeSections: raw?.homeSections?.length ? raw.homeSections : defaultHomeSections,
     socialLinks: Array.isArray(raw?.socialLinks) ? raw!.socialLinks! : defaults.socialLinks,
@@ -247,8 +248,11 @@ export const useSiteSettingsStore = create<SiteSettingsStore>((set) => ({
   settings: readFromStorage(),
   loaded: false,
   setSettings: (s) => {
-    localStorage.setItem(SETTINGS_KEY, JSON.stringify(s));
     set({ settings: s, loaded: true });
+    // The copy for the next visit does not hold this one up.
+    setTimeout(() => {
+      try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(s)); } catch { /* storage full or closed: the server is asked every time anyway */ }
+    });
   },
 }));
 
