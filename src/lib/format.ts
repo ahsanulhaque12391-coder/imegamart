@@ -5,23 +5,18 @@ import { useI18n, type Lang } from '@/lib/i18n';
  * Bangla UI → Bangla digits with South-Asian grouping (৳১,২৯৯ · ১,২৫,০০০);
  * English UI → Latin digits with the same grouping. Identifiers such as phone
  * numbers and order IDs are NOT passed through here.
+ *
+ * By hand, not with Intl.NumberFormat: getting that ready for its first number took a slow
+ * phone about 50 ms, in the middle of the first drawing. format.test.ts compares the two.
  */
-const locales: Record<Lang, string> = { bn: 'bn-BD', en: 'en-IN' };
-
-const formatters = new Map<string, Intl.NumberFormat>();
-function nf(lang: Lang, fractionDigits: number) {
-  const key = `${lang}:${fractionDigits}`;
-  let f = formatters.get(key);
-  if (!f) {
-    f = new Intl.NumberFormat(locales[lang], { minimumFractionDigits: 0, maximumFractionDigits: fractionDigits });
-    formatters.set(key, f);
-  }
-  return f;
-}
-
 export function formatNumber(value: number, lang: Lang = useI18n.getState().lang, fractionDigits = 0): string {
   if (!Number.isFinite(value)) return '';
-  return nf(lang, fractionDigits).format(value);
+  // Rounded as it is written (1.005 → 1.01), not as the computer stores it.
+  const rounded = Math.round(Number(`${Math.abs(value)}e${fractionDigits}`)) / 10 ** fractionDigits;
+  const [whole, fraction = ''] = rounded.toFixed(fractionDigits).split('.');
+  const decimals = fraction.replace(/0+$/, '');
+  const text = `${value < 0 ? '-' : ''}${whole.replace(/\B(?=(\d\d)+\d$)/g, ',')}${decimals && `.${decimals}`}`;
+  return lang === 'bn' ? text.replace(/\d/g, (digit) => '০১২৩৪৫৬৭৮৯'[Number(digit)]) : text;
 }
 
 export function formatPrice(value: number, lang: Lang = useI18n.getState().lang): string {

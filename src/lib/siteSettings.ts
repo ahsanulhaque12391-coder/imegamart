@@ -248,8 +248,11 @@ export const useSiteSettingsStore = create<SiteSettingsStore>((set) => ({
   settings: readFromStorage(),
   loaded: false,
   setSettings: (s) => {
-    localStorage.setItem(SETTINGS_KEY, JSON.stringify(s));
     set({ settings: s, loaded: true });
+    // The copy for the next visit does not hold this one up.
+    setTimeout(() => {
+      try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(s)); } catch { /* storage full or closed: the server is asked every time anyway */ }
+    });
   },
 }));
 

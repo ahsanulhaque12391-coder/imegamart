@@ -3,6 +3,7 @@ import { Helmet } from 'react-helmet-async';
 import { BreadcrumbJsonLd, FaqJsonLd, ProductJsonLd } from '@/components/seo/JsonLd';
 import { useProductReviews } from '@/hooks/useReviewSummary';
 import { useDeliveryCharges } from '@/hooks/useSettings';
+import { formatPrice } from '@/lib/format';
 import { useI18n } from '@/lib/i18n';
 import { SITE_ORIGIN } from '@/lib/siteOrigin';
 import { categoryPath } from '@/lib/storeLinks';
@@ -68,7 +69,7 @@ function ProductHead({ product }: { product: Product }) {
         <meta name="twitter:description" content={metaDescription} />
         <meta name="twitter:image" content={shareImage} />
         <meta name="twitter:label1" content="Price" />
-        <meta name="twitter:data1" content={`৳${product.price.toLocaleString('en-IN')}`} />
+        <meta name="twitter:data1" content={formatPrice(product.price, 'en')} />
         <meta name="twitter:label2" content="Availability" />
         <meta name="twitter:data2" content={product.stock > 0 ? 'In Stock' : 'Out of Stock'} />
       </Helmet>
