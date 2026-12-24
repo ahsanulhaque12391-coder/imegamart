@@ -1,0 +1,16 @@
+Lighthouse 13.9.1; this machine 3428, slowed 5.4x
+mobile   99 100 100 100 | FCP 925 LCP 925 TBT 138 CLS 0 SI 1153 | 869 KB | /
+        largest: div.b > div.b-hs > div#boot-hero > img <img src="https://127.0.0.1:8444/uploads/products/live-hero.
+        busy: 220 ms https://www.googletagmanager.com/g ; 154 ms / ; 97 ms https://www.googletagmanager.com/g ; 59 ms Unattributable ; 54 ms https://www.googletagmanager.com/g
+        to improve: network-dependency-tree-insight
+desktop 100 100 100 100 | FCP 233 LCP 276 TBT 0 CLS 0 SI 733 | 938 KB | /
+mobile   96 100 100 100 | FCP 831 LCP 906 TBT 246 CLS 0 SI 1680 | 891 KB | /product/step-first-walker-moon-light
+        largest: div.b-o > div > div.b-ph > img <img src="https://127.0.0.1:8444/uploads/products/live-20-0.
+        busy: 217 ms https://www.googletagmanager.com/g ; 90 ms /assets/vendor-D1Cv6--r.js ; 89 ms https://www.googletagmanager.com/g ; 67 ms /product/step-first-walker-moon-li ; 54 ms /product/step-first-walker-moon-li
+        to improve: network-dependency-tree-insight
+desktop 100 100 100 100 | FCP 225 LCP 287 TBT 0 CLS 0 SI 397 | 930 KB | /product/step-first-walker-moon-light
+mobile   98 100 100  69 | FCP 836 LCP 836 TBT 175 CLS 0 SI 836 | 662 KB | /checkout
+        largest: Add products to your cart to place an order. <span>
+        busy: 196 ms https://www.googletagmanager.com/g ; 75 ms https://www.googletagmanager.com/g ; 62 ms /checkout ; 55 ms https://www.googletagmanager.com/g
+        to improve: is-crawlable network-dependency-tree-insight
+desktop 100 100 100  69 | FCP 213 LCP 213 TBT 0 CLS 0 SI 213 | 662 KB | /checkout

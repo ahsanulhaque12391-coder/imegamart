@@ -1,0 +1,92 @@
+[36mvite v5.4.21 [32mbuilding for production...[36m[39m
+transforming...
+
+[1m[33mwarn[39m[22m - The class `duration-[400ms]` is ambiguous and matches multiple utilities.
+[1m[33mwarn[39m[22m - If this is content and not a class, replace it with `duration-&lsqb;400ms&rsqb;` to silence this warning.
+
+[1m[33mwarn[39m[22m - The class `ease-[cubic-bezier(0.16,1,0.3,1)]` is ambiguous and matches multiple utilities.
+[1m[33mwarn[39m[22m - If this is content and not a class, replace it with `ease-&lsqb;cubic-bezier(0.16,1,0.3,1)&rsqb;` to silence this warning.
+[32m✓[39m 2728 modules transformed.
+rendering chunks...
+[1m[33m[plugin:vite:reporter][39m[22m [33m[plugin vite:reporter] 
+(!) /home/runner/work/imegamart/imegamart/src/services/api.ts is dynamically imported by /home/runner/work/imegamart/imegamart/src/lib/trackingConfig.ts, /home/runner/work/imegamart/imegamart/src/lib/trackingConfig.ts but also statically imported by /home/runner/work/imegamart/imegamart/src/components/product/ReviewForm.tsx, /home/runner/work/imegamart/imegamart/src/hooks/useCategories.ts, /home/runner/work/imegamart/imegamart/src/hooks/useProducts.ts, /home/runner/work/imegamart/imegamart/src/hooks/useSettings.ts, /home/runner/work/imegamart/imegamart/src/lib/adminAuth.ts, /home/runner/work/imegamart/imegamart/src/lib/api.ts, /home/runner/work/imegamart/imegamart/src/lib/siteSettings.ts, /home/runner/work/imegamart/imegamart/src/pages/CheckoutPage.tsx, /home/runner/work/imegamart/imegamart/src/pages/admin/AdminCategories.tsx, /home/runner/work/imegamart/imegamart/src/pages/admin/AdminCoupons.tsx, /home/runner/work/imegamart/imegamart/src/pages/admin/AdminDashboard.tsx, /home/runner/work/imegamart/imegamart/src/pages/admin/AdminForgotPassword.tsx, /home/runner/work/imegamart/imegamart/src/pages/admin/AdminOrders.tsx, /home/runner/work/imegamart/imegamart/src/pages/admin/AdminProducts.tsx, /home/runner/work/imegamart/imegamart/src/pages/admin/AdminSettings.tsx, /home/runner/work/imegamart/imegamart/src/pages/admin/AdminThemes.tsx, /home/runner/work/imegamart/imegamart/src/pages/admin/content/ContactManager.tsx, /home/runner/work/imegamart/imegamart/src/pages/admin/content/DeliveryManager.tsx, /home/runner/work/imegamart/imegamart/src/pages/admin/content/FlashSaleManager.tsx, /home/runner/work/imegamart/imegamart/src/pages/admin/content/HeroManager.tsx, /home/runner/work/imegamart/imegamart/src/pages/admin/content/HomepageExtrasManager.tsx, /home/runner/work/imegamart/imegamart/src/pages/admin/content/PromoBannerManager.tsx, /home/runner/work/imegamart/imegamart/src/pages/admin/content/ReviewsManager.tsx, /home/runner/work/imegamart/imegamart/src/pages/admin/content/TrustBarManager.tsx, /home/runner/work/imegamart/imegamart/src/pages/admin/content/shared.ts, /home/runner/work/imegamart/imegamart/src/pages/admin/products/ApiDebugPanel.tsx, /home/runner/work/imegamart/imegamart/src/pages/admin/products/mediaHelpers.ts, /home/runner/work/imegamart/imegamart/src/pages/admin/settings/AlertsTab.tsx, /home/runner/work/imegamart/imegamart/src/pages/admin/settings/PayPulsePanel.tsx, /home/runner/work/imegamart/imegamart/src/pages/admin/settings/SecurityTab.tsx, dynamic import will not move module into another chunk.
+[39m
+[2mdist/[22m[2massets/[22m[32mpages.json                       [39m[1m[2m  1.45 kB[22m[1m[22m
+[2mdist/[22m[2massets/[22m[32mrocket-logo-DIQcgPUi.webp        [39m[1m[2m  9.59 kB[22m[1m[22m
+[2mdist/[22m[32mindex.html                              [39m[1m[2m 15.71 kB[22m[1m[22m
+[2mdist/[22m[2massets/[22m[35mindex-K8Y_pMwZ.css               [39m[1m[2m106.72 kB[22m[1m[22m
+[2mdist/[22m[2massets/[22m[36mcourierFraudCheck-DEfzqxhi.js    [39m[1m[2m  0.47 kB[22m[1m[22m
+[2mdist/[22m[2massets/[22m[36mcsv-Aap9KPAl.js                  [39m[1m[2m  0.50 kB[22m[1m[22m
+[2mdist/[22m[2massets/[22m[36mbadge-CTU4a4-W.js                [39m[1m[2m  0.69 kB[22m[1m[22m
+[2mdist/[22m[2massets/[22m[36mAdminGuard-axZMoZUP.js           [39m[1m[2m  0.71 kB[22m[1m[22m
+[2mdist/[22m[2massets/[22m[36msonner-D9C9jRSl.js               [39m[1m[2m  0.77 kB[22m[1m[22m
+[2mdist/[22m[2massets/[22m[36mWishlistPage-i21GKbOo.js         [39m[1m[2m  0.92 kB[22m[1m[22m
+[2mdist/[22m[2massets/[22m[36mcard-Dq9RgPrw.js                 [39m[1m[2m  1.01 kB[22m[1m[22m
+[2mdist/[22m[2massets/[22m[36madminPwa-DBfd7EXl.js             [39m[1m[2m  1.13 kB[22m[1m[22m
+[2mdist/[22m[2massets/[22m[36muse-toast--ZI8xREb.js            [39m[1m[2m  1.22 kB[22m[1m[22m
+[2mdist/[22m[2massets/[22m[36mindex-CUlN6aGj.js                [39m[1m[2m  1.24 kB[22m[1m[22m
+[2mdist/[22m[2massets/[22m[36mConfirmDialog-BYWgFHsn.js        [39m[1m[2m  1.27 kB[22m[1m[22m
+[2mdist/[22m[2massets/[22m[36mProductSection-BGyaMg_x.js       [39m[1m[2m  1.59 kB[22m[1m[22m
+[2mdist/[22m[2massets/[22m[36mcourierConfig-Bwja_bRI.js        [39m[1m[2m  1.61 kB[22m[1m[22m
+[2mdist/[22m[2massets/[22m[36mDeliveryManager-DV8ijZMs.js      [39m[1m[2m  1.83 kB[22m[1m[22m
+[2mdist/[22m[2massets/[22m[36mPromoBanners-D87bV6q1.js         [39m[1m[2m  1.85 kB[22m[1m[22m
+[2mdist/[22m[2massets/[22m[36mFlashSale-BPWeZizs.js            [39m[1m[2m  1.86 kB[22m[1m[22m
+[2mdist/[22m[2massets/[22m[36mFAQPage-CCJl6VTL.js              [39m[1m[2m  1.96 kB[22m[1m[22m
+[2mdist/[22m[2massets/[22m[36mCustomerReviews-yTFkKigt.js      [39m[1m[2m  2.23 kB[22m[1m[22m
+[2mdist/[22m[2massets/[22m[36mDocPage-CgI3IE7e.js              [39m[1m[2m  2.26 kB[22m[1m[22m
+[2mdist/[22m[2massets/[22m[36mComparePage-cdoUynFc.js          [39m[1m[2m  2.56 kB[22m[1m[22m
+[2mdist/[22m[2massets/[22m[36madminAuth-Dln9Cc8W.js            [39m[1m[2m  2.73 kB[22m[1m[22m
+[2mdist/[22m[2massets/[22m[36mordersApi-irShgLAD.js            [39m[1m[2m  3.10 kB[22m[1m[22m
+[2mdist/[22m[2massets/[22m[36mswitch-CB1a6PAU.js               [39m[1m[2m  3.13 kB[22m[1m[22m
+[2mdist/[22m[2massets/[22m[36mCustomerLoginPage-DAVujvqz.js    [39m[1m[2m  3.41 kB[22m[1m[22m
+[2mdist/[22m[2massets/[22m[36mBkashCallback-BA3Ii365.js        [39m[1m[2m  3.59 kB[22m[1m[22m
+[2mdist/[22m[2massets/[22m[36mContactPage-BvPJ484B.js          [39m[1m[2m  3.95 kB[22m[1m[22m
+[2mdist/[22m[2massets/[22m[36mAdminSubscribers-DMbarn1S.js     [39m[1m[2m  4.24 kB[22m[1m[22m
+[2mdist/[22m[2massets/[22m[36mInstantSearch-BunRQgiu.js        [39m[1m[2m  4.88 kB[22m[1m[22m
+[2mdist/[22m[2massets/[22m[36mAdminResetPassword-COSmxIEH.js   [39m[1m[2m  4.96 kB[22m[1m[22m
+[2mdist/[22m[2massets/[22m[36mAdminLogin-CXPngD81.js           [39m[1m[2m  5.04 kB[22m[1m[22m
+[2mdist/[22m[2massets/[22m[36mAdminReviews-Divdy6GE.js         [39m[1m[2m  6.44 kB[22m[1m[22m
+[2mdist/[22m[2massets/[22m[36mSectionEditor-C0V89FvO.js        [39m[1m[2m  6.60 kB[22m[1m[22m
+[2mdist/[22m[2massets/[22m[36mAdminForgotPassword-PEdzy3dl.js  [39m[1m[2m  6.68 kB[22m[1m[22m
+[2mdist/[22m[2massets/[22m[36mAdminPayments-Dj_DsFP_.js        [39m[1m[2m  6.70 kB[22m[1m[22m
+[2mdist/[22m[2massets/[22m[36mCustomerProfilePage-Cn14QJCJ.js  [39m[1m[2m  6.80 kB[22m[1m[22m
+[2mdist/[22m[2massets/[22m[36mOrderCard-DVSkiK1i.js            [39m[1m[2m  7.23 kB[22m[1m[22m
+[2mdist/[22m[2massets/[22m[36mAdminCategories-C-UIzMY5.js      [39m[1m[2m  7.34 kB[22m[1m[22m
+[2mdist/[22m[2massets/[22m[36mimage-upload-DrQ69FCn.js         [39m[1m[2m  7.35 kB[22m[1m[22m
+[2mdist/[22m[2massets/[22m[36mAdminBackups-DZlq4PJf.js         [39m[1m[2m  7.47 kB[22m[1m[22m
+[2mdist/[22m[2massets/[22m[36mCartPage-D7LBlu1y.js             [39m[1m[2m  7.53 kB[22m[1m[22m
+[2mdist/[22m[2massets/[22m[36mAdminSystemMonitor-Bo5-27Em.js   [39m[1m[2m  8.16 kB[22m[1m[22m
+[2mdist/[22m[2massets/[22m[36mAdminLeads-S2KQW7Li.js           [39m[1m[2m  8.24 kB[22m[1m[22m
+[2mdist/[22m[2massets/[22m[36mpage_text-D8jkrj2C.js            [39m[1m[2m  8.81 kB[22m[1m[22m
+[2mdist/[22m[2massets/[22m[36mAdminSystemLogs-BDWjrxcM.js      [39m[1m[2m  9.55 kB[22m[1m[22m
+[2mdist/[22m[2massets/[22m[36mAdminLayout-Cyrdfu9k.js          [39m[1m[2m  9.64 kB[22m[1m[22m
+[2mdist/[22m[2massets/[22m[36mTrackOrderPage-CfdrqceW.js       [39m[1m[2m 10.44 kB[22m[1m[22m
+[2mdist/[22m[2massets/[22m[36mOrderConfirmation-CU9TfUfE.js    [39m[1m[2m 11.46 kB[22m[1m[22m
+[2mdist/[22m[2massets/[22m[36mAdminMoney-DwdyBAeJ.js           [39m[1m[2m 11.79 kB[22m[1m[22m
+[2mdist/[22m[2massets/[22m[36mAdminCoupons-CJjmOBRt.js         [39m[1m[2m 12.08 kB[22m[1m[22m
+[2mdist/[22m[2massets/[22m[36mAdminThemes-Bxt_wy-l.js          [39m[1m[2m 12.94 kB[22m[1m[22m
+[2mdist/[22m[2massets/[22m[36mShopPage-CrSEAJw4.js             [39m[1m[2m 13.19 kB[22m[1m[22m
+[2mdist/[22m[2massets/[22m[36mtoaster-CwQEWBJ2.js              [39m[1m[2m 14.08 kB[22m[1m[22m
+[2mdist/[22m[2massets/[22m[36mAdminDatabase-CktkfENj.js        [39m[1m[2m 14.93 kB[22m[1m[22m
+[2mdist/[22m[2massets/[22m[36mAdminCourier-BE_aTO8G.js         [39m[1m[2m 16.38 kB[22m[1m[22m
+[2mdist/[22m[2massets/[22m[36mAdminFraudChecker-CKzNj4B7.js    [39m[1m[2m 17.01 kB[22m[1m[22m
+[2mdist/[22m[2massets/[22m[36mtranslationsBn-CozgnR87.js       [39m[1m[2m 18.87 kB[22m[1m[22m
+[2mdist/[22m[2massets/[22m[36mrouter-BgxJodSb.js               [39m[1m[2m 21.53 kB[22m[1m[22m
+[2mdist/[22m[2massets/[22m[36mIndex-D4GqXuP0.js                [39m[1m[2m 23.87 kB[22m[1m[22m
+[2mdist/[22m[2massets/[22m[36mQuickViewModal--FxOX4fB.js       [39m[1m[2m 25.83 kB[22m[1m[22m
+[2mdist/[22m[2massets/[22m[36mAdminOrderGuard-BicTxTF7.js      [39m[1m[2m 27.71 kB[22m[1m[22m
+[2mdist/[22m[2massets/[22m[36mareas-CD-z00BZ.js                [39m[1m[2m 29.86 kB[22m[1m[22m
+[2mdist/[22m[2massets/[22m[36mquery-Cr_DA8g9.js                [39m[1m[2m 31.89 kB[22m[1m[22m
+[2mdist/[22m[2massets/[22m[36mProductPage-CQ6O3g2O.js          [39m[1m[2m 33.38 kB[22m[1m[22m
+[2mdist/[22m[2massets/[22m[36mAdminContent-BSCXVEyD.js         [39m[1m[2m 41.31 kB[22m[1m[22m
+[2mdist/[22m[2massets/[22m[36mAdminOrders-BgP6bsyj.js          [39m[1m[2m 41.47 kB[22m[1m[22m
+[2mdist/[22m[2massets/[22m[36mSortableSections-DdIAPsZa.js     [39m[1m[2m 46.57 kB[22m[1m[22m
+[2mdist/[22m[2massets/[22m[36mimage-upload-BVJ4p9S0.js         [39m[1m[2m 53.00 kB[22m[1m[22m
+[2mdist/[22m[2massets/[22m[36mAdminProducts-CXAgFcD8.js        [39m[1m[2m 55.50 kB[22m[1m[22m
+[2mdist/[22m[2massets/[22m[36mAdminSettings-uHyYL62e.js        [39m[1m[2m 73.64 kB[22m[1m[22m
+[2mdist/[22m[2massets/[22m[36mCheckoutPage-BlCK8NWY.js         [39m[1m[2m 82.27 kB[22m[1m[22m
+[2mdist/[22m[2massets/[22m[36mshop-CPq8PyNy.js                 [39m[1m[2m132.96 kB[22m[1m[22m
+[2mdist/[22m[2massets/[22m[36mvendor-D1Cv6--r.js               [39m[1m[2m142.34 kB[22m[1m[22m
+[2mdist/[22m[2massets/[22m[36mindex-mgkUdE03.js                [39m[1m[2m214.02 kB[22m[1m[22m
+[2mdist/[22m[2massets/[22m[36mAdminDashboard-riHz2G16.js       [39m[1m[2m377.99 kB[22m[1m[22m
+[32m✓ built in 5.29s[39m

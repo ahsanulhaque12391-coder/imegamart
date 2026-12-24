@@ -1,0 +1,530 @@
+[
+ {
+  "path": "/shop",
+  "layout": {
+   "320": [
+    "cut text (2): a \"Double-Layer SS Vacuum Portable Pot 1300ml\" .line-clamp-2 min-h-[2.7em] break-words hover:o ; a \"Intelligence Book – শিশুদের সাউন্ড লার্নিং\" .line-clamp-2 min-h-[2.7em] break-words hover:o"
+   ],
+   "344": [
+    "cut text (1): a \"Baby Warming Feeding Bowl Set (1 Bowl + 2 \" .line-clamp-2 min-h-[2.7em] break-words hover:o"
+   ],
+   "360": [
+    "cut text (3): a \"Double-Layer SS Vacuum Portable Pot 1300ml\" .line-clamp-2 min-h-[2.7em] break-words hover:o ; a \"Intelligence Book – শিশুদের সাউন্ড লার্নিং\" .line-clamp-2 min-h-[2.7em] break-words hover:o ; a \"Baby Warming Feeding Bowl Set (1 Bowl + 2 \" .line-clamp-2 min-h-[2.7em] break-words hover:o"
+   ],
+   "375": [
+    "cut text (2): a \"Double-Layer SS Vacuum Portable Pot 1300ml\" .line-clamp-2 min-h-[2.7em] break-words hover:o ; a \"Table Ball – Happy Winner (Family Board Ga\" .line-clamp-2 min-h-[2.7em] break-words hover:o"
+   ],
+   "390": [],
+   "412": [
+    "cut text (1): a \"Baby Warming Feeding Bowl Set (1 Bowl + 2 \" .line-clamp-2 min-h-[2.7em] break-words hover:o"
+   ],
+   "430": [],
+   "480": [],
+   "540": [],
+   "600": [],
+   "768": [
+    "covered at rest (1): a \"Chat\" .fixed bottom-6 right-6 z-30 hidden h-12 items- over a \"26% off\" .relative block aspect-square shrink-0 overflow"
+   ],
+   "820": [
+    "covered at rest (1): a \"Chat\" .fixed bottom-6 right-6 z-30 hidden h-12 items- over a \"26% off\" .relative block aspect-square shrink-0 overflow"
+   ],
+   "912": [
+    "covered at rest (1): a \"Chat\" .fixed bottom-6 right-6 z-30 hidden h-12 items- over a \"26% off\" .relative block aspect-square shrink-0 overflow"
+   ],
+   "1024": [
+    "cut text (1): a \"Baby Warming Feeding Bowl Set (1 Bowl + 2 \" .line-clamp-2 min-h-[2.7em] break-words hover:o",
+    "covered at rest (1): a \"Chat\" .fixed bottom-6 right-6 z-30 hidden h-12 items- over a \"26% off\" .relative block aspect-square shrink-0 overflow"
+   ],
+   "1180": [
+    "cut text (1): a \"Baby Warming Feeding Bowl Set (1 Bowl + 2 \" .line-clamp-2 min-h-[2.7em] break-words hover:o"
+   ],
+   "1280": [
+    "covered at rest (1): a \"Chat\" .fixed bottom-6 right-6 z-30 hidden h-12 items- over a \"16% off\" .relative block aspect-square shrink-0 overflow"
+   ],
+   "1366": [
+    "covered at rest (1): a \"Chat\" .fixed bottom-6 right-6 z-30 hidden h-12 items- over a \"16% off\" .relative block aspect-square shrink-0 overflow"
+   ],
+   "1536": [],
+   "1920": []
+  },
+  "errs": [],
+  "status": 200,
+  "facts": {
+   "title": "All products | I Mega Mart",
+   "desc": 51,
+   "robots": "index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1",
+   "canon": "https://immbd.com/shop",
+   "h1": [
+    "All products"
+   ],
+   "broken": [],
+   "noSize": 0,
+   "big": [],
+   "ids": [],
+   "ld": "Organization+WebSite",
+   "nodes": 621
+  },
+  "axe412": [],
+  "axe1280": []
+ },
+ {
+  "path": "/contact",
+  "layout": {
+   "320": [],
+   "344": [],
+   "360": [],
+   "375": [],
+   "390": [],
+   "412": [],
+   "430": [],
+   "480": [],
+   "540": [],
+   "600": [],
+   "768": [],
+   "820": [],
+   "912": [],
+   "1024": [],
+   "1180": [],
+   "1280": [],
+   "1366": [],
+   "1536": [],
+   "1920": []
+  },
+  "errs": [],
+  "status": 200,
+  "facts": {
+   "title": "Contact | I Mega Mart",
+   "desc": 48,
+   "robots": "index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1",
+   "canon": "https://immbd.com/contact",
+   "h1": [
+    "Contact us"
+   ],
+   "broken": [],
+   "noSize": 0,
+   "big": [],
+   "ids": [],
+   "ld": "Organization+WebSite",
+   "nodes": 374
+  },
+  "axe412": [],
+  "axe1280": []
+ },
+ {
+  "path": "/return-policy",
+  "layout": {
+   "320": [],
+   "344": [],
+   "360": [],
+   "375": [],
+   "390": [],
+   "412": [],
+   "430": [],
+   "480": [],
+   "540": [],
+   "600": [],
+   "768": [],
+   "820": [],
+   "912": [],
+   "1024": [],
+   "1180": [],
+   "1280": [],
+   "1366": [],
+   "1536": [],
+   "1920": []
+  },
+  "errs": [],
+  "status": 200,
+  "facts": {
+   "title": "Return Policy | I Mega Mart",
+   "desc": 65,
+   "robots": "index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1",
+   "canon": "https://immbd.com/return-policy",
+   "h1": [
+    "Return Policy"
+   ],
+   "broken": [],
+   "noSize": 0,
+   "big": [],
+   "ids": [],
+   "ld": "Organization+WebSite",
+   "nodes": 346
+  },
+  "axe412": [],
+  "axe1280": []
+ },
+ {
+  "path": "/terms",
+  "layout": {
+   "320": [],
+   "344": [],
+   "360": [],
+   "375": [],
+   "390": [],
+   "412": [],
+   "430": [],
+   "480": [],
+   "540": [],
+   "600": [],
+   "768": [
+    "covered at rest (1): a \"Chat\" .fixed bottom-6 right-6 z-30 hidden h-12 items- over h2 \"Delivery\" ."
+   ],
+   "820": [
+    "covered at rest (1): a \"Chat\" .fixed bottom-6 right-6 z-30 hidden h-12 items- over h2 \"Delivery\" ."
+   ],
+   "912": [
+    "covered at rest (1): a \"Chat\" .fixed bottom-6 right-6 z-30 hidden h-12 items- over h2 \"Delivery\" ."
+   ],
+   "1024": [],
+   "1180": [],
+   "1280": [],
+   "1366": [],
+   "1536": [],
+   "1920": []
+  },
+  "errs": [],
+  "status": 200,
+  "facts": {
+   "title": "Terms & Conditions | I Mega Mart",
+   "desc": 107,
+   "robots": "index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1",
+   "canon": "https://immbd.com/terms",
+   "h1": [
+    "Terms & Conditions"
+   ],
+   "broken": [],
+   "noSize": 0,
+   "big": [],
+   "ids": [],
+   "ld": "Organization+WebSite",
+   "nodes": 368
+  },
+  "axe412": [],
+  "axe1280": []
+ },
+ {
+  "path": "/product/double-layer-vacuum",
+  "layout": {
+   "320": [],
+   "344": [],
+   "360": [],
+   "375": [
+    "cut text (1): a \"Table Ball – Happy Winner (Family Board Ga\" .line-clamp-2 min-h-[2.7em] break-words hover:o"
+   ],
+   "390": [],
+   "412": [],
+   "430": [],
+   "480": [],
+   "540": [],
+   "600": [],
+   "768": [],
+   "820": [],
+   "912": [],
+   "1024": [],
+   "1180": [],
+   "1280": [],
+   "1366": [],
+   "1536": [],
+   "1920": []
+  },
+  "errs": [],
+  "status": 200,
+  "facts": {
+   "title": "Vacuum Flask 1.3 Litre Price in Bangladesh | I Mega Mart",
+   "desc": 130,
+   "robots": "index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1",
+   "canon": "https://immbd.com/product/double-layer-vacuum",
+   "h1": [
+    "Double-Layer SS Vacuum Portable Pot 1300ml"
+   ],
+   "broken": [],
+   "noSize": 0,
+   "big": [],
+   "ids": [],
+   "ld": "Organization+WebSite, Product, BreadcrumbList",
+   "nodes": 649
+  },
+  "axe412": [],
+  "axe1280": []
+ },
+ {
+  "path": "/product/baby-soft-cushioned-potty-training-seat",
+  "layout": {
+   "320": [
+    "cut text (1): a \"Double-Layer SS Vacuum Portable Pot 1300ml\" .line-clamp-2 min-h-[2.7em] break-words hover:o"
+   ],
+   "344": [],
+   "360": [
+    "cut text (1): a \"Double-Layer SS Vacuum Portable Pot 1300ml\" .line-clamp-2 min-h-[2.7em] break-words hover:o"
+   ],
+   "375": [
+    "cut text (2): a \"Double-Layer SS Vacuum Portable Pot 1300ml\" .line-clamp-2 min-h-[2.7em] break-words hover:o ; a \"Table Ball – Happy Winner (Family Board Ga\" .line-clamp-2 min-h-[2.7em] break-words hover:o"
+   ],
+   "390": [],
+   "412": [],
+   "430": [],
+   "480": [],
+   "540": [],
+   "600": [],
+   "768": [],
+   "820": [],
+   "912": [],
+   "1024": [],
+   "1180": [],
+   "1280": [],
+   "1366": [],
+   "1536": [],
+   "1920": []
+  },
+  "errs": [],
+  "status": 200,
+  "facts": {
+   "title": "Baby Potty Training Seat with Handles Price in BD | I Mega Mart",
+   "desc": 129,
+   "robots": "index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1",
+   "canon": "https://immbd.com/product/baby-soft-cushioned-potty-training-seat",
+   "h1": [
+    "Baby Potty Training Seat with Handles"
+   ],
+   "broken": [],
+   "noSize": 0,
+   "big": [],
+   "ids": [],
+   "ld": "Organization+WebSite, Product, BreadcrumbList",
+   "nodes": 653
+  },
+  "axe412": [],
+  "axe1280": []
+ },
+ {
+  "path": "/product/monglee-step-first-walker-melodi",
+  "layout": {
+   "320": [
+    "cut text (1): a \"Double-Layer SS Vacuum Portable Pot 1300ml\" .line-clamp-2 min-h-[2.7em] break-words hover:o"
+   ],
+   "344": [],
+   "360": [
+    "cut text (1): a \"Double-Layer SS Vacuum Portable Pot 1300ml\" .line-clamp-2 min-h-[2.7em] break-words hover:o"
+   ],
+   "375": [
+    "cut text (2): a \"Double-Layer SS Vacuum Portable Pot 1300ml\" .line-clamp-2 min-h-[2.7em] break-words hover:o ; a \"Table Ball – Happy Winner (Family Board Ga\" .line-clamp-2 min-h-[2.7em] break-words hover:o"
+   ],
+   "390": [],
+   "412": [],
+   "430": [],
+   "480": [],
+   "540": [],
+   "600": [],
+   "768": [],
+   "820": [],
+   "912": [],
+   "1024": [],
+   "1180": [],
+   "1280": [],
+   "1366": [],
+   "1536": [],
+   "1920": []
+  },
+  "errs": [],
+  "status": 200,
+  "facts": {
+   "title": "Monglee Melodi Musical Baby Walker Price in BD | I Mega Mart",
+   "desc": 129,
+   "robots": "index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1",
+   "canon": "https://immbd.com/product/monglee-step-first-walker-melodi",
+   "h1": [
+    "Step First Walker-(MELODI)"
+   ],
+   "broken": [],
+   "noSize": 0,
+   "big": [],
+   "ids": [],
+   "ld": "Organization+WebSite, Product, BreadcrumbList",
+   "nodes": 677
+  },
+  "axe412": [],
+  "axe1280": []
+ },
+ {
+  "path": "/product/music-bouncer",
+  "layout": {
+   "320": [
+    "cut text (1): a \"Double-Layer SS Vacuum Portable Pot 1300ml\" .line-clamp-2 min-h-[2.7em] break-words hover:o"
+   ],
+   "344": [],
+   "360": [
+    "cut text (1): a \"Double-Layer SS Vacuum Portable Pot 1300ml\" .line-clamp-2 min-h-[2.7em] break-words hover:o"
+   ],
+   "375": [
+    "cut text (2): a \"Double-Layer SS Vacuum Portable Pot 1300ml\" .line-clamp-2 min-h-[2.7em] break-words hover:o ; a \"Table Ball – Happy Winner (Family Board Ga\" .line-clamp-2 min-h-[2.7em] break-words hover:o"
+   ],
+   "390": [],
+   "412": [],
+   "430": [],
+   "480": [],
+   "540": [],
+   "600": [],
+   "768": [],
+   "820": [],
+   "912": [],
+   "1024": [],
+   "1180": [],
+   "1280": [],
+   "1366": [],
+   "1536": [],
+   "1920": []
+  },
+  "errs": [],
+  "status": 200,
+  "facts": {
+   "title": "3-in-1 Musical Baby Bouncer Price in Bangladesh | I Mega Mart",
+   "desc": 127,
+   "robots": "index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1",
+   "canon": "https://immbd.com/product/music-bouncer",
+   "h1": [
+    "3-in-1 Musical Baby Bouncer"
+   ],
+   "broken": [],
+   "noSize": 0,
+   "big": [],
+   "ids": [],
+   "ld": "Organization+WebSite, Product, BreadcrumbList",
+   "nodes": 676
+  },
+  "axe412": [],
+  "axe1280": []
+ },
+ {
+  "path": "/collections/baby-item-toys",
+  "layout": {
+   "320": [
+    "cut text (1): a \"Intelligence Book – শিশুদের সাউন্ড লার্নিং\" .line-clamp-2 min-h-[2.7em] break-words hover:o"
+   ],
+   "344": [],
+   "360": [
+    "cut text (1): a \"Intelligence Book – শিশুদের সাউন্ড লার্নিং\" .line-clamp-2 min-h-[2.7em] break-words hover:o"
+   ],
+   "375": [],
+   "390": [],
+   "412": [],
+   "430": [],
+   "480": [],
+   "540": [],
+   "600": [],
+   "768": [],
+   "820": [],
+   "912": [],
+   "1024": [],
+   "1180": [],
+   "1280": [],
+   "1366": [],
+   "1536": [],
+   "1920": []
+  },
+  "errs": [],
+  "status": 200,
+  "facts": {
+   "title": "Baby Item & Toys | I Mega Mart",
+   "desc": 76,
+   "robots": "index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1",
+   "canon": "https://immbd.com/collections/baby-item-toys",
+   "h1": [
+    "Baby Item & Toys"
+   ],
+   "broken": [],
+   "noSize": 0,
+   "big": [],
+   "ids": [],
+   "ld": "Organization+WebSite, BreadcrumbList",
+   "nodes": 440
+  },
+  "axe412": [],
+  "axe1280": []
+ },
+ {
+  "path": "/login",
+  "layout": {
+   "320": [],
+   "344": [],
+   "360": [],
+   "375": [],
+   "390": [],
+   "412": [],
+   "430": [],
+   "480": [],
+   "540": [],
+   "600": [],
+   "768": [],
+   "820": [],
+   "912": [],
+   "1024": [],
+   "1180": [],
+   "1280": [],
+   "1366": [],
+   "1536": [],
+   "1920": []
+  },
+  "errs": [],
+  "status": 200,
+  "facts": {
+   "title": "Log in | I Mega Mart",
+   "desc": 66,
+   "robots": "noindex, nofollow",
+   "canon": "https://immbd.com/login",
+   "h1": [
+    "Log in"
+   ],
+   "broken": [],
+   "noSize": 0,
+   "big": [],
+   "ids": [],
+   "ld": "Organization+WebSite",
+   "nodes": 331
+  },
+  "axe412": [],
+  "axe1280": []
+ },
+ {
+  "path": "/shop?search=walker",
+  "layout": {
+   "320": [],
+   "344": [],
+   "360": [],
+   "375": [],
+   "390": [],
+   "412": [],
+   "430": [],
+   "480": [],
+   "540": [],
+   "600": [],
+   "768": [],
+   "820": [],
+   "912": [],
+   "1024": [],
+   "1180": [],
+   "1280": [],
+   "1366": [],
+   "1536": [],
+   "1920": []
+  },
+  "errs": [],
+  "status": 200,
+  "facts": {
+   "title": "All products | I Mega Mart",
+   "desc": 51,
+   "robots": "noindex, follow",
+   "canon": "https://immbd.com/shop",
+   "h1": [
+    "Results for “walker”"
+   ],
+   "broken": [],
+   "noSize": 0,
+   "big": [],
+   "ids": [],
+   "ld": "Organization+WebSite",
+   "nodes": 475
+  },
+  "axe412": [],
+  "axe1280": []
+ }
+]

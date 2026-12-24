@@ -1,0 +1,606 @@
+[
+ {
+  "path": "/",
+  "layout": {
+   "320": [
+    "cut text (3): span \"Monglee toys\" .mt-2.5 line-clamp-2 min-h-[2.5em] w-full text- ; a \"Double-Layer SS Vacuum Portable Pot 1300ml\" .line-clamp-2 min-h-[2.7em] break-words hover:o ; a \"Intelligence Book – শিশুদের সাউন্ড লার্নিং\" .line-clamp-2 min-h-[2.7em] break-words hover:o"
+   ],
+   "344": [
+    "cut text (2): span \"Baby Item & Toys\" .mt-2.5 line-clamp-2 min-h-[2.5em] w-full text- ; a \"Baby Warming Feeding Bowl Set (1 Bowl + 2 \" .line-clamp-2 min-h-[2.7em] break-words hover:o"
+   ],
+   "360": [
+    "cut text (3): a \"Double-Layer SS Vacuum Portable Pot 1300ml\" .line-clamp-2 min-h-[2.7em] break-words hover:o ; a \"Intelligence Book – শিশুদের সাউন্ড লার্নিং\" .line-clamp-2 min-h-[2.7em] break-words hover:o ; a \"Baby Warming Feeding Bowl Set (1 Bowl + 2 \" .line-clamp-2 min-h-[2.7em] break-words hover:o"
+   ],
+   "375": [
+    "cut text (2): a \"Double-Layer SS Vacuum Portable Pot 1300ml\" .line-clamp-2 min-h-[2.7em] break-words hover:o ; a \"Table Ball – Happy Winner (Family Board Ga\" .line-clamp-2 min-h-[2.7em] break-words hover:o"
+   ],
+   "390": [],
+   "412": [
+    "cut text (1): a \"Baby Warming Feeding Bowl Set (1 Bowl + 2 \" .line-clamp-2 min-h-[2.7em] break-words hover:o"
+   ],
+   "430": [],
+   "480": [],
+   "540": [],
+   "600": [],
+   "768": [
+    "cut text (2): a \"Intelligence Book – শিশুদের সাউন্ড লার্নিং\" .line-clamp-2 min-h-[2.7em] break-words hover:o ; a \"Baby Warming Feeding Bowl Set (1 Bowl + 2 \" .line-clamp-2 min-h-[2.7em] break-words hover:o",
+    "covered at rest (1): a \"Chat\" .fixed bottom-6 right-6 z-30 hidden h-12 items- over a \"24% off\" .relative block aspect-square shrink-0 overflow"
+   ],
+   "820": [
+    "cut text (2): a \"Double-Layer SS Vacuum Portable Pot 1300ml\" .line-clamp-2 min-h-[2.7em] break-words hover:o ; a \"Table Ball – Happy Winner (Family Board Ga\" .line-clamp-2 min-h-[2.7em] break-words hover:o"
+   ],
+   "912": [
+    "cut text (1): a \"Baby Warming Feeding Bowl Set (1 Bowl + 2 \" .line-clamp-2 min-h-[2.7em] break-words hover:o"
+   ],
+   "1024": [
+    "cut text (2): a \"Double-Layer SS Vacuum Portable Pot 1300ml\" .line-clamp-2 min-h-[2.7em] break-words hover:o ; a \"Baby Warming Feeding Bowl Set (1 Bowl + 2 \" .line-clamp-2 min-h-[2.7em] break-words hover:o"
+   ],
+   "1180": [
+    "cut text (1): a \"Baby Warming Feeding Bowl Set (1 Bowl + 2 \" .line-clamp-2 min-h-[2.7em] break-words hover:o"
+   ],
+   "1280": [
+    "covered at rest (1): a \"Chat\" .fixed bottom-6 right-6 z-30 hidden h-12 items- over a \"20% off\" .relative block aspect-square shrink-0 overflow"
+   ],
+   "1366": [],
+   "1536": [],
+   "1920": []
+  },
+  "errs": [],
+  "status": 200,
+  "facts": {
+   "title": "Baby Walker, Bouncer & Kids Toys in Bangladesh | I Mega Mart",
+   "desc": 153,
+   "robots": "index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1",
+   "canon": "https://immbd.com/",
+   "h1": [
+    "I Mega Mart — online shop"
+   ],
+   "broken": [],
+   "noSize": 0,
+   "big": [],
+   "ids": [],
+   "ld": "Organization+WebSite, WebSite, Organization",
+   "nodes": 975
+  },
+  "axe412": [],
+  "axe1280": []
+ },
+ {
+  "path": "/track-order",
+  "layout": {
+   "320": [],
+   "344": [],
+   "360": [],
+   "375": [],
+   "390": [],
+   "412": [],
+   "430": [],
+   "480": [],
+   "540": [],
+   "600": [],
+   "768": [],
+   "820": [],
+   "912": [],
+   "1024": [],
+   "1180": [],
+   "1280": [],
+   "1366": [],
+   "1536": [],
+   "1920": []
+  },
+  "errs": [],
+  "status": 200,
+  "facts": {
+   "title": "Track Your Order | I Mega Mart",
+   "desc": 61,
+   "robots": "index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1",
+   "canon": "https://immbd.com/track-order",
+   "h1": [
+    "Track your order"
+   ],
+   "broken": [],
+   "noSize": 0,
+   "big": [],
+   "ids": [],
+   "ld": "Organization+WebSite",
+   "nodes": 344
+  },
+  "axe412": [],
+  "axe1280": []
+ },
+ {
+  "path": "/shipping-policy",
+  "layout": {
+   "320": [],
+   "344": [],
+   "360": [],
+   "375": [],
+   "390": [],
+   "412": [],
+   "430": [],
+   "480": [],
+   "540": [],
+   "600": [],
+   "768": [],
+   "820": [],
+   "912": [],
+   "1024": [],
+   "1180": [],
+   "1280": [],
+   "1366": [],
+   "1536": [],
+   "1920": []
+  },
+  "errs": [],
+  "status": 200,
+  "facts": {
+   "title": "Shipping Policy | I Mega Mart",
+   "desc": 65,
+   "robots": "index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1",
+   "canon": "https://immbd.com/shipping-policy",
+   "h1": [
+    "Shipping Policy"
+   ],
+   "broken": [],
+   "noSize": 0,
+   "big": [],
+   "ids": [],
+   "ld": "Organization+WebSite",
+   "nodes": 346
+  },
+  "axe412": [],
+  "axe1280": []
+ },
+ {
+  "path": "/privacy-policy",
+  "layout": {
+   "320": [],
+   "344": [],
+   "360": [],
+   "375": [],
+   "390": [],
+   "412": [],
+   "430": [],
+   "480": [],
+   "540": [],
+   "600": [],
+   "768": [],
+   "820": [],
+   "912": [],
+   "1024": [],
+   "1180": [],
+   "1280": [],
+   "1366": [],
+   "1536": [],
+   "1920": []
+  },
+  "errs": [],
+  "status": 200,
+  "facts": {
+   "title": "Privacy Policy | I Mega Mart",
+   "desc": 51,
+   "robots": "index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1",
+   "canon": "https://immbd.com/privacy-policy",
+   "h1": [
+    "Privacy Policy"
+   ],
+   "broken": [],
+   "noSize": 0,
+   "big": [],
+   "ids": [],
+   "ld": "Organization+WebSite",
+   "nodes": 352
+  },
+  "axe412": [],
+  "axe1280": []
+ },
+ {
+  "path": "/product/step-first-walker-moon-light",
+  "layout": {
+   "320": [
+    "cut text (1): a \"Double-Layer SS Vacuum Portable Pot 1300ml\" .line-clamp-2 min-h-[2.7em] break-words hover:o"
+   ],
+   "344": [],
+   "360": [
+    "cut text (1): a \"Double-Layer SS Vacuum Portable Pot 1300ml\" .line-clamp-2 min-h-[2.7em] break-words hover:o"
+   ],
+   "375": [
+    "cut text (2): a \"Double-Layer SS Vacuum Portable Pot 1300ml\" .line-clamp-2 min-h-[2.7em] break-words hover:o ; a \"Table Ball – Happy Winner (Family Board Ga\" .line-clamp-2 min-h-[2.7em] break-words hover:o"
+   ],
+   "390": [],
+   "412": [],
+   "430": [],
+   "480": [],
+   "540": [],
+   "600": [],
+   "768": [],
+   "820": [],
+   "912": [],
+   "1024": [],
+   "1180": [],
+   "1280": [],
+   "1366": [],
+   "1536": [],
+   "1920": []
+  },
+  "errs": [],
+  "status": 200,
+  "facts": {
+   "title": "Step First Walker – MOON LIGHT | Baby Walker Bangladesh | I Mega Mart",
+   "desc": 112,
+   "robots": "index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1",
+   "canon": "https://immbd.com/product/step-first-walker-moon-light",
+   "h1": [
+    "Step First Walker – MOON LIGHT"
+   ],
+   "broken": [],
+   "noSize": 0,
+   "big": [],
+   "ids": [],
+   "ld": "Organization+WebSite, Product, BreadcrumbList",
+   "nodes": 837
+  },
+  "axe412": [],
+  "axe1280": []
+ },
+ {
+  "path": "/product/intelligence-book",
+  "layout": {
+   "320": [],
+   "344": [],
+   "360": [],
+   "375": [],
+   "390": [],
+   "412": [],
+   "430": [],
+   "480": [],
+   "540": [],
+   "600": [],
+   "768": [],
+   "820": [],
+   "912": [],
+   "1024": [],
+   "1180": [],
+   "1280": [],
+   "1366": [],
+   "1536": [],
+   "1920": []
+  },
+  "errs": [],
+  "status": 200,
+  "facts": {
+   "title": "Bangla-English Intelligence Talking Book for Kids | I Mega Mart",
+   "desc": 136,
+   "robots": "index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1",
+   "canon": "https://immbd.com/product/intelligence-book",
+   "h1": [
+    "Intelligence Book – শিশুদের সাউন্ড লার্নিং বই (বাংলা ও ইংরেজ"
+   ],
+   "broken": [],
+   "noSize": 0,
+   "big": [],
+   "ids": [],
+   "ld": "Organization+WebSite, Product, BreadcrumbList",
+   "nodes": 525
+  },
+  "axe412": [],
+  "axe1280": []
+ },
+ {
+  "path": "/product/monglee-step-first-walker-angle",
+  "layout": {
+   "320": [
+    "cut text (1): a \"Double-Layer SS Vacuum Portable Pot 1300ml\" .line-clamp-2 min-h-[2.7em] break-words hover:o"
+   ],
+   "344": [],
+   "360": [
+    "cut text (1): a \"Double-Layer SS Vacuum Portable Pot 1300ml\" .line-clamp-2 min-h-[2.7em] break-words hover:o"
+   ],
+   "375": [
+    "cut text (2): a \"Double-Layer SS Vacuum Portable Pot 1300ml\" .line-clamp-2 min-h-[2.7em] break-words hover:o ; a \"Table Ball – Happy Winner (Family Board Ga\" .line-clamp-2 min-h-[2.7em] break-words hover:o"
+   ],
+   "390": [],
+   "412": [],
+   "430": [],
+   "480": [],
+   "540": [],
+   "600": [],
+   "768": [],
+   "820": [],
+   "912": [],
+   "1024": [],
+   "1180": [],
+   "1280": [],
+   "1366": [],
+   "1536": [],
+   "1920": []
+  },
+  "errs": [],
+  "status": 200,
+  "facts": {
+   "title": "Monglee Angle Baby Walker Price in Bangladesh | I Mega Mart",
+   "desc": 124,
+   "robots": "index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1",
+   "canon": "https://immbd.com/product/monglee-step-first-walker-angle",
+   "h1": [
+    "Step First Walker-(ANGLE)"
+   ],
+   "broken": [],
+   "noSize": 0,
+   "big": [],
+   "ids": [],
+   "ld": "Organization+WebSite, Product, BreadcrumbList",
+   "nodes": 677
+  },
+  "axe412": [],
+  "axe1280": []
+ },
+ {
+  "path": "/product/table-ball-happy-winner",
+  "layout": {
+   "320": [
+    "cut text (1): a \"Double-Layer SS Vacuum Portable Pot 1300ml\" .line-clamp-2 min-h-[2.7em] break-words hover:o"
+   ],
+   "344": [],
+   "360": [
+    "cut text (1): a \"Double-Layer SS Vacuum Portable Pot 1300ml\" .line-clamp-2 min-h-[2.7em] break-words hover:o"
+   ],
+   "375": [
+    "cut text (1): a \"Double-Layer SS Vacuum Portable Pot 1300ml\" .line-clamp-2 min-h-[2.7em] break-words hover:o"
+   ],
+   "390": [],
+   "412": [],
+   "430": [],
+   "480": [],
+   "540": [],
+   "600": [],
+   "768": [],
+   "820": [],
+   "912": [],
+   "1024": [],
+   "1180": [],
+   "1280": [],
+   "1366": [],
+   "1536": [],
+   "1920": []
+  },
+  "errs": [],
+  "status": 200,
+  "facts": {
+   "title": "Happy Winner Table Ball Board Game Price in BD | I Mega Mart",
+   "desc": 124,
+   "robots": "index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1",
+   "canon": "https://immbd.com/product/table-ball-happy-winner",
+   "h1": [
+    "Table Ball – Happy Winner (Family Board Game)"
+   ],
+   "broken": [],
+   "noSize": 0,
+   "big": [],
+   "ids": [],
+   "ld": "Organization+WebSite, Product, BreadcrumbList",
+   "nodes": 653
+  },
+  "axe412": [],
+  "axe1280": []
+ },
+ {
+  "path": "/collections/monglee-toys",
+  "layout": {
+   "320": [
+    "cut text (1): a \"Double-Layer SS Vacuum Portable Pot 1300ml\" .line-clamp-2 min-h-[2.7em] break-words hover:o"
+   ],
+   "344": [
+    "cut text (1): a \"Baby Warming Feeding Bowl Set (1 Bowl + 2 \" .line-clamp-2 min-h-[2.7em] break-words hover:o"
+   ],
+   "360": [
+    "cut text (2): a \"Double-Layer SS Vacuum Portable Pot 1300ml\" .line-clamp-2 min-h-[2.7em] break-words hover:o ; a \"Baby Warming Feeding Bowl Set (1 Bowl + 2 \" .line-clamp-2 min-h-[2.7em] break-words hover:o"
+   ],
+   "375": [
+    "cut text (2): a \"Double-Layer SS Vacuum Portable Pot 1300ml\" .line-clamp-2 min-h-[2.7em] break-words hover:o ; a \"Table Ball – Happy Winner (Family Board Ga\" .line-clamp-2 min-h-[2.7em] break-words hover:o"
+   ],
+   "390": [],
+   "412": [
+    "cut text (1): a \"Baby Warming Feeding Bowl Set (1 Bowl + 2 \" .line-clamp-2 min-h-[2.7em] break-words hover:o"
+   ],
+   "430": [],
+   "480": [],
+   "540": [],
+   "600": [],
+   "768": [
+    "covered at rest (1): a \"Chat\" .fixed bottom-6 right-6 z-30 hidden h-12 items- over a \"16% off\" .relative block aspect-square shrink-0 overflow"
+   ],
+   "820": [
+    "covered at rest (1): a \"Chat\" .fixed bottom-6 right-6 z-30 hidden h-12 items- over a \"16% off\" .relative block aspect-square shrink-0 overflow"
+   ],
+   "912": [
+    "covered at rest (1): a \"Chat\" .fixed bottom-6 right-6 z-30 hidden h-12 items- over a \"16% off\" .relative block aspect-square shrink-0 overflow"
+   ],
+   "1024": [
+    "cut text (1): a \"Baby Warming Feeding Bowl Set (1 Bowl + 2 \" .line-clamp-2 min-h-[2.7em] break-words hover:o",
+    "covered at rest (1): a \"Chat\" .fixed bottom-6 right-6 z-30 hidden h-12 items- over a \"16% off\" .relative block aspect-square shrink-0 overflow"
+   ],
+   "1180": [
+    "cut text (1): a \"Baby Warming Feeding Bowl Set (1 Bowl + 2 \" .line-clamp-2 min-h-[2.7em] break-words hover:o"
+   ],
+   "1280": [
+    "covered at rest (1): a \"Chat\" .fixed bottom-6 right-6 z-30 hidden h-12 items- over a \"35% off\" .relative block aspect-square shrink-0 overflow"
+   ],
+   "1366": [
+    "covered at rest (1): a \"Chat\" .fixed bottom-6 right-6 z-30 hidden h-12 items- over a \"35% off\" .relative block aspect-square shrink-0 overflow"
+   ],
+   "1536": [],
+   "1920": []
+  },
+  "errs": [],
+  "status": 200,
+  "facts": {
+   "title": "Monglee toys | I Mega Mart",
+   "desc": 72,
+   "robots": "index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1",
+   "canon": "https://immbd.com/collections/monglee-toys",
+   "h1": [
+    "Monglee toys"
+   ],
+   "broken": [],
+   "noSize": 0,
+   "big": [],
+   "ids": [],
+   "ld": "Organization+WebSite, BreadcrumbList",
+   "nodes": 587
+  },
+  "axe412": [],
+  "axe1280": []
+ },
+ {
+  "path": "/checkout",
+  "layout": {
+   "320": [],
+   "344": [],
+   "360": [],
+   "375": [],
+   "390": [],
+   "412": [],
+   "430": [],
+   "480": [],
+   "540": [],
+   "600": [],
+   "768": [],
+   "820": [],
+   "912": [],
+   "1024": [],
+   "1180": [],
+   "1280": [],
+   "1366": [],
+   "1536": [],
+   "1920": []
+  },
+  "errs": [],
+  "status": 200,
+  "facts": {
+   "title": "Checkout | I Mega Mart",
+   "desc": 95,
+   "robots": "noindex, nofollow",
+   "canon": "https://immbd.com/checkout",
+   "h1": [
+    "Checkout"
+   ],
+   "broken": [],
+   "noSize": 0,
+   "big": [],
+   "ids": [],
+   "ld": "Organization+WebSite",
+   "nodes": 70
+  },
+  "axe412": [],
+  "axe1280": []
+ },
+ {
+  "path": "/compare",
+  "layout": {
+   "320": [],
+   "344": [],
+   "360": [],
+   "375": [],
+   "390": [],
+   "412": [],
+   "430": [],
+   "480": [],
+   "540": [],
+   "600": [],
+   "768": [],
+   "820": [],
+   "912": [],
+   "1024": [],
+   "1180": [],
+   "1280": [],
+   "1366": [],
+   "1536": [],
+   "1920": []
+  },
+  "errs": [],
+  "status": 200,
+  "facts": {
+   "title": "Compare products | I Mega Mart",
+   "desc": 55,
+   "robots": "noindex, follow",
+   "canon": "https://immbd.com/compare",
+   "h1": [
+    "Compare products"
+   ],
+   "broken": [],
+   "noSize": 0,
+   "big": [],
+   "ids": [],
+   "ld": "Organization+WebSite",
+   "nodes": 328
+  },
+  "axe412": [],
+  "axe1280": []
+ },
+ {
+  "path": "/no-such-page",
+  "layout": {
+   "320": [
+    "cut text (2): a \"Double-Layer SS Vacuum Portable Pot 1300ml\" .line-clamp-2 min-h-[2.7em] break-words hover:o ; a \"Intelligence Book – শিশুদের সাউন্ড লার্নিং\" .line-clamp-2 min-h-[2.7em] break-words hover:o"
+   ],
+   "344": [],
+   "360": [
+    "cut text (2): a \"Double-Layer SS Vacuum Portable Pot 1300ml\" .line-clamp-2 min-h-[2.7em] break-words hover:o ; a \"Intelligence Book – শিশুদের সাউন্ড লার্নিং\" .line-clamp-2 min-h-[2.7em] break-words hover:o"
+   ],
+   "375": [
+    "cut text (1): a \"Double-Layer SS Vacuum Portable Pot 1300ml\" .line-clamp-2 min-h-[2.7em] break-words hover:o"
+   ],
+   "390": [],
+   "412": [],
+   "430": [],
+   "480": [],
+   "540": [],
+   "600": [],
+   "768": [
+    "cut text (1): a \"Intelligence Book – শিশুদের সাউন্ড লার্নিং\" .line-clamp-2 min-h-[2.7em] break-words hover:o"
+   ],
+   "820": [
+    "cut text (1): a \"Intelligence Book – শিশুদের সাউন্ড লার্নিং\" .line-clamp-2 min-h-[2.7em] break-words hover:o"
+   ],
+   "912": [
+    "cut text (1): a \"Intelligence Book – শিশুদের সাউন্ড লার্নিং\" .line-clamp-2 min-h-[2.7em] break-words hover:o"
+   ],
+   "1024": [
+    "covered at rest (1): a \"Chat\" .fixed bottom-6 right-6 z-30 hidden h-12 items- over button \"Buy\" .flex h-[34px] items-center justify-center gap-"
+   ],
+   "1180": [],
+   "1280": [
+    "covered at rest (1): a \"Chat\" .fixed bottom-6 right-6 z-30 hidden h-12 items- over a \"Intelligence Book – শিশুদের সাউন্ড লার্নিং\" .line-clamp-2 min-h-[2.7em] break-words hover:o"
+   ],
+   "1366": [
+    "covered at rest (1): a \"Chat\" .fixed bottom-6 right-6 z-30 hidden h-12 items- over a \"Intelligence Book – শিশুদের সাউন্ড লার্নিং\" .line-clamp-2 min-h-[2.7em] break-words hover:o"
+   ],
+   "1536": [],
+   "1920": []
+  },
+  "errs": [
+   "404 /no-such-page",
+   "console Failed to load resource: the server responded with a status of 404 ()",
+   "404 /api/admin-entry.php"
+  ],
+  "status": 404,
+  "facts": {
+   "title": "Page not found | I Mega Mart",
+   "desc": 0,
+   "robots": "noindex, nofollow",
+   "canon": "",
+   "h1": [
+    "Page not found"
+   ],
+   "broken": [],
+   "noSize": 0,
+   "big": [],
+   "ids": [],
+   "ld": "Organization+WebSite",
+   "nodes": 395
+  },
+  "axe412": [],
+  "axe1280": []
+ }
+]

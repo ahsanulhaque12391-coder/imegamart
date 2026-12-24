@@ -1,0 +1,470 @@
+
+[1m[46m RUN [49m[22m [36mv3.2.7 [39m[90m/home/runner/work/imegamart/imegamart[39m
+
+[33m[39m[32m·[39m[33m[39m[32m·[39m[33m[39m[32m·[39m[33m[39m[32m·[39m[33m[39m[32m·[39m[33m[39m[32m·[39m[33m[39m[32m·[39m[33m[39m[32m·[39m[33m[39m[32m·[39m[33m[39m[32m·[39m[33m[39m[32m·[39m[33m[39m[32m·[39m[33m[39m[32m·[39m[33m[39m[32m·[39m[33m[39m[32m·[39m[33m[39m[32m·[39m[33m[39m[32m·[39m[33m[39m[32m·[39m[33m[39m[32m·[39m[33m[39m[32m·[39m[33m[39m[32m·[39m[33m[39m[32m·[39m[33m[39m[32m·[39m[33m[39m[32m·[39m[33m[39m[32m·[39m[33m[39m[32m·[39m[33m[39m[32m·[39m[33m[39m[32m·[39m[33m[39m[32m·[39m[33m[39m[32m·[39m[33m[39m[32m·[39m[33m[39m[32m·[39m[33m[39m[32m·[39m[33m[39m[32m·[39m[33m[39m[32m·[39m[33m[39m[32m·[39m[33m[39m[32m·[39m[33m[39m[32m·[39m[33m[39m[32m·[39m[33m[39m[32m·[39m[33m[39m[32m·[39m[33m[39m[32m·[39m[33m[39m[32m·[39m[33m[39m[32m·[39m[33m[39m[32m·[39m[33m[39m[32m·[39m[33m[39m[32m·[39m[33m[39m[32m·[39m[33m[39m[32m·[39m[33m[39m[32m·[39m[33m[39m[32m·[39m[33m[39m[32m·[39m[33m[39m[32m·[39m[33m[39m[32m·[39m[33m[39m[32m·[39m[33m[39m[32m·[39m[33m[39m[32m·[39m[33m[39m[32m·[39m[33m[39m[32m·[39m[33m[39m[32m·[39m[33m[39m[32m·[39m[33m[39m[32m·[39m[33m[39m[32m·[39m[33m[39m[32m·[39m[33m[39m[32m·[39m[33m[39m[32m·[39m[33m[39m[32m·[39m[33m[39m[32m·[39m[33m[39m[32m·[39m[33m[39m[32m·[39m[33m[39m[32m·[39m[33m[39m[32m·[39m[33m[39m[32m·[39m[33m[39m[32m·[39m[33m[39m[32m·[39m[33m[39m[32m·[39m[33m[39m[32m·[39m[33m[39m[32m·[39m[33m[39m[32m·[39m[33m[39m[32m·[39m[33m[39m[32m·[39m[33m[39m[32m·[39m[33m[39m[32m·[39m[33m[39m[32m·[39m[33m[39m[32m·[39m[33m[39m[32m·[39m[33m[39m[32m·[39m[33m[39m[32m·[39m[33m[39m[32m·[39m[33m[39m[32m·[39m[33m[39m[32m·[39m[33m[39m[32m·[39m[33m[39m[32m·[39m[33m[39m[32m·[39m[33m[39m[32m·[39m[33m[39m[32m·[39m[33m[39m[32m·[39m[33m[39m[32m·[39m[33m[39m[32m·[39m[33m[39m[32m·[39m[33m[39m[32m·[39m[33m[39m[32m·[39m[33m[39m[32m·[39m[33m[39m[32m·[39m[33m[39m[32m·[39m[33m[39m[32m·[39m[33m[39m[32m·[39m[33m[39m[32m·[39m[33m[39m[32m·[39m[33m[39m[32m·[39m[33m[39m[32m·[39m[33m[39m[32m·[39m[33m[39m[32m·[39m[33m[39m[32m·[39m[33m[39m[32m·[39m[33m[39m[32m·[39m[33m[39m[32m·[39m[33m[39m[32m·[39m[33m[39m[32m·[39m[33m[39m[32m·[39m[33m[39m[32m·[39m[33m[39m[32m·[39m[33m[39m[32m·[39m[33m[39m[32m·[39m[33m[39m[32m·[39m[33m[39m[32m·[39m[33m[39m[32m·[39m[33m[39m[32m·[39m[33m[39m[32m·[39m[33m[39m[32m·[39m[33m[39m[32m·[39m[33m[39m[32m·[39m[33m[39m[32m·[39m[33m[39m[32m·[39m[33m[39m[32m·[39m[33m[39m[32m·[39m[33m[39m[32m·[39m[33m[39m[32m·[39m[33m[39m[32m·[39m[33m[39m[32m·[39m[90mstdout[2m | src/test/staffBrowser.test.ts[2m > [22m[2mthe switch in Admin → Tracking[2m > [22m[2msends no server copy either
+[22m[39m[Event Quality] PageView {
+  event_name: [32m'PageView'[39m,
+  external_id: [32m'❌'[39m,
+  hashed_email: [33mfalse[39m,
+  hashed_phone: [33mfalse[39m,
+  fbc: [33mfalse[39m,
+  fbp: [33mfalse[39m,
+  ttclid: [33mfalse[39m,
+  fpc_id: [33mfalse[39m
+}
+[CAPI → facebook] PageView { event_id: [32m'evt-staff-0002'[39m, custom_data: [90mundefined[39m }
+[CAPI → tiktok] PageView { event_id: [32m'evt-staff-0002'[39m, custom_data: [90mundefined[39m }
+
+[33m[39m[32m·[39m[33m[39m[32m·[39m[33m[39m[32m·[39m[33m[39m[32m·[39m[33m[39m[32m·[39m[33m[39m[32m·[39m[33m[39m[32m·[39m[90mstdout[2m | src/test/trackingFixSteps.test.ts[2m > [22m[2mdataLayer page context + user_data clearing[2m > [22m[2mview_item carries the product title, not the previous page title
+[22m[39m[dataLayer] view_item {
+  page_title: [32m'Moon Light Walker | I Mega Mart'[39m,
+  ecommerce: { currency: [32m'BDT'[39m, value: [33m2550[39m, items: [ [36m[Object][39m ] }
+}
+
+[90mstdout[2m | src/test/trackingFixSteps.test.ts[2m > [22m[2mdataLayer page context + user_data clearing[2m > [22m[2mevents without user_data clear the persisted GTM user_data
+[22m[39m[dataLayer] begin_checkout { ecommerce: { value: [33m410[39m }, user_data: { email: [32m'a@b.com'[39m } }
+[dataLayer] page_view { page_title: [32m'Home | I Mega Mart'[39m }
+
+[90mstdout[2m | src/test/trackingFixSteps.test.ts[2m > [22m[2mdataLayer page context + user_data clearing[2m > [22m[2mpurchase value is the order total incl. delivery
+[22m[39m[dataLayer] purchase {
+  ecommerce: {
+    transaction_id: [32m'26401'[39m,
+    value: [33m410[39m,
+    currency: [32m'BDT'[39m,
+    shipping: [33m60[39m,
+    tax: [33m0[39m,
+    items: [ [36m[Object][39m ]
+  }
+}
+
+[90mstdout[2m | src/test/trackingFixSteps.test.ts[2m > [22m[2mbegin_checkout_click dedupe[2m > [22m[2mfires once per checkout entry, again after the window
+[22m[39m[Funnel] begin_checkout_click { source: [32m'cart_page'[39m, value: [33m2550[39m, itemCount: [33m1[39m }
+[Funnel] begin_checkout_click { source: [32m'cart_page'[39m, value: [33m2550[39m, itemCount: [33m1[39m }
+
+[90mstdout[2m | src/test/trackingFixSteps.test.ts[2m > [22m[2mthe products of a list seen earlier[2m > [22m[2mdo not stay on a later event that has none
+[22m[39m[dataLayer] view_item_list { ecommerce: { items: [ [36m[Object][39m ] } }
+[dataLayer] contact_whatsapp {}
+
+[33m[39m[32m·[39m[33m[39m[32m·[39m[33m[39m[32m·[39m[33m[39m[32m·[39m[33m[39m[32m·[39m[33m[39m[32m·[39m[33m[39m[32m·[39m[33m[39m[32m·[39m[90mstderr[2m | src/test/pageHead.test.tsx[2m > [22m[2mthe title, description and address in the first HTML[2m > [22m[2mare the ones /shop sets itself
+[22m[39m⚠️ React Router Future Flag Warning: React Router will begin wrapping state updates in `React.startTransition` in v7. You can use the `v7_startTransition` future flag to opt-in early. For more information, see https://reactrouter.com/v6/upgrading/future#v7_starttransition.
+⚠️ React Router Future Flag Warning: Relative route resolution within Splat routes is changing in v7. You can use the `v7_relativeSplatPath` future flag to opt-in early. For more information, see https://reactrouter.com/v6/upgrading/future#v7_relativesplatpath.
+
+[33m[39m[32m·[39m[33m[39m[32m·[39m[33m[39m[32m·[39m[90mstdout[2m | src/test/matchKeys.test.ts[2m > [22m[2mremembered match keys[2m > [22m[2mcarries the phone typed at checkout on later events from the same browser
+[22m[39m[Event Quality] InitiateCheckout {
+  event_name: [32m'InitiateCheckout'[39m,
+  external_id: [32m'❌'[39m,
+  hashed_email: [33mfalse[39m,
+  hashed_phone: [33mtrue[39m,
+  fbc: [33mfalse[39m,
+  fbp: [33mfalse[39m,
+  ttclid: [33mfalse[39m,
+  fpc_id: [33mfalse[39m
+}
+[CAPI → facebook] InitiateCheckout { event_id: [32m'evt-checkout-1'[39m, custom_data: [90mundefined[39m }
+
+[90mstdout[2m | src/test/matchKeys.test.ts[2m > [22m[2mremembered match keys[2m > [22m[2mcarries the phone typed at checkout on later events from the same browser
+[22m[39m[Event Quality] ViewContent {
+  event_name: [32m'ViewContent'[39m,
+  external_id: [32m'❌'[39m,
+  hashed_email: [33mfalse[39m,
+  hashed_phone: [33mtrue[39m,
+  fbc: [33mfalse[39m,
+  fbp: [33mfalse[39m,
+  ttclid: [33mfalse[39m,
+  fpc_id: [33mfalse[39m
+}
+[CAPI → facebook] ViewContent { event_id: [32m'evt-view-0001'[39m, custom_data: [90mundefined[39m }
+
+[90mstdout[2m | src/test/matchKeys.test.ts[2m > [22m[2mremembered match keys[2m > [22m[2msends nothing extra for a visitor who never typed anything
+[22m[39m[Event Quality] ViewContent {
+  event_name: [32m'ViewContent'[39m,
+  external_id: [32m'❌'[39m,
+  hashed_email: [33mfalse[39m,
+  hashed_phone: [33mfalse[39m,
+  fbc: [33mfalse[39m,
+  fbp: [33mfalse[39m,
+  ttclid: [33mfalse[39m,
+  fpc_id: [33mfalse[39m
+}
+[CAPI → facebook] ViewContent { event_id: [32m'evt-view-0002'[39m, custom_data: [90mundefined[39m }
+
+[90mstdout[2m | src/test/matchKeys.test.ts[2m > [22m[2mremembered match keys[2m > [22m[2mtakes nothing from a test order under the shop's own number, then or later
+[22m[39m[Event Quality] AddPaymentInfo {
+  event_name: [32m'AddPaymentInfo'[39m,
+  external_id: [32m'❌'[39m,
+  hashed_email: [33mfalse[39m,
+  hashed_phone: [33mfalse[39m,
+  fbc: [33mfalse[39m,
+  fbp: [33mfalse[39m,
+  ttclid: [33mfalse[39m,
+  fpc_id: [33mfalse[39m
+}
+[CAPI → facebook] AddPaymentInfo { event_id: [32m'evt-test-0001'[39m, custom_data: [90mundefined[39m }
+
+[90mstdout[2m | src/test/matchKeys.test.ts[2m > [22m[2mremembered match keys[2m > [22m[2mtakes nothing from a test order under the shop's own number, then or later
+[22m[39m[Event Quality] PageView {
+  event_name: [32m'PageView'[39m,
+  external_id: [32m'❌'[39m,
+  hashed_email: [33mfalse[39m,
+  hashed_phone: [33mfalse[39m,
+  fbc: [33mfalse[39m,
+  fbp: [33mfalse[39m,
+  ttclid: [33mfalse[39m,
+  fpc_id: [33mfalse[39m
+}
+[CAPI → facebook] PageView { event_id: [32m'evt-test-0002'[39m, custom_data: [90mundefined[39m }
+
+[90mstdout[2m | src/test/matchKeys.test.ts[2m > [22m[2mremembered match keys[2m > [22m[2mforgets what a test order left in the browser before
+[22m[39m[Event Quality] PageView {
+  event_name: [32m'PageView'[39m,
+  external_id: [32m'❌'[39m,
+  hashed_email: [33mfalse[39m,
+  hashed_phone: [33mfalse[39m,
+  fbc: [33mfalse[39m,
+  fbp: [33mfalse[39m,
+  ttclid: [33mfalse[39m,
+  fpc_id: [33mfalse[39m
+}
+[CAPI → facebook] PageView { event_id: [32m'evt-left-0001'[39m, custom_data: [90mundefined[39m }
+
+[90mstdout[2m | src/test/matchKeys.test.ts[2m > [22m[2mremembered match keys[2m > [22m[2mdoes not put one customer's email under the next one's phone
+[22m[39m[Event Quality] AddPaymentInfo {
+  event_name: [32m'AddPaymentInfo'[39m,
+  external_id: [32m'❌'[39m,
+  hashed_email: [33mtrue[39m,
+  hashed_phone: [33mtrue[39m,
+  fbc: [33mfalse[39m,
+  fbp: [33mfalse[39m,
+  ttclid: [33mfalse[39m,
+  fpc_id: [33mfalse[39m
+}
+[CAPI → facebook] AddPaymentInfo { event_id: [32m'evt-two-0001'[39m, custom_data: [90mundefined[39m }
+
+[90mstdout[2m | src/test/matchKeys.test.ts[2m > [22m[2mremembered match keys[2m > [22m[2mdoes not put one customer's email under the next one's phone
+[22m[39m[Event Quality] AddShippingInfo {
+  event_name: [32m'AddShippingInfo'[39m,
+  external_id: [32m'❌'[39m,
+  hashed_email: [33mfalse[39m,
+  hashed_phone: [33mtrue[39m,
+  fbc: [33mfalse[39m,
+  fbp: [33mfalse[39m,
+  ttclid: [33mfalse[39m,
+  fpc_id: [33mfalse[39m
+}
+[CAPI → facebook] AddShippingInfo { event_id: [32m'evt-two-0002'[39m, custom_data: [90mundefined[39m }
+
+[90mstdout[2m | src/test/matchKeys.test.ts[2m > [22m[2mremembered match keys[2m > [22m[2mdoes not put one customer's email under the next one's phone
+[22m[39m[Event Quality] PageView {
+  event_name: [32m'PageView'[39m,
+  external_id: [32m'❌'[39m,
+  hashed_email: [33mfalse[39m,
+  hashed_phone: [33mtrue[39m,
+  fbc: [33mfalse[39m,
+  fbp: [33mfalse[39m,
+  ttclid: [33mfalse[39m,
+  fpc_id: [33mfalse[39m
+}
+[CAPI → facebook] PageView { event_id: [32m'evt-two-0003'[39m, custom_data: [90mundefined[39m }
+
+[33m[39m[32m·[39m[33m[39m[32m·[39m[33m[39m[32m·[39m[33m[39m[32m·[39m[33m[39m[32m·[39m[33m[39m[32m·[39m[33m[39m[32m·[39m[33m[39m[32m·[39m[33m[39m[32m·[39m[33m[39m[32m·[39m[33m[39m[32m·[39m[33m[39m[32m·[39m[33m[39m[32m·[39m[33m[39m[32m·[39m[33m[39m[32m·[39m[33m[39m[32m·[39m[33m[39m[32m·[39m[33m[39m[32m·[39m[33m[39m[32m·[39m[33m[39m[32m·[39m[33m[39m[32m·[39m[33m[39m[32m·[39m[33m[39m[32m·[39m[33m[39m[32m·[39m[33m[39m[32m·[39m[33m[39m[32m·[39m[33m[39m[32m·[39m[33m[39m[32m·[39m[33m[39m[32m·[39m[33m[39m[32m·[39m[33m[39m[32m·[39m[33m[39m[32m·[39m[33m[39m[32m·[39m[33m[39m[32m·[39m[33m[39m[32m·[39m[33m[39m[32m·[39m[33m[39m[32m·[39m[90mstderr[2m | src/test/pageHead.test.tsx[2m > [22m[2mthe title, description and address in the first HTML[2m > [22m[2mare the ones a category sets itself, which keeps them until it knows its name
+[22m[39mWarning: An update to CustomerAuthProvider inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://reactjs.org/link/wrap-tests-with-act
+    at CustomerAuthProvider (/home/runner/work/imegamart/imegamart/src/contexts/CustomerAuthContext.tsx:9:33)
+    at QueryClientProvider (file:///home/runner/work/imegamart/imegamart/node_modules/@tanstack/react-query/build/modern/QueryClientProvider.js:20:3)
+    at _HelmetProvider (/home/runner/work/imegamart/imegamart/node_modules/react-helmet-async/lib/index.esm.js:460:5)
+
+[90mstderr[2m | src/test/pageHead.test.tsx[2m > [22m[2mthe title, description and address in the first HTML[2m > [22m[2mare the ones a category sets itself, which keeps them until it knows its name
+[22m[39mWarning: An update to ShopPage inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://reactjs.org/link/wrap-tests-with-act
+    at ShopPage (/home/runner/work/imegamart/imegamart/src/pages/ShopPage.tsx:237:55)
+    at Page (/home/runner/work/imegamart/imegamart/src/lib/lazyPage.ts:16:47)
+    at RenderedRoute (/home/runner/work/imegamart/imegamart/node_modules/react-router/dist/umd/react-router.development.js:535:7)
+    at Routes (/home/runner/work/imegamart/imegamart/node_modules/react-router/dist/umd/react-router.development.js:1269:7)
+    at Router (/home/runner/work/imegamart/imegamart/node_modules/react-router/dist/umd/react-router.development.js:1203:17)
+    at MemoryRouter (/home/runner/work/imegamart/imegamart/node_modules/react-router/dist/umd/react-router.development.js:1097:7)
+    at MobileMenuProvider (/home/runner/work/imegamart/imegamart/src/contexts/MobileMenuContext.tsx:6:31)
+    at CartProvider (/home/runner/work/imegamart/imegamart/src/contexts/CartContext.tsx:81:25)
+    at CustomerAuthProvider (/home/runner/work/imegamart/imegamart/src/contexts/CustomerAuthContext.tsx:9:33)
+    at QueryClientProvider (file:///home/runner/work/imegamart/imegamart/node_modules/@tanstack/react-query/build/modern/QueryClientProvider.js:20:3)
+    at _HelmetProvider (/home/runner/work/imegamart/imegamart/node_modules/react-helmet-async/lib/index.esm.js:460:5)
+
+[90mstderr[2m | src/test/pageHead.test.tsx[2m > [22m[2mthe title, description and address in the first HTML[2m > [22m[2mare the ones a category sets itself, which keeps them until it knows its name
+[22m[39mWarning: An update to CartProvider inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://reactjs.org/link/wrap-tests-with-act
+    at CartProvider (/home/runner/work/imegamart/imegamart/src/contexts/CartContext.tsx:81:25)
+    at CustomerAuthProvider (/home/runner/work/imegamart/imegamart/src/contexts/CustomerAuthContext.tsx:9:33)
+    at QueryClientProvider (file:///home/runner/work/imegamart/imegamart/node_modules/@tanstack/react-query/build/modern/QueryClientProvider.js:20:3)
+    at _HelmetProvider (/home/runner/work/imegamart/imegamart/node_modules/react-helmet-async/lib/index.esm.js:460:5)
+
+[33m[39m[32m·[39m[33m[39m[32m·[39m[33m[39m[32m·[39m[33m[39m[32m·[39m[33m[39m[32m·[39m[33m[39m[32m·[39m[33m[39m[32m·[39m[33m[39m[32m·[39m[33m[39m[32m·[39m[33m[39m[32m·[39m[33m[39m[32m·[39m[33m[39m[32m·[39m[33m[39m[32m·[39m[33m[39m[32m·[39m[33m[39m[32m·[39m[33m[39m[32m·[39m[33m[39m[32m·[39m[33m[39m[32m·[39m[33m[39m[32m·[39m[33m[39m[32m·[39m[33m[39m[32m·[39m[33m[39m[32m·[39m[33m[39m[32m·[39m[33m[39m[32m·[39m[33m[39m[32m·[39m[33m[39m[32m·[39m[33m[39m[32m·[39m[33m[39m[32m·[39m[33m[39m[32m·[39m[33m[39m[32m·[39m[33m[39m[32m·[39m[33m[39m[32m·[39m[90mstderr[2m | src/test/later.test.tsx[2m > [22m[2mwhat is below a phone's first screen[2m > [22m[2mis drawn after the top, one part after the other
+[22m[39m⚠️ React Router Future Flag Warning: React Router will begin wrapping state updates in `React.startTransition` in v7. You can use the `v7_startTransition` future flag to opt-in early. For more information, see https://reactrouter.com/v6/upgrading/future#v7_starttransition.
+⚠️ React Router Future Flag Warning: Relative route resolution within Splat routes is changing in v7. You can use the `v7_relativeSplatPath` future flag to opt-in early. For more information, see https://reactrouter.com/v6/upgrading/future#v7_relativesplatpath.
+
+[33m[39m[32m·[39m[33m[39m[32m·[39m[33m[39m[32m·[39m[33m[39m[32m·[39m[90mstdout[2m | src/test/clarity.test.tsx[2m > [22m[2mMicrosoft Clarity[2m > [22m[2mloads the tag for a valid project id and passes the consent state
+[22m[39m[dataLayer] consent {
+  consent: {
+    ad_storage: [32m'granted'[39m,
+    ad_user_data: [32m'granted'[39m,
+    ad_personalization: [32m'granted'[39m,
+    analytics_storage: [32m'granted'[39m,
+    personalization_storage: [32m'granted'[39m,
+    functionality_storage: [32m'granted'[39m,
+    security_storage: [32m'granted'[39m
+  }
+}
+[Tracking] Initialized {
+  fb: [32m'off'[39m,
+  gtm: [32m'off'[39m,
+  ga4: [32m'off'[39m,
+  tiktok: [32m'off'[39m,
+  clarity: [32m'abcd1234ef'[39m
+}
+[Tracking] PageView → /
+
+[90mstderr[2m | src/test/clarity.test.tsx[2m > [22m[2mMicrosoft Clarity[2m > [22m[2mloads the tag for a valid project id and passes the consent state
+[22m[39m⚠️ React Router Future Flag Warning: React Router will begin wrapping state updates in `React.startTransition` in v7. You can use the `v7_startTransition` future flag to opt-in early. For more information, see https://reactrouter.com/v6/upgrading/future#v7_starttransition.
+⚠️ React Router Future Flag Warning: Relative route resolution within Splat routes is changing in v7. You can use the `v7_relativeSplatPath` future flag to opt-in early. For more information, see https://reactrouter.com/v6/upgrading/future#v7_relativesplatpath.
+
+[90mstdout[2m | src/test/clarity.test.tsx[2m > [22m[2mMicrosoft Clarity[2m > [22m[2mloads the tag for a valid project id and passes the consent state
+[22m[39m[dataLayer] page_view {
+  event_id: [32m'18917070-8b15-4fb7-b996-c361d3b38652'[39m,
+  page_path: [32m'/'[39m,
+  page_title: [32m''[39m,
+  page_location: [32m'http://localhost:3000/'[39m
+}
+
+[90mstdout[2m | src/test/clarity.test.tsx[2m > [22m[2mMicrosoft Clarity[2m > [22m[2mloads nothing for a malformed id or when switched off
+[22m[39m[dataLayer] consent {
+  consent: {
+    ad_storage: [32m'granted'[39m,
+    ad_user_data: [32m'granted'[39m,
+    ad_personalization: [32m'granted'[39m,
+    analytics_storage: [32m'granted'[39m,
+    personalization_storage: [32m'granted'[39m,
+    functionality_storage: [32m'granted'[39m,
+    security_storage: [32m'granted'[39m
+  }
+}
+[Tracking] Initialized {
+  fb: [32m'off'[39m,
+  gtm: [32m'off'[39m,
+  ga4: [32m'off'[39m,
+  tiktok: [32m'off'[39m,
+  clarity: [32m'abc"><script>'[39m
+}
+[Tracking] PageView → /
+[dataLayer] consent {
+  consent: {
+    ad_storage: [32m'granted'[39m,
+    ad_user_data: [32m'granted'[39m,
+    ad_personalization: [32m'granted'[39m,
+    analytics_storage: [32m'granted'[39m,
+    personalization_storage: [32m'granted'[39m,
+    functionality_storage: [32m'granted'[39m,
+    security_storage: [32m'granted'[39m
+  }
+}
+[Tracking] Initialized { fb: [32m'off'[39m, gtm: [32m'off'[39m, ga4: [32m'off'[39m, tiktok: [32m'off'[39m, clarity: [32m'off'[39m }
+[Tracking] PageView → /
+
+[90mstdout[2m | src/test/clarity.test.tsx[2m > [22m[2mMicrosoft Clarity[2m > [22m[2mloads nothing for a malformed id or when switched off
+[22m[39m[dataLayer] page_view {
+  event_id: [32m'7d69a5b8-1850-4573-b38f-b2565be86f73'[39m,
+  page_path: [32m'/'[39m,
+  page_title: [32m''[39m,
+  page_location: [32m'http://localhost:3000/'[39m
+}
+[dataLayer] page_view {
+  event_id: [32m'1c301da6-2b5f-4b79-a4e7-6a20aed8283d'[39m,
+  page_path: [32m'/'[39m,
+  page_title: [32m''[39m,
+  page_location: [32m'http://localhost:3000/'[39m
+}
+
+[90mstdout[2m | src/test/clarity.test.tsx[2m > [22m[2mMicrosoft Clarity[2m > [22m[2mnever starts in the shop's own browser
+[22m[39m[dataLayer] consent {
+  consent: {
+    ad_storage: [32m'granted'[39m,
+    ad_user_data: [32m'granted'[39m,
+    ad_personalization: [32m'granted'[39m,
+    analytics_storage: [32m'granted'[39m,
+    personalization_storage: [32m'granted'[39m,
+    functionality_storage: [32m'granted'[39m,
+    security_storage: [32m'granted'[39m
+  }
+}
+[Tracking] Initialized {
+  fb: [32m'off'[39m,
+  gtm: [32m'off'[39m,
+  ga4: [32m'off'[39m,
+  tiktok: [32m'off'[39m,
+  clarity: [32m'abcd1234ef'[39m
+}
+[Tracking] PageView → /
+
+[90mstdout[2m | src/test/clarity.test.tsx[2m > [22m[2mMicrosoft Clarity[2m > [22m[2mnever starts in the shop's own browser
+[22m[39m[dataLayer] page_view {
+  event_id: [32m'bbfa999f-174c-4825-844e-d8858dc34d28'[39m,
+  page_path: [32m'/'[39m,
+  page_title: [32m''[39m,
+  page_location: [32m'http://localhost:3000/'[39m
+}
+
+[90mstdout[2m | src/test/clarity.test.tsx[2m > [22m[2mMicrosoft Clarity[2m > [22m[2mnever starts on a page that was loaded at the admin entry
+[22m[39m[dataLayer] consent {
+  consent: {
+    ad_storage: [32m'granted'[39m,
+    ad_user_data: [32m'granted'[39m,
+    ad_personalization: [32m'granted'[39m,
+    analytics_storage: [32m'granted'[39m,
+    personalization_storage: [32m'granted'[39m,
+    functionality_storage: [32m'granted'[39m,
+    security_storage: [32m'granted'[39m
+  }
+}
+[Tracking] Initialized {
+  fb: [32m'off'[39m,
+  gtm: [32m'off'[39m,
+  ga4: [32m'off'[39m,
+  tiktok: [32m'off'[39m,
+  clarity: [32m'abcd1234ef'[39m
+}
+[Tracking] PageView → /
+
+[90mstdout[2m | src/test/clarity.test.tsx[2m > [22m[2mMicrosoft Clarity[2m > [22m[2mnever starts on a page that was loaded at the admin entry
+[22m[39m[dataLayer] page_view {
+  event_id: [32m'569686c9-f986-4f21-a1f2-347132d62dd5'[39m,
+  page_path: [32m'/'[39m,
+  page_title: [32m''[39m,
+  page_location: [32m'http://localhost:3000/'[39m
+}
+
+[33m[39m[32m·[39m[33m[39m[32m·[39m[33m[39m[32m·[39m[33m[39m[32m·[39m[33m[39m[32m·[39m[33m[39m[32m·[39m[33m[39m[32m·[39m[33m[39m[32m·[39m[33m[39m[32m·[39m[33m[39m[32m·[39m[33m[39m[32m·[39m[33m[39m[32m·[39m[33m[39m[32m·[39m[33m[39m[32m·[39m[33m[39m[32m·[39m[90mstdout[2m | src/test/pageViewTitle.test.tsx[2m > [22m[2mpage_view title[2m > [22m[2mwaits for the new page's title instead of sending the previous one
+[22m[39m[dataLayer] consent {
+  consent: {
+    ad_storage: [32m'granted'[39m,
+    ad_user_data: [32m'granted'[39m,
+    ad_personalization: [32m'granted'[39m,
+    analytics_storage: [32m'granted'[39m,
+    personalization_storage: [32m'granted'[39m,
+    functionality_storage: [32m'granted'[39m,
+    security_storage: [32m'granted'[39m
+  }
+}
+[Tracking] Initialized {
+  fb: [32m'off'[39m,
+  gtm: [32m'GTM-TEST'[39m,
+  ga4: [32m'off'[39m,
+  tiktok: [32m'off'[39m,
+  clarity: [32m'off'[39m
+}
+[Tracking] PageView → /product/x
+[dataLayer] page_view {
+  event_id: [32m'3410266d-3a3a-41a6-b989-1f2ba3147846'[39m,
+  page_path: [32m'/product/x'[39m,
+  page_title: [32m'Product X | I Mega Mart'[39m,
+  page_location: [32m'http://localhost:3000/'[39m
+}
+
+[90mstderr[2m | src/test/pageViewTitle.test.tsx[2m > [22m[2mpage_view title[2m > [22m[2mwaits for the new page's title instead of sending the previous one
+[22m[39m⚠️ React Router Future Flag Warning: React Router will begin wrapping state updates in `React.startTransition` in v7. You can use the `v7_startTransition` future flag to opt-in early. For more information, see https://reactrouter.com/v6/upgrading/future#v7_starttransition.
+⚠️ React Router Future Flag Warning: Relative route resolution within Splat routes is changing in v7. You can use the `v7_relativeSplatPath` future flag to opt-in early. For more information, see https://reactrouter.com/v6/upgrading/future#v7_relativesplatpath.
+
+[90mstdout[2m | src/test/pageViewTitle.test.tsx[2m > [22m[2mpage_view title[2m > [22m[2mdoes not take the home title that shows for a moment between two pages
+[22m[39m[dataLayer] consent {
+  consent: {
+    ad_storage: [32m'granted'[39m,
+    ad_user_data: [32m'granted'[39m,
+    ad_personalization: [32m'granted'[39m,
+    analytics_storage: [32m'granted'[39m,
+    personalization_storage: [32m'granted'[39m,
+    functionality_storage: [32m'granted'[39m,
+    security_storage: [32m'granted'[39m
+  }
+}
+[Tracking] Initialized {
+  fb: [32m'off'[39m,
+  gtm: [32m'GTM-TEST'[39m,
+  ga4: [32m'off'[39m,
+  tiktok: [32m'off'[39m,
+  clarity: [32m'off'[39m
+}
+[Tracking] PageView → /product/x
+
+[90mstdout[2m | src/test/pageViewTitle.test.tsx[2m > [22m[2mpage_view title[2m > [22m[2mdoes not take the home title that shows for a moment between two pages
+[22m[39m[dataLayer] page_view {
+  event_id: [32m'46bca0b5-d6d9-4755-a5de-b1d434a08c0c'[39m,
+  page_path: [32m'/product/x'[39m,
+  page_title: [32m'Product X | I Mega Mart'[39m,
+  page_location: [32m'http://localhost:3000/'[39m
+}
+
+[33m[39m[32m·[39m[33m[39m[32m·[39m[33m[39m[32m·[39m[33m[39m[32m·[39m[33m[39m[32m·[39m[33m[39m[32m·[39m[33m[39m[32m·[39m[33m[39m[32m·[39m[33m[39m[32m·[39m[33m[39m[32m·[39m[33m[39m[32m·[39m[33m[39m[32m·[39m[33m[39m[32m·[39m[33m[39m[32m·[39m[33m[39m[32m·[39m[33m[39m[32m·[39m[33m[39m[32m·[39m[33m[39m[32m·[39m[33m[39m[32m·[39m[33m[39m[32m·[39m[33m[39m[32m·[39m[33m[39m[32m·[39m[33m[39m[32m·[39m[33m[39m[32m·[39m[33m[39m[32m·[39m[33m[39m[32m·[39m[33m[39m[32m·[39m[33m[39m[32m·[39m[33m[39m[32m·[39m[33m[39m[32m·[39m[33m[39m[32m·[39m[33m[39m[32m·[39m[33m[39m[32m·[39m[33m[39m[32m·[39m[33m[39m[32m·[39m[33m[39m[32m·[39m[33m[39m[32m·[39m[33m[39m[32m·[39m[33m[39m[32m·[39m[33m[39m[32m·[39m[33m[39m[32m·[39m[33m[39m[32m·[39m[33m[39m[32m·[39m[33m[39m[32m·[39m[33m[39m[32m·[39m[33m[39m[32m·[39m[33m[39m[32m·[39m[33m[39m[32m·[39m[33m[39m[32m·[39m[33m[39m[32m·[39m[33m[39m[32m·[39m[33m[39m[32m·[39m[33m[39m[32m·[39m[33m[39m[32m·[39m[33m[39m[32m·[39m[90mstdout[2m | src/test/headPageView.test.tsx[2m > [22m[2mhead PageView[2m > [22m[2mreuses index.html's PageView id so the browser and server copies count once
+[22m[39m[dataLayer] consent {
+  consent: {
+    ad_storage: [32m'granted'[39m,
+    ad_user_data: [32m'granted'[39m,
+    ad_personalization: [32m'granted'[39m,
+    analytics_storage: [32m'granted'[39m,
+    personalization_storage: [32m'granted'[39m,
+    functionality_storage: [32m'granted'[39m,
+    security_storage: [32m'granted'[39m
+  }
+}
+[Tracking] Initialized {
+  fb: [32m'off'[39m,
+  gtm: [32m'GTM-TEST'[39m,
+  ga4: [32m'off'[39m,
+  tiktok: [32m'off'[39m,
+  clarity: [32m'off'[39m
+}
+[Tracking] PageView → /
+[dataLayer] page_view {
+  event_id: [32m'head-pv-id-123'[39m,
+  page_path: [32m'/'[39m,
+  page_title: [32m'Changed'[39m,
+  page_location: [32m'http://localhost:3000/'[39m
+}
+
+[90mstderr[2m | src/test/headPageView.test.tsx[2m > [22m[2mhead PageView[2m > [22m[2mreuses index.html's PageView id so the browser and server copies count once
+[22m[39m⚠️ React Router Future Flag Warning: React Router will begin wrapping state updates in `React.startTransition` in v7. You can use the `v7_startTransition` future flag to opt-in early. For more information, see https://reactrouter.com/v6/upgrading/future#v7_starttransition.
+⚠️ React Router Future Flag Warning: Relative route resolution within Splat routes is changing in v7. You can use the `v7_relativeSplatPath` future flag to opt-in early. For more information, see https://reactrouter.com/v6/upgrading/future#v7_relativesplatpath.
+
+[33m[39m[32m·[39m[33m[39m[32m·[39m[33m[39m[32m·[39m[90mstdout[2m | src/test/dataLayerEventId.test.ts[2m > [22m[2mdataLayer event_id for GTM pixel deduplication[2m > [22m[2mcarries the CAPI event id on the push made inside withEventId
+[22m[39m[dataLayer] add_to_cart { ecommerce: { currency: [32m'BDT'[39m, value: [33m799[39m, items: [ [36m[Object][39m ] } }
+
+[90mstdout[2m | src/test/dataLayerEventId.test.ts[2m > [22m[2mdataLayer event_id for GTM pixel deduplication[2m > [22m[2mdoes not leak the id onto a later push
+[22m[39m[dataLayer] add_to_cart { ecommerce: { currency: [32m'BDT'[39m, value: [33m0[39m, items: [] } }
+[dataLayer] view_cart { ecommerce: { currency: [32m'BDT'[39m, value: [33m0[39m, items: [] } }
+
+[33m[39m[32m·[39m[33m[39m[32m·[39m[33m[39m[32m·[39m[33m[39m[32m·[39m[33m[39m[32m·[39m[33m[39m[32m·[39m[33m[39m[32m·[39m
+
+[2m Test Files [22m [1m[32m37 passed[39m[22m[90m (37)[39m
+[2m      Tests [22m [1m[32m311 passed[39m[22m[90m (311)[39m
+[2m   Start at [22m 18:40:08
+[2m   Duration [22m 10.27s[2m (transform 1.34s, setup 1.91s, collect 3.20s, tests 3.21s, environment 12.91s, prepare 3.14s)[22m
+

@@ -1,0 +1,15 @@
+PASS  single top folder, forward slashes, no absolute or ../ paths  [top folder: ci01/]
+PASS  required files present (48)
+PASS  built assets present (JS, CSS, payment logos)  [74 JS, 1 CSS, logos: bkash-logo-white, nagad-logo, rocket-logo, upay-logo]
+FAIL  no secrets files, logs, dumps, tests, dev tools or VCS data  [public_html/uploads/products/20260930_074458_9e2b337e.png, public_html/uploads/products/20260930_074458_d558fed2.png, public_html/uploads/products/20260930_074521_221d2daf.png, public_html/uploads/products/20260930_074521_6cd3bd5a.png, public_html/uploads/products/20260930_074546_d88b3b6a.png, public_html/uploads/products/20260930_074546_e004414c.png, public_html/uploads/products/20260930_074756_586d1472.png, public_html/uploads/products/20260930_074756_9f4a9e2f.png]
+PASS  private/.env and .env.example: every value blank
+PASS  .env and .env.example list the same keys  [45 keys]
+PASS  every .env key is read by the packaged code
+FAIL  every key the code reads is in .env (except process-level IMEGAMART_*)  [PATHAO_MERCHANT_USERNAME, PATHAO_MERCHANT_PASSWORD, PAYPULSE_SECRET_KEY, PAYPULSE_WEBHOOK_SECRET, PAYPULSE_BASE_URL, TELEGRAM_ACTION_USER_IDS]
+PASS  no known secret value in any file (0 values from 0 private files checked)
+PASS  every /assets/ reference in index.html, JS and CSS exists
+PASS  archive extracts cleanly  [/tmp/rel-check]
+PASS  extracted files match RELEASE_MANIFEST.txt (318 listed, 319 in archive)
+PASS  PHP syntax (php -l, PHP 8.3.6) of 128 packaged files
+
+2 check(s) FAILED

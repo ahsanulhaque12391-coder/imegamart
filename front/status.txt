@@ -1,0 +1,7 @@
+install exit 0
+typecheck exit 0
+lint exit 0
+vitest exit 0
+build exit 0
+release exit 0
+verify exit 1

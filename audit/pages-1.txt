@@ -1,0 +1,110 @@
+
+== /shop
+status 200
+360px: CLS 0; largest: img. ""
+{"title":"All products | I Mega Mart","desc":51,"robots":"index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1","canon":"https://immbd.com/shop","h1":["All products"],"broken":[],"noSize":0,"big":[],"ids":[],"ld":"Organization+WebSite","nodes":621,"links":36,"imgs":18}
+412px: CLS 0; largest: img. ""
+768px: CLS 0; largest: img. ""
+1280px: CLS 0; largest: img. ""
+  360px cut text (3): a "Double-Layer SS Vacuum Portable Pot 1300ml" .line-clamp-2 min-h-[2.7em] break-words hover:o ; a "Intelligence Book – শিশুদের সাউন্ড লার্নিং" .line-clamp-2 min-h-[2.7em] break-words hover:o ; a "Baby Warming Feeding Bowl Set (1 Bowl + 2 " .line-clamp-2 min-h-[2.7em] break-words hover:o
+  320px cut text (2): a "Double-Layer SS Vacuum Portable Pot 1300ml" .line-clamp-2 min-h-[2.7em] break-words hover:o ; a "Intelligence Book – শিশুদের সাউন্ড লার্নিং" .line-clamp-2 min-h-[2.7em] break-words hover:o
+  344,412,1024,1180px cut text (1): a "Baby Warming Feeding Bowl Set (1 Bowl + 2 " .line-clamp-2 min-h-[2.7em] break-words hover:o
+  375px cut text (2): a "Double-Layer SS Vacuum Portable Pot 1300ml" .line-clamp-2 min-h-[2.7em] break-words hover:o ; a "Table Ball – Happy Winner (Family Board Ga" .line-clamp-2 min-h-[2.7em] break-words hover:o
+  768,820,912,1024px covered at rest (1): a "Chat" .fixed bottom-6 right-6 z-30 hidden h-12 items- over a "26% off" .relative block aspect-square shrink-0 overflow
+  1280,1366px covered at rest (1): a "Chat" .fixed bottom-6 right-6 z-30 hidden h-12 items- over a "16% off" .relative block aspect-square shrink-0 overflow
+
+== /contact
+status 200
+360px: CLS 0; largest: p.b-m "Send opens the message in WhatsApp; send"
+{"title":"Contact | I Mega Mart","desc":48,"robots":"index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1","canon":"https://immbd.com/contact","h1":["Contact us"],"broken":[],"noSize":0,"big":[],"ids":[],"ld":"Organization+WebSite","nodes":374,"links":24,"imgs":5}
+412px: CLS 0; largest: p.b-m "Send opens the message in WhatsApp; send"
+768px: CLS 0; largest: h1. "Contact us"
+1280px: CLS 0; largest: h1. "Contact us"
+
+== /return-policy
+status 200
+360px: CLS 0; largest: p. "We offer a 7-day return policy. You can "
+{"title":"Return Policy | I Mega Mart","desc":65,"robots":"index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1","canon":"https://immbd.com/return-policy","h1":["Return Policy"],"broken":[],"noSize":0,"big":[],"ids":[],"ld":"Organization+WebSite","nodes":346,"links":24,"imgs":5}
+412px: CLS 0; largest: p. "We offer a 7-day return policy. You can "
+768px: CLS 0; largest: p. "We offer a 7-day return policy. You can "
+1280px: CLS 0; largest: p. "We offer a 7-day return policy. You can "
+
+== /terms
+status 200
+360px: CLS 0; largest: li. "We may cancel an order if the product is"
+{"title":"Terms & Conditions | I Mega Mart","desc":107,"robots":"index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1","canon":"https://immbd.com/terms","h1":["Terms & Conditions"],"broken":[],"noSize":0,"big":[],"ids":[],"ld":"Organization+WebSite","nodes":368,"links":24,"imgs":5}
+412px: CLS 0; largest: li. "We may cancel an order if the product is"
+768px: CLS 0; largest: li. "We may cancel an order if the product is"
+1280px: CLS 0; largest: li. "We may cancel an order if the product is"
+  768,820,912px covered at rest (1): a "Chat" .fixed bottom-6 right-6 z-30 hidden h-12 items- over h2 "Delivery" .
+
+== /product/double-layer-vacuum
+status 200
+360px: CLS 0; largest: img. ""
+{"title":"Vacuum Flask 1.3 Litre Price in Bangladesh | I Mega Mart","desc":130,"robots":"index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1","canon":"https://immbd.com/product/double-layer-vacuum","h1":["Double-Layer SS Vacuum Portable Pot 1300ml"],"broken":[],"noSize":0,"big":[],"ids":[],"ld":"Organization+WebSite, Product, BreadcrumbList","nodes":649,"links":33,"imgs":15}
+412px: CLS 0; largest: img. ""
+768px: CLS 0; largest: img. ""
+1280px: CLS 0; largest: img. ""
+  375px cut text (1): a "Table Ball – Happy Winner (Family Board Ga" .line-clamp-2 min-h-[2.7em] break-words hover:o
+
+== /product/baby-soft-cushioned-potty-training-seat
+status 200
+360px: CLS 0; largest: img. ""
+{"title":"Baby Potty Training Seat with Handles Price in BD | I Mega Mart","desc":129,"robots":"index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1","canon":"https://immbd.com/product/baby-soft-cushioned-potty-training-seat","h1":["Baby Potty Training Seat with Handles"],"broken":[],"noSize":0,"big":[],"ids":[],"ld":"Organization+WebSite, Product, BreadcrumbList","nodes":653,"links":33,"imgs":15}
+412px: CLS 0; largest: img. ""
+768px: CLS 0; largest: img. ""
+1280px: CLS 0; largest: img. ""
+  360,320px cut text (1): a "Double-Layer SS Vacuum Portable Pot 1300ml" .line-clamp-2 min-h-[2.7em] break-words hover:o
+  375px cut text (2): a "Double-Layer SS Vacuum Portable Pot 1300ml" .line-clamp-2 min-h-[2.7em] break-words hover:o ; a "Table Ball – Happy Winner (Family Board Ga" .line-clamp-2 min-h-[2.7em] break-words hover:o
+
+== /product/monglee-step-first-walker-melodi
+status 200
+360px: CLS 0; largest: img. ""
+{"title":"Monglee Melodi Musical Baby Walker Price in BD | I Mega Mart","desc":129,"robots":"index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1","canon":"https://immbd.com/product/monglee-step-first-walker-melodi","h1":["Step First Walker-(MELODI)"],"broken":[],"noSize":0,"big":[],"ids":[],"ld":"Organization+WebSite, Product, BreadcrumbList","nodes":677,"links":33,"imgs":15}
+412px: CLS 0; largest: img. ""
+768px: CLS 0; largest: img. ""
+1280px: CLS 0; largest: img. ""
+  360,320px cut text (1): a "Double-Layer SS Vacuum Portable Pot 1300ml" .line-clamp-2 min-h-[2.7em] break-words hover:o
+  375px cut text (2): a "Double-Layer SS Vacuum Portable Pot 1300ml" .line-clamp-2 min-h-[2.7em] break-words hover:o ; a "Table Ball – Happy Winner (Family Board Ga" .line-clamp-2 min-h-[2.7em] break-words hover:o
+
+== /product/music-bouncer
+status 200
+360px: CLS 0; largest: img. ""
+{"title":"3-in-1 Musical Baby Bouncer Price in Bangladesh | I Mega Mart","desc":127,"robots":"index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1","canon":"https://immbd.com/product/music-bouncer","h1":["3-in-1 Musical Baby Bouncer"],"broken":[],"noSize":0,"big":[],"ids":[],"ld":"Organization+WebSite, Product, BreadcrumbList","nodes":676,"links":33,"imgs":15}
+412px: CLS 0; largest: img. ""
+768px: CLS 0; largest: img. ""
+1280px: CLS 0; largest: img. ""
+  360,320px cut text (1): a "Double-Layer SS Vacuum Portable Pot 1300ml" .line-clamp-2 min-h-[2.7em] break-words hover:o
+  375px cut text (2): a "Double-Layer SS Vacuum Portable Pot 1300ml" .line-clamp-2 min-h-[2.7em] break-words hover:o ; a "Table Ball – Happy Winner (Family Board Ga" .line-clamp-2 min-h-[2.7em] break-words hover:o
+
+== /collections/baby-item-toys
+status 200
+360px: CLS 0; largest: img. ""
+{"title":"Baby Item & Toys | I Mega Mart","desc":76,"robots":"index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1","canon":"https://immbd.com/collections/baby-item-toys","h1":["Baby Item & Toys"],"broken":[],"noSize":0,"big":[],"ids":[],"ld":"Organization+WebSite, BreadcrumbList","nodes":440,"links":26,"imgs":7}
+412px: CLS 0; largest: img. ""
+768px: CLS 0; largest: img. ""
+1280px: CLS 0; largest: img. ""
+  360,320px cut text (1): a "Intelligence Book – শিশুদের সাউন্ড লার্নিং" .line-clamp-2 min-h-[2.7em] break-words hover:o
+
+== /login
+status 200
+360px: CLS 0; largest: p.b-m "Log in with your mobile number. We will "
+{"title":"Log in | I Mega Mart","desc":66,"robots":"noindex, nofollow","canon":"https://immbd.com/login","h1":["Log in"],"broken":[],"noSize":0,"big":[],"ids":[],"ld":"Organization+WebSite","nodes":331,"links":24,"imgs":5}
+412px: CLS 0; largest: p.b-m "Log in with your mobile number. We will "
+768px: CLS 0; largest: p.b-m "Log in with your mobile number. We will "
+1280px: CLS 0; largest: p.b-m "Log in with your mobile number. We will "
+
+== /shop?search=walker
+status 200
+360px: CLS 0; largest: img.h-full w-full object-contain ""
+{"title":"All products | I Mega Mart","desc":51,"robots":"noindex, follow","canon":"https://immbd.com/shop","h1":["Results for “walker”"],"broken":[],"noSize":0,"big":[],"ids":[],"ld":"Organization+WebSite","nodes":475,"links":32,"imgs":11}
+412px: CLS 0; largest: img.h-full w-full object-contain ""
+768px: CLS 0; largest: img.h-full w-full object-contain ""
+1280px: CLS 0; largest: img.h-full w-full object-contain ""
+
+== links
+own links 44, not 200: none
+links to other sites: tel:+8801555000000 ; https://wa.me/8801555000000 ; mailto:Hello@immbd.com ; https://web.facebook.com/Imegamart/ ; https://growthmakersit.tech/ ; https://wa.me/8801555000000?text=I%20have%20a%20question%20about%20this%20product%3A%20Dou ; https://wa.me/8801555000000?text=I%20have%20a%20question%20about%20this%20product%3A%20Bab ; https://wa.me/8801555000000?text=I%20have%20a%20question%20about%20this%20product%3A%20Ste ; https://wa.me/8801555000000?text=I%20have%20a%20question%20about%20this%20product%3A%203-i
+pictures 29; heavier than 90 KB on a phone: 93 KB /uploads/products/live-15-0.webp?iw=1254&ih=1254&v=240,320,480,720,960 ; 93 KB /uploads/products/live-14-0.webp?iw=1254&ih=1254&v=240,320,480,720,960 ; 95 KB /uploads/products/live-13-0.webp?iw=1254&ih=1254&v=240,320,480,720,960
+
+done

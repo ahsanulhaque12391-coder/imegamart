@@ -1,0 +1,54 @@
+(node:5653) Warning: Setting the NODE_TLS_REJECT_UNAUTHORIZED environment variable to '0' makes TLS connections and HTTPS requests insecure by disabling certificate verification.
+(Use `node --trace-warnings ...` to show where the warning was created)
+Lighthouse 13.9.1; this machine 2611.5, slowed 4.2x
+mobile  100 100 100 100 | FCP 847 LCP 991 TBT 0 CLS 0 SI 1836 | 489 KB | /shop
+        largest: Step First Walker – MOON LIGHT <img src="https://127.0.0.1:8443/uploads/products/live-20-0.
+        busy: 69 ms /shop
+        to improve: network-dependency-tree-insight
+desktop 100 100 100 100 | FCP 231 LCP 272 TBT 0 CLS 0 SI 343 | 577 KB | /shop
+mobile  100 100 100 100 | FCP 854 LCP 854 TBT 0 CLS 0 SI 854 | 388 KB | /contact
+        largest: Send opens the message in WhatsApp; send it from there. <p class="b-m">
+        busy: 64 ms Unattributable ; 63 ms /contact
+        to improve: network-dependency-tree-insight
+desktop 100 100 100 100 | FCP 233 LCP 233 TBT 0 CLS 0 SI 325 | 460 KB | /contact
+mobile  100 100 100 100 | FCP 844 LCP 844 TBT 4 CLS 0 SI 986 | 384 KB | /return-policy
+        largest: We offer a 7-day return policy. You can return a product within 7 days <p>
+        busy: 70 ms /return-policy ; 62 ms Unattributable
+        to improve: network-dependency-tree-insight
+desktop 100 100 100 100 | FCP 246 LCP 587 TBT 0 CLS 0 SI 326 | 456 KB | /return-policy
+mobile  100 100 100 100 | FCP 848 LCP 848 TBT 0 CLS 0 SI 990 | 385 KB | /terms
+        largest: We may cancel an order if the product is out of stock, the price or pr <li>
+        busy: 76 ms /terms ; 53 ms Unattributable
+        to improve: network-dependency-tree-insight
+desktop 100 100 100 100 | FCP 231 LCP 231 TBT 0 CLS 0 SI 306 | 457 KB | /terms
+mobile  100 100 100 100 | FCP 876 LCP 908 TBT 0 CLS 0 SI 876 | 509 KB | /product/double-layer-vacuum
+        largest: div.b-o > div > div.b-ph > img <img src="https://127.0.0.1:8443/uploads/products/live-19-0.
+        busy: 76 ms /product/double-layer-vacuum
+        to improve: network-dependency-tree-insight
+desktop 100 100 100 100 | FCP 213 LCP 251 TBT 0 CLS 0 SI 331 | 552 KB | /product/double-layer-vacuum
+mobile  100 100 100 100 | FCP 861 LCP 907 TBT 0 CLS 0 SI 993 | 506 KB | /product/baby-soft-cushioned-potty-training-seat
+        largest: div.b-o > div > div.b-ph > img <img src="https://127.0.0.1:8443/uploads/products/live-16-0.
+        busy: 73 ms /product/baby-soft-cushioned-potty ; 58 ms Unattributable
+        to improve: network-dependency-tree-insight
+desktop 100 100 100 100 | FCP 215 LCP 289 TBT 0 CLS 0 SI 334 | 556 KB | /product/baby-soft-cushioned-potty-training-seat
+mobile  100 100 100 100 | FCP 871 LCP 913 TBT 3 CLS 0 SI 899 | 512 KB | /product/monglee-step-first-walker-melodi
+        largest: div.b-o > div > div.b-ph > img <img src="https://127.0.0.1:8443/uploads/products/live-13-0.
+        busy: 96 ms /product/monglee-step-first-walker ; 55 ms /assets/vendor-D1Cv6--r.js ; 50 ms Unattributable
+        to improve: network-dependency-tree-insight
+desktop 100 100 100 100 | FCP 218 LCP 289 TBT 0 CLS 0 SI 368 | 557 KB | /product/monglee-step-first-walker-melodi
+mobile  100 100 100 100 | FCP 849 LCP 915 TBT 11 CLS 0 SI 857 | 507 KB | /product/music-bouncer
+        largest: div.b-o > div > div.b-ph > img <img src="https://127.0.0.1:8443/uploads/products/live-10-0.
+        busy: 77 ms /product/music-bouncer ; 64 ms Unattributable
+        to improve: network-dependency-tree-insight
+desktop 100 100 100 100 | FCP 208 LCP 286 TBT 0 CLS 0 SI 322 | 553 KB | /product/music-bouncer
+/collections/baby-item-toys mobile: empty, NO_NAVSTART Something went wrong with recording the trace over your page load. Please run Lighthouse again. (NO_NAVSTART) Something went wrong with recording the trace over your page load. Please run Lighthouse again. (NO_NAVSTART)
+mobile  100 100 100 100 | FCP 834 LCP 913 TBT 0 CLS 0 SI 834 | 405 KB | /collections/baby-item-toys
+        largest: 3D Coloring Book <img src="https://127.0.0.1:8443/uploads/products/live-18-0.
+        busy: 60 ms /collections/baby-item-toys
+        to improve: network-dependency-tree-insight
+desktop 100 100 100 100 | FCP 215 LCP 253 TBT 0 CLS 0 SI 344 | 479 KB | /collections/baby-item-toys
+mobile  100 100 100  69 | FCP 837 LCP 837 TBT 0 CLS 0 SI 1234 | 384 KB | /login
+        largest: Log in with your mobile number. We will send you a code by SMS. New he <p class="b-m">
+        busy: 68 ms /login
+        to improve: is-crawlable network-dependency-tree-insight
+desktop 100 100 100  69 | FCP 224 LCP 224 TBT 0 CLS 0 SI 347 | 461 KB | /login

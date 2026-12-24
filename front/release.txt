@@ -1,0 +1,5 @@
+Release tree: /tmp/rel/ci01
+Archive:      /tmp/rel/ci01.zip
+Size:         10051015 bytes
+SHA-256:      efb38be4d3414474640aeaa6db95491ff8f1c741edd79252ce61548e00bc2796
+Excluded:     0 file(s) from dist/

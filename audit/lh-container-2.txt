@@ -1,0 +1,11 @@
+Lighthouse 13.9.1; this machine 2488.5, slowed 4x
+mobile   92 100 100 100 | FCP 862 LCP 1651 TBT 349 CLS 0 SI 1224 | 832 KB | /product/baby-soft-cushioned-potty-training-seat
+        largest: div.b-o > div > div.b-ph > img <img src="https://127.0.0.1:8444/uploads/products/live-16-0.
+        busy: 232 ms https://www.googletagmanager.com/g ; 163 ms https://www.googletagmanager.com/g ; 97 ms https://www.googletagmanager.com/g ; 95 ms /product/baby-soft-cushioned-potty ; 69 ms /assets/vendor-D1Cv6--r.js
+        to improve: network-dependency-tree-insight
+desktop 100 100 100 100 | FCP 226 LCP 309 TBT 32 CLS 0 SI 512 | 875 KB | /product/baby-soft-cushioned-potty-training-seat
+mobile   98 100 100  69 | FCP 844 LCP 844 TBT 155 CLS 0 SI 1178 | 712 KB | /cart
+        largest: Add products to your cart to place an order. <span>
+        busy: 227 ms https://www.googletagmanager.com/g ; 96 ms https://www.googletagmanager.com/g ; 75 ms /cart ; 65 ms https://www.googletagmanager.com/g ; 59 ms Unattributable
+        to improve: is-crawlable network-dependency-tree-insight
+desktop 100 100 100  69 | FCP 246 LCP 246 TBT 10 CLS 0 SI 436 | 782 KB | /cart

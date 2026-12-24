@@ -1,0 +1,58 @@
+[
+ {
+  "path": "/product/baby-soft-cushioned-potty-training-seat",
+  "form": "mobile",
+  "perf": 92,
+  "a11y": 100,
+  "best": 100,
+  "seo": 100,
+  "fcp": 862,
+  "lcp": 1651,
+  "tbt": 349,
+  "cls": 0,
+  "si": 1224,
+  "kb": 832
+ },
+ {
+  "path": "/product/baby-soft-cushioned-potty-training-seat",
+  "form": "desktop",
+  "perf": 100,
+  "a11y": 100,
+  "best": 100,
+  "seo": 100,
+  "fcp": 226,
+  "lcp": 309,
+  "tbt": 32,
+  "cls": 0,
+  "si": 512,
+  "kb": 875
+ },
+ {
+  "path": "/cart",
+  "form": "mobile",
+  "perf": 98,
+  "a11y": 100,
+  "best": 100,
+  "seo": 69,
+  "fcp": 844,
+  "lcp": 844,
+  "tbt": 155,
+  "cls": 0,
+  "si": 1178,
+  "kb": 712
+ },
+ {
+  "path": "/cart",
+  "form": "desktop",
+  "perf": 100,
+  "a11y": 100,
+  "best": 100,
+  "seo": 69,
+  "fcp": 246,
+  "lcp": 246,
+  "tbt": 10,
+  "cls": 0,
+  "si": 436,
+  "kb": 782
+ }
+]

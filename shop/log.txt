@@ -1,0 +1,158 @@
+ok   phone and email are two fields
+ok   an empty form is stopped and says what is missing
+ok   three options, all open
+-- Dhanmondi: Shipping method / Inside Dhaka / ৳80 / Dhaka sub-area / ৳100 / Outside Dhaka / ৳130 / Inside Dhaka ৳80  [chosen: Inside Dhaka ৳80]
+ok   Dhanmondi: the chosen rate is ৳80
+ok   thank-you page is English
+ok   no errors on the way 
+ok   phone and email are two fields
+ok   an empty form is stopped and says what is missing
+ok   three options, all open
+-- Dhaka: Shipping method / Inside Dhaka / ৳80 / Dhaka sub-area / ৳100 / Outside Dhaka / ৳130 / Inside Dhaka ৳80  [chosen: Inside Dhaka ৳80]
+ok   Dhaka: the chosen rate is ৳80
+ok   thank-you page is English
+ok   no errors on the way 
+ok   phone and email are two fields
+ok   an empty form is stopped and says what is missing
+ok   three options, all open
+-- Savar: Shipping method / Inside Dhaka / ৳80 / Dhaka sub-area / ৳100 / Outside Dhaka / ৳130 / Dhaka sub-area ৳100  [chosen: Dhaka sub-area ৳100]
+ok   Savar: the chosen rate is ৳100
+ok   thank-you page is English
+ok   no errors on the way 
+ok   phone and email are two fields
+ok   an empty form is stopped and says what is missing
+ok   three options, all open
+-- আশুলিয়া: Shipping method / Inside Dhaka / ৳80 / Dhaka sub-area / ৳100 / Outside Dhaka / ৳130 / Dhaka sub-area ৳100  [chosen: Dhaka sub-area ৳100]
+ok   আশুলিয়া: the chosen rate is ৳100
+ok   thank-you page is English
+ok   no errors on the way 
+ok   phone and email are two fields
+ok   an empty form is stopped and says what is missing
+ok   three options, all open
+-- Gazipur: Shipping method / Inside Dhaka / ৳80 / Dhaka sub-area / ৳100 / Outside Dhaka / ৳130 / Outside Dhaka ৳130  [chosen: Outside Dhaka ৳130]
+ok   Gazipur: the chosen rate is ৳130
+ok   thank-you page is English
+ok   no errors on the way 
+ok   phone and email are two fields
+ok   an empty form is stopped and says what is missing
+ok   three options, all open
+-- Sreepur, Gazipur: Shipping method / Inside Dhaka / ৳80 / Dhaka sub-area / ৳100 / Outside Dhaka / ৳130 / Outside Dhaka ৳130  [chosen: Outside Dhaka ৳130]
+ok   Sreepur, Gazipur: the chosen rate is ৳130
+ok   thank-you page is English
+ok   no errors on the way 
+ok   phone and email are two fields
+ok   an empty form is stopped and says what is missing
+ok   three options, all open
+-- Dhaka: Shipping method / Inside Dhaka / ৳80 / Dhaka sub-area / ৳100 / Outside Dhaka / ৳130 / Inside Dhaka ৳80  [chosen: Inside Dhaka ৳80]
+ok   Dhaka: the chosen rate is Inside Dhaka ৳80
+ok   thank-you page is English
+ok   no errors on the way 
+ok   phone and email are two fields
+ok   an empty form is stopped and says what is missing
+ok   three options, all open
+-- Dhaka: Shipping method / Inside Dhaka / ৳80 / Dhaka sub-area / ৳100 / Outside Dhaka / ৳130 / Dhaka sub-area ৳100  [chosen: Dhaka sub-area ৳100]
+ok   Dhaka: the chosen rate is Dhaka sub-area ৳100
+ok   thank-you page is English
+ok   no errors on the way 
+ok   phone and email are two fields
+ok   an empty form is stopped and says what is missing
+ok   three options, all open
+-- Rajshahi: Shipping method / Inside Dhaka / ৳80 / Dhaka sub-area / ৳100 / Outside Dhaka / ৳130 / Inside Dhaka ৳80  [chosen: Inside Dhaka ৳80]
+ok   Rajshahi: the chosen rate is Inside Dhaka ৳80
+ok   thank-you page is English
+ok   no errors on the way 
+ok   phone and email are two fields
+ok   an empty form is stopped and says what is missing
+ok   Kalibari: not known, so nothing is chosen for the customer (Shipping method / Inside Dhaka / ৳80 / Dhaka sub-area / ৳100 / Outside Dhaka / ৳130 / Please choose the option for your area.)
+ok   and without a rate the order is stopped
+ok   three options, all open
+-- Kalibari: Shipping method / Inside Dhaka / ৳80 / Dhaka sub-area / ৳100 / Outside Dhaka / ৳130 / Outside Dhaka ৳130  [chosen: Outside Dhaka ৳130]
+ok   Kalibari: the chosen rate is ৳130
+ok   thank-you page is English
+ok   no errors on the way 
+ok   phone and email are two fields
+ok   an empty form is stopped and says what is missing
+ok   Kalibari: not known, so nothing is chosen for the customer (Shipping method / Inside Dhaka / ৳80 / Dhaka sub-area / ৳100 / Outside Dhaka / ৳130 / Please choose the option for your area.)
+ok   and without a rate the order is stopped
+ok   three options, all open
+-- Kalibari: Shipping method / Inside Dhaka / ৳80 / Dhaka sub-area / ৳100 / Outside Dhaka / ৳130 / Inside Dhaka ৳80  [chosen: Inside Dhaka ৳80]
+ok   Kalibari: the chosen rate is ৳80
+ok   thank-you page is English
+ok   no errors on the way 
+ok   Dhanmondi: 26511 | ঢাকা | inside_dhaka | 1080.00 | 80.00 | 1160.00 | dhanmondi-dhaka | House 12, Road 3, Dhanmondi | rahima@example.com
+ok   Dhaka: 26512 | ঢাকা | inside_dhaka | 1150.00 | 80.00 | 1230.00 | NULL | House 12, Road 3, Banani | -
+ok   Savar: 26513 | ঢাকা | sub_dhaka | 1150.00 | 100.00 | 1250.00 | savar-dhaka | House 7, College Road, Savar | -
+ok   Ashulia, written in Bangla: 26514 | ঢাকা | sub_dhaka | 1150.00 | 100.00 | 1250.00 | ashulia-dhaka | বাসা ৫, জামগড়া, আশুলিয়া | -
+ok   Gazipur: 26515 | গাজীপুর | outside_dhaka | 1150.00 | 130.00 | 1280.00 | NULL | House 9, Tongi Bazar | -
+ok   Sreepur, Gazipur: the thana goes along: 26516 | গাজীপুর | outside_dhaka | 1150.00 | 130.00 | 1280.00 | sreepur-gazipur | House 9, Sreepur | -
+ok   Dhaka as the city, Bogura in the address: 26517 | ঢাকা | inside_dhaka | 1150.00 | 80.00 | 1230.00 | NULL | Malotinagar bogura | -
+ok   Dhaka as the city, the customer picks the sub-area: 26518 | ঢাকা | sub_dhaka | 1150.00 | 100.00 | 1250.00 | NULL | House 7, Savar | -
+ok   Rajshahi, the customer picks Inside Dhaka: 26519 | ঢাকা | inside_dhaka | 1150.00 | 80.00 | 1230.00 | Rajshahi | House 9, Rajshahi | -
+ok   a city nobody knows, outside: 26520 | Kalibari | outside_dhaka | 1150.00 | 130.00 | 1280.00 | NULL | House 2 | -
+ok   a city nobody knows, inside: 26521 | ঢাকা | inside_dhaka | 1150.00 | 80.00 | 1230.00 | Kalibari | House 2, Kalibari | -
+ok   inside a product page: without a colour there is no order, and the page says so
+ok   inside a product page: 26522 | inside_dhaka | 80.00 | 2630.00 | mirpur-dhaka | House 1, Mirpur 10 | Blue
+ok   no errors on the way 
+ok   320px: 19 pages, no page errors 
+ok   360px: 19 pages, no page errors 
+ok   /: same title, description and address before and after the app runs
+ok   /: all 6 texts of the first HTML are on the page, under the same heading "I Mega Mart — online shop"
+ok   /shop: same title, description and address before and after the app runs
+ok   /shop: all 30 texts of the first HTML are on the page, under the same heading "All products"
+ok   /offers: same title, description and address before and after the app runs
+ok   /offers: all 19 texts of the first HTML are on the page, under the same heading "Offers"
+ok   /collections/kids-games: same title, description and address before and after the app runs
+ok   /collections/kids-games: all 18 texts of the first HTML are on the page, under the same heading "Kids' Games & Puzzles"
+ok   /product/step-first-walker-moon-light: same title, description and address before and after the app runs
+ok   /product/step-first-walker-moon-light: all 12 texts of the first HTML are on the page, under the same heading "Step First Walker – Moon Light"
+ok   /track-order: same title, description and address before and after the app runs
+ok   /track-order: all 7 texts of the first HTML are on the page, under the same heading "Track your order"
+ok   /contact: same title, description and address before and after the app runs
+ok   /contact: all 14 texts of the first HTML are on the page, under the same heading "Contact us"
+ok   /faq: same title, description and address before and after the app runs
+ok   /faq: all 15 texts of the first HTML are on the page, under the same heading "FAQ"
+ok   /about: same title, description and address before and after the app runs
+ok   /about: all 23 texts of the first HTML are on the page, under the same heading "About Us"
+ok   /shipping-policy: same title, description and address before and after the app runs
+ok   /shipping-policy: all 16 texts of the first HTML are on the page, under the same heading "Shipping Policy"
+ok   /return-policy: same title, description and address before and after the app runs
+ok   /return-policy: all 14 texts of the first HTML are on the page, under the same heading "Return Policy"
+ok   /refund-policy: same title, description and address before and after the app runs
+ok   /refund-policy: all 9 texts of the first HTML are on the page, under the same heading "Refund Policy"
+ok   /privacy-policy: same title, description and address before and after the app runs
+ok   /privacy-policy: all 24 texts of the first HTML are on the page, under the same heading "Privacy Policy"
+ok   /terms: same title, description and address before and after the app runs
+ok   /terms: all 35 texts of the first HTML are on the page, under the same heading "Terms & Conditions"
+ok   390px: 19 pages, no page errors 
+ok   412px: 19 pages, no page errors 
+ok   1280px: 19 pages, no page errors 
+ok   390px admin Orders: nothing cut off 
+ok   390px admin: the card names the other order with the same TxnID
+ok   390px admin courier: insideDhaka=80 suburbDhaka=100 outsideDhaka=130 freeDeliveryMinAmount=3000
+ok   390px admin content: insideDhaka=80 suburbDhaka=100 outsideDhaka=130 freeDeliveryMinAmount=3000
+ok   390px admin Tracking: this browser is left out for a year (1, 365 days)
+ok   390px admin Tracking: nothing cut off 
+ok   390px: the shop opened in that browser sends nothing to the relays (0)
+ok   390px: switched off, it is counted for 24 hours
+ok   390px: then the shop sends again (4)
+ok   390px: a session check does not end the test early
+ok   390px: switched on again, it is left out at once
+ok   390px admin Settings: the dead switch is gone
+ok   390px admin: no errors 
+ok   1280px admin Orders: nothing cut off 
+ok   1280px admin: the card names the other order with the same TxnID
+ok   1280px admin courier: insideDhaka=80 suburbDhaka=100 outsideDhaka=130 freeDeliveryMinAmount=3000
+ok   a new sub-area rate is saved and the others stay: {"insideDhaka":80,"suburbDhaka":110,"outsideDhaka":130,"freeDeliveryMinAmount":3000}
+ok   after saving, the checkout says: Dhaka sub-area ৳110
+ok   and set back to 100 the same way
+ok   1280px admin content: insideDhaka=80 suburbDhaka=100 outsideDhaka=130 freeDeliveryMinAmount=3000
+ok   1280px admin Tracking: this browser is left out for a year (1, 365 days)
+ok   1280px admin Tracking: nothing cut off 
+ok   1280px: the shop opened in that browser sends nothing to the relays (0)
+ok   1280px: switched off, it is counted for 24 hours
+ok   1280px: then the shop sends again (4)
+ok   1280px: a session check does not end the test early
+ok   1280px: switched on again, it is left out at once
+ok   1280px admin Settings: the dead switch is gone
+ok   1280px admin: no errors 
+failures: 0

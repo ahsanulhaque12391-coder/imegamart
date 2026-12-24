@@ -1,0 +1,82 @@
+system-ui 2405.3; sans-serif 2284.5; 'Liberation Sans' 2284.5; 'DejaVu Sans' 2586.1; 'Noto Sans' 2405.3; Roboto 2074.6; 'Open Sans' 2074.6
+Bangla 400: 0.9361 0.9071 0.9285 0.9250 (fallback in use 1.0039, system-ui 0.9441)
+Bangla 600: 0.8974 0.8734 0.8923 0.8909 (fallback in use 1.0228, system-ui 0.9508)
+ok   /privacy-policy 360px 84ms 54943 "If you enter your name and"
+LATE /privacy-policy 412px 84ms 57531 "We share your delivery det" -> 228ms 60516 "We share your delivery det"
+ok   /privacy-policy 1350px 88ms 57105 "We use cookies and similar"
+ok   /terms 360px 76ms 60085 "We may cancel an order if "
+ok   /terms 412px 68ms 60144 "We may cancel an order if "
+ok   /terms 1350px 72ms 55842 "We may cancel an order if "
+ok   /shipping-policy 360px 76ms 36080 "We will call you to confir"
+ok   /shipping-policy 412px 60ms 31242 "We will call you to confir"
+ok   /shipping-policy 1350px 80ms 37312 "We will call you to confir"
+ok   /return-policy 360px 68ms 26240 "We offer a 7-day return po"
+ok   /return-policy 412px 52ms 19380 "We offer a 7-day return po"
+ok   /return-policy 1350px 64ms 14651 "We offer a 7-day return po"
+ok   /refund-policy 360px 72ms 26240 "Refunds go back to the met"
+ok   /refund-policy 412px 60ms 30480 "Refunds go back to the met"
+ok   /refund-policy 1350px 60ms 35955 "Refunds go back to the met"
+ok   /about 360px 68ms 45402 "I Mega Mart (immbd.com) is"
+ok   /about 412px 64ms 41529 "I Mega Mart (immbd.com) is"
+ok   /about 1350px 64ms 36608 "I Mega Mart (immbd.com) is"
+ok   /faq 360px 112ms 30385 "Choose a product and tap ""
+ok   /faq 412px 56ms 26296 "Choose a product and tap ""
+ok   /faq 1350px 72ms 32830 "Choose a product and tap ""
+ok   /contact 360px 56ms 14455 "Send opens the message in "
+ok   /contact 412px 60ms 17003 "Send opens the message in "
+ok   /contact 1350px 60ms 10296 "Contact us"
+ok   /login 360px 60ms 29561 "Log in with your mobile nu"
+ok   /login 412px 60ms 25688 "Log in with your mobile nu"
+ok   /login 1350px 72ms 29032 "Log in with your mobile nu"
+ok   /track-order 360px 72ms 14406 "Enter the mobile number yo"
+ok   /track-order 412px 56ms 16954 "Enter the mobile number yo"
+ok   /track-order 1350px 72ms 16016 "Track your order"
+ok   /cart 360px 64ms 13536 "Add products to your cart "
+ok   /cart 412px 60ms 7774 "Add products to your cart "
+ok   /cart 1350px 64ms 7774 "Add products to your cart "
+ok   /checkout 360px 60ms 5624 "Add products to your cart "
+ok   /checkout 412px 60ms 5624 "Add products to your cart "
+ok   /checkout 1350px 60ms 5624 "Add products to your cart "
+ok   /wishlist 360px 68ms 13818 "Tap “Add to wishlist” on a"
+ok   /wishlist 412px 56ms 15322 "Tap “Add to wishlist” on a"
+ok   /wishlist 1350px 72ms 19176 "Tap “Add to wishlist” on a"
+first HTML / 412px: nothing to improve
+first HTML / 1350px: nothing to improve
+first HTML /shop 412px: nothing to improve
+first HTML /shop 1350px: nothing to improve
+first HTML /offers 412px: nothing to improve
+first HTML /offers 1350px: nothing to improve
+first HTML /collections/monglee-toys 412px: nothing to improve
+first HTML /collections/monglee-toys 1350px: nothing to improve
+first HTML /product/music-bouncer 412px: nothing to improve
+first HTML /product/music-bouncer 1350px: nothing to improve
+first HTML /product/step-first-walker-moon-light 412px: nothing to improve
+first HTML /product/step-first-walker-moon-light 1350px: nothing to improve
+first HTML /contact 412px: nothing to improve
+first HTML /contact 1350px: nothing to improve
+first HTML /about 412px: nothing to improve
+first HTML /about 1350px: nothing to improve
+first HTML /faq 412px: nothing to improve
+first HTML /faq 1350px: nothing to improve
+first HTML /privacy-policy 412px: nothing to improve
+first HTML /privacy-policy 1350px: nothing to improve
+first HTML /cart 412px: nothing to improve
+first HTML /cart 1350px: nothing to improve
+first HTML /cart with an item 412px: nothing to improve
+first HTML /cart with an item 1350px: nothing to improve
+first HTML /checkout 412px: nothing to improve
+first HTML /checkout 1350px: nothing to improve
+first HTML /checkout with an item 412px: nothing to improve
+first HTML /checkout with an item 1350px: nothing to improve
+first HTML /login 412px: nothing to improve
+first HTML /login 1350px: nothing to improve
+first HTML /track-order 412px: nothing to improve
+first HTML /track-order 1350px: nothing to improve
+first HTML /wishlist 412px: nothing to improve
+first HTML /wishlist 1350px: nothing to improve
+first HTML /compare 412px: nothing to improve
+first HTML /compare 1350px: nothing to improve
+first HTML /order-confirmed 412px: page-has-heading-one (moderate) 1x <html lang="en" dir="ltr" style="--bf: 1.0355; --bh: 1.0756;">
+first HTML /order-confirmed 1350px: page-has-heading-one (moderate) 1x <html lang="en" dir="ltr" style="--bf: 1.0355; --bh: 1.0756;">
+first HTML /no-such-page 412px: page-has-heading-one (moderate) 1x <html lang="en" dir="ltr" style="--bf: 1.0355; --bh: 1.0756;">
+first HTML /no-such-page 1350px: page-has-heading-one (moderate) 1x <html lang="en" dir="ltr" style="--bf: 1.0355; --bh: 1.0756;">

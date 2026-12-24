@@ -1,0 +1,53 @@
+(node:5440) Warning: Setting the NODE_TLS_REJECT_UNAUTHORIZED environment variable to '0' makes TLS connections and HTTPS requests insecure by disabling certificate verification.
+(Use `node --trace-warnings ...` to show where the warning was created)
+Lighthouse 13.9.1; this machine 2156.5, slowed 3.4x
+mobile  100 100 100 100 | FCP 846 LCP 992 TBT 0 CLS 0 SI 860 | 477 KB | /offers
+        largest: Intelligence Book – শিশুদের সাউন্ড লার্নিং বই (বাংলা ও ইংরেজি) <img src="https://127.0.0.1:8443/uploads/products/live-17-0.
+        busy: 72 ms /offers ; 50 ms /offers ; 50 ms /assets/vendor-D1Cv6--r.js
+        to improve: network-dependency-tree-insight
+desktop 100 100 100 100 | FCP 240 LCP 256 TBT 0 CLS 0 SI 353 | 542 KB | /offers
+mobile  100 100 100 100 | FCP 849 LCP 849 TBT 0 CLS 0 SI 849 | 388 KB | /faq
+        largest: Choose a product and tap "Buy now" or "Add to cart". Then enter your n <p>
+        busy: 64 ms /faq
+        to improve: network-dependency-tree-insight
+desktop 100 100 100 100 | FCP 222 LCP 579 TBT 0 CLS 0 SI 334 | 459 KB | /faq
+mobile  100 100 100 100 | FCP 844 LCP 844 TBT 0 CLS 0 SI 844 | 385 KB | /refund-policy
+        largest: Refunds go back to the method you paid with. Cash on delivery orders a <p>
+        busy: 69 ms /refund-policy ; 53 ms Unattributable
+        to improve: network-dependency-tree-insight
+desktop 100 100 100 100 | FCP 229 LCP 229 TBT 0 CLS 0 SI 763 | 456 KB | /refund-policy
+mobile  100 100 100 100 | FCP 850 LCP 850 TBT 0 CLS 0 SI 1011 | 387 KB | /about
+        largest: I Mega Mart (immbd.com) is a Bangladesh online shop for baby, kids and <p>
+        busy: 60 ms /about
+        to improve: network-dependency-tree-insight
+desktop 100 100 100 100 | FCP 227 LCP 227 TBT 0 CLS 0 SI 343 | 459 KB | /about
+mobile  100 100 100 100 | FCP 803 LCP 916 TBT 17 CLS 0 SI 893 | 498 KB | /product/3d-coloring-book
+        largest: div.b-o > div > div.b-ph > img <img src="https://127.0.0.1:8443/uploads/products/live-18-0.
+        busy: 62 ms /product/3d-coloring-book ; 59 ms /product/3d-coloring-book
+        to improve: network-dependency-tree-insight
+desktop 100 100 100 100 | FCP 232 LCP 298 TBT 0 CLS 0 SI 352 | 499 KB | /product/3d-coloring-book
+mobile  100 100 100 100 | FCP 857 LCP 990 TBT 2 CLS 0 SI 857 | 510 KB | /product/monglee-step-first-walker-duck
+        largest: div.b-o > div > div.b-ph > img <img src="https://127.0.0.1:8443/uploads/products/live-15-0.
+        busy: 85 ms /product/monglee-step-first-walker ; 53 ms /product/monglee-step-first-walker
+        to improve: network-dependency-tree-insight
+desktop 100 100 100 100 | FCP 216 LCP 373 TBT 0 CLS 0 SI 356 | 556 KB | /product/monglee-step-first-walker-duck
+mobile  100 100 100 100 | FCP 828 LCP 910 TBT 0 CLS 0 SI 879 | 505 KB | /product/step-first-walker-style
+        largest: div.b-o > div > div.b-ph > img <img src="https://127.0.0.1:8443/uploads/products/live-12-0.
+        busy: 59 ms /product/step-first-walker-style ; 51 ms Unattributable
+        to improve: network-dependency-tree-insight
+desktop 100 100 100 100 | FCP 229 LCP 295 TBT 0 CLS 0 SI 367 | 553 KB | /product/step-first-walker-style
+mobile  100 100 100 100 | FCP 790 LCP 913 TBT 0 CLS 0 SI 790 | 437 KB | /product/combo-offer
+        largest: div.b-o > div > div.b-ph > img <img src="https://127.0.0.1:8443/uploads/products/live-9-0.w
+        busy: 58 ms Unattributable
+        to improve: network-dependency-tree-insight
+desktop 100 100 100 100 | FCP 222 LCP 294 TBT 0 CLS 0 SI 371 | 557 KB | /product/combo-offer
+mobile  100 100 100  69 | FCP 850 LCP 850 TBT 0 CLS 0 SI 1193 | 385 KB | /cart
+        largest: Add products to your cart to place an order. <span>
+        busy: 66 ms /cart
+        to improve: is-crawlable network-dependency-tree-insight
+desktop 100 100 100  69 | FCP 246 LCP 246 TBT 0 CLS 0 SI 365 | 460 KB | /cart
+mobile  100 100 100  69 | FCP 847 LCP 847 TBT 0 CLS 0 SI 922 | 387 KB | /wishlist
+        largest: Tap “Add to wishlist” on a product and it is kept here, in this browse <span>
+        busy: 57 ms /wishlist ; 53 ms Unattributable
+        to improve: is-crawlable network-dependency-tree-insight
+desktop 100 100 100  69 | FCP 222 LCP 222 TBT 0 CLS 0 SI 326 | 453 KB | /wishlist

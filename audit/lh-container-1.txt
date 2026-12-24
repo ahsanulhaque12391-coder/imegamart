@@ -1,0 +1,17 @@
+Lighthouse 13.9.1; this machine 2986, slowed 4.7x
+/shop mobile: empty, NO_NAVSTART Something went wrong with recording the trace over your page load. Please run Lighthouse again. (NO_NAVSTART) Something went wrong with recording the trace over your page load. Please run Lighthouse again. (NO_NAVSTART)
+mobile   99 100 100 100 | FCP 924 LCP 924 TBT 137 CLS 0 SI 1217 | 811 KB | /shop
+        largest: Step First Walker – MOON LIGHT <img src="https://127.0.0.1:8444/uploads/products/live-20-0.
+        busy: 207 ms https://www.googletagmanager.com/g ; 113 ms /shop ; 95 ms https://www.googletagmanager.com/g ; 69 ms Unattributable ; 62 ms https://www.googletagmanager.com/g
+        to improve: network-dependency-tree-insight
+desktop 100 100 100 100 | FCP 226 LCP 294 TBT 0 CLS 0 SI 422 | 906 KB | /shop
+mobile   97 100 100 100 | FCP 870 LCP 910 TBT 186 CLS 0 SI 1086 | 733 KB | /collections/baby-item-toys
+        largest: 3D Coloring Book <img src="https://127.0.0.1:8444/uploads/products/live-18-0.
+        busy: 198 ms https://www.googletagmanager.com/g ; 105 ms https://www.googletagmanager.com/g ; 72 ms /collections/baby-item-toys ; 64 ms Unattributable ; 62 ms https://www.googletagmanager.com/g
+        to improve: network-dependency-tree-insight
+desktop 100 100 100 100 | FCP 237 LCP 252 TBT 0 CLS 0 SI 361 | 803 KB | /collections/baby-item-toys
+mobile   97 100 100 100 | FCP 886 LCP 886 TBT 186 CLS 0 SI 971 | 709 KB | /contact
+        largest: Send opens the message in WhatsApp; send it from there. <p class="b-m">
+        busy: 219 ms https://www.googletagmanager.com/g ; 94 ms https://www.googletagmanager.com/g ; 91 ms /contact ; 85 ms Unattributable ; 57 ms https://www.googletagmanager.com/g
+        to improve: network-dependency-tree-insight
+desktop 100 100 100 100 | FCP 216 LCP 216 TBT 0 CLS 0 SI 435 | 784 KB | /contact

@@ -1,0 +1,522 @@
+[
+ {
+  "path": "/offers",
+  "layout": {
+   "320": [
+    "cut text (1): a \"Intelligence Book – শিশুদের সাউন্ড লার্নিং\" .line-clamp-2 min-h-[2.7em] break-words hover:o"
+   ],
+   "344": [
+    "cut text (1): a \"Baby Warming Feeding Bowl Set (1 Bowl + 2 \" .line-clamp-2 min-h-[2.7em] break-words hover:o"
+   ],
+   "360": [
+    "cut text (2): a \"Intelligence Book – শিশুদের সাউন্ড লার্নিং\" .line-clamp-2 min-h-[2.7em] break-words hover:o ; a \"Baby Warming Feeding Bowl Set (1 Bowl + 2 \" .line-clamp-2 min-h-[2.7em] break-words hover:o"
+   ],
+   "375": [
+    "cut text (1): a \"Table Ball – Happy Winner (Family Board Ga\" .line-clamp-2 min-h-[2.7em] break-words hover:o"
+   ],
+   "390": [],
+   "412": [
+    "cut text (1): a \"Baby Warming Feeding Bowl Set (1 Bowl + 2 \" .line-clamp-2 min-h-[2.7em] break-words hover:o"
+   ],
+   "430": [],
+   "480": [],
+   "540": [],
+   "600": [],
+   "768": [
+    "covered at rest (1): a \"Chat\" .fixed bottom-6 right-6 z-30 hidden h-12 items- over a \"19% off\" .relative block aspect-square shrink-0 overflow"
+   ],
+   "820": [
+    "covered at rest (1): a \"Chat\" .fixed bottom-6 right-6 z-30 hidden h-12 items- over a \"19% off\" .relative block aspect-square shrink-0 overflow"
+   ],
+   "912": [
+    "covered at rest (1): a \"Chat\" .fixed bottom-6 right-6 z-30 hidden h-12 items- over a \"19% off\" .relative block aspect-square shrink-0 overflow"
+   ],
+   "1024": [
+    "cut text (1): a \"Baby Warming Feeding Bowl Set (1 Bowl + 2 \" .line-clamp-2 min-h-[2.7em] break-words hover:o",
+    "covered at rest (1): a \"Chat\" .fixed bottom-6 right-6 z-30 hidden h-12 items- over a \"19% off\" .relative block aspect-square shrink-0 overflow"
+   ],
+   "1180": [
+    "cut text (1): a \"Baby Warming Feeding Bowl Set (1 Bowl + 2 \" .line-clamp-2 min-h-[2.7em] break-words hover:o"
+   ],
+   "1280": [
+    "covered at rest (1): a \"Chat\" .fixed bottom-6 right-6 z-30 hidden h-12 items- over a \"19% off\" .relative block aspect-square shrink-0 overflow"
+   ],
+   "1366": [
+    "covered at rest (1): a \"Chat\" .fixed bottom-6 right-6 z-30 hidden h-12 items- over a \"19% off\" .relative block aspect-square shrink-0 overflow"
+   ],
+   "1536": [],
+   "1920": []
+  },
+  "errs": [],
+  "status": 200,
+  "facts": {
+   "title": "Offers | I Mega Mart",
+   "desc": 86,
+   "robots": "index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1",
+   "canon": "https://immbd.com/offers",
+   "h1": [
+    "Offers"
+   ],
+   "broken": [],
+   "noSize": 0,
+   "big": [],
+   "ids": [],
+   "ld": "Organization+WebSite",
+   "nodes": 577
+  },
+  "axe412": [],
+  "axe1280": []
+ },
+ {
+  "path": "/faq",
+  "layout": {
+   "320": [],
+   "344": [],
+   "360": [],
+   "375": [],
+   "390": [],
+   "412": [],
+   "430": [],
+   "480": [],
+   "540": [],
+   "600": [],
+   "768": [],
+   "820": [],
+   "912": [],
+   "1024": [],
+   "1180": [],
+   "1280": [],
+   "1366": [],
+   "1536": [],
+   "1920": []
+  },
+  "errs": [],
+  "status": 200,
+  "facts": {
+   "title": "FAQ | I Mega Mart",
+   "desc": 57,
+   "robots": "index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1",
+   "canon": "https://immbd.com/faq",
+   "h1": [
+    "FAQ"
+   ],
+   "broken": [],
+   "noSize": 0,
+   "big": [],
+   "ids": [],
+   "ld": "Organization+WebSite, FAQPage",
+   "nodes": 367
+  },
+  "axe412": [],
+  "axe1280": []
+ },
+ {
+  "path": "/refund-policy",
+  "layout": {
+   "320": [],
+   "344": [],
+   "360": [],
+   "375": [],
+   "390": [],
+   "412": [],
+   "430": [],
+   "480": [],
+   "540": [],
+   "600": [],
+   "768": [],
+   "820": [],
+   "912": [],
+   "1024": [],
+   "1180": [],
+   "1280": [],
+   "1366": [],
+   "1536": [],
+   "1920": []
+  },
+  "errs": [],
+  "status": 200,
+  "facts": {
+   "title": "Refund Policy | I Mega Mart",
+   "desc": 56,
+   "robots": "index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1",
+   "canon": "https://immbd.com/refund-policy",
+   "h1": [
+    "Refund Policy"
+   ],
+   "broken": [],
+   "noSize": 0,
+   "big": [],
+   "ids": [],
+   "ld": "Organization+WebSite",
+   "nodes": 339
+  },
+  "axe412": [],
+  "axe1280": []
+ },
+ {
+  "path": "/about",
+  "layout": {
+   "320": [],
+   "344": [],
+   "360": [],
+   "375": [],
+   "390": [],
+   "412": [],
+   "430": [],
+   "480": [],
+   "540": [],
+   "600": [],
+   "768": [],
+   "820": [],
+   "912": [],
+   "1024": [],
+   "1180": [],
+   "1280": [],
+   "1366": [],
+   "1536": [],
+   "1920": []
+  },
+  "errs": [],
+  "status": 200,
+  "facts": {
+   "title": "About I Mega Mart (immbd.com) | I Mega Mart",
+   "desc": 125,
+   "robots": "index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1",
+   "canon": "https://immbd.com/about",
+   "h1": [
+    "About Us"
+   ],
+   "broken": [],
+   "noSize": 0,
+   "big": [],
+   "ids": [],
+   "ld": "Organization+WebSite",
+   "nodes": 357
+  },
+  "axe412": [],
+  "axe1280": []
+ },
+ {
+  "path": "/product/3d-coloring-book",
+  "layout": {
+   "320": [
+    "cut text (1): a \"Intelligence Book – শিশুদের সাউন্ড লার্নিং\" .line-clamp-2 min-h-[2.7em] break-words hover:o"
+   ],
+   "344": [],
+   "360": [
+    "cut text (1): a \"Intelligence Book – শিশুদের সাউন্ড লার্নিং\" .line-clamp-2 min-h-[2.7em] break-words hover:o"
+   ],
+   "375": [],
+   "390": [],
+   "412": [],
+   "430": [],
+   "480": [],
+   "540": [],
+   "600": [],
+   "768": [],
+   "820": [],
+   "912": [],
+   "1024": [],
+   "1180": [],
+   "1280": [],
+   "1366": [],
+   "1536": [],
+   "1920": []
+  },
+  "errs": [],
+  "status": 200,
+  "facts": {
+   "title": "3D Coloring Book for Kids Price in Bangladesh | I Mega Mart",
+   "desc": 131,
+   "robots": "index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1",
+   "canon": "https://immbd.com/product/3d-coloring-book",
+   "h1": [
+    "3D Coloring Book"
+   ],
+   "broken": [],
+   "noSize": 0,
+   "big": [],
+   "ids": [],
+   "ld": "Organization+WebSite, Product, BreadcrumbList",
+   "nodes": 541
+  },
+  "axe412": [],
+  "axe1280": []
+ },
+ {
+  "path": "/product/monglee-step-first-walker-duck",
+  "layout": {
+   "320": [
+    "cut text (1): a \"Double-Layer SS Vacuum Portable Pot 1300ml\" .line-clamp-2 min-h-[2.7em] break-words hover:o"
+   ],
+   "344": [],
+   "360": [
+    "cut text (1): a \"Double-Layer SS Vacuum Portable Pot 1300ml\" .line-clamp-2 min-h-[2.7em] break-words hover:o"
+   ],
+   "375": [
+    "cut text (2): a \"Double-Layer SS Vacuum Portable Pot 1300ml\" .line-clamp-2 min-h-[2.7em] break-words hover:o ; a \"Table Ball – Happy Winner (Family Board Ga\" .line-clamp-2 min-h-[2.7em] break-words hover:o"
+   ],
+   "390": [],
+   "412": [],
+   "430": [],
+   "480": [],
+   "540": [],
+   "600": [],
+   "768": [],
+   "820": [],
+   "912": [],
+   "1024": [],
+   "1180": [],
+   "1280": [],
+   "1366": [],
+   "1536": [],
+   "1920": []
+  },
+  "errs": [],
+  "status": 200,
+  "facts": {
+   "title": "Monglee Duck Baby Walker Price in Bangladesh | I Mega Mart",
+   "desc": 132,
+   "robots": "index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1",
+   "canon": "https://immbd.com/product/monglee-step-first-walker-duck",
+   "h1": [
+    "Step First Walker-(Duck)"
+   ],
+   "broken": [],
+   "noSize": 0,
+   "big": [],
+   "ids": [],
+   "ld": "Organization+WebSite, Product, BreadcrumbList",
+   "nodes": 677
+  },
+  "axe412": [],
+  "axe1280": []
+ },
+ {
+  "path": "/product/step-first-walker-style",
+  "layout": {
+   "320": [
+    "cut text (1): a \"Double-Layer SS Vacuum Portable Pot 1300ml\" .line-clamp-2 min-h-[2.7em] break-words hover:o"
+   ],
+   "344": [],
+   "360": [
+    "cut text (1): a \"Double-Layer SS Vacuum Portable Pot 1300ml\" .line-clamp-2 min-h-[2.7em] break-words hover:o"
+   ],
+   "375": [
+    "cut text (2): a \"Double-Layer SS Vacuum Portable Pot 1300ml\" .line-clamp-2 min-h-[2.7em] break-words hover:o ; a \"Table Ball – Happy Winner (Family Board Ga\" .line-clamp-2 min-h-[2.7em] break-words hover:o"
+   ],
+   "390": [],
+   "412": [],
+   "430": [],
+   "480": [],
+   "540": [],
+   "600": [],
+   "768": [],
+   "820": [],
+   "912": [],
+   "1024": [],
+   "1180": [],
+   "1280": [],
+   "1366": [],
+   "1536": [],
+   "1920": []
+  },
+  "errs": [],
+  "status": 200,
+  "facts": {
+   "title": "Monglee Style Baby Walker Price in Bangladesh | I Mega Mart",
+   "desc": 138,
+   "robots": "index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1",
+   "canon": "https://immbd.com/product/step-first-walker-style",
+   "h1": [
+    "Step First Walker- Style"
+   ],
+   "broken": [],
+   "noSize": 0,
+   "big": [],
+   "ids": [],
+   "ld": "Organization+WebSite, Product, BreadcrumbList",
+   "nodes": 677
+  },
+  "axe412": [],
+  "axe1280": []
+ },
+ {
+  "path": "/product/combo-offer",
+  "layout": {
+   "320": [
+    "cut text (1): a \"Double-Layer SS Vacuum Portable Pot 1300ml\" .line-clamp-2 min-h-[2.7em] break-words hover:o"
+   ],
+   "344": [],
+   "360": [
+    "cut text (1): a \"Double-Layer SS Vacuum Portable Pot 1300ml\" .line-clamp-2 min-h-[2.7em] break-words hover:o"
+   ],
+   "375": [
+    "cut text (2): a \"Double-Layer SS Vacuum Portable Pot 1300ml\" .line-clamp-2 min-h-[2.7em] break-words hover:o ; a \"Table Ball – Happy Winner (Family Board Ga\" .line-clamp-2 min-h-[2.7em] break-words hover:o"
+   ],
+   "390": [],
+   "412": [],
+   "430": [],
+   "480": [],
+   "540": [],
+   "600": [],
+   "768": [],
+   "820": [],
+   "912": [],
+   "1024": [],
+   "1180": [],
+   "1280": [],
+   "1366": [],
+   "1536": [],
+   "1920": []
+  },
+  "errs": [],
+  "status": 200,
+  "facts": {
+   "title": "Baby Warming Feeding Bowl & Spoon Set Price in BD | I Mega Mart",
+   "desc": 130,
+   "robots": "index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1",
+   "canon": "https://immbd.com/product/combo-offer",
+   "h1": [
+    "Baby Warming Feeding Bowl Set (1 Bowl + 2 Soft Silicone Spoo"
+   ],
+   "broken": [],
+   "noSize": 0,
+   "big": [],
+   "ids": [],
+   "ld": "Organization+WebSite, Product, BreadcrumbList",
+   "nodes": 661
+  },
+  "axe412": [],
+  "axe1280": []
+ },
+ {
+  "path": "/cart",
+  "layout": {
+   "320": [],
+   "344": [],
+   "360": [],
+   "375": [],
+   "390": [],
+   "412": [],
+   "430": [],
+   "480": [],
+   "540": [],
+   "600": [],
+   "768": [],
+   "820": [],
+   "912": [],
+   "1024": [],
+   "1180": [],
+   "1280": [],
+   "1366": [],
+   "1536": [],
+   "1920": []
+  },
+  "errs": [],
+  "status": 200,
+  "facts": {
+   "title": "Cart | I Mega Mart",
+   "desc": 38,
+   "robots": "noindex, nofollow",
+   "canon": "https://immbd.com/cart",
+   "h1": [
+    "Cart"
+   ],
+   "broken": [],
+   "noSize": 0,
+   "big": [],
+   "ids": [],
+   "ld": "Organization+WebSite",
+   "nodes": 327
+  },
+  "axe412": [],
+  "axe1280": []
+ },
+ {
+  "path": "/wishlist",
+  "layout": {
+   "320": [],
+   "344": [],
+   "360": [],
+   "375": [],
+   "390": [],
+   "412": [],
+   "430": [],
+   "480": [],
+   "540": [],
+   "600": [],
+   "768": [],
+   "820": [],
+   "912": [],
+   "1024": [],
+   "1180": [],
+   "1280": [],
+   "1366": [],
+   "1536": [],
+   "1920": []
+  },
+  "errs": [],
+  "status": 200,
+  "facts": {
+   "title": "Wishlist | I Mega Mart",
+   "desc": 43,
+   "robots": "noindex, follow",
+   "canon": "https://immbd.com/wishlist",
+   "h1": [
+    "Wishlist"
+   ],
+   "broken": [],
+   "noSize": 0,
+   "big": [],
+   "ids": [],
+   "ld": "Organization+WebSite",
+   "nodes": 328
+  },
+  "axe412": [],
+  "axe1280": []
+ },
+ {
+  "path": "/order-confirmed",
+  "layout": {
+   "320": [],
+   "344": [],
+   "360": [],
+   "375": [],
+   "390": [],
+   "412": [],
+   "430": [],
+   "480": [],
+   "540": [],
+   "600": [],
+   "768": [],
+   "820": [],
+   "912": [],
+   "1024": [],
+   "1180": [],
+   "1280": [],
+   "1366": [],
+   "1536": [],
+   "1920": []
+  },
+  "errs": [],
+  "status": 200,
+  "facts": {
+   "title": "Your order | I Mega Mart",
+   "desc": 45,
+   "robots": "noindex, nofollow",
+   "canon": "https://immbd.com/order-confirmed",
+   "h1": [
+    "No order found"
+   ],
+   "broken": [],
+   "noSize": 0,
+   "big": [],
+   "ids": [],
+   "ld": "Organization+WebSite",
+   "nodes": 226
+  },
+  "axe412": [],
+  "axe1280": []
+ }
+]

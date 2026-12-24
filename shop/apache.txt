@@ -1,0 +1,61 @@
+== what the first HTML says, before any JavaScript
+/  200  |  Baby Walker, Bouncer &amp; Kids Toys in Bangladesh | I Mega Mart  |  https://immbd.com  |  I Mega Mart (immbd.com) — buy baby walkers, musical bouncers and kids toys online in Ban
+/shop  200  |  All products | I Mega Mart  |  http://127.0.0.1/shop  |  Shop all products at I Mega Mart. Cash on delivery.
+/offers  200  |  Offers | I Mega Mart  |  http://127.0.0.1/offers  |  Baby and kids products on offer at I Mega Mart. Cash on delivery, nationwide delivery.
+/collections/kids-games  200  |  Kids' Games &amp; Puzzles | I Mega Mart  |  http://127.0.0.1/collections/kids-games  |  Shop Kids' Games &amp; Puzzles at I Mega Mart. Cash on delivery, nationwide delivery.
+/collections/KIDS-games?sort=price_asc  200  |  Kids' Games &amp; Puzzles | I Mega Mart  |  http://127.0.0.1/collections/kids-games  |  Shop Kids' Games &amp; Puzzles at I Mega Mart. Cash on delivery, nationwide delivery.
+/shop?cat=nothing  200  |  All products | I Mega Mart  |  http://127.0.0.1/shop  |  Shop all products at I Mega Mart. Cash on delivery.
+/collections/nothing  404  |  Baby Walker, Bouncer &amp; Kids Toys in Bangladesh | I Mega Mart  |  https://immbd.com  |  I Mega Mart (immbd.com) — buy baby walkers, musical bouncers and kids toys online in Ban
+/contact  200  |  Contact | I Mega Mart  |  http://127.0.0.1/contact  |  Contact I Mega Mart by phone, email or WhatsApp.
+/faq  200  |  FAQ | I Mega Mart  |  http://127.0.0.1/faq  |  I Mega Mart FAQ: ordering, delivery, payment and returns.
+/about  200  |  About I Mega Mart (immbd.com) | I Mega Mart  |  http://127.0.0.1/about  |  About I Mega Mart (immbd.com): baby and kids products online shop delivering across Bangla
+/track-order  200  |  Track Your Order | I Mega Mart  |  http://127.0.0.1/track-order  |  Track your order status. Search by Order ID and phone number.
+/terms  200  |  Terms &amp; Conditions | I Mega Mart  |  http://127.0.0.1/terms  |  Terms and conditions for ordering from I Mega Mart: orders, prices, payment, delivery, ret
+/shipping-policy  200  |  Shipping Policy | I Mega Mart  |  http://127.0.0.1/shipping-policy  |  I Mega Mart shipping policy: delivery times, charges and process.
+/return-policy  200  |  Return Policy | I Mega Mart  |  http://127.0.0.1/return-policy  |  I Mega Mart return policy: 7-day returns, conditions and process.
+/refund-policy  200  |  Refund Policy | I Mega Mart  |  http://127.0.0.1/refund-policy  |  I Mega Mart refund policy: refund timelines and methods.
+/privacy-policy  200  |  Privacy Policy | I Mega Mart  |  http://127.0.0.1/privacy-policy  |  How I Mega Mart uses and protects your information.
+/cart  200  |  Cart | I Mega Mart  |  http://127.0.0.1/cart  |  The products in your I Mega Mart cart.
+/product/table-ball-happy-winner  200  |  Table Ball – Happy Winner | I Mega Mart  |  http://127.0.0.1/product/table-ball-happy-winner  |  Table Ball – Happy Winner for the local test shop.
+/product/none  404  |  Baby Walker, Bouncer &amp; Kids Toys in Bangladesh | I Mega Mart  |  https://immbd.com  |  I Mega Mart (immbd.com) — buy baby walkers, musical bouncers and kids toys online in Ban
+/no-such-page  404  |  Baby Walker, Bouncer &amp; Kids Toys in Bangladesh | I Mega Mart  |  https://immbd.com  |  I Mega Mart (immbd.com) — buy baby walkers, musical bouncers and kids toys online in Ban
+-- link previews
+/collections/kids-games  200  |  Kids' Games &amp; Puzzles | I Mega Mart  |  http://127.0.0.1/collections/kids-games  |  Shop Kids' Games &amp; Puzzles at I Mega Mart. Cash on delivery, nationwide delivery.
+/contact  200  |  Contact | I Mega Mart  |  http://127.0.0.1/contact  |  Contact I Mega Mart by phone, email or WhatsApp.
+/product/table-ball-happy-winner  200  |  Table Ball – Happy Winner | I Mega Mart  |  http://127.0.0.1/product/table-ball-happy-winner  |  Table Ball – Happy Winner for the local test shop.
+-- old links
+/shop?cat=kids-games  301  ->  http://127.0.0.1/collections/kids-games
+/shop?cat=kids-games&fbclid=IwAR0%2Bx&utm_source=fb  301  ->  http://127.0.0.1/collections/kids-games?fbclid=IwAR0%2Bx&utm_source=fb
+/shop?offer=1  301  ->  http://127.0.0.1/offers
+/Shop/?offer=1&utm_campaign=eid  301  ->  http://127.0.0.1/offers?utm_campaign=eid
+/collections  301  ->  http://127.0.0.1/shop
+/collections/  301  ->  http://127.0.0.1/shop
+-- sitemap
+ http://127.0.0.1/ 
+ http://127.0.0.1/shop 
+ http://127.0.0.1/offers 
+ http://127.0.0.1/track-order 
+ http://127.0.0.1/contact 
+ http://127.0.0.1/faq 
+ http://127.0.0.1/shipping-policy 
+ http://127.0.0.1/return-policy 
+ http://127.0.0.1/refund-policy 
+ http://127.0.0.1/privacy-policy 
+ http://127.0.0.1/terms 
+ http://127.0.0.1/about 
+ http://127.0.0.1/product/step-first-walker-moon-light  2026-12-25
+ http://127.0.0.1/product/table-ball-happy-winner  2026-12-25
+ http://127.0.0.1/product/musical-bouncer  2026-12-25
+ http://127.0.0.1/product/led-desk-lamp  2026-12-25
+ http://127.0.0.1/collections/baby-walker 
+ http://127.0.0.1/collections/toys 
+ http://127.0.0.1/collections/kids-games 
+-- closed doors
+/private/.env  403
+/.env  403
+/api/utils/env.php  403
+/api/utils/page_head.php  403
+/api/utils/first_page.php  403
+/prerender.php  404
+/api/dev-login.php  404
+/logs/  403

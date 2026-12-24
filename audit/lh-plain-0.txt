@@ -1,0 +1,53 @@
+(node:5367) Warning: Setting the NODE_TLS_REJECT_UNAUTHORIZED environment variable to '0' makes TLS connections and HTTPS requests insecure by disabling certificate verification.
+(Use `node --trace-warnings ...` to show where the warning was created)
+Lighthouse 13.9.1; this machine 3213, slowed 5.1x
+mobile  100 100 100 100 | FCP 859 LCP 991 TBT 0 CLS 0 SI 1256 | 548 KB | /
+        largest: div.b > div.b-hs > div#boot-hero > img <img src="https://127.0.0.1:8443/uploads/products/live-hero.
+        busy: 79 ms / ; 59 ms / ; 50 ms /assets/vendor-D1Cv6--r.js
+        to improve: network-dependency-tree-insight
+desktop 100 100 100 100 | FCP 224 LCP 293 TBT 0 CLS 0 SI 351 | 614 KB | /
+mobile  100 100 100 100 | FCP 838 LCP 838 TBT 5 CLS 0 SI 1112 | 397 KB | /track-order
+        largest: Enter the mobile number you used when ordering. <p class="b-m">
+        busy: 71 ms /track-order ; 62 ms Unattributable
+        to improve: network-dependency-tree-insight
+desktop 100 100 100 100 | FCP 223 LCP 223 TBT 0 CLS 0 SI 341 | 466 KB | /track-order
+mobile  100 100 100 100 | FCP 881 LCP 881 TBT 0 CLS 0 SI 1113 | 387 KB | /shipping-policy
+        largest: We will call you to confirm your order. Once it ships we send you a tr <p>
+        busy: 101 ms /shipping-policy
+        to improve: network-dependency-tree-insight
+desktop 100 100 100 100 | FCP 231 LCP 231 TBT 0 CLS 0 SI 312 | 459 KB | /shipping-policy
+mobile  100 100 100 100 | FCP 827 LCP 827 TBT 1 CLS 0 SI 833 | 449 KB | /privacy-policy
+        largest: We share your delivery details only with our courier partners so they  <p>
+        busy: 62 ms /privacy-policy ; 55 ms Unattributable
+        to improve: network-dependency-tree-insight
+desktop 100 100 100 100 | FCP 234 LCP 234 TBT 0 CLS 0 SI 294 | 458 KB | /privacy-policy
+mobile  100 100 100 100 | FCP 865 LCP 907 TBT 4 CLS 0 SI 1090 | 565 KB | /product/step-first-walker-moon-light
+        largest: div.b-o > div > div.b-ph > img <img src="https://127.0.0.1:8443/uploads/products/live-20-0.
+        busy: 102 ms /product/step-first-walker-moon-li ; 53 ms /assets/vendor-D1Cv6--r.js ; 52 ms /product/step-first-walker-moon-li
+        to improve: network-dependency-tree-insight
+desktop 100 100 100 100 | FCP 212 LCP 289 TBT 0 CLS 0 SI 343 | 603 KB | /product/step-first-walker-moon-light
+mobile  100 100 100 100 | FCP 812 LCP 909 TBT 16 CLS 0 SI 858 | 501 KB | /product/intelligence-book
+        largest: div.b-o > div > div.b-ph > img <img src="https://127.0.0.1:8443/uploads/products/live-17-0.
+        busy: 64 ms /product/intelligence-book ; 57 ms Unattributable ; 54 ms /product/intelligence-book
+        to improve: network-dependency-tree-insight
+desktop 100 100 100 100 | FCP 231 LCP 292 TBT 0 CLS 0 SI 324 | 498 KB | /product/intelligence-book
+mobile  100 100 100 100 | FCP 863 LCP 910 TBT 6 CLS 0 SI 863 | 510 KB | /product/monglee-step-first-walker-angle
+        largest: div.b-o > div > div.b-ph > img <img src="https://127.0.0.1:8443/uploads/products/live-14-0.
+        busy: 83 ms Unattributable ; 75 ms /product/monglee-step-first-walker
+        to improve: network-dependency-tree-insight
+desktop 100 100 100 100 | FCP 233 LCP 246 TBT 0 CLS 0 SI 342 | 555 KB | /product/monglee-step-first-walker-angle
+mobile  100 100 100 100 | FCP 888 LCP 911 TBT 0 CLS 0 SI 937 | 498 KB | /product/table-ball-happy-winner
+        largest: div.b-o > div > div.b-ph > img <img src="https://127.0.0.1:8443/uploads/products/live-11-0.
+        busy: 95 ms /product/table-ball-happy-winner
+        to improve: network-dependency-tree-insight
+desktop 100 100 100 100 | FCP 213 LCP 289 TBT 0 CLS 0 SI 330 | 548 KB | /product/table-ball-happy-winner
+mobile  100 100 100 100 | FCP 846 LCP 914 TBT 16 CLS 0 SI 1047 | 480 KB | /collections/monglee-toys
+        largest: Step First Walker – MOON LIGHT <img src="https://127.0.0.1:8443/uploads/products/live-20-0.
+        busy: 75 ms /collections/monglee-toys ; 70 ms Unattributable ; 52 ms /assets/vendor-D1Cv6--r.js ; 50 ms /collections/monglee-toys
+        to improve: network-dependency-tree-insight
+desktop 100 100 100 100 | FCP 235 LCP 273 TBT 0 CLS 0 SI 313 | 560 KB | /collections/monglee-toys
+mobile  100 100 100  69 | FCP 831 LCP 831 TBT 8 CLS 0 SI 831 | 338 KB | /checkout
+        largest: Add products to your cart to place an order. <span>
+        busy: 71 ms Unattributable ; 66 ms /checkout
+        to improve: is-crawlable network-dependency-tree-insight
+desktop 100 100 100  69 | FCP 228 LCP 228 TBT 0 CLS 0 SI 228 | 338 KB | /checkout
