@@ -758,7 +758,7 @@ test.describe('shopping flows', () => {
     await page.getByRole('checkbox', { name: 'In stock only' }).first().check();
     await expect(page).toHaveURL(/stock=1/);
     await expect(page.getByRole('heading', { name: /ল্যাপটপ ব্যাকপ্যাক/ })).toHaveCount(0);
-    await page.getByLabel('Sort by').selectOption('price_asc');
+    await page.getByLabel('Sort by').filter({ visible: true }).selectOption('price_asc');
     await expect(page).toHaveURL(/sort=price_asc/);
     await page.getByRole('heading', { name: /স্টেইনলেস স্টিল পানির বোতল/ }).getByRole('link').click();
     await expect(page).toHaveURL(/stainless-steel-water-bottle/);

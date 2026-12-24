@@ -36,7 +36,7 @@ const short = (v, n = 60) => (v == null ? '' : String(typeof v === 'string' ? v 
 // Cloudflare's tag gateway puts Google's container into every page of the live shop, in front of our own code.
 const GATEWAY = `<script>(function(w,d,s,l){w[l]=w[l]||[];(function(){w[l].push(arguments);})('set','developer_id.dY2E1Nz',true);var f=d.getElementsByTagName(s)[0],j=d.createElement(s);j.async=true;j.src='https://www.googletagmanager.com/gtm.js?id=GTM-T6WG27D3';f.parentNode.insertBefore(j,f);})(window,document,'script','dataLayer');</script>`;
 let visits = 0; // the shop stops a fourth order from one phone
-async function visit(label, { phone = false, init, patch, gateway = false, staff = false } = {}) {
+async function visit(label, { phone = false, init, patch, gateway = false, staff = false, steps } = {}) {
   if (ONLY.length && !ONLY.includes(label)) return;
   const hits = [], other = new Map(), said = new Set(); let at = 'landing'; const t0 = Date.now();
   const add = (via, name, id, more = {}) => hits.push({ at, t: Date.now() - t0, via, name: name || '?', id: id || '', ...more });
@@ -101,6 +101,7 @@ async function visit(label, { phone = false, init, patch, gateway = false, staff
   const step = async (name, act, wait = 4200) => { at = name; try { await act(); } catch (e) { console.log(`   STEP FAILED ${name}: ${e.message.split('\n')[0].slice(0, 200)}`); } await page.waitForTimeout(wait); };
   const link = (href, exact = false) => page.evaluate(([h, e]) => { const l = [...document.querySelectorAll(e ? `a[href="${h}"]` : `a[href^="${h}"]`)].find((x) => x.getClientRects().length && new URL(x.href).pathname !== location.pathname); if (!l) throw new Error(`no link to ${h}`); l.click(); }, [href, exact]);
   const press = (name) => page.getByRole('button', { name, exact: true }).first().click({ timeout: 8000 });
+  if (steps) await steps({ page, step, link, press }); else {
   if (label.includes('admin')) await step('admin page', async () => { await page.goto(`${B}/ci-admin`, { waitUntil: 'load', timeout: 90000 }); await page.mouse.move(200, 200); await page.mouse.wheel(0, 60); await page.locator('input[type=password]').first().waitFor({ timeout: 15000 }); }, 9000);
   await step('landing', async () => { await page.goto(`${B}/`, { waitUntil: 'load', timeout: 90000 }); await page.mouse.move(300, 300); await page.mouse.wheel(0, 60); if (phone) await page.touchscreen.tap(5, 400); }, 9000);
   await step('shop', () => link('/shop', true));
@@ -118,6 +119,7 @@ async function visit(label, { phone = false, init, patch, gateway = false, staff
   await step('Buy Now', () => press('Buy Now'), 5000);
   await step('WhatsApp', () => page.evaluate(() => { const l = [...document.querySelectorAll('a[href*="wa.me"], a[href*="whatsapp"]')].find((x) => x.getClientRects().length); if (!l) throw new Error('no WhatsApp link'); l.removeAttribute('target'); l.addEventListener('click', (e) => e.preventDefault()); l.click(); }));
 
+  }
   console.log(`\n===== ${label} =====`);
   console.log(`== Google's container ran: ${await page.evaluate(() => Object.keys(window.google_tag_manager || {}).filter((k) => /^(GTM|G)-/.test(k)).join(' ') || 'no').catch((e) => e.message)}`);
   console.log(`== the order just placed: ${sql("SELECT CONCAT(o.order_id, ', ', o.customer_phone, ', browser details kept: ', IF(c.order_id IS NULL, 'no', 'yes')) FROM orders o LEFT JOIN purchase_context c ON c.order_id = o.order_id ORDER BY o.id DESC LIMIT 1")}`);
@@ -135,6 +137,17 @@ async function visit(label, { phone = false, init, patch, gateway = false, staff
   console.log('== Meta pixel in the page:'); for (const x of fb) console.log(`   ${x}`);
   await c.close();
 }
+// The first thing a visitor does is a tap that leads to another page: Google's container, which starts with that
+// tap, must still say that the visit began on the page of the ad, with its utm_ words.
+const AD = '/product/table-ball-happy-winner?utm_source=facebook&utm_medium=paid&utm_campaign=eid&fbclid=IwTEST123';
+const tapFirst = (waiting) => async ({ page, step }) => {
+  await step('landing from an ad', () => page.goto(`${B}${AD}`, { waitUntil: 'load', timeout: 90000 }), waiting);
+  await step('first tap, on another product', async () => { const l = page.locator('a[href^="/product/"]:visible, a[href="/shop"]:visible').first(); await l.tap({ timeout: 8000 }); }, 9000);
+  await step('then the cart', () => page.evaluate(() => { const l = [...document.querySelectorAll('a[href="/cart"]')].find((x) => x.getClientRects().length); l.click(); }), 5000);
+};
+await visit('first touch is a tap on a link', { phone: true, steps: tapFirst(2500) });
+await visit('first touch is a tap on a link, very soon', { phone: true, steps: tapFirst(600) });
+await visit('first touch is a tap on a link, container of Cloudflare', { phone: true, gateway: true, steps: tapFirst(2500) });
 await visit('as live');
 await visit('as live, phone', { phone: true });
 await visit('as live, with the container Cloudflare adds', { gateway: true });

@@ -101,9 +101,9 @@ foreach (['bkash-logo-white.svg', 'nagad-logo.png', 'rocket-logo.png', 'upay-log
     $stem = pathinfo($logo, PATHINFO_FILENAME);
     $found = (bool) preg_grep('#^public_html/assets/' . preg_quote($stem, '#') . '-[^/]+\.(svg|png|webp)$#', $rel);
     $source = "$repo/src/assets/payment/$logo";
-    if (!$found && substr($logo, -4) === '.png' && is_file($source)) {
-        // An inlined PNG is the whole file as base64 (data:image/png;base64,…).
-        $found = strpos($bundleJs, base64_encode((string) file_get_contents($source))) !== false;
+    // An inlined picture is the whole file as base64; Rocket and Nagad are served as smaller WebP copies.
+    foreach ([$source, substr($source, 0, -4) . '.webp'] as $file) {
+        $found = $found || (substr($logo, -4) === '.png' && is_file($file) && strpos($bundleJs, base64_encode((string) file_get_contents($file))) !== false);
     }
     if (!$found && substr($logo, -4) === '.svg' && is_file($source)
         && preg_match('/viewBox="([^"]+)"/', (string) file_get_contents($source), $vb)) {

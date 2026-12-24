@@ -96,7 +96,7 @@
       // server copy of PageView/ViewContent reached Meta without fbp (62% coverage).
       // Same value format and Domain as the pixel and identity.php; both reuse these.
       (function (d, l) {
-        var h = l.hostname, dom = /^(localhost|d+.d+.d+.d+)$/.test(h) ? "" : "; domain=." + h.split(".").slice(-2).join(".");
+        var h = l.hostname, dom = /^(localhost|\d+\.\d+\.\d+\.\d+)$/.test(h) ? "" : "; domain=." + h.split(".").slice(-2).join(".");
         var set = function (n, v) { d.cookie = n + "=" + v + "; path=/; max-age=7776000; SameSite=Lax" + dom + (l.protocol === "https:" ? "; Secure" : ""); };
         if (!/(?:^|; )_fbp=/.test(d.cookie)) set("_fbp", "fb.1." + Date.now() + "." + Math.floor(1e9 + Math.random() * 9e9));
         var m = l.search.match(/[?&]fbclid=([A-Za-z0-9_-]{10,500})(?:&|$)/);
@@ -119,7 +119,7 @@
           if (!w.__immLive || (w.google_tags_first_party || []).indexOf(id) !== -1 || (w.google_tag_manager || {})[id]) return;
           var add = function (src, onerror) { var s = d.createElement("script"); s.async = true; s.src = src; s.onerror = onerror || null; d.head.appendChild(s); };
           var google = "https://www.googletagmanager.com/gtm.js?id=" + id;
-          if (!own) return add(google);
+          if (own[0] !== "/") return add(google);
           // The same container through the gateway's own path on this site, as Cloudflare writes it.
           (w.google_tags_first_party = w.google_tags_first_party || []).push(id);
           w.gtag("set", "developer_id.dY2E1Nz", true);
@@ -262,6 +262,13 @@
       // pictures have the line to themselves: a phone shows them about a second earlier. A page opened in a
       // background tab is not painted, so 300 ms at most.
       (function (d, w) {
+        // A tap before the app has started opens the link like any other site's. Where the visitor came from
+        // (the ad's click id and utm_ words) stands only in this first address, so it goes along.
+        d.addEventListener("click", function (e) {
+          var a = e.target.closest && e.target.closest(".b a, .boot-head a");
+          var ad = (location.search.match(/[?&](utm_\w+|fbclid|ttclid|gclid|gbraid|wbraid)=[^&]*/g) || []).join("").slice(1);
+          if (a && ad) a.search += (a.search ? "&" : "?") + ad;
+        }, true);
         var started = false;
         var start = function () {
           if (started) return;
