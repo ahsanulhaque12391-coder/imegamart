@@ -7,7 +7,7 @@ import { Loader2, ArrowLeft } from 'lucide-react';
 import { login as words } from '../../public/api/utils/page_text.json';
 import { Button } from '@/components/ui/button';
 import PageHead from '@/components/seo/PageHead';
-import { FieldError } from '@/components/checkout/CheckoutFields';
+import FieldError from '@/components/common/FieldError';
 import { normalizeBdPhone, BD_MOBILE_RE } from '@/lib/checkoutDraft';
 
 /** Mobile number + SMS code. The first login creates the account (httpOnly cookie session). */

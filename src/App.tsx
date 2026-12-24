@@ -15,6 +15,7 @@ const WhatsAppButton = lazy(() => import('@/components/layout/WhatsAppButton'));
 const MobileMenuDrawer = lazy(() => import('@/components/layout/MobileMenuDrawer'));
 const SonnerToaster = lazy(() => import('@/components/ui/sonner').then(m => ({ default: m.Toaster })));
 const Toaster = lazy(() => import('@/components/ui/toaster').then(m => ({ default: m.Toaster })));
+import Later from '@/components/common/Later';
 import ErrorBoundary from '@/components/ErrorBoundary';
 import { ADMIN_PATH, resolveAdminBase } from '@/lib/adminPath';
 import { useSiteSettingsStore } from '@/lib/siteSettings';
@@ -52,7 +53,7 @@ const AdminMoney = lazy(() => import('./pages/admin/AdminMoney'));
 const AdminLeads = lazy(() => import('./pages/admin/AdminLeads'));
 const AdminDatabase = lazy(() => import('./pages/admin/AdminDatabase'));
 
-/** Mount non-critical chrome (toasters, floating buttons, drawer) after load+idle
+/** Mount non-critical chrome (toaster, floating buttons, drawer) after load+idle
  * or first interaction, so their chunks/parse stay off the TBT window. State
  * they read (cart/menu) lives in providers above, so opening the menu before
  * the drawer mounts still works — it renders open when it arrives. */
@@ -196,7 +197,9 @@ function PublicLayout({ children, loader = <PageLoader />, bare = false }: { chi
           {/* Each late part has its own boundary; without one it holds back the whole layout.
               The footer's place is kept while it loads: below the fold, so nobody sees it, but a
               page that fits the screen would count as "scrolled 90%" (see index.html, #root). */}
-          <Suspense fallback={<div className="min-h-[50dvh]" />}><Footer /></Suspense>
+          <Later fallback={<div className="min-h-[50dvh]" />}>
+            <Suspense fallback={<div className="min-h-[50dvh]" />}><Footer /></Suspense>
+          </Later>
           <Suspense fallback={null}><MobileBottomNav /></Suspense>
           {deferred && <Suspense fallback={null}><MobileMenuDrawer /></Suspense>}
           {deferred && <Suspense fallback={null}><FloatingCart /></Suspense>}
@@ -247,6 +250,9 @@ function AppRoutes() {
   const { adminPath, resolving } = useAdminPath();
 
   return (
+    <>
+    {/* The admin pages report through useToast(); without this they saved silently. No page of the shop does. */}
+    {adminPath !== '' && <Suspense fallback={null}><Toaster /></Suspense>}
     <Routes>
       {PUBLIC_PAGES.map(({ path, Page, Loader = PageLoader, bare }) => (
         <Route key={path} path={path} element={<PublicLayout loader={<Loader />} bare={bare}><Page /></PublicLayout>} />
@@ -298,17 +304,13 @@ function AppRoutes() {
           : <PublicLayout><NotFound /></PublicLayout>}
       />
     </Routes>
+    </>
   );
 }
 
-function DeferredToasters() {
+function DeferredToaster() {
   const deferred = useDeferredMount();
-  if (!deferred) return null;
-  return (<>
-    <Suspense fallback={null}><SonnerToaster position="top-center" /></Suspense>
-    {/* The admin pages report through useToast(); without this they saved silently. */}
-    <Suspense fallback={null}><Toaster /></Suspense>
-  </>);
+  return deferred && <Suspense fallback={null}><SonnerToaster position="top-center" /></Suspense>;
 }
 
 const App = () => (
@@ -319,7 +321,7 @@ const App = () => (
           <CartProvider>
             <MobileMenuProvider>
               <BrowserRouter>
-                <DeferredToasters />
+                <DeferredToaster />
                 <ScrollManager />
                 <Suspense fallback={<PageLoader />}>
                   <AppRoutes />

@@ -5,7 +5,7 @@ import { useContactInfo } from '@/hooks/useSettings';
 import { useSiteSettings } from '@/lib/siteSettings';
 import { resolveWhatsAppNumber, whatsappLink, formatBdPhoneForDisplay } from '@/lib/whatsapp';
 import { Button } from '@/components/ui/button';
-import { FieldError } from '@/components/checkout/CheckoutFields';
+import FieldError from '@/components/common/FieldError';
 import PageHead from '@/components/seo/PageHead';
 import PolicyLayout from '@/components/common/PolicyLayout';
 import { trackContact } from '@/lib/pixelEvents';

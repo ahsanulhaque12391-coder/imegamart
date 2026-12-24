@@ -58,8 +58,8 @@
     --sidebar-ring: 356 80% 39%;
 
     /* Montserrat has no Bangla glyphs, so Bangla headings fall through to Hind Siliguri. */
-    --font-body: 'Inter', 'Inter Fallback', 'Hind Siliguri', 'Hind Fallback', 'Noto Sans Bengali', system-ui, -apple-system, 'Segoe UI', sans-serif;
-    --font-heading: 'Montserrat', 'Montserrat Fallback', 'Hind Siliguri', 'Hind Fallback', 'Noto Sans Bengali', system-ui, sans-serif;
+    --font-body: 'Inter', Taka, 'Inter Fallback', 'Hind Siliguri', 'Hind Fallback', 'Noto Sans Bengali', system-ui, -apple-system, 'Segoe UI', sans-serif;
+    --font-heading: 'Montserrat', Taka, 'Montserrat Fallback', 'Hind Siliguri', 'Hind Fallback', 'Noto Sans Bengali', system-ui, sans-serif;
 
     /* Type scale (px): 12 · 14 · 16 · 18 · 20 · 24 · 30 */
     --text-xs: 0.75rem;

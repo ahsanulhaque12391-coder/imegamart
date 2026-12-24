@@ -1,6 +1,7 @@
 import { startTransition } from "react";
 import { createRoot } from "react-dom/client";
 import App from "./App.tsx";
+import { cn } from "./lib/utils";
 import { landingReady } from "./publicPages";
 import "./index.css";
 
@@ -71,13 +72,22 @@ const cssReady = new Promise<void>((resolve) => {
   link.addEventListener("error", () => resolve());
 });
 
+/** Goes on in a task of its own, so that a tap in between is answered. */
+const turn = () => new Promise<void>((resolve) => setTimeout(resolve));
+
 // The first HTML (index.html, boot.php) already shows this page. The app takes its place in one
 // go: once Google's "largest paint" of the first HTML has been reported (index.html), with the
 // styles, the web fonts and the page's own content at hand. It is drawn in slices
-// (startTransition), so that a tap in the meantime does not wait for the whole page.
-const shellPainted = (window as unknown as { __immShellPaint?: Promise<void> }).__immShellPaint;
-const fontsReady = Promise.all(["400 16px Inter", "700 16px Montserrat"].map((font) => document.fonts?.load(font))).catch(() => undefined);
-void Promise.all([shellPainted, within(4000, Promise.all([cssReady, fontsReady, landingReady()]))]).then(() => {
+// (startTransition), what is below a phone's screen after the rest (Later.tsx).
+async function start() {
+  const shellPainted = (window as unknown as { __immShellPaint?: Promise<void> }).__immShellPaint;
+  const fontsReady = Promise.all(["400 16px Inter", "700 16px Montserrat"].map((font) => document.fonts?.load(font))).catch(() => undefined);
+  await turn();
+  const ready = within(4000, Promise.all([cssReady, fontsReady, landingReady()]));
+  await turn();
+  cn("p-0"); // its tables are built at the first call: here rather than in the middle of the first drawing
+  await Promise.all([shellPainted, ready]);
   const root = createRoot(document.getElementById("root")!);
   startTransition(() => root.render(<App />));
-});
+}
+void start();

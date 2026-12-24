@@ -8,11 +8,11 @@ import { contactInfoQuery, deliveryChargesQuery, flashSaleQuery, heroSlidesQuery
 import { lazyPage, type LazyPage } from '@/lib/lazyPage';
 import { applyFavicon, loadSiteSettingsFromApi } from '@/lib/siteSettings';
 
-type ShopData = 'products' | 'reviews' | 'payments';
+type ShopData = 'reviews' | 'payments';
 export interface PublicPage {
   path: string;
   Page: LazyPage;
-  /** What the page shows first besides the settings and the categories, which every page needs. */
+  /** What the page shows first besides the settings, the products and the categories, which every page needs. */
   data?: ShopData[];
   /** While the code or the product loads; without one, grey boxes. */
   Loader?: ComponentType;
@@ -25,10 +25,10 @@ const ShopPage = lazyPage(() => import('./pages/ShopPage'));
 
 /** Every page of the shop. boot.php knows the same addresses, and answers the others with 404. */
 export const PUBLIC_PAGES: PublicPage[] = [
-  { path: '/', Page: lazyPage(() => import('./pages/Index')), data: ['products', 'reviews'] },
-  { path: '/shop', Page: ShopPage, data: ['products', 'reviews'] },
-  { path: '/offers', Page: ShopPage, data: ['products', 'reviews'] },
-  { path: '/collections/:slug', Page: ShopPage, data: ['products', 'reviews'] },
+  { path: '/', Page: lazyPage(() => import('./pages/Index')), data: ['reviews'] },
+  { path: '/shop', Page: ShopPage, data: ['reviews'] },
+  { path: '/offers', Page: ShopPage, data: ['reviews'] },
+  { path: '/collections/:slug', Page: ShopPage, data: ['reviews'] },
   { path: '/product/:slug', Page: lazyPage(() => import('./pages/ProductPage')), data: ['reviews', 'payments'], Loader: ProductSkeleton },
   { path: '/cart', Page: lazyPage(() => import('./pages/CartPage')) },
   { path: '/checkout', Page: lazyPage(() => import('./pages/CheckoutPage')), data: ['payments'], bare: true },
@@ -68,7 +68,6 @@ export function landingReady(): Promise<unknown> {
   const page = PUBLIC_PAGES.find(({ path }) => matchPath(path, address));
   if (!page) return Promise.resolve();
   const data = {
-    products: () => queryClient.prefetchQuery(productsQuery()),
     reviews: () => queryClient.prefetchQuery(reviewsQuery),
     payments: () => queryClient.prefetchQuery(paymentGatewaysQuery),
   };
@@ -85,7 +84,8 @@ export function landingReady(): Promise<unknown> {
     queryClient.prefetchQuery(flashSaleQuery),
     queryClient.prefetchQuery(heroSlidesQuery),
     queryClient.prefetchQuery(trustBarQuery),
-    ...(page.bare ? [] : [queryClient.prefetchQuery(categoriesQuery)]),
+    // The header's menu; the checkout has none.
+    ...(page.bare ? [] : [queryClient.prefetchQuery(categoriesQuery), queryClient.prefetchQuery(productsQuery())]),
     ...(page.data ?? []).map((name) => data[name]()),
     ...(slug ? [queryClient.prefetchQuery(productQuery(slug))] : []),
   ]);

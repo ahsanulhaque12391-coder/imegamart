@@ -46,9 +46,9 @@ test('a page that is still loading is taller than the screen', async ({ page }) 
   }
   await page.unroute(app);
 
-  // The app runs, but the page itself and the footer (chunks named after their component) never
-  // arrive: it waits four seconds for them, then draws what it has.
-  await page.route(/\/assets\/[A-Z][^/]*\.js$/, () => { /* no answer */ });
+  // The app runs, but the page itself (a file named after it) and what the pages share, the footer
+  // too (`shop`), never arrive: it waits four seconds for them, then draws what it has.
+  await page.route(/\/assets\/(?:[A-Z]|shop-)[^/]*\.js$/, () => { /* no answer */ });
   for (const path of ['/', '/product/premium-wireless-earbuds', '/checkout']) {
     await page.goto(path, { waitUntil: 'commit' });
     await page.locator('#main-content').waitFor({ state: 'attached' });

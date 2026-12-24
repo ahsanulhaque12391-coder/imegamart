@@ -10,6 +10,7 @@ import { useSiteSettings } from '@/lib/siteSettings';
 import { useContactInfo } from '@/hooks/useSettings';
 import { useI18n } from '@/lib/i18n';
 import { useFormat } from '@/lib/format';
+import { afterPaint } from '@/lib/afterPaint';
 import { categoryPath } from '@/lib/storeLinks';
 import { useCustomerAuth } from '@/contexts/CustomerAuthContext';
 import SiteLogo from '@/components/layout/SiteLogo';
@@ -70,6 +71,7 @@ function SearchSlot(props: {
 export default function Header() {
   const [searchQuery, setSearchQuery] = useState('');
   const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
+  const [pill, setPill] = useState(false);
   const [scrolled, setScrolled] = useState(false);
   const [catOpen, setCatOpen] = useState(false);
   const { itemCount } = useCart();
@@ -103,12 +105,17 @@ export default function Header() {
 
   useEffect(() => { closeMenu(); setMobileSearchOpen(false); setCatOpen(false); }, [location.pathname, location.search, closeMenu]);
 
-  // Floating pill header appears once the main header has scrolled away.
+  // Floating pill header appears once the main header has scrolled away. It is drawn, out of sight, at the
+  // first scroll. Where the page stands is asked after the first drawing: asked in the middle of it, the
+  // browser lays the whole page out on the spot to answer.
   useEffect(() => {
-    const onScroll = () => setScrolled(window.scrollY > 220);
-    onScroll();
+    const onScroll = () => {
+      if (window.scrollY > 0) setPill(true);
+      setScrolled(window.scrollY > 220);
+    };
+    const callOff = afterPaint(onScroll);
     window.addEventListener('scroll', onScroll, { passive: true });
-    return () => window.removeEventListener('scroll', onScroll);
+    return () => { callOff(); window.removeEventListener('scroll', onScroll); };
   }, []);
 
   const submitSearch = () => {
@@ -214,15 +221,17 @@ export default function Header() {
       </div>
 
       {/* Floating pill header on scroll */}
-      <div aria-hidden={!scrolled}
-        className={`fixed inset-x-0 top-0 z-50 transition-all duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] sm:top-3.5 ${scrolled ? 'visible translate-y-0 opacity-100' : 'invisible pointer-events-none -translate-y-full opacity-0'}`}>
-        <div className="mx-auto max-w-7xl px-0 sm:px-4 lg:px-8">
-          <div className="border-b border-gray-200/60 bg-white/95 px-4 shadow-[0_12px_40px_rgba(0,0,0,0.08),0_1px_3px_rgba(0,0,0,0.04)] backdrop-blur-2xl sm:rounded-full sm:border sm:border-white/80 sm:bg-white/85 sm:border-b-white/80 md:px-6">
-            {mainRow(true)}
+      {pill && (
+        <div aria-hidden={!scrolled}
+          className={`fixed inset-x-0 top-0 z-50 transition-all duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] sm:top-3.5 ${scrolled ? 'visible translate-y-0 opacity-100' : 'invisible pointer-events-none -translate-y-full opacity-0'}`}>
+          <div className="mx-auto max-w-7xl px-0 sm:px-4 lg:px-8">
+            <div className="border-b border-gray-200/60 bg-white/95 px-4 shadow-[0_12px_40px_rgba(0,0,0,0.08),0_1px_3px_rgba(0,0,0,0.04)] backdrop-blur-2xl sm:rounded-full sm:border sm:border-white/80 sm:bg-white/85 sm:border-b-white/80 md:px-6">
+              {mainRow(true)}
+            </div>
           </div>
+          {mobileSearchRow('floating-mobile-search')}
         </div>
-        {mobileSearchRow('floating-mobile-search')}
-      </div>
+      )}
 
       {/* Main header */}
       <header className="relative z-40 border-b border-gray-100 bg-white px-4 sm:px-6 lg:px-8" role="banner">

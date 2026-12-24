@@ -7,7 +7,7 @@ import OptimizedImage from '@/components/ui/optimized-image';
 import QuantityStepper from '@/components/common/QuantityStepper';
 import StatusNotice from '@/components/common/StatusNotice';
 import PageHead from '@/components/seo/PageHead';
-import { FieldError } from '@/components/checkout/CheckoutFields';
+import FieldError from '@/components/common/FieldError';
 import { trackViewCart, toGA4Item } from '@/lib/pixelEvents';
 import { trackBeginCheckoutClick } from '@/lib/funnelTracking';
 import { useI18n } from '@/lib/i18n';

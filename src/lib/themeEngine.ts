@@ -106,13 +106,16 @@ const COLOR_MAP: Record<keyof ThemeColors, string> = {
 
 // ─── Fonts ───
 
-/** Every stack gets Noto Sans Bengali before its generic family so Bangla never falls back to a system font. */
+/**
+ * Every stack gets the taka sign's own letter (index.html) right after its first family and the Bangla
+ * fonts before its generic one, so that neither is looked for among the system fonts.
+ */
 function withBangla(stack: string): string {
-  if (stack.includes('Noto Sans Bengali') || stack.includes('Hind Siliguri')) return stack;
   const generic = /,\s*(sans-serif|serif|system-ui)\s*$/;
-  return generic.test(stack)
-    ? stack.replace(generic, ", 'Hind Siliguri', 'Noto Sans Bengali', $1")
-    : `${stack}, 'Hind Siliguri', 'Noto Sans Bengali', sans-serif`;
+  const full = stack.includes('Noto Sans Bengali') || stack.includes('Hind Siliguri') ? stack
+    : generic.test(stack) ? stack.replace(generic, ", 'Hind Siliguri', 'Noto Sans Bengali', $1")
+      : `${stack}, 'Hind Siliguri', 'Noto Sans Bengali', sans-serif`;
+  return full.replace(',', ', Taka,');
 }
 
 /** Fonts not loaded by index.html are fetched only when a preset that uses them is applied. */

@@ -4,7 +4,7 @@ import { PaymentMethodName } from '@/components/payment/PaymentLogo';
 import { Link, useLocation, useSearchParams } from 'react-router-dom';
 import { Search, Package, Truck, CheckCircle, Clock, XCircle, MapPin, CreditCard, Loader2, Printer, ShieldCheck } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { FieldError } from '@/components/checkout/CheckoutFields';
+import FieldError from '@/components/common/FieldError';
 import PageHead from '@/components/seo/PageHead';
 import PolicyLayout from '@/components/common/PolicyLayout';
 import { areaLabelEn } from '@/lib/areas';

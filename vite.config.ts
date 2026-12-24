@@ -4,11 +4,13 @@ import path from "path";
 // @ts-expect-error -- plain .mjs build plugin, no types needed
 import stripSecrets from "./bin/vite-strip-secrets.mjs";
 // @ts-expect-error -- plain .mjs build plugin, no types needed
-import firstPage from "./bin/vite-first-page.mjs";
+import firstPage, { shopFile } from "./bin/vite-first-page.mjs";
 
 // Public origin for canonical/Open Graph URLs. index.html gets it here; the app
 // reads the same VITE_SITE_URL through import.meta.env (src/lib/siteOrigin.ts).
 const siteOrigin = (process.env.VITE_SITE_URL || "https://immbd.com").replace(/\/+$/, "");
+
+const fileFor = shopFile();
 
 export default defineConfig(() => ({
   // Use absolute asset paths so deep-route refresh works on cPanel/root hosting
@@ -63,7 +65,7 @@ export default defineConfig(() => ({
     target: 'es2022',
     rollupOptions: {
       output: {
-        manualChunks(id) {
+        manualChunks(id, modules) {
           if (id.includes('node_modules/react-dom') || id.includes('node_modules/react/')) {
             return 'vendor';
           }
@@ -79,6 +81,7 @@ export default defineConfig(() => ({
           if (id.includes('node_modules/browser-image-compression')) {
             return 'image-upload';
           }
+          return fileFor(id, modules);
         },
       },
     },
