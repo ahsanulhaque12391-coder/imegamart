@@ -474,8 +474,8 @@ function fpCheckout(string $logo): array
         . '.b-0{padding-top:48px;text-align:center}.b-0 strong{display:block;font-size:B18;line-height:28.8px;font-weight:600}.b-0 span{display:block;font-size:B14;line-height:28px;color:#4C5361}';
     $form = '<div class="b-sm"><div class="b-co">' . fpSay('checkout.summary') . '</div></div><div class="b-side" style="min-height:130vh"><div class="b-co"><b>' . fpSay('checkout.contactTitle') . '</b><i></i><i></i><b>' . fpSay('checkout.deliveryTitle')
         . '</b><i></i><div class="b-two"><i></i><i></i></div><i></i><div class="b-two"><i></i><i></i></div></div></div>';
-    return ['css' => [], 'more' => $css, 'whole' => '<div class="b" style="min-height:150vh;background:#fff"><div style="border-bottom:1px solid #E5E7EB"><div class="b-co" style="display:flex;align-items:center;height:64px">' . $logo . '</div></div>'
-        . '<div id="boot-co"><div class="b-co b-0"><strong>' . fpSay('cart.empty') . '</strong><span>' . fpSay('cart.emptyDesc') . '</span></div></div></div>'
+    return ['css' => [], 'more' => $css, 'whole' => '<div class="b" style="min-height:150vh;background:#fff"><header style="border-bottom:1px solid #E5E7EB"><div class="b-co" style="display:flex;align-items:center;height:64px">' . $logo . '</div></header>'
+        . '<main id="boot-co"><div class="b-co b-0"><strong>' . fpSay('cart.empty') . '</strong><span>' . fpSay('cart.emptyDesc') . '</span></div></main></div>'
         . '<script>(function(){var f=/[?&]mode=buynow(?:&|$)/.test(location.search);try{f=f||JSON.parse(localStorage.getItem("imegamart_cart")||"[]").length>0}catch(e){}if(f)document.getElementById("boot-co").innerHTML=' . json_encode($form, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG) . '})()</script>'];
 }
 

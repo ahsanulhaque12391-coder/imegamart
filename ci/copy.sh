@@ -17,7 +17,7 @@ echo "letters before: $(fc-match system-ui), $(fc-match sans-serif)"; fc-list : 
 if [ "$WHAT" = lh ]; then mkdir -p ~/.config/fontconfig; echo '<?xml version="1.0"?><!DOCTYPE fontconfig SYSTEM "fonts.dtd"><fontconfig><match target="pattern"><test name="family"><string>system-ui</string></test><edit name="family" mode="prepend" binding="strong"><string>Liberation Sans</string></edit></match><match target="pattern"><test name="family"><string>sans-serif</string></test><edit name="family" mode="prepend" binding="strong"><string>Liberation Sans</string></edit></match></fontconfig>' > ~/.config/fontconfig/fonts.conf; fc-cache -f; fi
 fc-list ":family=Noto Sans Bengali:style=Regular" fullname postscriptname | head -3
 echo "letters now: $(fc-match system-ui), $(fc-match sans-serif)"
-cp "$W/ci/letters.mjs" /tmp/run/ && INSECURE=1 node letters.mjs > "$R/letters-$WHAT-$PART.txt" 2>&1; cat "$R/letters-$WHAT-$PART.txt"
+cp "$W/ci/letters.mjs" /tmp/run/ && WHAT=$WHAT INSECURE=1 node letters.mjs > "$R/letters-$WHAT-$PART.txt" 2>&1; cat "$R/letters-$WHAT-$PART.txt"
 export INSECURE=1
 if [ "$WHAT" = lh ]; then
   BASE=https://127.0.0.1:8443 RUNS=3 TAG=plain timeout 1900 node lh.mjs "$R" 2>&1 | tee "$R/lh-plain-$PART.txt"
