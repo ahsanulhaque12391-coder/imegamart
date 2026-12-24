@@ -167,7 +167,7 @@ export default function ShopPage() {
   const clearAll = () => setParams(new URLSearchParams(sortBy !== 'default' ? { sort: sortBy } : {}));
 
   const heading = catName || (offersPage ? t('nav.offers') : searchQuery ? t('shop.searchResults', { q: searchQuery }) : t('shop.allProducts'));
-  // The same page narrowed down, or offers without any product, is not a page for search engines (boot.php decides the same way).
+  // The same page narrowed down is not a page of its own for search engines (boot.php decides the same way).
   const narrowed = chips.length > 0 || page > 1 || sortBy !== 'default';
   /** Another category keeps the filters, and starts at its first page. */
   const inCategory = (path: string) => {
@@ -198,7 +198,7 @@ export default function ShopPage() {
   return (
     <>
       {/* boot.php has sent the category's own title; until its name is known, leave that one alone. */}
-      {!pageSlug && <PageHead path={offersPage ? '/offers' : '/shop'} noindex={narrowed || (offersPage && !isLoading && filtered.length === 0)} />}
+      {!pageSlug && <PageHead path={offersPage ? '/offers' : '/shop'} noindex={narrowed} />}
       {category && (
         <Helmet>
           <title>{`${category.name} | I Mega Mart`}</title>

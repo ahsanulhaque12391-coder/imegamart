@@ -103,7 +103,9 @@ try {
     $ld = [];
     if (preg_match('#^/collections/([^/]+)$#', $route, $m) && ($found['category'] = categoryPageHead(getDB(), rawurldecode($m[1])))) {
         $known = true;
-        $html = bootHead($html, $found['category'], $siteUrl . $found['category']['path'], shopIsFiltered($_GET) ? 'noindex, follow' : '');
+        $img = (string) strtok((string) $found['category']['image'], '?');
+        $img = str_starts_with($img, '/') ? $siteUrl . $img : (str_starts_with($img, 'https://') ? $img : '');
+        $html = bootHead($html, $found['category'] + ['tags' => ['property="og:image"' => $img, 'name="twitter:image"' => $img]], $siteUrl . $found['category']['path'], shopIsFiltered($_GET) ? 'noindex, follow' : '');
         $name = html_entity_decode($found['category']['name'], ENT_QUOTES | ENT_HTML5, 'UTF-8');
         $ld[] = breadcrumbLd([['Home', $siteUrl], ['Shop', "$siteUrl/shop"], [$name, $siteUrl . $found['category']['path']]]);
     } elseif (preg_match('#^/product/([^/]+)$#', $route, $m) && ($product = productList($db, ['slug' => rawurldecode($m[1])])['data'][0] ?? null)) {
@@ -124,6 +126,7 @@ try {
             'property="og:title"' => $title, 'name="twitter:title"' => $title, 'property="og:image:alt"' => $title,
             'property="og:image"' => $img, 'name="twitter:image"' => $img, 'property="og:type"' => 'product',
         ]], $url, '');
+        $ld[] = productShareTags($product);
         $ld[] = productLd($product, $url, $img !== '' ? $img : "$siteUrl/brand/og-image-v2.png", $shop['delivery'], $found['rating']);
         $steps = [['Home', $siteUrl], ['Shop', "$siteUrl/shop"], [(string) $product['name'], $url]];
         if (($product['category'] ?? '') !== '' && ($product['category_slug'] ?? '') !== '') {

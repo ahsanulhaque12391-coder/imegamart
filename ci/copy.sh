@@ -15,6 +15,6 @@ node front.mjs > /tmp/front.log 2>&1 & sleep 2; cat /tmp/front.log
 export INSECURE=1
 if [ "$WHAT" = lh ]; then
   BASE=https://127.0.0.1:8443 RUNS=3 TAG=plain timeout 1900 node lh.mjs "$R" 2>&1 | tee "$R/lh-plain-$PART.txt"
-  BASE=https://127.0.0.1:8444 RUNS=3 TAG=container PAGES_ONLY="/ /shop /product/baby-soft-cushioned-potty-training-seat /product/step-first-walker-moon-light /cart /checkout /contact" timeout 1500 node lh.mjs "$R" 2>&1 | tee "$R/lh-container-$PART.txt"
+  BASE=https://127.0.0.1:8444 RUNS=3 TAG=container PAGES_ONLY="/ /shop /product/baby-soft-cushioned-potty-training-seat /product/step-first-walker-moon-light /collections/baby-item-toys /cart /checkout /contact" timeout 1500 node lh.mjs "$R" 2>&1 | tee "$R/lh-container-$PART.txt"
 else BASE=https://127.0.0.1:8443 timeout 2400 node audit.mjs "$R" 2>&1 | tee "$R/pages-$PART.txt"; fi
 docker logs web 2>&1 | grep -E 'PHP (Warning|Fatal|Notice|Deprecated|Parse)|:error\]| 50[0-9] [0-9]' | sed 's/^\[[^]]*\] //' | sort | uniq -c | sort -rn | head -20 | tee "$R/server-errors-$WHAT-$PART.txt"

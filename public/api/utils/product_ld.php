@@ -1,7 +1,7 @@
 <?php
 /**
- * What search engines read about a product (schema.org): boot.php puts it in the first HTML and
- * prerender.php in link previews. The app writes the same once it runs (src/components/seo/JsonLd.tsx).
+ * What search engines (schema.org) and link previews (Open Graph) read about a product: boot.php puts
+ * it in the first HTML. The app writes the same once it runs (src/components/seo/JsonLd.tsx, ProductPage.tsx).
  */
 
 /**
@@ -52,6 +52,23 @@ function productLd(array $p, string $url, string $image, array $delivery, array 
         ],
         'aggregateRating' => $rating ? ['@type' => 'AggregateRating', 'ratingValue' => (string) $rating['average'], 'reviewCount' => (string) $rating['count'], 'bestRating' => '5', 'worstRating' => '1'] : null,
     ], fn ($v) => $v !== null);
+}
+
+/** @param array $p a row of productList() */
+function productShareTags(array $p): string
+{
+    $tags = ['price:amount' => (float) $p['price'], 'price:currency' => 'BDT', 'availability' => (int) $p['stock'] > 0 ? 'in stock' : 'out of stock', 'condition' => 'new',
+        'retailer_item_id' => $p['id'], 'brand' => $p['brand'] ?? '', 'category' => $p['category'] ?? '', 'retailer_part_no' => $p['sku'] ?? ''];
+    if ((float) ($p['original_price'] ?? 0) > (float) $p['price']) {
+        $tags += ['original_price:amount' => (float) $p['original_price'], 'original_price:currency' => 'BDT', 'sale_price:amount' => (float) $p['price'], 'sale_price:currency' => 'BDT'];
+    }
+    $html = '';
+    foreach ($tags as $name => $value) {
+        if (trim((string) $value) !== '') {
+            $html .= "<meta property=\"product:$name\" data-rh=\"true\" content=\"" . htmlspecialchars(trim((string) $value), ENT_COMPAT | ENT_HTML5, 'UTF-8', false) . '">';
+        }
+    }
+    return $html;
 }
 
 /** @param list<array{0:string, 1:string}> $steps [name, address] */

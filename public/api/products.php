@@ -149,6 +149,8 @@ function ensureProductColumns(PDO $pdo): void {
         'show_stock_badge' => 'TINYINT(1) DEFAULT 0',
         // Checkout form embedded at the bottom of the product page (Buy Now scrolls to it).
         'inline_checkout' => 'TINYINT(1) DEFAULT 0',
+        // When an admin last changed the product's page: the date in the sitemap.
+        'edited_at' => 'DATETIME DEFAULT NULL',
         // Search-result title and snippet; empty means the name and short description are used.
         'seo_title' => 'VARCHAR(255) DEFAULT NULL',
         'seo_description' => 'VARCHAR(500) DEFAULT NULL',
@@ -391,6 +393,9 @@ if ($method === 'PUT') {
     }
 
     if (empty($fields)) logAndError('No fields to update', 400);
+    if (in_array('edited_at', $existingCols) && array_diff(array_keys($data), ['id', 'stock'])) {
+        $fields[] = 'edited_at = NOW()'; // a new stock count alone is no new page
+    }
 
     try {
         $params[] = $id;

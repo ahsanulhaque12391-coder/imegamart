@@ -75,7 +75,7 @@ const axe = async (page) => { if (!AXE) return ['axe is not installed here']; aw
 // ── the list of pages: the sitemap's own, and those it leaves out ──
 const map = await (await browser.newContext(ANY)).request.get(`${B}/sitemap.xml`).then((r) => r.text());
 const fromMap = [...map.matchAll(/<loc>([^<]+)/g)].map((m) => m[1].replace(/&amp;/g, '&').replace(/^https?:\/\/[^/]+/, ''));
-const all = [...new Set([...fromMap, ...(process.env.PAGES || '').split(' ').filter(Boolean), '/cart', '/checkout', '/login', '/wishlist', '/compare', '/shop?offer=1', '/shop?search=walker', '/order-confirmed', '/no-such-page'])];
+const all = [...new Set([...fromMap, ...(process.env.PAGES || '').split(' ').filter(Boolean), '/cart', '/checkout', '/login', '/wishlist', '/compare', '/shop?search=walker', '/order-confirmed', '/no-such-page'])];
 const mine = all.filter((_, i) => i % PARTS === PART); if (!PART) say(`pages: ${all.length}; in the sitemap ${fromMap.length}\n${all.join('\n')}`);
 const links = new Set(), images = new Set(), result = [];
 

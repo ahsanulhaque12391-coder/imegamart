@@ -40,6 +40,10 @@ const words = async (page, path) => {
   const served = [await plain(html.match(/<title>([^<]*)/)?.[1]), await plain(html.match(/name="description"[^>]*content="([^"]*)/)?.[1]), new URL(await plain(html.match(/rel="canonical"[^>]*href="([^"]*)/)?.[1])).href.replace(/^https?:\/\/[^/]+/, '')];
   const shown = await page.evaluate(() => [document.title, document.querySelector('meta[name="description"]')?.content, new URL(document.querySelector('link[rel="canonical"]')?.href).href.replace(/^https?:\/\/[^/]+/, '')]);
   check(JSON.stringify(served) === JSON.stringify(shown), `${path}: same title, description and address before and after the app runs${JSON.stringify(served) === JSON.stringify(shown) ? '' : ` ${JSON.stringify(served)} / ${JSON.stringify(shown)}`}`);
+  // Every text of the first HTML stands in the finished page too: what a search engine is served is what a customer sees.
+  const lost = await page.evaluate((h) => { const key = (t) => t.toLowerCase().replace(/[^\p{L}\p{N}৳]+/gu, ''); const whole = key(document.body.textContent); const first = new DOMParser().parseFromString(h, 'text/html').getElementById('root'); first.querySelectorAll('script, style').forEach((e) => e.remove());
+    const out = []; const walk = document.createTreeWalker(first, NodeFilter.SHOW_TEXT); let n = 0; for (let t; (t = walk.nextNode());) { const k = key(t.data); if (!k) continue; n++; if (!whole.includes(k)) out.push(t.data.trim().slice(0, 60)); } return { n, out, h1: first.querySelector('h1')?.textContent, app: document.querySelector('h1')?.textContent }; }, html);
+  check(lost.out.length === 0 && (lost.h1 ?? '').trim() === (lost.app ?? '').trim(), `${path}: all ${lost.n} texts of the first HTML are on the page, under the same heading "${lost.app}"${lost.out.length ? ` MISSING: ${lost.out.join(' | ')}` : ''}${lost.h1 === lost.app ? '' : ` (first "${lost.h1}")`}`);
 };
 const bangla = (text) => text.split('\n').filter((l) => /[\u0985-\u09b9\u09be-\u09cc]/.test(l));
 const button = (page) => page.getByRole('button', { name: 'Complete order', exact: true });
@@ -114,7 +118,7 @@ for (const [name, zone, want, area, district, address, mail, row] of rows) check
 }
 
 // ── every page, five widths ──
-const pages = ['/', '/shop', '/shop?cat=kids-games', '/product/step-first-walker-moon-light', '/cart', '/checkout', '/track-order', '/contact', '/faq', '/about', '/shipping-policy', '/return-policy', '/refund-policy', '/privacy-policy', '/terms', '/login', '/wishlist', '/no-such-page'];
+const pages = ['/', '/shop', '/offers', '/collections/kids-games', '/product/step-first-walker-moon-light', '/cart', '/checkout', '/track-order', '/contact', '/faq', '/about', '/shipping-policy', '/return-policy', '/refund-policy', '/privacy-policy', '/terms', '/login', '/wishlist', '/no-such-page'];
 for (const w of [320, 360, 390, 412, 1280]) {
   const c = await browser.newContext(w < 700 ? phone(w) : desk); const page = await watched(await c.newPage()); const errs = []; watch(page, errs); follow(page); const told = new Set();
   await page.goto(`${B}/product/table-ball-happy-winner`); await page.getByRole('button', { name: 'Add to Cart', exact: true }).click(); await page.getByText('Added to cart').first().waitFor();

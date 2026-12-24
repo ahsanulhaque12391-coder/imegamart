@@ -14,7 +14,7 @@
 ```
 rahammega100/
 ├── public_html/          ← ডোমেইনের document root-এ যাবে
-│   ├── index.html, assets/, images/, robots.txt, .htaccess, prerender.php
+│   ├── index.html, assets/, images/, robots.txt, .htaccess, boot.php
 │   ├── api/              ← PHP ব্যাকএন্ড
 │   ├── uploads/          ← পণ্যের ছবি/ভিডিও (ভিতরে শুধু সুরক্ষা .htaccess)
 │   ├── storage/backups/  ← অ্যাডমিনের ব্যাকআপ (ওয়েব থেকে বন্ধ)

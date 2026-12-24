@@ -32,18 +32,11 @@ RewriteRule ^product-feed\.xml$ /api/product-feed.php [L]
 # Google Merchant Center Feed
 RewriteRule ^google-feed\.xml$ /api/google-feed.php [L]
 
-# ── Bot Prerender — serve OG meta tags to crawlers ──
-RewriteCond %{HTTP_USER_AGENT} (facebookexternalhit|Facebot|Twitterbot|LinkedInBot|WhatsApp|TelegramBot|Slackbot|Discordbot|Pinterest|TikTok|Bytespider) [NC]
-RewriteCond %{REQUEST_URI} !^/api/ [NC]
-RewriteCond %{REQUEST_URI} !^/uploads/ [NC]
-RewriteCond %{REQUEST_FILENAME} !-f
-RewriteRule ^(.*)$ /prerender.php [L,QSA]
-
-# Every SPA route through boot.php: index.html plus a real 404 status for unknown
-# paths, a per-page canonical, and on "/" the hero banner preload inlined (LCP)
+# Every page through boot.php: index.html with the page's own first screen, title and
+# picture in it (customers, search engines and link previews get the same), and a real
+# 404 status for unknown paths
 RewriteRule ^$ /boot.php [L]
 
-# SPA fallback (humans only — bots handled above)
 RewriteRule ^index\.html$ - [L]
 RewriteCond %{REQUEST_FILENAME} !-f
 RewriteCond %{REQUEST_FILENAME} !-d

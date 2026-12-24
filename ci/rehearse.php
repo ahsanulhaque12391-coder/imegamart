@@ -45,9 +45,9 @@ $pw = bin2hex(random_bytes(12)); $pdo->prepare('UPDATE admin_users SET password_
 [$code, $raw] = $http('/api/auth.php', ['action' => 'login', 'email' => $u['email'], 'password' => $pw]);
 echo "admin sign-in: $code " . json_encode(json_decode($raw, true)['success'] ?? null) . ', session records now ' . $pdo->query("SELECT COUNT(*) FROM site_settings WHERE setting_key LIKE 'auth\\_token\\_%'")->fetchColumn() . "\n";
 $slug = $pdo->query('SELECT slug FROM products WHERE is_active = 1 ORDER BY id DESC LIMIT 1')->fetchColumn();
-foreach (['/', '/shop', '/shop?cat=monglee-toys', '/shop?cat=baby-item-toys', "/product/$slug", '/checkout', '/contact', '/privacy-policy', '/nope'] as $path) {
+foreach (['/', '/shop', '/offers', '/collections/monglee-toys', '/collections/baby-item-toys', '/shop?cat=baby-item-toys', '/shop?offer=1', "/product/$slug", '/checkout', '/contact', '/privacy-policy', '/nope'] as $path) {
     [$code, $raw] = $http($path); preg_match('/<title>([^<]*)/', $raw, $t); preg_match('/rel="canonical"[^>]*href="([^"]*)/', $raw, $l);
     echo "$code $path | " . html_entity_decode($t[1] ?? '-') . ' | ' . ($l[1] ?? '-') . (preg_match('/(Warning|Fatal error|Notice|Deprecated)<?\/?b?>?:/', $raw) ? ' PHP ERROR' : '') . "\n";
 }
-[$code, $raw] = $http('/shop?cat=baby-item-toys', null, ['User-Agent: facebookexternalhit/1.1']); preg_match('/og:url"[^>]*content="([^"]*)/', $raw, $l); echo "$code Facebook preview | " . ($l[1] ?? '-') . "\n";
+[$code, $raw] = $http('/collections/baby-item-toys', null, ['User-Agent: facebookexternalhit/1.1']); preg_match('/og:url"[^>]*content="([^"]*)/', $raw, $l); echo "$code Facebook preview | " . ($l[1] ?? '-') . "\n";
 foreach (['/api/products.php', '/api/categories.php', '/product-feed.xml', '/google-feed.xml', '/sitemap.xml'] as $path) { [$code, $raw] = $http($path); echo "$code $path " . strlen($raw) . ' bytes' . (str_contains($path, 'feed') ? ', colours named ' . substr_count($raw, '<g:color>') . ' of ' . substr_count($raw, '<item>') . ' items' : '') . "\n"; }

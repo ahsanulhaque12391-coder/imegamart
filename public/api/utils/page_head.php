@@ -1,8 +1,8 @@
 <?php
 /**
  * Title, description and address of the shop's pages. The words are in page_head.json, which the
- * app's pages read too (src/components/seo/PageHead.tsx). boot.php puts them in the first HTML
- * and prerender.php in link previews, so nobody is told that the contact page is the home page.
+ * app's pages read too (src/components/seo/PageHead.tsx). boot.php puts them in the first HTML,
+ * so that no search engine or link preview is told that the contact page is the home page.
  */
 
 /** @return array{head: array<string, array{0:string, 1:string}>, private: array<string, string>} */

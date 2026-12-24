@@ -8,7 +8,7 @@ await Promise.all([1, 2, 3].map(async () => {
     const c = await browser.newContext({ viewport: { width: 1280, height: 900 } }); const page = await watched(await c.newPage());
     try {
       await page.goto(`${B}/product/table-ball-happy-winner`); await page.getByRole('button', { name: 'Add to Cart', exact: true }).click(); await page.getByText('Added to cart').first().waitFor();
-      for (const path of ['/', '/shop', '/shop?cat=kids-games', '/', '/shop', '/product/step-first-walker-moon-light']) {
+      for (const path of ['/', '/shop', '/collections/kids-games', '/', '/shop', '/product/step-first-walker-moon-light']) {
         await page.goto(B + path); await page.waitForLoadState('networkidle', { timeout: 8000 }).catch(() => {});
         for (let y = 0; y < 5000; y += 700) { await page.evaluate((t) => window.scrollTo(0, t), y); await page.waitForTimeout(40); }
         await page.evaluate(() => window.scrollTo(0, 0)); await page.waitForTimeout(250); await page.evaluate(all); await page.screenshot({ type: 'jpeg', quality: 60 }); n++;

@@ -5,8 +5,8 @@ import { sendServerSideEvent } from '@/lib/serverTracking';
 
 const page = readFileSync('index.html', 'utf8')
   .replace(/%VITE_GTM_ID%/g, 'GTM-T6WG27D3').replace(/%VITE_META_PIXEL_ID%/g, '1686401559576057').replace(/%VITE_GA4_ID%/g, 'G-8FT8N01G1W');
-/** The page's first three scripts (switches + GTM, Meta, TikTok), run as on the live address. */
-const head = [...page.matchAll(/<script>([\s\S]*?)<\/script>/g)].slice(0, 3).map((m) => m[1]);
+/** The page's three tag scripts (switches + GTM, Meta, TikTok), run as on the live address. */
+const head = [...page.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) => m[1]).filter((code) => /__immLive|TiktokAnalyticsObject/.test(code));
 
 function openPage(cookie: string) {
   const jar = [cookie]; const loaded: string[] = [];

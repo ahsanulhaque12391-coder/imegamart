@@ -16,6 +16,16 @@ function isStaffBrowser(): bool
     return ctype_digit($countedUntil) && (int) $countedUntil <= time();
 }
 
+/**
+ * Search engines and speed tests run the page too, and are no customers either. Google's speed test
+ * calls itself a "moto g power (2022)": real phones have not sent a model name since Chrome 110.
+ * (Cubot is a make of phone.)
+ */
+function isRobot(): bool
+{
+    return preg_match('/(?<!cu)bot\b|crawler|spider|lighthouse|headlesschrome|gtmetrix|\bptst\b|google-inspectiontool|moto g power \(2022\)/i', (string) ($_SERVER['HTTP_USER_AGENT'] ?? '')) === 1;
+}
+
 /** At every admin sign-in and session check, so its year starts again. Readable by the page. */
 function markStaffBrowser(): void
 {
