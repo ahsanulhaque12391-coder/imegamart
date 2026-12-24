@@ -31,6 +31,18 @@ test('nothing of the app is asked for before the first screen has been painted',
   expect(html).not.toMatch(/<script[^>]* src=|rel="?(modulepreload|preload|stylesheet)/);
 });
 
+test('the taka sign is there from the first drawing', async ({ page }) => {
+  // Neither web font has one, and looking for it among the phone's own fonts costs more than the rest of the page.
+  await page.route('**/assets/**', (route) => route.abort());
+  await page.goto('/');
+  const taka = () => page.evaluate(() => [...document.fonts].filter((f) => f.family === 'Taka').map((f) => `${f.weight} ${f.status}`));
+  expect(await taka()).toEqual(['400 500 loaded', '600 900 loaded']);
+  await page.unroute('**/assets/**');
+  await page.goto('/product/premium-wireless-earbuds');
+  await expect(page.locator('#main-content')).toBeVisible();
+  for (const text of ['h1', 'main p']) expect(await page.locator(text).first().evaluate((el) => getComputedStyle(el).fontFamily)).toContain('Taka');
+});
+
 test('a page that is still loading is taller than the screen', async ({ page }) => {
   // Google's tag starts with the page and asks at the load event how much of it is on screen.
   // If what stands there until the shop is drawn fits the screen, every visit counts as "scrolled 90%".

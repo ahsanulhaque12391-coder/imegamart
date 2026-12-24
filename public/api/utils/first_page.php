@@ -7,8 +7,9 @@
  *
  * Google calls a page ready when its largest text or picture was painted, and a later copy counts
  * again only if it is larger. So nothing here is smaller than the app's own copy: text of several
- * lines is justified (its lines reach the edge), pictures are 1px larger on each side, and --bf/--bh
- * (index.html) make the phone's own letters as wide as those of the web fonts, which come later.
+ * lines is justified (its lines reach the edge) and a little tighter (it never takes a line more and
+ * pushes the rest off the screen), pictures are 1px larger on each side, and --bf/--bh (index.html)
+ * make the phone's own letters as wide as those of the web fonts, which come later.
  *
  * The words are in page_text.json: the app imports its long texts from there, and
  * src/test/firstPage.test.ts keeps the short ones equal to src/lib/translationsEn.ts.
@@ -44,7 +45,7 @@ const FP_CSS = [
         . '@media(min-width:1280px){.b-g{grid-template-columns:repeat(4,minmax(0,1fr))}}',
     'doc' => '.b-d ul{list-style:disc}.b-d ol{list-style:decimal}.b-d{padding-top:24px}@media(min-width:768px){.b-d{max-width:768px;padding-top:40px}}'
         . '.b-d h1{margin-bottom:24px}.b-d section{margin-bottom:24px}.b-d h2{margin-bottom:8px;font-size:H18;font-weight:600}'
-        . '.b-d p,.b-d ul,.b-d ol,.b-d dl{margin:0;line-height:28.8px;text-align:justify;color:rgba(18,24,38,.9)}.b-d ul,.b-d ol{padding-left:24px}.b-d li{margin-bottom:4px}.b-d li:last-child{margin:0}'
+        . '.b-d p,.b-d ul,.b-d ol,.b-d dl{margin:0;line-height:28.8px;letter-spacing:-.16px;text-align:justify;color:rgba(18,24,38,.9)}.b-d ul,.b-d ol{padding-left:24px}.b-d li{margin-bottom:4px}.b-d li:last-child{margin:0}'
         . '.b-d section a{color:#121826;font-weight:500;text-decoration:underline;text-underline-offset:4px}.b-d p.b-m{font-size:B15;line-height:27px;color:#4C5361}.b-d dt{font-weight:500}.b-d dd{margin:0 0 8px}',
     'faq' => '.b-q{border:1px solid #E5E7EB;border-radius:12px}.b-q details+details{border-top:1px solid #E5E7EB}.b-q summary{display:flex;align-items:center;min-height:56px;padding:12px 16px;font-size:H16;line-height:24px;font-weight:600;letter-spacing:-.02em;list-style:none}'
         . '.b-q summary::-webkit-details-marker{display:none}.b-d .b-q p{padding:0 16px 16px;font-size:B15;line-height:27px;color:rgba(18,24,38,.85)}',
@@ -63,7 +64,7 @@ const FP_CSS = [
         . '.b .b-o h1{font-size:H24;line-height:30px}.b-o p{margin-top:8px;font-size:B15;line-height:24px}.b-pr{margin-top:20px!important}.b-pr b{font-size:B30!important;line-height:37.5px;font-weight:600}.b-pr s,.b-pr em{margin-left:8px;font-size:B16;font-style:normal}.b-pr em{font-weight:600;color:#B3141F}'
         . '.b-o p.b-txt{font-size:B16;line-height:25.6px;color:rgba(18,24,38,.85)}.b-ok{font-weight:500;color:#1D7C52}.b-o .b-z{height:48px;margin-top:20px}'
         . '@media(min-width:768px){.b-o{grid-template-columns:1fr 1fr;gap:40px}.b .b-o h1{font-size:H30;line-height:37.5px}.b-pr b{font-size:B34!important;line-height:42.5px}}@media(min-width:1024px){.b-o{grid-template-columns:minmax(0,1fr) minmax(0,520px)}}@media(min-width:1280px){.b-o{gap:56px}}'
-        . '.b-th{display:flex;gap:8px;height:80px;padding-top:12px}.b-th i{width:64px;height:64px;border-radius:8px;background:#EDEFF2}.b-more{margin-top:40px;max-width:720px}.b-more ul{margin:0;padding-left:24px;list-style:disc}.b-more h2{margin:40px 0 12px}.b-more p,.b-more li{white-space:pre-line;line-height:28.8px;color:rgba(18,24,38,.9)}',
+        . '.b-th{display:flex;gap:8px;height:80px;padding-top:12px}.b-th i{width:64px;height:64px;border-radius:8px;background:#EDEFF2}.b-more{margin-top:40px;max-width:720px;content-visibility:auto;contain-intrinsic-size:auto 900px}.b-more ul{margin:0;padding-left:24px;list-style:disc}.b-more h2{margin:40px 0 12px}.b-more p,.b-more li{white-space:pre-line;line-height:28.8px;color:rgba(18,24,38,.9)}',
     'home' => '.b-hr{position:relative;aspect-ratio:1718/916;overflow:hidden;border-radius:12px;background:#EEF0F3}.b-hr img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}.b-hs{padding:16px 12px 14px}@media(min-width:640px){.b-hs{padding:20px 24px 14px}}'
         . '.b-hs a{border-radius:12px;background:#121826}.b-hs a img{width:100%;height:100%;border-radius:12px;object-fit:cover}@media(max-width:1023px){.b-hs>a{display:none}}@media(min-width:1024px){.b-hs{display:grid;grid-template-columns:2.05fr 1fr;grid-template-rows:1fr 1fr;gap:14px;padding:20px 32px 14px}.b-hs .b-hr{grid-row:span 2}.b-hs.b-one{display:block}.b-hs>a{min-height:0;overflow:hidden}.b-hs>a:nth-child(2):last-child{grid-row:span 2}}'
         . '.b-tr{display:none}@media(min-width:768px){.b-tr{display:block;height:61px;margin:0 24px;border:1px solid #E5E7EB;border-radius:12px;background:#fff}}@media(min-width:1024px){.b-tr{margin:0 32px}}'

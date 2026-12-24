@@ -122,8 +122,10 @@ export default function Footer() {
     );
   }
 
+  // The browser lays it out only when somebody scrolls near it. Its Bangla heading alone brought a
+  // font of 75 KB to every phone. The sizes are its height, for the scroll bar until then.
   return (
-    <footer className="relative mb-[60px] overflow-hidden pb-8 pt-14 md:mb-0"
+    <footer className="relative mb-[60px] overflow-hidden pb-8 pt-14 [contain-intrinsic-size:auto_1420px] [content-visibility:auto] md:mb-0 lg:[contain-intrinsic-size:auto_930px]"
       style={{ background: 'radial-gradient(60% 70% at 10% 85%, rgba(215,26,40,.14), transparent 70%), radial-gradient(55% 60% at 92% 30%, rgba(215,26,40,.10), transparent 70%), linear-gradient(180deg,#f8f9fa 0%,#fdf2f3 100%)' }}>
       <div className="relative mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
         <h2 className="mb-8 text-center text-2xl font-extrabold tracking-tight text-gray-900 sm:mb-10 sm:text-3xl lg:text-4xl">
