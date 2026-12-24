@@ -271,9 +271,10 @@
       });
     </script>
     <script>
-      // The app, and what it asks for first, load as soon as the page above has been painted. Until then its
-      // pictures have the line to themselves: a phone shows them about a second earlier. A page opened in a
-      // background tab is not painted, so 300 ms at most.
+      // The app, and what it asks for first, load once the page above has been painted and its main picture is
+      // there (1 s at most). Until then the pictures have the line to themselves: side by side with the app's
+      // files, a slow phone showed the banner three seconds later. A page opened in a background tab is not
+      // painted, so 300 ms at most.
       (function (d, w) {
         // A tap before the app has started opens the link like any other site's. Where the visitor came from
         // (the ad's click id and utm_ words) stands only in this first address, so it goes along.
@@ -309,8 +310,15 @@
           });
           if (main) add("script", { type: "module", crossOrigin: "", fetchPriority: "low", src: main });
         };
-        requestAnimationFrame(function () { setTimeout(start); });
-        setTimeout(start, 300);
+        var first = d.querySelector("#root [data-first]");
+        var painted = function () {
+          if (!first || first.complete) return start();
+          first.addEventListener("load", start);
+          first.addEventListener("error", start);
+          setTimeout(start, 1000);
+        };
+        requestAnimationFrame(function () { setTimeout(painted); });
+        setTimeout(painted, 300);
       })(document, window);
     </script>
     <script type="module" src="/src/main.tsx"></script>

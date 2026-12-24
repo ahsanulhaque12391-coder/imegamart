@@ -13,7 +13,12 @@ const page = () => render(
   </MemoryRouter>,
 );
 
-afterEach(() => { screenOf(wide); vi.useRealTimers(); });
+afterEach(() => {
+  // What was still to come is drawn, so that the next test starts with an empty queue.
+  if (vi.isFakeTimers()) act(() => { vi.runAllTimers(); });
+  vi.useRealTimers();
+  screenOf(wide);
+});
 
 describe("what is below a phone's first screen", () => {
   it('is drawn after the top, one part after the other', () => {

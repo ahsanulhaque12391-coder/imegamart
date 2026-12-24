@@ -9,7 +9,7 @@
  * again only if it is larger. So nothing here is smaller than the app's own copy: text of several
  * lines is justified (its lines reach the edge) and a little tighter (it never takes a line more and
  * pushes the rest off the screen), pictures are 1px larger on each side, and --bf/--bh (index.html)
- * make the phone's own letters as wide as those of the web fonts, which come later.
+ * make the phone's own letters as wide as those of the web fonts, which come later (--bb: the Bangla ones).
  *
  * The words are in page_text.json: the app imports its long texts from there, and
  * src/test/firstPage.test.ts keeps the short ones equal to src/lib/translationsEn.ts.
@@ -18,7 +18,7 @@ require_once __DIR__ . '/page_head.php';
 require_once __DIR__ . '/product_list.php';
 
 const FP_CSS = [
-    'base' => '.b,.b *{box-sizing:border-box}.b{font-size:B16;line-height:1.6;font-family:Taka,system-ui,sans-serif;color:#121826}.b a{color:inherit;text-decoration:none}.b img{display:block}.b h1,.b h2,.b h3{font-family:inherit;font-weight:700}'
+    'base' => '.b,.b *{box-sizing:border-box}.b{--bl:var(--bf,1);--bt:var(--bh,1);font-size:B16;line-height:1.6;font-family:Taka,system-ui,sans-serif;color:#121826}.b a{color:inherit;text-decoration:none}.b img{display:block}.b h1,.b h2,.b h3{font-family:inherit;font-weight:700}'
         . '.b h1{margin:0;font-size:H28;line-height:33.6px;letter-spacing:-.02em}@media(min-width:768px){.b h1{font-size:H36;line-height:43.2px}}'
         . '.b h2{margin:0;font-size:H20;line-height:28px;letter-spacing:-.02em}.b p{margin:0}.b-m{color:#4C5361}'
         . '.b-n{display:flex;align-items:center;gap:6px;margin-bottom:12px;font-size:B14;line-height:20px;color:#4C5361;white-space:nowrap}'
@@ -45,7 +45,7 @@ const FP_CSS = [
         . '@media(min-width:1280px){.b-g{grid-template-columns:repeat(4,minmax(0,1fr))}}',
     'doc' => '.b-d ul{list-style:disc}.b-d ol{list-style:decimal}.b-d{padding-top:24px}@media(min-width:768px){.b-d{max-width:768px;padding-top:40px}}'
         . '.b-d h1{margin-bottom:24px}.b-d section{margin-bottom:24px}.b-d h2{margin-bottom:8px;font-size:H18;font-weight:600}'
-        . '.b-d p,.b-d ul,.b-d ol,.b-d dl{margin:0;line-height:28.8px;letter-spacing:-.16px;text-align:justify;color:rgba(18,24,38,.9)}.b-d ul,.b-d ol{padding-left:24px}.b-d li{margin-bottom:4px}.b-d li:last-child{margin:0}'
+        . '.b-d p,.b-d li{font-size:B16}.b-d p,.b-d ul,.b-d ol,.b-d dl{margin:0;line-height:28.8px;letter-spacing:-.16px;text-align:justify;color:rgba(18,24,38,.9)}.b-d ul,.b-d ol{padding-left:24px}.b-d li{margin-bottom:4px}.b-d li:last-child{margin:0}'
         . '.b-d section a{color:#121826;font-weight:500;text-decoration:underline;text-underline-offset:4px}.b-d p.b-m{font-size:B15;line-height:27px;color:#4C5361}.b-d dt{font-weight:500}.b-d dd{margin:0 0 8px}',
     'faq' => '.b-q{border:1px solid #E5E7EB;border-radius:12px}.b-q details+details{border-top:1px solid #E5E7EB}.b-q summary{display:flex;align-items:center;min-height:56px;padding:12px 16px;font-size:H16;line-height:24px;font-weight:600;letter-spacing:-.02em;list-style:none}'
         . '.b-q summary::-webkit-details-marker{display:none}.b-d .b-q p{padding:0 16px 16px;font-size:B15;line-height:27px;color:rgba(18,24,38,.85)}',
@@ -84,6 +84,9 @@ const FP_CARD_MAX = 320;
 const FP_PHOTO_SIZES = '(min-width: 1280px) 640px, (min-width: 1024px) 400px, (min-width: 768px) 340px, (min-width: 640px) 592px, calc(100vw - 32px)';
 const FP_PHOTO_MAX = 960;
 
+// Beside the two measurements in index.html, on the pages that show Bangla: 4228 is the sample's width in Hind Siliguri at 100px.
+const FP_BANGLA = '<script>try{var bx=document.createElement("canvas").getContext("2d");bx.font="100px system-ui,sans-serif";document.documentElement.style.setProperty("--bb",Math.min(1.3,Math.max(.75,1.02*4228/bx.measureText("নরম কুশন ও দুই পাশের মজবুত হাতল, শিশুর জন্য আরামদায়ক। অর্ডার করলে আপনার নাম ও নম্বর আমরা রাখি।").width)).toFixed(4))}catch(e){}</script>';
+
 // The app's page behind each of these (src/pages), whose files boot.php names so that they load with the app.
 const FP_APP = ['/' => 'Index', '/shop' => 'ShopPage', '/offers' => 'ShopPage', 'category' => 'ShopPage', 'product' => 'ProductPage', '/cart' => 'CartPage', '/checkout' => 'CheckoutPage',
     '/contact' => 'ContactPage', '/faq' => 'FAQPage', '/track-order' => 'TrackOrderPage', '/login' => 'CustomerLoginPage', '/profile' => 'CustomerProfilePage', '/wishlist' => 'WishlistPage', '/compare' => 'ComparePage',
@@ -111,6 +114,20 @@ function fpSay(string $key, array $vars = []): string
 {
     $say = fpTexts()['say'];
     return fpEsc(fpFill((string) ((($vars['count'] ?? null) === 1 ? $say[$key . '_one'] ?? null : null) ?? $say[$key]), $vars));
+}
+
+/**
+ * For a text with Bangla in it: letters of a size between the fitted Latin and the fitted Bangla one, by its
+ * share of each (a Bangla letter takes 45 where any other sign takes 39). $kind: "f" for texts, "h" for headings.
+ */
+function fpBangla(string $text, string $kind = 'f'): string
+{
+    $bangla = preg_match_all('/[\x{0980}-\x{09F1}]/u', $text); // up to the taka sign, which has a font of its own
+    if (!$bangla) {
+        return '';
+    }
+    $share = round(45 * $bangla / (45 * $bangla + 39 * (mb_strlen($text) - $bangla)), 2);
+    return " style=\"--b$kind:calc(var(--bb,1)*$share + var(--b" . ($kind === 'f' ? 'l' : 't') . ')*' . (1 - $share) . ')"';
 }
 
 /** 125000.5 → "1,25,000.5", as src/lib/format.ts writes it. */
@@ -201,7 +218,7 @@ function fpCard(array $p, int $i, string $heading): string
     $load = $i < 2 ? 'fetchpriority="high"' . ($i === 0 ? ' data-first' : '') : ($i < 4 ? '' : 'loading="lazy"');
     return '<a class="b-k" href="/product/' . rawurlencode((string) $p['slug']) . '"><span class="b-p">'
         . ($photo !== '' ? fpImg($photo, FP_CARD_SIZES, FP_CARD_MAX, (string) $p['name'], $load) : '') . $badge . '</span>'
-        . "<$heading>" . fpEsc((string) $p['name']) . "</$heading><p>" . fpPrice((float) $p['price']) . ($off > 0 ? '<s>' . fpPrice((float) $p['original_price']) . '</s>' : '') . '</p>'
+        . "<$heading" . fpBangla((string) $p['name']) . '>' . fpEsc((string) $p['name']) . "</$heading><p>" . fpPrice((float) $p['price']) . ($off > 0 ? '<s>' . fpPrice((float) $p['original_price']) . '</s>' : '') . '</p>'
         . ((int) ($p['sold_count'] ?? 0) > 0 ? '<small>' . fpSay('product.soldCount', ['count' => (int) $p['sold_count']]) . '</small>' : '')
         . "<span class=\"b-w\">$buttons</span></a>";
 }
@@ -312,11 +329,11 @@ function fpProduct(array $p, ?string $category, array $rating, array $related): 
     }
     $shots = count($p['images'] ?? []) + count($p['media'] ?? []);
     return ['css' => ['product'], 'html' => '<div class="b b-c">' . str_replace('class="b-n"', 'class="b-n" style="height:24px;margin-bottom:16px"', fpCrumbs($crumbs)) . '<div class="b-o"><div><div class="b-ph">'
-        . ($photo !== '' ? fpImg($photo, FP_PHOTO_SIZES, FP_PHOTO_MAX, '', 'fetchpriority="high" data-first') : '') . '</div>' . ($shots > 1 ? '<div class="b-th">' . str_repeat('<i></i>', min($shots, 5)) . '</div>' : '') . '</div><div><h1>' . fpEsc((string) $p['name']) . '</h1>'
+        . ($photo !== '' ? fpImg($photo, FP_PHOTO_SIZES, FP_PHOTO_MAX, '', 'fetchpriority="high" data-first') : '') . '</div>' . ($shots > 1 ? '<div class="b-th">' . str_repeat('<i></i>', min($shots, 5)) . '</div>' : '') . '</div><div><h1' . fpBangla((string) $p['name'], 'h') . '>' . fpEsc((string) $p['name']) . '</h1>'
         . ($about ? '<p class="b-m">' . implode(' · ', $about) . '</p>' : '') . ($rating ? '<p class="b-m" style="line-height:44px">★ ' . $rating['average'] . ' (' . $rating['count'] . ')</p>' : '')
         . '<p class="b-pr"><b>' . fpPrice((float) $p['price']) . '</b>' . ($off > 0 ? '<s>' . fpPrice((float) $p['original_price']) . '</s><em>' . fpSay('price.off', ['pct' => fpNumber($off)]) . '</em>' : '') . '</p>'
         . '<p class="' . ($stock > 5 ? 'b-ok' : 'b-m') . "\">$state</p>"
-        . (trim((string) ($p['short_description'] ?? '')) !== '' ? '<p class="b-txt">' . fpEsc((string) $p['short_description']) . '</p>' : '')
+        . (trim((string) ($p['short_description'] ?? '')) !== '' ? '<p class="b-txt"' . fpBangla((string) $p['short_description']) . '>' . fpEsc((string) $p['short_description']) . '</p>' : '')
         . str_repeat('<div class="b-z"></div>', 3) . '</div></div>' . ($more !== '' ? "<div class=\"b-more\">$more</div>" : '') . '</div>'];
 }
 
@@ -356,8 +373,8 @@ function fpDoc(array $doc, array $shop): array
                 $body .= $rows ? '<dl>' . implode('', array_map(fn ($k, $v) => "<dt>$k</dt><dd>" . fpEsc(trim((string) $v)) . '</dd>', array_keys($rows), $rows)) . '</dl>' : '';
                 continue;
             }
-            $body .= is_array($value) ? "<$kind><li>" . implode('</li><li>', array_map('fpInline', $value)) . "</li></$kind>"
-                : ($kind === 'note' ? '<p class="b-m">' : '<p>') . fpInline($value) . '</p>';
+            $body .= is_array($value) ? "<$kind>" . implode('', array_map(fn ($line) => '<li' . fpBangla($line) . '>' . fpInline($line) . '</li>', $value)) . "</$kind>"
+                : '<p' . ($kind === 'note' ? ' class="b-m"' : '') . fpBangla($value) . '>' . fpInline($value) . '</p>';
         }
         $html .= $body !== '' ? '<section>' . (isset($s['h']) ? '<h2>' . fpEsc($s['h']) . '</h2>' : '') . $body . '</section>' : '';
     }
@@ -605,7 +622,11 @@ function firstPage(string $route, array $get, array $found, array $shop, callabl
 {
     $kind = isset($found['product']) ? 'product' : (isset($found['category']) ? 'category' : $route);
     $doc = fpTexts()['docs'][$route] ?? null;
-    return $doc !== null ? fpDoc($doc, $shop) + ['app' => 'DocPage'] : fpPage($kind, $route, $get, $found, $shop, $db) + ['app' => FP_APP[$kind] ?? ''];
+    $page = $doc !== null ? fpDoc($doc, $shop) + ['app' => 'DocPage'] : fpPage($kind, $route, $get, $found, $shop, $db) + ['app' => FP_APP[$kind] ?? ''];
+    if (str_contains($page['html'] ?? '', 'var(--bb')) {
+        $page['html'] = FP_BANGLA . $page['html'];
+    }
+    return $page;
 }
 
 function fpPage(string $kind, string $route, array $get, array $found, array $shop, callable $db): array

@@ -31,6 +31,28 @@ test('nothing of the app is asked for before the first screen has been painted',
   expect(html).not.toMatch(/<script[^>]* src=|rel="?(modulepreload|preload|stylesheet)/);
 });
 
+test("the page's main picture comes before the files of the app, which wait a second at most", async ({ page }) => {
+  const order: string[] = [];
+  page.on('request', (r) => { if (/\/assets\/index-[^/]*\.js$/.test(r.url())) order.push('app'); });
+  await page.route((url) => url.pathname === '/', async (route) => {
+    const answer = await route.fetch();
+    await route.fulfill({ response: answer, body: (await answer.text()).replace('<!--page-->', '<!--page--><img data-first src="/main-picture.svg" alt="">') });
+  });
+  await page.route('**/main-picture.svg', async (route) => {
+    await new Promise((done) => setTimeout(done, 500));
+    order.push('picture');
+    await route.fulfill({ contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="9" height="9"/>' });
+  });
+  await page.goto('/');
+  await expect.poll(() => order.includes('app')).toBe(true);
+  expect(order[0]).toBe('picture');
+
+  await page.unroute('**/main-picture.svg');
+  await page.route('**/main-picture.svg', () => { /* no answer */ });
+  await page.goto('/', { waitUntil: 'commit' });
+  await expect(page.locator('#main-content')).toBeVisible();
+});
+
 test('the taka sign is there from the first drawing', async ({ page }) => {
   // Neither web font has one, and looking for it among the phone's own fonts costs more than the rest of the page.
   await page.route('**/assets/**', (route) => route.abort());

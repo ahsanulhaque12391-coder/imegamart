@@ -137,6 +137,9 @@ T::ok(str_contains($html, 'music-bouncer') && !str_contains($html, 'table-ball')
 $html = $brGet('/faq')['html'];
 T::ok(str_contains($html, '৳130') && str_contains($html, 'orders of ৳1,500'), 'the FAQ has the shop\'s own delivery charges');
 T::ok(!str_contains($brGet('/terms')['html'], '{{') && !str_contains($html, '{{'), 'no text is left with a gap');
+T::ok(preg_match('#<script>try\{var bx=.*?</script>.*?<p style="--bf:calc\(var\(--bb,1\)\*0\.77 \+ var\(--bl\)\*0\.23\)">Checkout-এ#s', $brGet('/privacy-policy')['html']) === 1
+    && !str_contains($brGet('/terms')['html'], '--bb'), 'Bangla texts get letters as wide as the Bangla web font\'s; a page without any measures nothing');
+T::same(['', ' style="--bh:calc(var(--bb,1)*1 + var(--bt)*0)"'], [fpBangla('Baby Walker'), fpBangla('শিশু', 'h')], 'by their share of Bangla letters');
 foreach (FP_APP as $brKind => $brPageFile) {
     T::ok(is_file(__DIR__ . "/../../src/pages/$brPageFile.tsx"), "$brKind is drawn by $brPageFile.tsx");
 }
