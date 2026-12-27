@@ -47,7 +47,7 @@ interface CheckoutPageProps {
   embedded?: boolean;
   /** The line being bought when embedded: follows the product page's own quantity/variant pickers. */
   embeddedItem?: { productId: string; quantity: number; size?: string; color?: string };
-  /** Embedded only: the customer pressed Buy Now, so begin-checkout tracking may fire. */
+  /** Embedded only: the customer pressed Buy Now, which begins the checkout; so does filling in the form without it. */
   armed?: boolean;
   /** Embedded only: false when the product still needs a size or colour; the product page then says so at its pickers. */
   ready?: () => boolean;
@@ -234,13 +234,17 @@ export default function CheckoutPage({ embedded = false, embeddedItem, armed = t
     }));
   }, [customer]);
 
+  /** Checkout has begun: once, however the customer came to it. */
+  const noteCheckout = () => {
+    if (items.length === 0 || trackedCheckout.current) return;
+    trackedCheckout.current = true;
+    // begin_checkout click is tracked on the cart page button — not here (avoids duplicates).
+    trackInitiateCheckout(subtotal, itemCount, ecomItems(), undefined, trackedUser());
+  };
+
   useEffect(() => {
     getBkashPaymentType().then((type) => setBkashMerchantMode(type === 'merchant')).catch(() => {});
-    if (items.length > 0 && armed && !trackedCheckout.current) {
-      trackInitiateCheckout(subtotal, itemCount, ecomItems(), undefined, trackedUser());
-      // begin_checkout click is tracked on the cart page button — not here (avoids duplicates).
-      trackedCheckout.current = true;
-    }
+    if (armed) noteCheckout();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [items, subtotal, itemCount, armed]);
 
@@ -362,6 +366,7 @@ export default function CheckoutPage({ embedded = false, embeddedItem, armed = t
   const handleSubmit = async () => {
     if (submittingRef.current || loading || bkashLoading || redirecting) return;
     submittingRef.current = true;
+    noteCheckout(); // a remembered form can be sent without writing a letter
     try { await placeOrder(); } finally { submittingRef.current = false; }
   };
 
@@ -714,7 +719,7 @@ export default function CheckoutPage({ embedded = false, embeddedItem, armed = t
           {t('checkout.paymentCancelled')}
         </div>
       )}
-      <form id="checkout-form" noValidate onSubmit={(e) => { e.preventDefault(); void handleSubmit(); }} className="space-y-8">
+      <form id="checkout-form" noValidate onChangeCapture={noteCheckout} onSubmit={(e) => { e.preventDefault(); void handleSubmit(); }} className="space-y-8">
         <div className="space-y-8" onBlur={lead.onFieldBlur}>
           <ContactFields {...fields} onPhoneBlur={() => setPhoneTouched(true)} onEmailBlur={() => setErrors((e) => ({ ...e, email: emailError(form.email, t) }))} aside={!customer && (
             <Link to="/login" state={{ from: pathname + search, phone: form.phone }}

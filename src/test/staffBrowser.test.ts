@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { isCountedForTesting, isStaffBrowser, leaveBrowserOut } from '@/lib/staffBrowser';
+import { isCountedForTesting, isStaffBrowser, leaveBrowserOut, shopDomain } from '@/lib/staffBrowser';
 import { sendServerSideEvent } from '@/lib/serverTracking';
 
 const page = readFileSync('index.html', 'utf8')
@@ -71,6 +71,11 @@ describe('the switch in Admin → Tracking', () => {
     expect(state()).toEqual([false, true]);
     vi.setSystemTime(Date.now() + 2 * 3600e3);
     expect(state()).toEqual([true, false]);
+  });
+
+  it('is for every address of the shop, wherever the admin signs in', () => {
+    expect(['immbd.com', 'www.immbd.com', 'admin.immbd.com', 'localhost', '127.0.0.1'].map(shopDomain))
+      .toEqual(['; domain=.immbd.com', '; domain=.immbd.com', '; domain=.immbd.com', '', '']);
   });
 
   it('sends no server copy either', async () => {

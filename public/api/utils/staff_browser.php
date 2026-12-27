@@ -26,13 +26,12 @@ function isRobot(): bool
     return preg_match('/(?<!cu)bot\b|crawler|spider|lighthouse|headlesschrome|gtmetrix|\bptst\b|google-inspectiontool|moto g power \(2022\)/i', (string) ($_SERVER['HTTP_USER_AGENT'] ?? '')) === 1;
 }
 
-/** At every admin sign-in and session check, so its year starts again. Readable by the page. */
+/**
+ * At every admin sign-in and session check, so its year starts again. For the whole domain: the
+ * admin signs in on an address of its own, and the shop is visited on another.
+ */
 function markStaffBrowser(): void
 {
     $countedUntil = (string) ($_COOKIE[STAFF_BROWSER_COOKIE] ?? '');
-    if (!headers_sent()) {
-        setcookie(STAFF_BROWSER_COOKIE, ctype_digit($countedUntil) && (int) $countedUntil > time() ? $countedUntil : '1', [
-            'expires' => time() + 365 * 86400, 'path' => '/', 'secure' => cookieIsSecure(), 'httponly' => false, 'samesite' => 'Lax',
-        ]);
-    }
+    setSharedCookie(STAFF_BROWSER_COOKIE, ctype_digit($countedUntil) && (int) $countedUntil > time() ? $countedUntil : '1', 365);
 }

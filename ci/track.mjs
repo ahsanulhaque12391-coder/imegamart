@@ -1,7 +1,7 @@
 // One whole visit, from the first page to a placed order, with every tracking request written down and none sent.
 // The tag libraries come through Node; Chrome itself can reach only this test shop, so nothing gets to Google, Meta or TikTok.
 import { execFileSync } from 'node:child_process';
-import { writeFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { chromium } from '@playwright/test';
 const OUT = process.argv[2]; const ONLY = (process.argv[3] || '').split(',').filter(Boolean); const B = 'http://immbd.example';
@@ -13,6 +13,7 @@ const sql = (q) => execFileSync('docker', ['exec', 'db', 'mariadb', '-uroot', '-
 const cfg = { fbPixelId: '1686401559576057', fbPixelEnabled: true, gtmId: 'GTM-T6WG27D3', gtmEnabled: true, ga4Id: 'G-8FT8N01G1W', ga4Enabled: true, tiktokPixelId: 'DB9IQ8RC77UB3AQV2VHG', tiktokPixelEnabled: true };
 sql(`INSERT INTO site_settings (setting_key, setting_value) VALUES ('tracking_config', '${JSON.stringify(cfg)}') ON DUPLICATE KEY UPDATE setting_value = VALUES(setting_value)`);
 
+const OWN = (u) => u.hostname === 'immbd.example' || u.hostname.endsWith('.immbd.example');
 const cache = new Map();
 const lib = (href) => {
   const u = new URL(href); if (u.searchParams.has('domain')) u.searchParams.set('domain', 'immbd.com');
@@ -29,7 +30,7 @@ const isLib = (u, m) => m === 'GET' && ((u.hostname === 'www.googletagmanager.co
   try { writeFileSync(`${OUT}/gtm.json`, JSON.stringify(JSON.parse(js.slice(i, j + 1)), null, 1)); } catch (e) { writeFileSync(`${OUT}/gtm.json`, js.slice(i, j + 1)); console.log('container kept as text:', e.message); }
 }
 
-const browser = await chromium.launch({ channel: 'chrome', args: ['--host-resolver-rules=MAP immbd.example 127.0.0.1, MAP * ~NOTFOUND', '--unsafely-treat-insecure-origin-as-secure=http://immbd.example'] });
+const browser = await chromium.launch({ channel: 'chrome', args: ['--host-resolver-rules=MAP immbd.example 127.0.0.1, MAP *.immbd.example 127.0.0.1, MAP * ~NOTFOUND', '--unsafely-treat-insecure-origin-as-secure=http://immbd.example,http://office.immbd.example'] });
 const parse = (t) => { try { return JSON.parse(t); } catch { return null; } };
 const short = (v, n = 60) => (v == null ? '' : String(typeof v === 'string' ? v : JSON.stringify(v)).slice(0, n));
 
@@ -56,16 +57,16 @@ async function visit(label, { phone = false, init, patch, gateway = false, staff
       for (const line of post ? post.split('\n') : ['']) { const all = new URLSearchParams(u.search), own = new URLSearchParams(line); const p = { get: (k) => own.get(k) ?? all.get(k), keys: () => [...new Set([...all.keys(), ...own.keys()])] }; if (p.get('en')) add('Google', p.get('en'), p.get('ep.event_id'), { key: p.get('_c') ? 'key event' : '', user: ['em', 'epn.x', 'uid'].filter((k) => p.get(k)).join(' '), value: p.get('epn.value') || '', ids: short([...p.keys()].filter((k) => /^pr\d+$/.test(k)).map((k) => p.get(k).split('~').find((x) => x.startsWith('id'))?.slice(2))), url: short((p.get('dl') || '').replace(B, '')), title: short(p.get('dt'), 40) }); }
       return undefined;
     }
-    const own = u.hostname === 'immbd.example' && u.pathname.match(/\/api\/track\/(facebook|tiktok)\.php$/)?.[1];
+    const own = OWN(u) && u.pathname.match(/\/api\/track\/(facebook|tiktok)\.php$/)?.[1];
     if (own) { const j = parse(post) || {}; return add(own === 'facebook' ? 'Meta server' : 'TikTok server', j.event_name, j.event_id, { ids: short(j.custom_data?.content_ids), value: j.custom_data?.value ?? '', user: Object.keys(j.user_data || {}).filter((k) => j.user_data[k] && k !== 'client_user_agent').join(' ') + ` ${tail({ xid: sha(j.user_data?.external_id), ph: j.user_data?.ph, em: j.user_data?.em })}`, url: short((j.page_url || '').replace(B, '')) }); }
-    if (u.hostname !== 'immbd.example') { const k = `${u.hostname}${u.pathname}`; other.set(k, (other.get(k) || 0) + 1); }
+    if (!OWN(u)) { const k = `${u.hostname}${u.pathname}`; other.set(k, (other.get(k) || 0) + 1); }
     return undefined;
   };
   const c = await browser.newContext({ userAgent: phone ? UA_PHONE : UA, viewport: phone ? { width: 390, height: 780 } : { width: 1366, height: 768 }, isMobile: phone, hasTouch: phone });
   await c.route('**/*', async (r) => {
     const q = r.request(), u = new URL(q.url());
     if (gateway && u.hostname === 'immbd.example' && q.resourceType() === 'document') { const f = await r.fetch({ url: `http://127.0.0.1${u.pathname}${u.search}` }); return r.fulfill({ response: f, body: (await f.text()).replace(/<head[^>]*>/, (m) => m + GATEWAY) }); }
-    if (u.hostname === 'immbd.example') { note(q, u); return r.continue(); }
+    if (OWN(u)) { note(q, u); return r.continue(); }
     if (isLib(u, q.method())) { const f = await lib(u.href); return r.fulfill({ status: f.status, contentType: f.type, headers: { 'access-control-allow-origin': '*' }, body: patch ? patch(u, f.body) : f.body }); }
     note(q, u);
     // Answered as the platforms do (a refused request makes some libraries try a second address), still without sending anything.
@@ -101,7 +102,7 @@ async function visit(label, { phone = false, init, patch, gateway = false, staff
   const step = async (name, act, wait = 4200) => { at = name; try { await act(); } catch (e) { console.log(`   STEP FAILED ${name}: ${e.message.split('\n')[0].slice(0, 200)}`); } await page.waitForTimeout(wait); };
   const link = (href, exact = false) => page.evaluate(([h, e]) => { const l = [...document.querySelectorAll(e ? `a[href="${h}"]` : `a[href^="${h}"]`)].find((x) => x.getClientRects().length && new URL(x.href).pathname !== location.pathname); if (!l) throw new Error(`no link to ${h}`); l.click(); }, [href, exact]);
   const press = (name) => page.getByRole('button', { name, exact: true }).first().click({ timeout: 8000 });
-  if (steps) await steps({ page, step, link, press }); else {
+  if (steps) await steps({ page, step, link, press, c }); else {
   if (label.includes('admin')) await step('admin page', async () => { await page.goto(`${B}/ci-admin`, { waitUntil: 'load', timeout: 90000 }); await page.mouse.move(200, 200); await page.mouse.wheel(0, 60); await page.locator('input[type=password]').first().waitFor({ timeout: 15000 }); }, 9000);
   await step('landing', async () => { await page.goto(`${B}/`, { waitUntil: 'load', timeout: 90000 }); await page.mouse.move(300, 300); await page.mouse.wheel(0, 60); if (phone) await page.touchscreen.tap(5, 400); }, 9000);
   await step('shop', () => link('/shop', true));
@@ -147,6 +148,40 @@ const tapFirst = (waiting) => async ({ page, step }) => {
   await step('first tap, on another product', async () => { const l = page.locator('a[href^="/product/"]:visible, a[href="/shop"]:visible').first(); await l.tap({ timeout: 8000 }); }, 9000);
   await step('then the cart', () => page.evaluate(() => { const l = [...document.querySelectorAll('a[href="/cart"]')].find((x) => x.getClientRects().length); l.click(); }), 5000);
 };
+// The order form that stands on the product page itself (the admin's tick), filled in without pressing Buy Now.
+sql("ALTER TABLE products ADD COLUMN IF NOT EXISTS inline_checkout TINYINT(1) DEFAULT 0; UPDATE products SET inline_checkout = 1 WHERE id = 103");
+const FORM = '/product/musical-bouncer';
+const byHand = async ({ page, step, press }) => {
+  await step('landing on the product from an ad', async () => { await page.goto(`${B}${FORM}?fbclid=IwTEST123`, { waitUntil: 'load', timeout: 90000 }); await page.mouse.wheel(0, 60); }, 9000);
+  await step('scrolled to the form', () => page.getByLabel('Phone number', { exact: true }).scrollIntoViewIfNeeded(), 3000);
+  await step('the first figure of the phone number', async () => { await page.getByLabel('Phone number', { exact: true }).click(); await page.keyboard.type('0'); }, 4000);
+  await step('the rest of the form', async () => { const f = (l) => page.getByLabel(l, { exact: true }); await page.keyboard.type('1512845649'); await f('Last name').fill('Khatun'); await f('Full address with thana').fill('House 1, Mirpur 10'); await f('City').fill('Dhaka'); await f('City').blur(); }, 4000);
+  await step('Buy Now after all', () => press('Buy Now'), 5000);
+};
+const buyNowFirst = async ({ page, step, press }) => {
+  await step('landing on the product from an ad', async () => { await page.goto(`${B}${FORM}?fbclid=IwTEST123`, { waitUntil: 'load', timeout: 90000 }); await page.mouse.wheel(0, 60); }, 9000);
+  await step('Buy Now', () => press('Buy Now'), 5000);
+  await step('then the phone number', () => page.getByLabel('Phone number', { exact: true }).fill('01512845649'), 4000);
+};
+await visit('form filled directly', { steps: byHand });
+await visit('form filled directly on a phone', { phone: true, steps: byHand });
+await visit('form after Buy Now', { steps: buyNowFirst });
+// The owner: signs in on the admin's own address, then looks at the shop on the customers' address.
+const marks = async (c) => (await c.cookies()).filter((k) => k.name === '_imm_staff').map((k) => `${k.domain} = ${k.value}, ${Math.round((k.expires - Date.now() / 1000) / 86400)} days`).join(' | ') || 'none';
+const owner = (oldMark) => async ({ page, step, press, c }) => {
+  const { cookie } = JSON.parse(readFileSync('/tmp/login.json', 'utf8')); const A = 'http://office.immbd.example';
+  await c.addCookies(cookie.split('; ').map((kv) => ({ name: kv.split('=')[0], value: kv.split('=')[1], url: A })));
+  if (oldMark) await c.addCookies([{ name: '_imm_staff', value: '1', url: A }]); // as his browser has it now: on that address only
+  console.log(`   marks before: ${await marks(c)}`);
+  await step('the admin, already signed in', async () => { await page.goto(`${A}/ci-admin`, { waitUntil: 'load', timeout: 90000 }); await page.mouse.move(200, 200); await page.mouse.wheel(0, 60); }, 9000);
+  console.log(`   marks after the admin page (${new URL(page.url()).pathname}): ${await marks(c)}`);
+  await step('the shop as customers open it', async () => { await page.goto(`${B}${FORM}?fbclid=IwTEST123`, { waitUntil: 'load', timeout: 90000 }); await page.mouse.move(300, 300); await page.mouse.wheel(0, 60); }, 9000);
+  await step('Buy Now', () => press('Buy Now'), 5000);
+  await step('typing', () => page.getByLabel('Phone number', { exact: true }).fill('01512845649'), 4000);
+  console.log(`   counted as the shop's own on the shop's address: ${await page.evaluate(() => window.__immStaff)}`);
+};
+await visit('owner with the old mark', { gateway: true, steps: owner(true) });
+await visit('owner in a new browser', { gateway: true, phone: true, steps: owner(false) });
 await visit('first touch is a tap on a link', { phone: true, steps: tapFirst(2500) });
 await visit('first touch is a tap on a link, very soon', { phone: true, steps: tapFirst(600) });
 await visit('first touch is a tap on a link, container of Cloudflare', { phone: true, gateway: true, steps: tapFirst(2500) });

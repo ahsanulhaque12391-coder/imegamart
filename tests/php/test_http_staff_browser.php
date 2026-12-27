@@ -18,19 +18,20 @@ if ($sfDb === null || $sfSession === '') {
     T::group('http/staff-browser: SKIPPED (no local site and admin)');
     return;
 }
-/** @return array{code:int, body:mixed, mark:?string} mark: the _imm_staff cookie the answer sets */
-$sfPost = static function (string $path, array $json, string $cookies = '', string $agent = '') use ($sfBase): array {
+/** @return array{code:int, body:mixed, mark:?string, set:string[]} mark: the _imm_staff cookie the answer sets; set: every cookie it sets, with its domain */
+$sfPost = static function (string $path, array $json, string $cookies = '', string $agent = '', string $host = '') use ($sfBase): array {
     array_map('unlink', glob(sys_get_temp_dir() . '/rate_limits/*.json') ?: []);
     $ch = curl_init($sfBase . $path);
     curl_setopt_array($ch, [
         CURLOPT_POST => true, CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 30, CURLOPT_HEADER => true,
-        CURLOPT_HTTPHEADER => ['Content-Type: application/json', "Cookie: $cookies"], CURLOPT_USERAGENT => $agent, CURLOPT_POSTFIELDS => json_encode($json),
+        CURLOPT_HTTPHEADER => array_merge(['Content-Type: application/json', "Cookie: $cookies"], $host !== '' ? ["Host: $host"] : []), CURLOPT_USERAGENT => $agent, CURLOPT_POSTFIELDS => json_encode($json),
     ]);
     $raw = (string) curl_exec($ch);
     $head = substr($raw, 0, (int) curl_getinfo($ch, CURLINFO_HEADER_SIZE));
     $code = (int) curl_getinfo($ch, CURLINFO_RESPONSE_CODE);
     curl_close($ch);
-    return ['code' => $code, 'body' => json_decode(substr($raw, strlen($head)), true),
+    preg_match_all('/^Set-Cookie:\s*([^=]+)=([^;]*);[^\r\n]*?path=\/(?:; domain=([^;\s]+))?/mi', $head, $all, PREG_SET_ORDER);
+    return ['code' => $code, 'set' => array_map(static fn (array $c): string => trim("$c[1]=$c[2] " . ($c[3] ?? '')), $all), 'body' => json_decode(substr($raw, strlen($head)), true),
         'mark' => preg_match('/^Set-Cookie:\s*_imm_staff=(\d+); expires=[^;]+; Max-Age=31536000; path=\/;(?!.*httponly)/mi', $head, $m) ? $m[1] : null];
 };
 
@@ -42,6 +43,13 @@ T::same($sfLater, $sfPost('/api/auth.php', ['action' => 'verify'], "$sfSession; 
 T::same('1', $sfPost('/api/auth.php', ['action' => 'verify'], "$sfSession; _imm_staff=" . (time() - 5))['mark'], 'until its time is up');
 T::same(null, $sfPost('/api/auth.php', ['action' => 'verify'], 'im_admin_token=' . str_repeat('0', 64))['mark'], 'nobody else is marked');
 T::same(null, $sfPost('/api/auth.php', ['action' => 'login', 'email' => 'owner@example.test', 'password' => 'wrong'])['mark'], 'nor is a failed sign-in');
+
+T::group('http/staff-browser: signed in on one address, left out on all');
+$sfOn = static fn (string $path, array $json, string $cookies, string $host): array => $sfPost($path, $json, $cookies, '', $host)['set'];
+T::same(['_imm_staff=deleted', '_imm_staff=1 .immbd.com'], $sfOn('/api/auth.php', ['action' => 'verify'], "$sfSession; _imm_staff=1", 'admin.immbd.com'), 'the mark is for the whole domain, and the older copy of this address alone goes');
+$sfIds = ['_imm_uid=cust.1234567890ab', '_fbc=deleted', '_fbc=fb.1.1.click .immbd.com', '_fbp=deleted', '_fbp=fb.1.1.2 .immbd.com'];
+T::same($sfIds, $sfOn('/api/track/identity.php', [], '_imm_uid=cust.1234567890ab; _fbc=fb.1.1.click; _fbp=fb.1.1.2', 'immbd.com'), "a customer's ad ids are shared in the same way");
+T::same(['_imm_uid=cust.1234567890ab', '_fbp=fb.1.1.2'], $sfOn('/api/track/identity.php', [], '_imm_uid=cust.1234567890ab; _fbp=fb.1.1.2', ''), 'on an IP address there is no domain to share');
 
 T::group('http/staff-browser: the relays');
 foreach (['facebook', 'tiktok'] as $sfRelay) {

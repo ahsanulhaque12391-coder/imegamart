@@ -8,8 +8,11 @@ const countedUntil = () => Number(document.cookie.match(/(?:^|; )_imm_staff=(\d+
 export const isStaffBrowser = () => countedUntil() <= Date.now();
 export const isCountedForTesting = () => countedUntil() > Date.now();
 
+/** The shop's whole domain, as the server sets it: the admin has an address of its own. '' on localhost or an IP address. */
+export const shopDomain = (host: string) => (/^(localhost|\d+\.\d+\.\d+\.\d+)$/.test(host) ? '' : `; domain=.${host.split('.').slice(-2).join('.')}`);
+
 /** Leave this browser out, or count it for the next 24 hours to test the tags. From the next page load on. */
 export function leaveBrowserOut(out: boolean): void {
   const until = out ? 1 : Math.floor(Date.now() / 1000) + 86400;
-  document.cookie = `_imm_staff=${until}; path=/; max-age=31536000; SameSite=Lax${location.protocol === 'https:' ? '; Secure' : ''}`;
+  document.cookie = `_imm_staff=${until}; path=/; max-age=31536000; SameSite=Lax${shopDomain(location.hostname)}${location.protocol === 'https:' ? '; Secure' : ''}`;
 }

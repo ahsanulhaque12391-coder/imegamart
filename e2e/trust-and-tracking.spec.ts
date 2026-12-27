@@ -143,3 +143,44 @@ test('an out-of-stock product WITHOUT pre-order still cannot be bought', async (
   await expect(page.getByText('Available to pre-order')).toHaveCount(0);
   await expect(page.getByText(/Pre-order now/)).toHaveCount(0);
 });
+
+// ── The order form on a product page ────────────────────────────────────────
+
+test('the form on a product page begins the checkout once: at Buy Now, or when it is filled in without it', async ({ page }) => {
+  // The tick an admin sets on the product puts the form there.
+  await page.route('**/api/products.php*', async (route) => {
+    const response = await route.fetch();
+    const json = await response.json() as { data: Record<string, unknown>[] };
+    await route.fulfill({ response, json: { ...json, data: json.data.map((p) => ({ ...p, inline_checkout: 1 })) } });
+  });
+  const begun = () => page.evaluate(() => ((window as unknown as { dataLayer?: { event?: string }[] }).dataLayer || [])
+    .filter((e) => e?.event === 'begin_checkout').length);
+  const phone = page.getByLabel('Phone number', { exact: true });
+  const buyNow = page.getByRole('button', { name: 'Buy Now', exact: true });
+
+  // Scrolled down to it: reading is not ordering, the first figure is.
+  await page.goto(`/product/${IN_STOCK}`);
+  await phone.focus();
+  expect(await begun()).toBe(0);
+  await phone.pressSequentially('0');
+  await expect.poll(begun).toBe(1);
+  await phone.pressSequentially('1715839274');
+  await page.getByLabel('Last name', { exact: true }).fill('গ্রাহক');
+  await buyNow.click();
+  await expect(phone).toBeInViewport();
+  expect(await begun()).toBe(1);
+
+  // Through Buy Now, as before.
+  await page.reload();
+  await buyNow.click();
+  await expect.poll(begun).toBe(1);
+  await phone.fill('01715839275');
+  expect(await begun()).toBe(1);
+
+  // What was written is remembered: sent without another letter.
+  await page.reload();
+  await expect(phone).toHaveValue('01715839275');
+  expect(await begun()).toBe(0);
+  await orderButton(page).click();
+  await expect.poll(begun).toBe(1);
+});

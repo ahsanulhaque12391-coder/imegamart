@@ -123,15 +123,16 @@
 
 **ফল (GitHub-এর মেশিনে, দোকানের নিজের পণ্য আর লেখা দিয়ে, Lighthouse 13, ফোন):**
 
-| পেজ | আগে | এখন | আগে, Google-এর container সহ | এখন, container সহ |
+| পেজ | আগে | এখন | আগে, Google-এর container সহ | এখন, container সহ (চারবারের মাঝামাঝি) |
 |---|---|---|---|---|
 | হোম | 96 | 100 | 94 | 99 |
-| Shop | 97 | 100 | 79 | 99 |
+| Shop | 97 | 100 | 79 | 98 |
+| Category | 97 | 100 | - | 97 |
 | MOON LIGHT | 98 | 100 | 91 | 96 |
-| Potty seat | 98 | 100 | 90 | 97 |
-| Cart | 97 | 100 | 90 | 99 |
+| Potty seat | 98 | 100 | 90 | 96 |
+| Cart | 97 | 100 | 90 | 97 |
 | Checkout | 97 | 100 | 89 | 97 |
-| Contact | 93 | 100 | 83 | 97 |
+| Contact | 93 | 100 | 83 | 96 |
 | Policy, About, FAQ | 91-95 | 100 | - | - |
 
 - ৩০টা পেজেই ফোন আর computer-এ Performance, Accessibility, Best Practices ১০০। SEO-ও ১০০, শুধু cart, checkout, login আর wishlist-এ ৬৯:

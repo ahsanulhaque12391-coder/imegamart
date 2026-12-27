@@ -37,6 +37,33 @@ function cookieIsSecure(): bool {
         || ((int)($_SERVER['SERVER_PORT'] ?? 0) === 443);
 }
 
+/** ".immbd.com" for immbd.com, www. and the admin's address; '' on localhost or an IP (host-only then). */
+function cookieDomain(): string {
+    $host = strtolower((string) preg_replace('/:\d+$/', '', (string) ($_SERVER['HTTP_HOST'] ?? '')));
+    if ($host === '' || $host === 'localhost' || filter_var($host, FILTER_VALIDATE_IP)) {
+        return '';
+    }
+    $labels = explode('.', $host);
+    return count($labels) >= 2 ? '.' . implode('.', array_slice($labels, -2)) : '';
+}
+
+/**
+ * A cookie the page may read, one copy for every address of the shop. The host-only copy that
+ * earlier versions left is expired: a browser sends both, and PHP reads whichever comes first.
+ */
+function setSharedCookie(string $name, string $value, int $days): void {
+    if (headers_sent()) {
+        return;
+    }
+    $flags = ['path' => '/', 'secure' => cookieIsSecure(), 'httponly' => false, 'samesite' => 'Lax'];
+    $domain = cookieDomain();
+    if ($domain !== '') {
+        setcookie($name, '', ['expires' => time() - 86400] + $flags);
+        $flags['domain'] = $domain;
+    }
+    setcookie($name, $value, ['expires' => time() + $days * 86400] + $flags);
+}
+
 /** Set (or, with maxAge <= 0, clear) a session cookie with hardened flags. */
 function setSessionCookie(string $name, string $value, int $maxAgeSeconds, bool $httpOnly): void {
     if (headers_sent()) {
