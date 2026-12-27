@@ -105,7 +105,7 @@ function ProductView({ product }: { product: Product }) {
   const [selectedColor, setSelectedColor] = useState(colors.length === 1 ? colors[0].color : undefined);
   const [optionError, setOptionError] = useState('');
   // The embedded checkout exists from page load but only counts as 'checkout
-  // started' (tracking) once the customer actually pressed Buy Now.
+  // started' (tracking) once the customer pressed Buy Now or fills in the form.
   const [checkoutArmed, setCheckoutArmed] = useState(false);
   const optionsRef = useRef<HTMLDivElement>(null);
 
