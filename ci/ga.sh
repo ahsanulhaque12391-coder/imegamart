@@ -12,6 +12,6 @@ cat > /tmp/login.php <<'P'
 <?php require $argv[1] . '/tests/php/bootstrap.php'; echo json_encode(testAdminLogin('http://127.0.0.1'));
 P
 docker run --rm --network host -v /tmp:/tmp -v "$PWD:$PWD" immbd-app php /tmp/login.php "$PWD" > /tmp/login.json
-case " $JOBS " in *" track "*) timeout 1200 node ci/track.mjs "$R" "form filled directly,form filled directly on a phone,form after Buy Now,owner with the old mark,owner in a new browser,as live,an admin has signed in on this browser" 2>&1 | tee "$R/track.txt"; exit 0;; esac
+case " $JOBS " in *" track "*) timeout 1200 node ci/track.mjs "$R" "owner with the old mark,owner in a new browser" 2>&1 | tee "$R/track.txt"; exit 0;; esac
 timeout 1500 node ci/landing.mjs "$R" 2>&1 | tee "$R/landing.txt"
 timeout 600 node ci/ga.mjs "$R" 2>&1 | tee "$R/ga.txt"

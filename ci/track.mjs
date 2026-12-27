@@ -172,6 +172,7 @@ const owner = (oldMark) => async ({ page, step, press, c }) => {
   const { cookie } = JSON.parse(readFileSync('/tmp/login.json', 'utf8')); const A = 'http://office.immbd.example';
   await c.addCookies(cookie.split('; ').map((kv) => ({ name: kv.split('=')[0], value: kv.split('=')[1], url: A })));
   if (oldMark) await c.addCookies([{ name: '_imm_staff', value: '1', url: A }]); // as his browser has it now: on that address only
+  await c.addInitScript(() => { if (location.hostname.startsWith('office.')) localStorage.setItem('imegamart_admin', JSON.stringify({ id: 1, email: 'owner@example.test', name: 'Owner', role: 'admin', expiresAt: Date.now() + 36e5 })); });
   console.log(`   marks before: ${await marks(c)}`);
   await step('the admin, already signed in', async () => { await page.goto(`${A}/ci-admin`, { waitUntil: 'load', timeout: 90000 }); await page.mouse.move(200, 200); await page.mouse.wheel(0, 60); }, 9000);
   console.log(`   marks after the admin page (${new URL(page.url()).pathname}): ${await marks(c)}`);
