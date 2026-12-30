@@ -5,7 +5,7 @@ import { toast } from 'sonner';
 import { ChevronRight, ShoppingCart, AlertCircle, Clock, Heart, Scale } from 'lucide-react';
 import { useProduct } from '@/hooks/useProducts';
 import { useProductReviews } from '@/hooks/useReviewSummary';
-import { useContactInfo } from '@/hooks/useSettings';
+import { availablePaymentMethods, useContactInfo, usePaymentGateways } from '@/hooks/useSettings';
 import { useProductList, toggleListed, pushRecent, LIST_LIMIT, type ProductListName } from '@/lib/productLists';
 import { resolveWhatsAppNumber, whatsappLink } from '@/lib/whatsapp';
 import WhatsAppIcon from '@/components/common/WhatsAppIcon';
@@ -13,6 +13,7 @@ import { useSiteSettings } from '@/lib/siteSettings';
 import { useCart } from '@/contexts/CartContext';
 import DeliveryBox from '@/components/product/DeliveryBox';
 import LiveViewers from '@/components/product/LiveViewers';
+import OrderBar from '@/components/product/OrderBar';
 import { RecentProducts, RelatedProducts } from '@/components/product/MoreProducts';
 import ProductDetails from '@/components/product/ProductDetails';
 import ProductHead from '@/components/product/ProductHead';
@@ -85,6 +86,7 @@ function ProductView({ product }: { product: Product }) {
   const { summary, isLoading: reviewsLoading } = useProductReviews(product.id);
   const siteSettings = useSiteSettings();
   const { data: contact } = useContactInfo();
+  const { data: gateways, isSuccess: gatewaysLoaded } = usePaymentGateways();
   const wishlistIds = useProductList('wishlist');
   const compareIds = useProductList('compare');
   const { addToCart } = useCart();
@@ -144,11 +146,16 @@ function ProductView({ product }: { product: Product }) {
     const missing = [sizes.length > 0 && !selectedSize ? t('product.size') : '', colors.length > 0 && !selectedColor ? t('product.color') : ''].filter(Boolean);
     if (missing.length === 0) return true;
     setOptionError(t('product.chooseOptions', { options: missing.join(' and ') }));
-    optionsRef.current?.querySelector<HTMLElement>('button:not([disabled])')?.focus();
+    // From the phone's order bar the options may be off the screen: bring them to its middle.
+    optionsRef.current?.querySelector<HTMLElement>('button:not([disabled])')?.focus({ preventScroll: true });
+    optionsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
     return false;
   };
 
   const whatsappNumber = siteSettings.whatsappEnabled === false ? null : resolveWhatsAppNumber(contact, siteSettings.whatsappUrl);
+  const questionLink = whatsappNumber
+    ? whatsappLink(whatsappNumber, `${outOfStock ? 'Please tell me when this is back in stock' : 'I have a question about this product'}: ${product.name} ${SITE_ORIGIN}/product/${product.slug}`)
+    : '';
   const toggleList = (name: ProductListName) => {
     const result = toggleListed(name, product.id);
     if (result === 'full') toast.error(t('compare.full', { count: fmt.number(LIST_LIMIT[name]) }));
@@ -325,7 +332,7 @@ function ProductView({ product }: { product: Product }) {
               </div>
               {whatsappNumber && (
                 // shortcut: back-in-stock and product questions go to the shop's WhatsApp, nothing is stored; build a request inbox if these need tracking.
-                <a href={whatsappLink(whatsappNumber, `${outOfStock ? 'Please tell me when this is back in stock' : 'I have a question about this product'}: ${product.name} ${SITE_ORIGIN}/product/${product.slug}`)}
+                <a href={questionLink}
                   target="_blank" rel="noopener noreferrer" onClick={() => trackContact(product)}
                   className="tap-safe inline-flex min-h-11 items-center gap-2 text-sm font-medium underline underline-offset-4">
                   <WhatsAppIcon className="h-4 w-4" />{outOfStock ? t('product.notifyMe') : t('product.askQuestion')}
@@ -362,6 +369,13 @@ function ProductView({ product }: { product: Product }) {
         <Later><RelatedProducts product={product} /></Later>
         <Later><RecentProducts productId={product.id} /></Later>
       </div>
+
+      {!outOfStock && (
+        <OrderBar price={fmt.price(product.price)} label={t(preorder ? 'product.preorderNow' : 'product.orderBar')} onOrder={handleBuyNow}
+          formId={product.inlineCheckout ? 'pdp-checkout' : undefined}
+          note={gatewaysLoaded && availablePaymentMethods(gateways, siteSettings.payment).includes('cod') ? t('product.orderBarCod') : undefined}
+          chat={whatsappNumber ? { href: questionLink, label: t('product.askQuestion'), onClick: () => trackContact(product) } : undefined} />
+      )}
     </>
   );
 }

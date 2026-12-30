@@ -124,6 +124,8 @@ export const translationsBn: Record<string, string> = {
   "product.unavailableOption": "স্টক নেই",
   "product.chooseOptions": "কেনার আগে {{options}} বেছে নিন",
   "product.buyNow": "এখনই কিনুন",
+  "product.orderBar": "অর্ডার করুন",
+  "product.orderBarCod": "পণ্য হাতে পেয়ে টাকা",
   "product.addToCart": "কার্টে যোগ করুন",
   "product.addToCartShort": "কার্টে",
   "product.buyNowShort": "কিনুন",

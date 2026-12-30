@@ -13,7 +13,8 @@ import { trackContact } from '@/lib/pixelEvents';
 
 /**
  * Phone bottom bar: Shop · Offers · raised Chat circle (WhatsApp/Call popover)
- * · Cart · Profile, on a white rounded-top bar.
+ * · Cart · Profile, on a white rounded-top bar. A product page puts its order
+ * bar here instead (OrderBar.tsx).
  */
 export default function MobileBottomNav() {
   const location = useLocation();
@@ -48,7 +49,7 @@ export default function MobileBottomNav() {
   const profileActive = isActive(profileHref);
 
   return (
-    <div className="pointer-events-none fixed inset-x-0 bottom-0 z-[45] md:hidden">
+    <div className="pointer-events-none fixed inset-x-0 bottom-0 z-[45] md:hidden [[data-order-bar]_&]:hidden">
       {chatOpen && (
         <div className="pointer-events-auto absolute bottom-[calc(100%+12px)] left-1/2 z-[60] w-[182px] -translate-x-1/2 space-y-1 rounded-2xl border border-gray-200/80 bg-white/95 p-1.5 shadow-[0_14px_36px_rgba(15,23,42,0.18)] backdrop-blur-xl">
           {whatsapp && (
