@@ -1,0 +1,123 @@
+
+Running 84 tests using 1 worker
+
+  ✓   1 [chrome-mobile-390] › e2e/boot-preload.spec.ts:19:1 › the app starts by itself and reuses what the page has asked for already (1.9s)
+  ✓   2 [chrome-mobile-390] › e2e/boot-preload.spec.ts:31:1 › nothing of the app is asked for before the first screen has been painted (239ms)
+  ✓   3 [chrome-mobile-390] › e2e/boot-preload.spec.ts:37:1 › the page's main picture comes before the files of the app, which wait a second at most (2.3s)
+  ✓   4 [chrome-mobile-390] › e2e/boot-preload.spec.ts:59:1 › the taka sign is there from the first drawing (643ms)
+  ✓   5 [chrome-mobile-390] › e2e/boot-preload.spec.ts:71:1 › a page that is still loading is taller than the screen (13.4s)
+  ✓   6 [chrome-mobile-390] › e2e/checkout-lead.spec.ts:42:1 › nothing asks for consent; one debounced minimal draft is saved automatically and the order carries its reference (5.7s)
+  ✓   7 [chrome-mobile-390] › e2e/checkout-lead.spec.ts:65:1 › partial input sends nothing, and nothing is sent per keystroke (2.5s)
+  ✓   8 [chrome-mobile-390] › e2e/checkout-lead.spec.ts:76:1 › replacing the number with an invalid one tells the server to forget the details (2.3s)
+  ✓   9 [chrome-mobile-390] › e2e/checkout-lead.spec.ts:91:1 › a failing draft save never affects the order (3.2s)
+  ✓  10 [chrome-mobile-390] › e2e/checkout-lead.spec.ts:102:1 › Buy Now asks nothing either and saves as buy_now (2.2s)
+  ✓  11 [chrome-mobile-390] › e2e/consent-and-identity.spec.ts:57:1 › every visitor is measured: there is no cookie banner to answer (776ms)
+  ✓  12 [chrome-mobile-390] › e2e/consent-and-identity.spec.ts:73:1 › the shop's own browser is left out: an admin has signed in on it (1.1s)
+  ✓  13 [chrome-mobile-390] › e2e/consent-and-identity.spec.ts:90:1 › the advertising cookies come from the server, so Safari cannot cut them to 7 days (620ms)
+  ✓  14 [chrome-mobile-390] › e2e/media-and-payments.spec.ts:67:3 › product video › photos first, a labelled video tab, click-to-play, and switching away stops it (780ms)
+  ✓  15 [chrome-mobile-390] › e2e/media-and-payments.spec.ts:115:3 › product video › leaving the product stops the video (728ms)
+  ✓  16 [chrome-mobile-390] › e2e/media-and-payments.spec.ts:127:3 › product video › an embedding-disabled video explains itself and links to YouTube, without claiming a workaround (566ms)
+  ✓  17 [chrome-mobile-390] › e2e/media-and-payments.spec.ts:141:3 › product video › a removed or private video says so and offers no dead link (738ms)
+  ✓  18 [chrome-mobile-390] › e2e/media-and-payments.spec.ts:154:3 › product video › if the player cannot load, the shopper can retry or open YouTube (561ms)
+  -  19 [chrome-mobile-390] › e2e/media-and-payments.spec.ts:165:3 › product video › no horizontal overflow and a usable player at phone and tablet widths
+  ✓  20 [chrome-mobile-390] › e2e/media-and-payments.spec.ts:192:3 › payment logos › all four wallets show their official logo, loaded locally, sharp and labelled (759ms)
+  ✓  21 [chrome-mobile-390] › e2e/media-and-payments.spec.ts:228:3 › payment logos › the payment instructions and footer use the same logos (863ms)
+  ✓  22 [chrome-mobile-390] › e2e/pdp-content.spec.ts:25:1 › a product with FAQs renders the accordion and FAQPage structured data (593ms)
+  ✓  23 [chrome-mobile-390] › e2e/pdp-content.spec.ts:47:1 › a product with no FAQs renders no section and no FAQPage markup (550ms)
+  ✓  24 [chrome-mobile-390] › e2e/pdp-content.spec.ts:55:1 › box contents render above the specification table, and not at all when empty (644ms)
+  ✘  25 [chrome-mobile-390] › e2e/pdp-content.spec.ts:70:1 › a question on WhatsApp names the product and links to it (529ms)
+  ✓  26 [chrome-mobile-390] › e2e/quick-checkout-payments.spec.ts:36:1 › Buy Now opens its own checkout route with only the chosen product (1.5s)
+  ✓  27 [chrome-mobile-390] › e2e/quick-checkout-payments.spec.ts:43:1 › all four wallets are shown with their logos; the whole card selects; unavailable cannot be chosen (1.5s)
+  ✓  28 [chrome-mobile-390] › e2e/quick-checkout-payments.spec.ts:85:1 › switching methods keeps every field; wallet evidence is checked inline; one upay order, not marked paid (3.0s)
+  ✓  29 [chrome-mobile-390] › e2e/quick-checkout-payments.spec.ts:118:1 › a reload keeps the city and what was typed (1.6s)
+  ✓  30 [chrome-mobile-390] › e2e/quick-checkout-payments.spec.ts:134:1 › layout: no sideways scroll, 16px inputs, a reachable 44px+ action (1.4s)
+  ✓  31 [chrome-mobile-390] › e2e/storefront.spec.ts:36:3 › trustworthy information › category counts come from the catalogue and empty categories are hidden (580ms)
+  ✓  32 [chrome-mobile-390] › e2e/storefront.spec.ts:45:3 › trustworthy information › no viewer counters or invented purchase popups, even after waiting (311ms)
+  ✓  33 [chrome-mobile-390] › e2e/storefront.spec.ts:56:3 › trustworthy information › rating in the product header matches the approved review list (485ms)
+  ✓  34 [chrome-mobile-390] › e2e/storefront.spec.ts:66:3 › trustworthy information › discounts appear only when pricing supports them (489ms)
+  ✓  35 [chrome-mobile-390] › e2e/storefront.spec.ts:75:3 › trustworthy information › photos match the product; a missing photo shows a neutral state (448ms)
+  ✓  36 [chrome-mobile-390] › e2e/storefront.spec.ts:84:3 › trustworthy information › WhatsApp links use the configured business number, never the placeholder (647ms)
+  ✓  37 [chrome-mobile-390] › e2e/storefront.spec.ts:98:3 › trustworthy information › an API outage shows an honest notice — never demo products (5.1s)
+  ✓  38 [chrome-mobile-390] › e2e/storefront.spec.ts:111:3 › trustworthy information › homepage headings carry no emoji (619ms)
+  ✓  39 [chrome-mobile-390] › e2e/storefront.spec.ts:122:3 › order bar on a phone › price and order button are on the first screen, in the place of the bottom menu (655ms)
+  ✓  40 [chrome-mobile-390] › e2e/storefront.spec.ts:136:3 › order bar on a phone › a missing choice is asked for on the screen, then the order goes on (881ms)
+  ✓  41 [chrome-mobile-390] › e2e/storefront.spec.ts:147:3 › order bar on a phone › nothing to order: no bar, the menu stays (502ms)
+  ✓  42 [chrome-mobile-390] › e2e/storefront.spec.ts:156:3 › layout, touch targets and accessibility › logo sits at the left of the header (611ms)
+  ✓  43 [chrome-mobile-390] › e2e/storefront.spec.ts:164:3 › layout, touch targets and accessibility › purchase buttons are at least 44px tall (482ms)
+  -  44 [chrome-mobile-390] › e2e/storefront.spec.ts:172:3 › layout, touch targets and accessibility › no content overflows horizontally from 320px to 1440px
+  ✓  45 [chrome-mobile-390] › e2e/storefront.spec.ts:201:3 › layout, touch targets and accessibility › the hero moves on by itself, but not for visitors who asked for less motion (788ms)
+  ✓  46 [chrome-mobile-390] › e2e/storefront.spec.ts:219:3 › layout, touch targets and accessibility › skip link exists and points at the main landmark (608ms)
+  -  47 [chrome-mobile-390] › e2e/storefront.spec.ts:230:3 › layout, touch targets and accessibility › skip link moves focus to the main content
+  ✓  48 [chrome-mobile-390] › e2e/storefront.spec.ts:244:3 › shopping flows › search works with touch and keyboard (671ms)
+  ✓  49 [chrome-mobile-390] › e2e/storefront.spec.ts:253:3 › shopping flows › cart: add, persist, change quantity, remove — each tracked exactly once (1.5s)
+  ✓  50 [chrome-mobile-390] › e2e/storefront.spec.ts:273:3 › shopping flows › a tap on Add to Cart before messages can be shown still gets its message (599ms)
+  ✓  51 [chrome-mobile-390] › e2e/storefront.spec.ts:287:3 › shopping flows › products with required options ask for a choice first (1.3s)
+  ✓  52 [chrome-mobile-390] › e2e/storefront.spec.ts:299:3 › shopping flows › coupon errors show beside the field; a valid coupon adds a discount line (1.6s)
+  ✓  53 [chrome-mobile-390] › e2e/storefront.spec.ts:313:3 › shopping flows › checkout: inline validation, honest delivery, server-matching total, no duplicate orders (3.3s)
+  ✓  54 [chrome-mobile-390] › e2e/storefront.spec.ts:352:3 › shopping flows › checkout: only the logo and the cart around the form, and nothing covers it on a phone (706ms)
+  ✓  55 [chrome-mobile-390] › e2e/storefront.spec.ts:381:3 › shopping flows › checkout: phone and email are two fields; only the phone is needed (4.9s)
+  ✓  56 [chrome-mobile-390] › e2e/storefront.spec.ts:417:3 › shopping flows › checkout: "Save this information for next time" fills the form on the next visit (3.7s)
+  ✓  57 [chrome-mobile-390] › e2e/storefront.spec.ts:440:3 › shopping flows › a wallet order cannot be placed without a send-money number and transaction ID (2.2s)
+  ✓  58 [chrome-mobile-390] › e2e/storefront.spec.ts:478:3 › shopping flows › cash on delivery asks for no payment details at all (2.1s)
+  ✓  59 [chrome-mobile-390] › e2e/storefront.spec.ts:491:3 › shopping flows › phone field: quiet while typing, warns on blur, and a wrong number cannot be ordered with (5.1s)
+  ✓  60 [chrome-mobile-390] › e2e/storefront.spec.ts:532:3 › shopping flows › a server rejection the browser allowed stays inline, never a success page (2.9s)
+  ✓  61 [chrome-mobile-390] › e2e/storefront.spec.ts:563:3 › shopping flows › an accepted order is unaffected by the gate (2.0s)
+  ✓  62 [chrome-mobile-390] › e2e/storefront.spec.ts:576:3 › shopping flows › the typed city selects its delivery rate: Savar is caught as the sub-area without being asked (2.2s)
+  ✓  63 [chrome-mobile-390] › e2e/storefront.spec.ts:604:3 › shopping flows › the customer picks the rate: neither the city nor the address changes it afterwards (4.9s)
+  ✓  64 [chrome-mobile-390] › e2e/storefront.spec.ts:628:3 › shopping flows › an iPhone keeps the City field focused while a rate is tapped: the tap counts all the same (634ms)
+  ✓  65 [chrome-mobile-390] › e2e/storefront.spec.ts:637:3 › shopping flows › a city we do not know: the customer picks the rate before ordering (3.4s)
+  ✓  66 [chrome-mobile-390] › e2e/storefront.spec.ts:661:3 › shopping flows › Enter in the City field never orders at another price than shown (2.9s)
+  ✓  67 [chrome-mobile-390] › e2e/storefront.spec.ts:679:3 › shopping flows › the city survives leaving the checkout, and a dearer cart is delivered free (2.2s)
+  ✓  68 [chrome-mobile-390] › e2e/storefront.spec.ts:700:3 › shopping flows › a failed order keeps the customer’s details and explains what happened (2.0s)
+  ✓  69 [chrome-mobile-390] › e2e/storefront.spec.ts:712:3 › shopping flows › Buy Now: its own route, back returns to the product, kept input and a completed order (2.1s)
+  ✓  70 [chrome-mobile-390] › e2e/storefront.spec.ts:740:3 › shopping flows › the order form inside a product page: no order without a size, then it goes through from there (9.0s)
+  ✓  71 [chrome-mobile-390] › e2e/storefront.spec.ts:764:3 › shopping flows › Buy Now: a cart left in the background cannot pay for its delivery (3.9s)
+  -  72 [chrome-mobile-390] › e2e/storefront.spec.ts:791:3 › shopping flows › shop filters live in the URL and survive going back from a product
+  ✓  73 [chrome-mobile-390] › e2e/storefront.spec.ts:808:3 › shopping flows › mobile filter sheet opens as a dialog and closes with Escape (857ms)
+  ✓  74 [chrome-mobile-390] › e2e/storefront.spec.ts:820:3 › shopping flows › opening a product does not count as reading the page to its end (2.7s)
+  ✓  75 [chrome-mobile-390] › e2e/storefront.spec.ts:850:3 › shopping flows › order tracking: a phone number lists orders without their IDs, the ID opens the details (1.6s)
+  ✓  76 [chrome-mobile-390] › e2e/trust-and-tracking.spec.ts:25:1 › an ad click id is captured on landing and survives navigation (570ms)
+  ✓  77 [chrome-mobile-390] › e2e/trust-and-tracking.spec.ts:44:1 › a tap before the app has started takes the ad's words along (321ms)
+  ✓  78 [chrome-mobile-390] › e2e/trust-and-tracking.spec.ts:51:1 › every page that lists products reports its list once (897ms)
+  ✓  79 [chrome-mobile-390] › e2e/trust-and-tracking.spec.ts:69:1 › a completed order carries the click ids to the server (2.8s)
+  ✓  80 [chrome-mobile-390] › e2e/trust-and-tracking.spec.ts:84:1 › an order with no ad click sends no click ids at all (2.8s)
+  ✓  81 [chrome-mobile-390] › e2e/trust-and-tracking.spec.ts:98:1 › the viewer badge shows only when other people are really there (626ms)
+  ✓  82 [chrome-mobile-390] › e2e/trust-and-tracking.spec.ts:115:1 › an out-of-stock product open for pre-order sells, with the wait stated (2.9s)
+  ✓  83 [chrome-mobile-390] › e2e/trust-and-tracking.spec.ts:137:1 › an out-of-stock product WITHOUT pre-order still cannot be bought (590ms)
+  ✓  84 [chrome-mobile-390] › e2e/trust-and-tracking.spec.ts:149:1 › the form on a product page begins the checkout once: at Buy Now, or when it is filled in without it (6.5s)
+
+
+  1) [chrome-mobile-390] › e2e/pdp-content.spec.ts:70:1 › a question on WhatsApp names the product and links to it 
+
+    Error: expect(locator).toBeVisible() failed
+
+    Locator: getByRole('link', { name: 'Ask a question about this product' })
+    Expected: visible
+    Error: strict mode violation: getByRole('link', { name: 'Ask a question about this product' }) resolved to 2 elements:
+        1) <a target="_blank" rel="noopener noreferrer" class="tap-safe inline-flex min-h-11 items-center gap-2 text-sm font-medium underline underline-offset-4" href="https://wa.me/8801555000000?text=I%20have%20a%20question%20about%20this%20product%3A%20%E0%A6%AE%E0%A7%87%E0%A6%9F%E0%A6%BE%E0%A6%B2%20%E0%A6%86%E0%A6%B0%E0%A7%8D%E0%A6%AE%20%E0%A6%A1%E0%A7%87%E0%A6%B8%E0%A7%8D%E0%A6%95%20%E0%A6%B2%E0%A7%8D%E0%A6%AF%E0%A6%BE%E0%A6%AE%E0%A7%8D%E0%A6%AA%20https%3A%2F%2Fimmbd.com%2Fproduct%2Fled-desk-lamp">…</a> aka getByText('Ask a question about this')
+        2) <a target="_blank" rel="noopener noreferrer" aria-label="Ask a question about this product" class="grid h-12 w-12 shrink-0 place-items-center rounded-lg border border-border text-foreground" href="https://wa.me/8801555000000?text=I%20have%20a%20question%20about%20this%20product%3A%20%E0%A6%AE%E0%A7%87%E0%A6%9F%E0%A6%BE%E0%A6%B2%20%E0%A6%86%E0%A6%B0%E0%A7%8D%E0%A6%AE%20%E0%A6%A1%E0%A7%87%E0%A6%B8%E0%A7%8D%E0%A6%95%20%E0%A6%B2%E0%A7%8D%E0%A6%AF%E0%A6%BE%E0%A6%AE%E0%A7%8D%E0%A6%AA%20https%3A%2F%2Fim…>…</a> aka getByLabel('Ask a question about this')
+
+    Call log:
+      - Expect "toBeVisible" with timeout 10000ms
+      - waiting for getByRole('link', { name: 'Ask a question about this product' })
+
+
+      71 |   await page.goto(`/product/${WITH_CONTENT}`);
+      72 |   const link = page.getByRole('link', { name: 'Ask a question about this product' });
+    > 73 |   await expect(link).toBeVisible();
+         |                      ^
+      74 |
+      75 |   const href = await link.getAttribute('href');
+      76 |   expect(href).toContain('wa.me/8801555000000');
+        at /home/runner/work/imegamart/imegamart/e2e/pdp-content.spec.ts:73:22
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    e2e/test-results/pdp-content-a-question-on--2d137-the-product-and-links-to-it-chrome-mobile-390/test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: e2e/test-results/pdp-content-a-question-on--2d137-the-product-and-links-to-it-chrome-mobile-390/error-context.md
+
+  1 failed
+    [chrome-mobile-390] › e2e/pdp-content.spec.ts:70:1 › a question on WhatsApp names the product and links to it 
+  4 skipped
+  79 passed (2.7m)

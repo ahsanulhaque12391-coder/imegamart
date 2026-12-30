@@ -1,0 +1,2 @@
+      1 [php:error] [pid 47:tid 47] [client 127.0.0.1:56232] script '/home/immlbdc1/immbd.com/public_html/api/dev-login.php' not found or unable to stat
+      1 [access_compat:error] [pid 142:tid 142] [client 127.0.0.1:56186] AH01797: client denied by server configuration: /home/immlbdc1/immbd.com/public_html/.env

@@ -1,0 +1,2509 @@
+
+── backup: nothing is left out
+  PASS  every table is in the file, a brand-new one included
+  PASS  sign-in sessions and reset codes are not
+  PASS  a setting whose name only looks similar is
+  PASS  only the web user can read the file
+  PASS  no half-written file is left behind
+  PASS  the list shows what is inside
+  PASS  the connection is left clean
+
+── restore: every row comes back exactly
+  PASS  all tables equal the moment of the backup (Bangla, emoji, line breaks, empty and NULL)
+  PASS  no table was skipped silently
+  PASS  an SMS that was waiting then is not sent again
+  PASS  the SMS history is kept
+  PASS  the next order number does not go back to one already given out
+  PASS  everyone is signed out
+  PASS  the connection settings are put back
+
+── restore: a mistake can be undone
+  PASS  the automatic safety copy brings back the data from before the restore
+
+── restore: a bad file changes nothing
+  PASS  a row the database refuses (same id twice) is refused
+  PASS    and the shop data is untouched
+  PASS  a file cut in half is refused
+  PASS    and the shop data is untouched
+  PASS  a missing row is refused
+  PASS    and the shop data is untouched
+  PASS  a damaged line is refused
+  PASS    and the shop data is untouched
+  PASS  a column this site does not have is refused
+  PASS    and the shop data is untouched
+  PASS  a table this site does not have is refused
+  PASS    and the shop data is untouched
+  PASS  no active admin is refused
+  PASS    and the shop data is untouched
+  PASS  any other file is refused
+
+── restore: the older JSON backups still work
+  PASS  orders are restored
+  PASS  and the answer names the tables that file does not hold
+
+── backup: once a day, and it catches up
+  PASS  due when there is no daily backup yet
+  PASS  the job makes it
+  PASS  the next minute it does nothing
+  PASS  not due before 3 AM Dhaka time the next day
+  PASS  due at 3 AM
+  PASS  still due after days of downtime
+  PASS  after a failure it waits half an hour, then tries again
+  PASS  and the admin page can show why
+
+── backup: old files go, the newest three always stay
+  PASS  the two oldest of five are removed
+  PASS  three are kept, although two of them are past 14 days
+
+── bkash: a payment session can only be opened for an unpaid bKash order, at its own total
+  PASS  an unpaid bKash gateway order can be paid
+  PASS  the amount is the order’s server total
+  PASS  refused: NOPE (order_not_found)
+  PASS  refused: COD1 (not_bkash)
+  PASS  refused: MAN1 (manual_payment)
+  PASS  refused: PAID1 (already_paid)
+  PASS  refused: CAN1 (closed)
+
+── bkash: exactly the order total marks it paid, once
+  PASS  the payment is applied
+  PASS  payment_status is paid
+  PASS  the bKash TrxID is recorded
+  PASS  a pending order becomes confirmed
+  PASS  paid_at is stamped
+  PASS  the session is completed
+  PASS  the timeline records it
+  PASS  a verified bKash order becomes one Purchase
+  PASS  the order-received SMS is queued only now
+  PASS  a replayed callback is recognised
+  PASS  and sends nothing twice
+  PASS  or a second Purchase
+
+── bkash: an underpayment never confirms the order
+  PASS  a ৳1 payment is refused
+  PASS  the order stays unpaid and unconfirmed
+  PASS  the session is flagged for review
+  PASS  no Purchase event
+  PASS  no customer message
+  PASS  one paisa over is not the total either
+
+── bkash: a payment for a different invoice, a second payment and incomplete payments
+  PASS  an invoice for another order is refused
+  PASS  and applies nothing
+  PASS  a second payment for a paid order is flagged for refund
+  PASS  the first payment stays on the order
+  PASS  an incomplete payment is not a payment
+  PASS  and the session is marked failed
+  PASS  a payment with no recorded session changes no order
+
+── bkash: a cancelled payment cancels the unpaid order and returns its stock
+  PASS  the unpaid order is cancelled
+  PASS  its two items are back in stock
+  PASS  the session is marked cancelled
+  PASS  a paid order is never cancelled by a later failed attempt
+  PASS  and no stock is returned for it
+
+── boot.php: every page says what it is before the app runs
+  PASS  /shop has its own title, description and address
+  PASS  /offers has its own title, description and address
+  PASS  /contact has its own title, description and address
+  PASS  /faq has its own title, description and address
+  PASS  /about has its own title, description and address
+  PASS  /track-order has its own title, description and address
+  PASS  /terms has its own title, description and address
+  PASS  /shipping-policy has its own title, description and address
+  PASS  /return-policy has its own title, description and address
+  PASS  /refund-policy has its own title, description and address
+  PASS  /privacy-policy has its own title, description and address
+  PASS  /cart has its own title, description and address
+  PASS  /checkout has its own title, description and address
+  PASS  /login has its own title, description and address
+  PASS  /profile has its own title, description and address
+  PASS  /wishlist has its own title, description and address
+  PASS  /compare has its own title, description and address
+  PASS  /order-confirmed has its own title, description and address
+  PASS  /bkash/callback has its own title, description and address
+  PASS  letter case, a slash at the end and an ad's parameters do not change the page
+  PASS  a sorted view of the shop is no page of its own for search engines
+  PASS  /no/such/page is a 404
+  PASS  /product/no-such-product is a 404
+  PASS  /collections/no-such-category is a 404
+  PASS  /shop/anything is a 404
+
+── boot.php: the first screen is in the HTML
+  PASS  /shop starts with its own heading
+  PASS  /offers starts with its own heading
+  PASS  /contact starts with its own heading
+  PASS  /faq starts with its own heading
+  PASS  /terms starts with its own heading
+  PASS  /about starts with its own heading
+  PASS  /track-order starts with its own heading
+  PASS  /login starts with its own heading
+  PASS  /wishlist starts with its own heading
+  PASS  home shows the first active banner, in the size the app asks for
+  PASS  and links to the categories and products
+  PASS  the shop shows name, price, discount and stock of each product
+  PASS  and names the files of this page, which load with the app
+  PASS  with one style and one picture to wait for
+  PASS  the offers are the products with a lower price
+  PASS  the FAQ has the shop's own delivery charges
+  PASS  no text is left with a gap
+  PASS  Bangla texts get letters as wide as the Bangla web font's; a page without any measures nothing
+  PASS  by their share of Bangla letters
+  PASS  / is drawn by Index.tsx
+  PASS  /shop is drawn by ShopPage.tsx
+  PASS  /offers is drawn by ShopPage.tsx
+  PASS  category is drawn by ShopPage.tsx
+  PASS  product is drawn by ProductPage.tsx
+  PASS  /cart is drawn by CartPage.tsx
+  PASS  /checkout is drawn by CheckoutPage.tsx
+  PASS  /contact is drawn by ContactPage.tsx
+  PASS  /faq is drawn by FAQPage.tsx
+  PASS  /track-order is drawn by TrackOrderPage.tsx
+  PASS  /login is drawn by CustomerLoginPage.tsx
+  PASS  /profile is drawn by CustomerProfilePage.tsx
+  PASS  /wishlist is drawn by WishlistPage.tsx
+  PASS  /compare is drawn by ComparePage.tsx
+  PASS  /order-confirmed is drawn by OrderConfirmation.tsx
+  PASS  /bkash/callback is drawn by BkashCallback.tsx
+
+── boot.php: a product
+  PASS  is found in any letter case; its address, title and picture are its own
+  PASS  a name the admin saved as HTML is not escaped twice
+  PASS  its photo is on the first screen, no larger than the gallery asks for
+  PASS  with price, description and what is in the box
+  PASS  search engines read price, stock, free delivery and rating
+  PASS  and the way to it
+  PASS  link previews too
+  PASS  the photo's address is left for the app
+  PASS  one without photo, discount and stock is a page too
+
+── boot.php: a category
+  PASS  /collections/kids-games is that category
+  PASS  /collections/KIDS-games/ is that category
+  PASS  with its own products
+  PASS  a sorted view belongs to it
+
+── boot.php: links from before December 2026
+  PASS  /shop?cat=kids-games leads to /collections/kids-games
+  PASS  /shop?cat=KIDS-GAMES leads to /collections/kids-games
+  PASS  /shop?cat=kids-games&fbclid=IwAR0%2Bx&sort=price_asc leads to /collections/kids-games?fbclid=IwAR0%2Bx&sort=price_asc
+  PASS  /shop?utm_source=fb&cat=kids-games leads to /collections/kids-games?utm_source=fb
+  PASS  /shop?offer=1 leads to /offers
+  PASS  /Shop/?offer=1&cat=&utm_campaign=eid leads to /offers?utm_campaign=eid
+  PASS  /collections leads to /shop
+  PASS  /shop?cat=no-such-category is the whole shop
+  PASS  /shop?cat= is the whole shop
+  PASS  /shop?cat[]=kids-games is the whole shop
+  PASS  /shop?offer=0 is the whole shop
+  PASS  /shop?cat=kids-games%00 is the whole shop
+
+── boot.php: without a database a visitor still gets the page
+  PASS  database down: / is served, with status 200
+  PASS  database down: /product/anything is served, with status 200
+  PASS  database down: /collections/anything is served, with status 200
+  PASS  database down: /shop?cat=kids-games is served, with status 200
+  PASS  database down: /terms is served, with status 200
+  PASS  database down: /no-such-page is served, with status 404
+  PASS  database unreachable: / is served, with status 200
+  PASS  database unreachable: /product/anything is served, with status 200
+  PASS  database unreachable: /collections/anything is served, with status 200
+  PASS  database unreachable: /shop?cat=kids-games is served, with status 200
+  PASS  database unreachable: /terms is served, with status 200
+  PASS  database unreachable: /no-such-page is served, with status 404
+
+── cache: one namespace per installation
+  PASS  the namespace is a short stable id
+  PASS  the same install always gets the same namespace
+  PASS  another database on the same code gets its own namespace
+  PASS  another install directory gets its own namespace
+  PASS  file entries live in a per-install directory, not the shared app_cache
+  PASS  a shared-dir entry from another install is never read
+  PASS  invalidating a prefix still clears this install’s entries
+
+── csrf: cookie sessions must echo the token on writes
+  PASS  the derived token is accepted
+  PASS  another session's token is refused
+  PASS  a write without the header is refused
+  PASS  reads need no token
+  PASS  Bearer clients without the cookie are not CSRF-exposed
+  PASS  token is a 64-char hex HMAC
+
+── otp: the code is stored only as a slow hash and works once
+  PASS  a code is issued
+  PASS  the code is six digits
+  PASS  the raw code appears nowhere in the stored row
+  PASS  the right code signs in
+  PASS  a used code is refused
+
+── otp: a resend needs a gap, and only the newest code works
+  PASS  an immediate resend is refused
+  PASS  two codes after the gap
+  PASS  the older code no longer works
+  PASS  the newest code works
+
+── otp: five wrong guesses burn a code
+  PASS  the fifth wrong guess burns it
+  PASS  even the right code is refused after that
+
+── otp: hourly send cap per phone
+  PASS  the sixth code within an hour is refused
+
+── otp: ten wrong guesses lock the phone, whatever code is live
+  PASS  a code is issued before the lock
+  PASS  a code is issued before the lock
+  PASS  no new code for a locked phone
+  PASS  no guessing on a locked phone
+  PASS  the lock reports a wait
+  PASS  other phones are not affected
+  PASS  the lock lifts after an hour
+
+── export: formula triggers are neutralised with a leading apostrophe
+  PASS  neutralised: "=1+1"
+  PASS  neutralised: "+8801712345678"
+  PASS  neutralised: "-2+3"
+  PASS  neutralised: "@SUM(A1:A9)"
+  PASS  neutralised: "=HYPERLINK(\"https:\/\/evil.example\/?\"&A2,\"click\")"
+  PASS  neutralised: "=cmd|' \/C calc'!A0"
+  PASS  neutralised: "\t=1"
+  PASS  neutralised: "\r=1"
+  PASS  neutralised: "\n=1"
+  PASS  neutralised: " =1+1"
+  PASS  neutralised: " =1+1"
+  PASS  neutralised: "　=1+1"
+  PASS  neutralised: "＝1+1"
+
+── export: ordinary text passes through unchanged
+  PASS  unchanged: "রহিম উদ্দিন"
+  PASS  unchanged: "a=b"
+  PASS  unchanged: "someone@example.com"
+  PASS  unchanged: "01712345678"
+  PASS  unchanged: "Mirpur-10, Dhaka"
+  PASS  unchanged: ""
+
+── export: HTML-encoded storage is decoded before the check, not after
+  PASS  an entity-encoded "=" is still caught
+  PASS  sanitize()-encoded text reads naturally
+
+── export: invalid UTF-8 is treated as unsafe
+  PASS  a malformed byte sequence is prefixed rather than trusted
+
+── export: stored timestamps render as Asia/Dhaka wall-clock time
+  PASS  round-trips with a database clock offset of 0s
+  PASS  round-trips with a database clock offset of 14400s
+  PASS  round-trips with a database clock offset of -3600s
+  PASS  a missing timestamp is an empty cell
+  PASS  a zero date is an empty cell, not year -1
+
+── export: one row has one cell per header, in order
+  PASS  cell count matches the header
+  PASS  a hostile customer name is neutralised
+  PASS  placed-at is Dhaka time
+  PASS  money has two decimals
+  PASS  a missing discount is zero, not blank
+  PASS  total is normalised
+  PASS  the legacy "shipped" is reported as dispatched
+  PASS  and the stored value is kept alongside
+  PASS  COD settlement is shown for COD
+  PASS  an unset timestamp is blank
+  PASS  a prepaid order does not read "not_collected", which would look like missing money
+
+── export: a row survives a real CSV writer and reader intact
+  PASS  the header reads back
+  PASS  a multi-line address, quotes, commas and Bangla read back unchanged
+
+── export/db: the export selects exactly what the list selects, in the same order
+  PASS  no filter, newest first: export
+  PASS  no filter, newest first: list agrees
+  PASS  oldest first: export
+  PASS  oldest first: list agrees
+  PASS  status: export
+  PASS  status: list agrees
+  PASS  search by name matches substrings: export
+  PASS  search by name matches substrings: list agrees
+  PASS  search by phone: export
+  PASS  search by phone: list agrees
+  PASS  search by email: export
+  PASS  search by email: list agrees
+  PASS  payment method: export
+  PASS  payment method: list agrees
+  PASS  courier: export
+  PASS  courier: list agrees
+  PASS  custom Dhaka date range, inclusive: export
+  PASS  custom Dhaka date range, inclusive: list agrees
+
+── export/db: hostile or malformed filters cannot widen or break the query
+  PASS  an injected status is a literal that matches nothing
+  PASS  an unknown payment method is ignored, not matched
+  PASS  a hostile sort falls back safely
+  PASS  array-shaped parameters raise no "Array to string" warning
+  PASS  and are ignored rather than cast to the string "Array"
+
+── export/db: item summaries are complete
+  PASS  items list product, variant and quantity in order
+  PASS  a 60-item order is not truncated at 1024 bytes
+  PASS  an order without items has an empty summary
+
+── export/db: rows from the database are neutralised end to end
+  PASS  the stored hostile name leaves as inert text
+  PASS  placed-at converts back to the Dhaka time it was stored at
+
+── gate: decisions
+  PASS  12-digit number is rejected as invalid
+  PASS  invalid uses the required message
+  PASS  01711111111 is blocked as a pattern
+  PASS  suspicious uses the required message
+  PASS  a normal number is accepted
+  PASS  accepted number is canonicalized
+  PASS  msisdn form is produced for the provider
+
+── gate: a pattern match records a blocked attempt but never a blacklist
+  PASS  a blocked attempt row exists
+  PASS  reason code is recorded
+  PASS  the phone was NOT added to any permanent list
+
+── gate: no order, review row or SMS is created by a blocked attempt
+  PASS  no order rows
+  PASS  no review rows
+  PASS  no outbox rows
+
+── gate: blacklist blocks, and reveals nothing extra publicly
+  PASS  blacklisted number is blocked
+  PASS  the public message is identical to the pattern case, so membership does not leak
+  PASS  the private blacklist reason is not in the response
+
+── gate: an audited allowlist entry frees a genuine pattern-matching number
+  PASS  allowlisted pattern number is accepted
+
+── gate: allowlisting never bypasses structural validation
+  PASS  a malformed version of an allowlisted number is still invalid
+
+── gate: repeated abuse triggers a temporary, scoped cooldown
+  PASS  the 6th attempt hits the cooldown
+  PASS  a retry-after is reported
+
+── gate: a different customer on the SAME IP is not punished
+  PASS  a shared IP does not block an unrelated customer after one bad actor
+
+── gate: the victim of a submitted phone number is not permanently blocked
+  PASS  the restriction has an expiry
+  PASS  it is a temporary cooldown, not a permanent blacklist
+
+── outbox: enqueue is idempotent per order + event + channel
+  PASS  first enqueue creates a row
+  PASS  a duplicate enqueue is suppressed
+  PASS  exactly one row exists
+
+── sms: the template renders server values and says "received", not "confirmed"
+  PASS  the non-masking prefix leads the message
+  PASS  the order reference is present
+  PASS  the server-calculated total is present
+  PASS  it says received
+  PASS  the order SMS costs one credit
+  PASS  it does not claim the order is confirmed
+
+── sms: template injection through the order id is neutralised
+  PASS  markup is stripped from the order reference
+
+── dispatch: a delivered message is marked accepted, and usage is counted
+  PASS  the due row is claimed
+  PASS  dispatch reports provider acceptance
+  PASS  exactly one message reached the provider
+  PASS  status recorded
+  PASS  a provider tracking id is stored
+  PASS  daily usage incremented
+
+── dispatch: a second worker pass does not send the message again
+  PASS  an accepted row is not re-claimed
+  PASS  no duplicate send
+
+── dispatch: a cancelled order never receives its stale queued message
+  PASS  dispatch suppresses the message
+  PASS  nothing was sent to the provider
+
+── dispatch: an uncertain result is parked as unknown, never auto-retried
+  PASS  a timeout yields unknown
+  PASS  status is unknown
+  PASS  no retry is scheduled — it cannot be blind-resent
+  PASS  an unknown row is never re-claimed by a worker
+
+── dispatch: a transient failure retries with backoff, then gives up
+  PASS  after max_attempts a retryable failure becomes failed
+  PASS  the order itself is untouched — an SMS failure never undoes an accepted order
+
+── dispatch: missing credentials disable sending without breaking anything
+  PASS  with no credentials the row is parked, not failed
+  PASS  the message stays queued for when credentials arrive
+  PASS  the order remains valid
+
+── dispatch: the daily cap holds messages instead of failing them
+  PASS  usage accounting is readable for cap enforcement
+
+── outbox: a malformed recipient is never queued
+  PASS  a non-MSISDN recipient is refused at enqueue time
+
+── retention: old attempt rows can be purged
+  PASS  expired attempt/IP rows are deleted
+
+── http/admin-roles: what a moderator may not do
+  PASS  a moderator opens an order
+  PASS  but cannot delete it
+  PASS  cannot change the payment number
+  PASS  cannot change the courier account
+  PASS  an admin deletes the order
+
+── http/admin-roles: a new password signs the other devices out
+  PASS  the password changes and one other session ends
+  PASS  the other device is out; this one and the other admin stay in
+
+── http/admin-roles: one TxnID on two orders
+  PASS  the new order names the delivered one, whatever the letter case
+  PASS  and the other way round
+  PASS  another TxnID and a COD order show nothing
+  PASS  the order list shows it too
+
+── http/bkash-gateway: SKIPPED (needs the local site, its database and the mock bKash test double)
+
+── http/checkout-draft: request hardening
+  PASS  GET is refused
+  PASS  a plain cross-site form post is refused (JSON only)
+  PASS  a foreign Origin is refused
+  PASS  a cross-site fetch is refused
+
+── http/checkout-draft: automatic capture, ownership and minimal responses
+  PASS  incomplete details are not saved
+  PASS  …and leave no session cookie behind
+  PASS  a legacy client sending consent=false is still captured (the flag no longer gates capture)
+  PASS  a valid draft is saved automatically, no checkbox
+  PASS  the row records capture mode and time; no consent record is fabricated
+  PASS  the browser gets an opaque session secret
+  PASS  the draft cookie is HttpOnly and SameSite=Strict
+  PASS  the response echoes no personal data
+  PASS  presenting someone else's attempt id creates a separate draft
+  PASS  the original draft was not touched
+  PASS  a blocked number gets the same answer as an incomplete one
+
+── http/checkout-draft: invalidated details, discard and order linkage
+  PASS  a stale page's "consent withdrawn" (the removed checkbox) no longer deletes the current draft
+  PASS  details replaced by invalid ones are forgotten; the draft stays open for a correction
+  PASS  discard answers generically
+  PASS  an explicit discard still closes the draft
+  PASS  the order is accepted with the optional checkoutAttemptRef
+  PASS  the same-session draft is linked and awaits confirmation (no lead alert)
+  PASS  an order that only names an attempt id (no session) still works…
+  PASS  …but cannot take over that draft
+
+── http/checkout-draft: admin APIs require authentication and never expose secrets
+  PASS  Leads requires sign-in
+  PASS  Telegram status requires sign-in
+  PASS  a test send requires sign-in
+  PASS  an admin can read Telegram status
+  PASS  the status response contains no token
+  PASS  an unregistered destination cannot be activated from the browser
+  PASS  an arbitrary recipient name is refused
+  PASS  the Add Bot guide returns blank .env lines
+  PASS  the Leads list shows the draft with catalogue-resolved products
+
+── http/checkout: malformed quantities and options are refused, and nothing is written
+  PASS  a fractional quantity is refused with 422
+  PASS  a fractional quantity creates no order id
+  PASS  a fractional quantity writes no order row
+  PASS  a fractional quantity changes no stock
+  PASS  a zero quantity is refused with 422
+  PASS  a zero quantity creates no order id
+  PASS  a zero quantity writes no order row
+  PASS  a zero quantity changes no stock
+  PASS  a negative quantity is refused with 422
+  PASS  a negative quantity creates no order id
+  PASS  a negative quantity writes no order row
+  PASS  a negative quantity changes no stock
+  PASS  a quantity above 100 is refused with 422
+  PASS  a quantity above 100 creates no order id
+  PASS  a quantity above 100 writes no order row
+  PASS  a quantity above 100 changes no stock
+  PASS  an option on a product that has none is refused with 422
+  PASS  an option on a product that has none creates no order id
+  PASS  an option on a product that has none writes no order row
+  PASS  an option on a product that has none changes no stock
+  PASS  a product that does not exist is refused with 422
+  PASS  a product that does not exist creates no order id
+  PASS  a product that does not exist writes no order row
+  PASS  a product that does not exist changes no stock
+
+── http/checkout: a valid product with a forged price, name and total is charged the catalogue price
+  PASS  the order is accepted
+  PASS  the subtotal is catalogue price × quantity
+  PASS  each unit is the catalogue price, not ৳1
+  PASS  a client "discount" is ignored (no coupon, no discount)
+  PASS  the total is the server total, not the client's ৳2
+  PASS  the forged name is not stored
+  PASS  the response reports the stored total
+  PASS  the customer note is stored for the admin, without markup
+
+── http/checkout: bKash gateway mode exists only when the gateway is really enabled
+  PASS  a gateway order is refused while bKash is not enabled
+  PASS  with a reason code
+  PASS  and no order is written
+
+── http/checkout: a Send Money order still needs its sender number and TxnID
+  PASS  a manual bKash order without TxnID is refused
+  PASS  and no order is written
+
+── http/database: admin session required
+  PASS  no session: 401
+  PASS  no session cannot repair
+
+── http/database: repair leaves nothing missing, and is safe to repeat
+  PASS  repair answers 200
+  PASS  with no errors
+  PASS  health then reports nothing missing
+  PASS  against the full manifest
+  PASS  the sign-in auto-heal does nothing on a healthy database
+  PASS  CHECK TABLE reports no problem
+
+── http/database: no token or password hash leaves the server
+  PASS  site_settings can be browsed
+  PASS  but the live session token is not in it
+  PASS  searching a token prefix does not find its session row
+  PASS  nor echo it
+  PASS  every admin password hash is hidden
+
+── http/database: bad input is refused
+  PASS  an unknown table: 400
+  PASS  a one-letter search: 400
+  PASS  an unknown action: 400
+  PASS  repair over GET: 400
+
+── http/feeds: colours can be told apart
+  PASS  Meta
+  PASS  Google
+
+── http: a direct API call cannot bypass phone validation
+  PASS  direct POST with '0121223333333' is rejected with 422
+  PASS  '0121223333333' says how to correct it
+  PASS  '0121223333333' names the phone field
+  PASS  '0121223333333' never reports success
+  PASS  '0121223333333' creates no order id
+  PASS  direct POST with '013333333333' is rejected with 422
+  PASS  '013333333333' says how to correct it
+  PASS  '013333333333' names the phone field
+  PASS  '013333333333' never reports success
+  PASS  '013333333333' creates no order id
+  PASS  direct POST with '0171234567' is rejected with 422
+  PASS  '0171234567' says how to correct it
+  PASS  '0171234567' names the phone field
+  PASS  '0171234567' never reports success
+  PASS  '0171234567' creates no order id
+  PASS  direct POST with 'abcdefghijk' is rejected with 422
+  PASS  'abcdefghijk' says how to correct it
+  PASS  'abcdefghijk' names the phone field
+  PASS  'abcdefghijk' never reports success
+  PASS  'abcdefghijk' creates no order id
+
+── http: a configured suspicious pattern is blocked server-side
+  PASS  the documented suspicious example is rejected
+  PASS  it says the number cannot be used
+  PASS  no order is created
+
+── http: the preflight endpoint never leaks why a number is blocked
+  PASS  preflight responds
+  PASS  a pattern number is reported blocked
+  PASS  no reason code is exposed
+  PASS  the word blacklist never appears
+  PASS  an ordinary number passes preflight
+  PASS  a malformed number is reported invalid
+  PASS  preflight uses the same words as the order gate
+
+── http: admin endpoints reject unauthenticated access
+  PASS  /api/admin/order-guard.php?view=review requires authentication (got 401)
+  PASS  /api/admin/order-guard.php?view=review leaks no credential names
+  PASS  /api/admin/sms.php?view=status requires authentication (got 401)
+  PASS  /api/admin/sms.php?view=status leaks no credential names
+
+── http: the private .env is not reachable over the web
+  PASS  /private/.env does not serve the private environment file
+  PASS  /../private/.env does not serve the private environment file
+  PASS  /api/../../private/.env does not serve the private environment file
+  PASS  /.env does not serve the private environment file
+  PASS  /api/.env does not serve the private environment file
+
+── http: no build artefact contains a credential name
+  PASS  index.html has no credential names
+
+── http: an ordinary order still works (existing checkout preserved)
+  PASS  an ordinary submission reaches the normal order workflow (201 created, or 400 on stock/product state)
+  PASS  an order id is returned
+  PASS  a server-calculated total is returned
+
+── http: a behavioural review is held, with no order, stock or SMS effect
+  PASS  a held submission answers 202, not 201
+  PASS  it is reported as needs_review
+  PASS  it never claims success
+  PASS  a review reference is returned
+  PASS  no order id is issued
+  PASS  no order row was created
+  PASS  no SMS was queued
+  PASS  no stock was deducted
+  PASS  the submission is parked as pending
+
+── http: repeated identical submissions create exactly one order and one SMS
+  PASS  a replay returns the original order id
+  PASS  the replay is marked as such
+  PASS  exactly one order row exists
+  PASS  exactly one SMS was queued
+  PASS  the same key with a different payload is refused
+  PASS  the refusal is explicit
+
+── http: an SMS the shop cannot send does not harm the order
+  PASS  with no credentials the message waits, it does not fail
+  PASS  the reason is recorded for the admin
+
+── http: a bKash payment session exists only for a real, unpaid bKash order
+  PASS  an order id that does not exist is refused
+  PASS  with a reason code
+  PASS  no bKash checkout URL is issued
+  PASS  the second payment-initiation path refuses an unknown order too
+  PASS  with the same reason code
+
+── http: the phone gate still runs before any payment session — on the ORDER's phone
+  PASS  an order with a pattern-blocked phone gets no session
+  PASS  even when the request claims a clean number
+  PASS  with the same words as the order gate
+  PASS  the second path gates the order's phone too
+
+── http: a forged amount or callback cannot change what bKash is asked to charge
+  PASS  a real unpaid order passes every order check (got 400; bKash itself is not configured here)
+  PASS  and no session is opened on this unconfigured machine
+  PASS  a cash-on-delivery order cannot be turned into a bKash payment
+
+── http: the admin entry path is never disclosed, only confirmed
+  PASS  a wrong guess (/loginto@dmin) returns 404
+  PASS  /loginto@dmin does not match
+  PASS  /loginto@dmin is told nothing about the real path
+  PASS  a wrong guess (/admin) returns 404
+  PASS  /admin does not match
+  PASS  /admin is told nothing about the real path
+  PASS  a wrong guess (/admin-login) returns 404
+  PASS  /admin-login does not match
+  PASS  /admin-login is told nothing about the real path
+  PASS  a wrong guess (/wp-admin) returns 404
+  PASS  /wp-admin does not match
+  PASS  /wp-admin is told nothing about the real path
+  PASS  a wrong guess (/s-wrongguess) returns 404
+  PASS  /s-wrongguess does not match
+  PASS  /s-wrongguess is told nothing about the real path
+  PASS  malformed path input is refused
+  PASS  malformed path input is refused
+  PASS  malformed path input is refused
+  PASS  GET on the resolver returns 404
+  PASS  GET reveals no base path
+
+── http: admin surfaces are not indexable
+  PASS  noindex is sent
+  PASS  no-store is sent
+
+── http: the optional checkout email is validated, and blank never blocks an order
+  PASS  a blank email does not block the order path
+  PASS  a malformed email is rejected with 422
+  PASS  the code names the email
+  PASS  the field is named so the UI can show it inline
+  PASS  the message says what is wrong
+  PASS  a malformed email is rejected with 422
+  PASS  the code names the email
+  PASS  the field is named so the UI can show it inline
+  PASS  the message says what is wrong
+  PASS  a malformed email is rejected with 422
+  PASS  the code names the email
+  PASS  the field is named so the UI can show it inline
+  PASS  the message says what is wrong
+  PASS  a malformed email is rejected with 422
+  PASS  the code names the email
+  PASS  the field is named so the UI can show it inline
+  PASS  the message says what is wrong
+  PASS  both an email and an SMS are queued for the order
+  PASS  the email channel row exists
+  PASS  it is addressed to the supplied email
+  PASS  it uses the order sender profile
+  PASS  the email is stored on the order
+
+── http: a blocked phone sends neither SMS nor email
+  PASS  the blocked phone still wins over a valid email
+  PASS  no notification of any channel was queued for the blocked attempt
+
+── http: §11 the public settings endpoint no longer leaks recovery state
+  PASS  the settings endpoint still answers
+  PASS  no pending reset code is published
+  PASS  no reset key is published
+  PASS  an unanticipated key is withheld — an allowlist, not a denylist
+  PASS  the admin path is never republished
+
+── http: §11 customer login is by SMS code only; email login is gone
+  PASS  the old email action "login" is refused
+  PASS  the old email action "signup" is refused
+  PASS  the old email action "send_reset_code" is refused
+  PASS  the old email action "reset_password" is refused
+  PASS  a code is not sent to an invalid number
+  PASS  a guessed code without a live challenge is refused
+  PASS  it never reports success
+  PASS  no customer is returned
+  PASS  order history needs a live session
+
+── http: §12 every admin endpoint requires authentication
+  PASS  /api/admin/order-guard.php?view=review requires auth (got 401)
+  PASS  /api/admin/order-guard.php?view=review leaks no MIM_SMS
+  PASS  /api/admin/order-guard.php?view=review leaks no SMTP_HOST
+  PASS  /api/admin/order-guard.php?view=review leaks no smtp_pass
+  PASS  /api/admin/order-guard.php?view=review leaks no ADMIN_LOGIN_PATH
+  PASS  /api/admin/sms.php?view=status requires auth (got 401)
+  PASS  /api/admin/sms.php?view=status leaks no MIM_SMS
+  PASS  /api/admin/sms.php?view=status leaks no SMTP_HOST
+  PASS  /api/admin/sms.php?view=status leaks no smtp_pass
+  PASS  /api/admin/sms.php?view=status leaks no ADMIN_LOGIN_PATH
+  PASS  /api/admin/mfa.php requires auth (got 401)
+  PASS  /api/admin/mfa.php leaks no MIM_SMS
+  PASS  /api/admin/mfa.php leaks no SMTP_HOST
+  PASS  /api/admin/mfa.php leaks no smtp_pass
+  PASS  /api/admin/mfa.php leaks no ADMIN_LOGIN_PATH
+  PASS  /api/admin/users.php requires auth (got 401)
+  PASS  /api/admin/users.php leaks no MIM_SMS
+  PASS  /api/admin/users.php leaks no SMTP_HOST
+  PASS  /api/admin/users.php leaks no smtp_pass
+  PASS  /api/admin/users.php leaks no ADMIN_LOGIN_PATH
+  PASS  /api/admin/logs.php requires auth (got 401)
+  PASS  /api/admin/logs.php leaks no MIM_SMS
+  PASS  /api/admin/logs.php leaks no SMTP_HOST
+  PASS  /api/admin/logs.php leaks no smtp_pass
+  PASS  /api/admin/logs.php leaks no ADMIN_LOGIN_PATH
+  PASS  /api/admin/backup.php requires auth (got 401)
+  PASS  /api/admin/backup.php leaks no MIM_SMS
+  PASS  /api/admin/backup.php leaks no SMTP_HOST
+  PASS  /api/admin/backup.php leaks no smtp_pass
+  PASS  /api/admin/backup.php leaks no ADMIN_LOGIN_PATH
+  PASS  /api/admin/test-email.php?to=someone@example.com requires auth (got 401)
+  PASS  /api/admin/test-email.php?to=someone@example.com leaks no MIM_SMS
+  PASS  /api/admin/test-email.php?to=someone@example.com leaks no SMTP_HOST
+  PASS  /api/admin/test-email.php?to=someone@example.com leaks no smtp_pass
+  PASS  /api/admin/test-email.php?to=someone@example.com leaks no ADMIN_LOGIN_PATH
+  PASS  /api/admin/orders-manage.php?action=export requires auth (got 401)
+  PASS  /api/admin/orders-manage.php?action=export leaks no MIM_SMS
+  PASS  /api/admin/orders-manage.php?action=export leaks no SMTP_HOST
+  PASS  /api/admin/orders-manage.php?action=export leaks no smtp_pass
+  PASS  /api/admin/orders-manage.php?action=export leaks no ADMIN_LOGIN_PATH
+
+── http: §12 the hardened diagnostic endpoint no longer takes a key in the URL
+  PASS  a URL key no longer authorises it
+  PASS  it no longer dumps SMTP configuration
+
+── http: §12 a forged proxy header cannot change the trusted source IP
+  PASS  the request is still judged on its merits
+  PASS  the forged X-Forwarded-For was not recorded
+  PASS  the forged X-Real-IP was not recorded
+
+── http: §12 admin login throttles and never confirms which part was wrong
+  PASS  a wrong password is refused
+  PASS  a wrong password is refused
+  PASS  a wrong password is refused
+  PASS  the error does not say the account is unknown
+  PASS  nor that the email is unregistered
+  PASS  an unknown admin email is refused the same way
+
+── http: §13 a placed order is not a purchase until the admin confirms it
+  PASS  a placed COD order is not a purchase yet
+  PASS  no purchase event id is handed to the browser
+  PASS  the GA4 item subtotal is returned separately
+  PASS  items - discount + delivery reconciles to the order total
+  PASS  the GA4 value is not simply the grand total when delivery is charged
+  PASS  no purchase identity is minted at checkout
+  PASS  nothing is sent to any platform at checkout
+
+── http: §13 an unverified online payment is not a purchase
+  PASS  an unverified bKash order is not a purchase
+  PASS  no purchase event id is issued
+  PASS  no purchase_events row is stored
+
+── http: §13 a blocked phone emits no purchase at all
+  PASS  the blocked phone is refused
+  PASS  no purchase identity is minted for a blocked attempt
+
+── http: §13 a held (needs-review) submission emits no purchase
+  PASS  the submission is held
+  PASS  no purchase identity is minted while held
+  PASS  no purchase row exists for any review reference
+
+── http: §13 public tracking IDs stay public, private credentials stay private
+  PASS  the private fbAccessToken is never published
+  PASS  the private tiktokAccessToken is never published
+  PASS  the private ga4ApiSecret is never published
+  PASS  the private metaTestEventCode is never published
+
+── http: an order stores the catalogue product name, never the one the client sent
+  PASS  the order itself is accepted (got 201)
+  PASS  the stored name is the catalogue name
+  PASS  the forged name is not stored
+  PASS  the price is the catalogue price, not the client's ৳1
+
+── http: a line that is not a catalogue product cannot set its own price
+  PASS  no productId is refused with 422
+  PASS  no productId creates no order
+  PASS  productId 0 is refused with 422
+  PASS  productId 0 creates no order
+  PASS  non-numeric productId is refused with 422
+  PASS  non-numeric productId creates no order
+  PASS  legacy single-item body is refused with 422
+  PASS  legacy single-item body creates no order
+
+── http: one number cannot pile up unconfirmed orders
+  PASS  three open orders are accepted, the fourth is refused
+
+── http: a made-up bKash payment id does not turn a block into a review entry
+  PASS  the blocked number stays blocked
+
+── http: the legacy bKash actions are gone and the public fraud check returns no parcel counts
+  PASS  execute_payment is not an action
+  PASS  callback is not an action
+  PASS  risk level only
+
+── http/order-stock: checkout takes it, a staff cancel gives it back
+  PASS  two red ones are ordered
+  PASS  product and colour both go down
+  PASS  a third red one is refused, although the product still has stock
+  PASS  staff cancel the order
+  PASS  both are back
+  PASS  the cancelled order is deleted
+  PASS  without returning the stock a second time
+
+── http/order-stock: deleting
+  PASS  an order still in the shop gives its stock back
+  PASS  a delivered one does not: those goods are sold
+
+── http/order-stock: the status has one way in
+  PASS  the old update call no longer changes it
+  PASS  and still saves a tracking number
+
+── http/orders-manage: pagination reaches every order, not just the newest 50
+  PASS  the local site has more than 50 orders (56)
+  PASS  walking every page returns exactly the total
+  PASS  with no order on two pages (stable sort)
+  PASS  the oldest order (OMFILL13) is reachable by search
+  PASS  and is the first row when sorted oldest-first
+
+── http/orders-manage: status tabs count the whole matching set, independent of the status filter
+  PASS  the "all" tab equals the unfiltered total
+  PASS  selecting a status does not change the tab counts
+  PASS  the pending tab count equals the pending result total
+  PASS  the per-status counts add up to the total
+
+── http/orders-manage: the CSV export reconciles with the summary for the same filter
+  PASS  status=pending: CSV rows equal the summary count
+  PASS  status=pending: CSV totals equal the summary value
+  PASS  paymentMethod=cod: CSV rows equal the summary count
+  PASS  paymentMethod=cod: CSV totals equal the summary value
+  PASS  no filter: CSV rows equal the summary count
+  PASS  no filter: CSV totals equal the summary value
+
+── http/orders-manage: one order in full, with its allowed next steps
+  PASS  the detail action returns the order
+  PASS  with its items
+  PASS  and the legal next fulfilment states
+  PASS  an anonymous request is refused (got 401)
+
+── http/payment-methods: the server refuses what the checkout shows as unavailable
+  PASS  upay without a receiving number is refused
+  PASS  …and no order is written
+  PASS  a switched-off wallet is refused even with a number and TxnID
+  PASS  …and no order is written
+
+── http/payment-methods: upay works as a manual Send Money wallet
+  PASS  upay with a receiving number, sender number and TxnID is accepted
+  PASS  the order records upay and its TxnID
+  PASS  a submitted TxnID does not mark the order paid
+  PASS  an unverified wallet order is not a Purchase
+  PASS  upay without send-money evidence is refused like the other wallets
+
+── http/payment-methods: COD is unaffected
+  PASS  a COD order still goes through
+
+── paypulse/status: an order reference alone opens nothing
+  PASS  the right reference with the right phone is readable
+  PASS  and reports success
+  PASS  for that order
+  PASS  the same reference with a different phone is not found
+  PASS  an unknown reference with a real phone is not found
+  PASS  a wrong phone and a wrong reference are indistinguishable
+  PASS  guessing at references with an unrelated phone reads no order
+
+── paypulse/status: input and method rules
+  PASS  a malformed phone is rejected
+  PASS  a missing phone is rejected
+  PASS  a missing reference is rejected
+  PASS  only GET is allowed
+
+── paypulse/status: the response carries nothing it should not
+  PASS  no field beyond the documented allowlist
+  PASS  the response never contains "pp_sk_"
+  PASS  the response never contains "pp_pk_"
+  PASS  the response never contains "whsec_"
+  PASS  the response never contains "secret"
+  PASS  the response never contains "token"
+  PASS  the response never contains "password"
+  PASS  the response never contains "checkouturl"
+  PASS  the response never contains "sessionid"
+  PASS  the response never contains "authorization"
+  PASS  and does not echo the phone back
+  PASS  the payment state is never cached
+
+── http/media: an admin save is stored canonically and served back immediately
+  PASS  the save succeeds
+  PASS  the very next read returns the canonical video
+
+── http/media: browsers must revalidate product data instead of reusing a stale copy
+  PASS  Cache-Control is no-cache (was public, max-age=60)
+  PASS  an ETag validator is sent
+  PASS  an unchanged product answers 304 Not Modified
+  PASS  with no body
+
+── http/media: unacceptable media is refused and changes nothing
+  PASS  a deceptive link or raw HTML is refused with 422
+  PASS  naming the media field
+  PASS  with a full-sentence message
+  PASS  the stored video is untouched
+  PASS  an anonymous save is refused (got 401)
+
+── http/media: removing the video removes it, and the validator changes
+  PASS  saving an empty list succeeds
+  PASS  the old validator no longer matches, so fresh data is sent
+  PASS  the product has no video
+
+── http/catalogue: a new product or category is called what the admin typed
+  PASS  categories: it is created
+  PASS  categories: the shop shows the name with its & and apostrophe
+  PASS  categories: and is removed again
+  PASS  products: it is created
+  PASS  products: the shop shows the name with its & and apostrophe
+  PASS  products: and is removed again
+
+── http/sales-figures: only confirmed orders are sales
+  PASS  confirmed and delivered count
+  PASS  the one waiting for a call is shown separately
+  PASS  cancelled and returned are counted as orders only; a test order nowhere
+  PASS  the chart splits today the same way
+  PASS  and always has seven days
+  PASS  profit comes from the confirmed ones only
+  PASS  COD still to collect: confirmed, and not already received by the shop
+
+── http/staff-browser: the mark
+  PASS  a signed-in browser is marked for a year, readable by the page
+  PASS  also when the answer comes from the cache
+  PASS  a browser an admin is testing with stays counted
+  PASS  until its time is up
+  PASS  nobody else is marked
+  PASS  nor is a failed sign-in
+
+── http/staff-browser: signed in on one address, left out on all
+  PASS  the mark is for the whole domain, and the older copy of this address alone goes
+  PASS  a customer's ad ids are shared in the same way
+  PASS  on an IP address there is no domain to share
+
+── http/staff-browser: the relays
+  PASS  facebook: nothing is forwarded
+  PASS  facebook: a customer's event is
+  PASS  facebook: and one from a browser being tested
+  PASS  facebook: and none from a speed test
+  PASS  tiktok: nothing is forwarded
+  PASS  tiktok: a customer's event is
+  PASS  tiktok: and one from a browser being tested
+  PASS  tiktok: and none from a speed test
+
+── http/staff-browser: an order
+  PASS  typed in by an admin: the order is saved, without the shop's ad click and ids
+  PASS  a customer's own order keeps them
+
+── http/track-order: an order number and a phone show progress, not the person
+  PASS  the order opens
+  PASS  without name, e-mail, address, district or payment details
+  PASS  only enough for the customer to recognise it
+  PASS  total and items stay
+
+── http/track-order: the owner of the phone sees everything after an SMS login
+  PASS  in full
+  PASS  someone signed in with another phone does not
+  PASS  nor does a made-up session
+
+── http/track-order: guessing order numbers is stopped per phone
+  PASS  ten wrong numbers get "not found"
+  PASS  after that even the right number waits an hour
+  PASS  the signed-in owner is not locked out
+  PASS  other phones are not affected
+
+── http/upload: authentication
+  PASS  an upload without an admin session is refused
+
+── http/upload: kept as sent, extension from content, honest conversion status
+  PASS  an admin upload succeeds
+  PASS  the file is stored under uploads/products with a random name
+  PASS  the stored file is byte-identical to the upload (not cropped or re-encoded)
+  PASS  its dimensions are unchanged (no 4:5 crop)
+  PASS  with a lossless encoder the copy is made
+  PASS  the URL describes it and the lossless file exists
+  PASS  a PNG named .php is stored as .png (the extension follows the content)
+
+── images: lossless, verified, oriented, transparent
+  PASS  EXIF orientation is applied: a 60x40 photo marked "rotate 90°" becomes 40x60
+  PASS  the lossless WebP decodes to exactly the oriented JPEG pixels
+  PASS  the original file is kept untouched
+  PASS  transparency survives: a clear corner stays clear and the semi-transparent centre keeps its alpha
+  PASS  the PNG copy is verified pixel-identical
+
+── images: left untouched and reported
+  PASS  an animated GIF is never flattened
+  PASS  a non-sRGB colour profile is left as is (GD would shift its colours)
+  PASS  an sRGB profile converts normally
+  PASS  an image above the pixel budget is refused before decoding
+  PASS  our own output is never re-processed
+
+── images: delivery takes the smallest correct file per width
+  PASS  a photo whose lossless copy is larger keeps serving the original, and says so
+  PASS  derivative 240 is on disk only if it is served
+  PASS  derivative 240 is smaller than the full-size file served
+  PASS  derivative 320 is on disk only if it is served
+  PASS  derivative 320 is smaller than the full-size file served
+  PASS  derivative 480 is on disk only if it is served
+  PASS  derivative 480 is smaller than the full-size file served
+  PASS  derivative 720 is on disk only if it is served
+  PASS  derivative 720 is smaller than the full-size file served
+  PASS  derivative 960 is on disk only if it is served
+  PASS  derivative 960 is smaller than the full-size file served
+  PASS  derivative 1280 is on disk only if it is served
+  PASS  a graphic is served as its smaller lossless WebP
+  PASS  every derivative served is smaller than the full-size file (a resampled one that is not is dropped)
+  PASS  the delivery URL describes size and derivatives
+  PASS  nothing is ever upscaled
+
+── images: batch tool — dry run, backup, manifest, resume
+  PASS  a dry run writes nothing
+  PASS  a backup inside the web root is refused
+  PASS  apply converts, keeps a backup of each original outside the web root and writes a manifest
+  PASS  the backup is byte-identical
+  PASS  a second run skips every unchanged source (resumable, idempotent)
+
+── mail: the three sender purposes route to the right profile
+  PASS  signup verification uses the customer profile
+  PASS  customer reset uses the customer profile
+  PASS  admin reset uses the admin profile
+  PASS  admin security notices use the admin profile
+  PASS  order mail uses the order profile
+  PASS  order updates use the order profile
+
+── mail: the supplied FROM identities are used verbatim
+  PASS  customer FROM
+  PASS  admin FROM
+  PASS  order FROM
+
+── mail: each profile reads its own independent .env group
+  PASS  customer uses CUSTOMER_MAIL_* keys
+  PASS  admin uses ADMIN_MAIL_* keys
+  PASS  order uses ORDER_MAIL_* keys
+
+── mail: an unconfigured profile reports itself, and never guesses
+  PASS  customer is not configured (no SMTP details supplied)
+  PASS  customer has no host
+  PASS  customer has no password
+  PASS  customer names CUSTOMER_MAIL_HOST as missing
+  PASS  admin is not configured (no SMTP details supplied)
+  PASS  admin has no host
+  PASS  admin has no password
+  PASS  admin names ADMIN_MAIL_HOST as missing
+  PASS  order is not configured (no SMTP details supplied)
+  PASS  order has no host
+  PASS  order has no password
+  PASS  order names ORDER_MAIL_HOST as missing
+
+── mail: status never carries a secret
+  PASS  username is reported as a boolean, not a value
+  PASS  password is reported as a boolean, not a value
+  PASS  no password value key exists at all
+  PASS  no raw credential appears in the status payload
+
+── mail: sending through an unconfigured profile fails, it does not pretend
+  PASS  an unconfigured profile returns failed
+  PASS  the error names the real cause
+
+── mail: address validation blocks header injection
+  PASS  an ordinary address passes
+  PASS  a plus-tagged address passes
+  PASS  rejects: CRLF injection
+  PASS  rejects: LF injection
+  PASS  rejects: tab injection
+  PASS  rejects: missing @
+  PASS  rejects: empty
+  PASS  rejects: over-length
+
+── mail: header values cannot break out of their line
+  PASS  CR removed from a header value
+  PASS  LF removed from a header value
+
+── mail: order template states the real status and never calls COD paid
+  PASS  received subject says received
+  PASS  received subject does not claim confirmed
+  PASS  order reference is present
+  PASS  the server total is rendered
+  PASS  COD is described as pay-on-delivery
+  PASS  COD is never labelled paid
+  PASS  a plain-text alternative exists
+  PASS  the text part carries the reference too
+  PASS  confirmed subject says confirmed
+
+── mail: customer content in a template is escaped
+  PASS  a script tag from a customer name is escaped
+  PASS  an img tag from a product name is escaped
+  PASS  the payload is rendered as inert text, entities and all
+  PASS  an attribute-breaking variant is escaped
+
+── mail: no order template leaks internal data
+  PASS  no order_guard in the customer email
+  PASS  no REMOTE_ADDR in the customer email
+  PASS  no blacklist in the customer email
+  PASS  no 203.0.113 in the customer email
+
+── mail: reset templates carry the link but never a password
+  PASS  the reset link is present
+  PASS  the expiry is stated
+  PASS  the text part carries the link
+  PASS  admin reset is labelled as such
+
+── mail: templates are complete HTML documents with a viewport
+  PASS  template 0 starts with a doctype
+  PASS  template 0 is mobile-readable
+  PASS  template 0 declares its language
+  PASS  template 1 starts with a doctype
+  PASS  template 1 is mobile-readable
+  PASS  template 1 declares its language
+  PASS  template 2 starts with a doctype
+  PASS  template 2 is mobile-readable
+  PASS  template 2 declares its language
+
+── mail/db: enqueue is idempotent per reference + event + channel
+  PASS  the first enqueue creates a row
+  PASS  a duplicate enqueue is suppressed
+
+── mail/db: email and SMS occupy separate channels for the same order
+  PASS  the SMS row coexists with the email row
+  PASS  exactly two rows for this order
+  PASS  one is the email channel
+  PASS  the other is the sms channel
+
+── mail/db: a malformed address is never queued
+  PASS  an invalid recipient is refused at enqueue time
+  PASS  a header-injection attempt is refused at enqueue time
+
+── mail/db: a disabled event is not queued
+  PASS  an event switched off in settings queues nothing
+
+── mail/db: account mail uses its own reference namespace and priority
+  PASS  a reset email is queued
+  PASS  security mail carries the highest priority
+  PASS  it is routed to the customer profile
+
+── mail/db: the worker claims the highest-priority row first
+  PASS  one row claimed
+  PASS  the reset email outranks the routine order mail
+
+── mail/db: unconfigured SMTP parks the message, it never fails the order
+  PASS  dispatch reports the profile as unconfigured
+  PASS  the message stays queued for when SMTP arrives
+  PASS  the reason is recorded
+
+── mail/db: a cancelled order suppresses its queued email
+  PASS  the email is suppressed at dispatch time
+
+── mail/db: account mail is NOT suppressed by unrelated order state
+  PASS  a password reset stays eligible regardless of any order
+
+── mail/db: the channel router sends each row to the right dispatcher
+  PASS  the sms row goes to the sms dispatcher (cancelled order)
+
+── mfa: base32 round-trips (what authenticator apps consume)
+  PASS  round-trip: 0 bytes
+  PASS  round-trip: 1 bytes
+  PASS  round-trip: 2 bytes
+  PASS  round-trip: 3 bytes
+  PASS  round-trip: 4 bytes
+  PASS  round-trip: 5 bytes
+  PASS  round-trip: 20 bytes
+  PASS  the RFC 4226 test seed encodes to the documented base32
+
+── mfa: TOTP matches the RFC 6238 SHA-1 test vectors
+  PASS  RFC 6238 vector at t=59
+  PASS  RFC 6238 vector at t=1111111109
+  PASS  RFC 6238 vector at t=1111111111
+  PASS  RFC 6238 vector at t=1234567890
+  PASS  RFC 6238 vector at t=2000000000
+
+── mfa: the drift window accepts one step either side, and no more
+  PASS  the current step matches
+  PASS  one step back matches
+  PASS  one step forward matches
+  PASS  three steps back is rejected
+  PASS  three steps forward is rejected
+  PASS  malformed or wrong code rejected: ''
+  PASS  malformed or wrong code rejected: '12345'
+  PASS  malformed or wrong code rejected: '1234567'
+  PASS  malformed or wrong code rejected: 'abcdef'
+  PASS  malformed or wrong code rejected: '000000'
+
+── mfa: the seed is encrypted at rest and authenticated
+  PASS  the plaintext seed is not in the ciphertext
+  PASS  it decrypts back
+  PASS  a tampered ciphertext is refused, not silently decrypted
+  PASS  garbage input returns null
+
+── mfa/db: enrollment is not active until one live code proves it
+  PASS  a 160-bit secret is issued
+  PASS  an otpauth URI is produced
+  PASS  a pending enrollment does not count as enrolled
+  PASS  MFA is not yet required, so nobody is locked out mid-setup
+
+── mfa/db: the stored seed is never plaintext
+  PASS  the base32 seed does not appear in the stored column
+
+── mfa/db: a wrong code never completes enrollment
+  PASS  a wrong code is refused
+  PASS  and enrollment stays pending
+
+── mfa/db: the right code completes enrollment
+  PASS  a live code completes enrollment
+  PASS  the account is now enrolled
+  PASS  MFA is now required for this admin
+
+── mfa/db: the same code cannot be replayed
+  PASS  replaying the same step is refused
+  PASS  the reason names the replay
+
+── mfa/db: repeated wrong codes lock the factor, then a recovery code clears it
+  PASS  the factor locks after the attempt limit
+  PASS  the status reports the lock
+  PASS  four recovery codes are issued
+  PASS  all four are available
+
+── mfa/db: recovery codes are hashed, single-use, and unlock the factor
+  PASS  no recovery code is stored in the clear
+  PASS  no recovery code is stored in the clear
+  PASS  no recovery code is stored in the clear
+  PASS  no recovery code is stored in the clear
+  PASS  an invented recovery code is refused
+  PASS  a real recovery code is accepted
+  PASS  the same recovery code cannot be reused
+  PASS  one code is consumed
+  PASS  recovery cleared the lockout
+
+── mfa/db: one admin cannot use another admin recovery code
+  PASS  admin 2's code does not work for admin 1
+
+── mfa/db: reissuing recovery codes retires the old printout
+  PASS  an old unused code stops working
+  PASS  a newly issued code works
+
+── mfa/db: an unenrolled admin is not required to present a factor
+  PASS  an admin with no MFA row is not gated
+  PASS  verification reports not enrolled
+
+── order alert/MFS: cash on delivery
+  PASS  the payment method is still named
+  PASS  no transaction line on a COD order
+  PASS  no sender line on a COD order
+
+── order alert/MFS: complete evidence
+  PASS  the sender number is shown
+  PASS  the transaction id is shown exactly as stored
+  PASS  no warning when the evidence is complete
+  PASS  the owner is prompted to reconcile it
+
+── order alert/MFS: missing evidence
+  PASS  what is known is still shown
+  PASS  the absent transaction id is called out
+  PASS  the alert warns before the order is dispatched
+
+── order alert/MFS: unusable values
+  PASS  a malformed sender number is not printed
+  PASS  a malformed transaction id is not printed
+  PASS  unusable evidence is reported as missing, not shown mangled
+
+── order alert/MFS: no lookalike substitution
+  PASS  an all-digit id survives intact
+
+── order alert/MFS: already paid
+  PASS  the evidence is still recorded in the alert
+  PASS  no reconcile prompt once the payment is settled
+
+── order alert/risk: history of cancelled orders
+  PASS  a customer with a clean history raises nothing
+  PASS  an earlier cancelled order on the same phone is a reason
+  PASS  an order never counts against itself
+  PASS  a clean order still alerts, without a warning
+  PASS  the alert names the order as risky and says why
+  PASS  the alert lists what was ordered
+
+── order number: sequential from 26400, unique, never reused
+  PASS  first new order is 26400
+  PASS  next order increments
+  PASS  jumps past highest existing number
+  PASS  rollback does not burn a number
+
+── delivery zone: the thana decides, a dearer customer pick is honoured, a cheaper one never
+  PASS  Savar picked as the city is still charged as the sub-area
+  PASS  a Dhaka customer who picks the sub-area is charged it
+  PASS  a Dhaka customer who picks the city is charged the city
+  PASS  a sub-area pick cannot buy a cheaper rate outside Dhaka district
+  PASS  an unknown pick is ignored
+  PASS  Dhanmondi picked as outside is charged outside
+  PASS  Dhanmondi as matched is inside
+  PASS  a typed place in Dhaka district falls back to the district
+  PASS  a typed place outside Dhaka district cannot buy the city rate
+  PASS  an old client that sends no zone is priced as before
+  PASS  the sub-area is these six places and no other
+  PASS  nothing in Dhaka district is outside Dhaka; Tongi is
+  PASS  an unknown place is charged the highest rate
+
+── order lines: client prices, names and totals are dropped
+  PASS  a well-formed line is accepted
+  PASS  only product, quantity and option survive
+
+── order lines: malformed lines are refused before any database work
+  PASS  refused: no lines
+  PASS  with a customer-facing sentence: no lines
+  PASS  refused: an object, not a list
+  PASS  with a customer-facing sentence: an object, not a list
+  PASS  refused: no productId
+  PASS  with a customer-facing sentence: no productId
+  PASS  refused: productId 0
+  PASS  with a customer-facing sentence: productId 0
+  PASS  refused: negative productId
+  PASS  with a customer-facing sentence: negative productId
+  PASS  refused: productId text
+  PASS  with a customer-facing sentence: productId text
+  PASS  refused: productId float
+  PASS  with a customer-facing sentence: productId float
+  PASS  refused: fractional quantity
+  PASS  with a customer-facing sentence: fractional quantity
+  PASS  refused: zero quantity
+  PASS  with a customer-facing sentence: zero quantity
+  PASS  refused: negative quantity
+  PASS  with a customer-facing sentence: negative quantity
+  PASS  refused: quantity above the limit
+  PASS  with a customer-facing sentence: quantity above the limit
+  PASS  refused: exponent quantity
+  PASS  with a customer-facing sentence: exponent quantity
+  PASS  refused: boolean quantity
+  PASS  with a customer-facing sentence: boolean quantity
+  PASS  refused: option as an array
+  PASS  with a customer-facing sentence: option as an array
+  PASS  refused: line that is not an object
+  PASS  with a customer-facing sentence: line that is not an object
+  PASS  refused: too many lines
+  PASS  with a customer-facing sentence: too many lines
+  PASS  the limit itself (100) is allowed
+
+── order lines: option labels match what the storefront sends
+  PASS  size and colour
+  PASS  colour only
+  PASS  a variant with no label
+
+── order lines/db: name and price come from the catalogue
+  PASS  subtotal is catalogue price × quantity
+  PASS  the stored name is decoded, never the client’s
+  PASS  the catalogue price
+  PASS  the matched option
+  PASS  a product without options stores none
+
+── order lines/db: things that cannot be ordered are refused, with nothing written
+  PASS  refused: a product that does not exist
+  PASS  with a customer-facing sentence: a product that does not exist
+  PASS  refused: more than the stock
+  PASS  with a customer-facing sentence: more than the stock
+  PASS  refused: two lines that together exceed the stock
+  PASS  with a customer-facing sentence: two lines that together exceed the stock
+  PASS  refused: an option the product does not have
+  PASS  with a customer-facing sentence: an option the product does not have
+  PASS  refused: an option that is out of stock
+  PASS  with a customer-facing sentence: an option that is out of stock
+  PASS  refused: an option on a product without options
+  PASS  with a customer-facing sentence: an option on a product without options
+  PASS  refused: no option for a product that needs one
+  PASS  with a customer-facing sentence: no option for a product that needs one
+  PASS  refused: a product with no price
+  PASS  with a customer-facing sentence: a product with no price
+  PASS  stock is untouched by the refusals
+
+── stock: an order takes the product and the chosen colour
+  PASS  both counts go down, the other colour stays
+  PASS  whatever else is saved with a colour is untouched
+  PASS  more of a colour than there is is refused and takes nothing
+  PASS  the same colour on two lines is refused and takes nothing
+
+── stock: cancelling gives everything back, once
+  PASS  a confirmed order is cancelled
+  PASS  product and colour are as before the order
+  PASS  the history says what came back
+  PASS  it cannot be cancelled a second time
+  PASS  and any other path finds nothing left to return
+
+── stock: a returned parcel comes back, a delivered one does not
+  PASS  on its way: still taken
+  PASS  refused at the door: back in stock
+  PASS  delivered: sold
+
+── stock: a pre-order never creates stock
+  PASS  cancelling it leaves the product at zero
+
+── stock: orders from before this change
+  PASS  count as holding what they ordered
+
+── stock: an abandoned bKash payment
+  PASS  the order holds its stock
+  PASS  cancelling the payment returns product and colour, even when bKash reports it twice
+
+── orders: stored statuses map onto fulfilment states
+  PASS  pending is "received"
+  PASS  the legacy "shipped" maps to dispatched
+  PASS  packing maps to processing
+  PASS  an unknown status degrades to received, never crashes
+
+── orders: only legal fulfilment transitions are allowed
+  PASS  received -> confirmed
+  PASS  confirmed -> processing
+  PASS  dispatched -> delivered
+  PASS  delivered -> returned
+  PASS  received cannot jump straight to delivered
+  PASS  received cannot jump to dispatched
+  PASS  delivered cannot go back to processing
+  PASS  a cancelled order is terminal
+  PASS  a returned order is terminal
+  PASS  a delivered order cannot be cancelled
+
+── orders: normalising an already-normalised state is a no-op
+  PASS  fulfilmentState('received') is idempotent
+  PASS  fulfilmentState('confirmed') is idempotent
+  PASS  fulfilmentState('processing') is idempotent
+  PASS  fulfilmentState('ready_to_ship') is idempotent
+  PASS  fulfilmentState('dispatched') is idempotent
+  PASS  fulfilmentState('delivered') is idempotent
+  PASS  fulfilmentState('cancelled') is idempotent
+  PASS  fulfilmentState('returned') is idempotent
+  PASS  ready_to_ship -> dispatched works when given the state name
+  PASS  and when given the stored status
+
+── orders: the full happy path walks end to end
+  PASS  pending -> confirmed is allowed
+  PASS  confirmed -> processing is allowed
+  PASS  processing -> ready_to_ship is allowed
+  PASS  ready_to_ship -> dispatched is allowed
+  PASS  dispatched -> delivered is allowed
+
+── orders: fulfilment writes back a status the existing queries understand
+  PASS  received is stored as pending
+  PASS  dispatched is stored as shipped
+  PASS  delivered round-trips
+
+── orders: settlement is never implied by dispatch or delivery
+  PASS  received stamps nothing
+  PASS  dispatch stamps dispatched_at
+  PASS  delivery stamps delivered_at
+  PASS  fulfilment state 'received' never stamps settled_at
+  PASS  fulfilment state 'confirmed' never stamps settled_at
+  PASS  fulfilment state 'processing' never stamps settled_at
+  PASS  fulfilment state 'dispatched' never stamps settled_at
+  PASS  fulfilment state 'delivered' never stamps settled_at
+  PASS  settlement has its own vocabulary
+  PASS  courier collection is distinct from merchant settlement
+
+── orders: sort fields are whitelisted, never interpolated from input
+  PASS  a known field passes through
+  PASS  total is sortable
+  PASS  a rejected sort field falls back safely: 'id; DROP TABLE orders'
+  PASS  a rejected sort field falls back safely: '(SELECT 1)'
+  PASS  a rejected sort field falls back safely: 'password_hash'
+  PASS  a rejected sort field falls back safely: 'unknown_column'
+  PASS  a rejected sort field falls back safely: ''
+
+── orders: the date basis is whitelisted too
+  PASS  placed uses created_at
+  PASS  delivered uses delivered_at
+  PASS  settled uses settled_at
+  PASS  an injected basis falls back safely
+
+── orders: user-selected dates are inclusive, implemented half-open
+  PASS  the range starts at midnight Dhaka on the first day
+  PASS  and ends at midnight Dhaka on the day AFTER the last
+
+── orders: a single-day custom range still covers that whole day
+  PASS  starts at the start of the day
+  PASS  ends at the start of the next day
+
+── orders: month and year boundaries are handled
+  PASS  a 28-day February ends at 1 March
+  PASS  a leap-year February ends at 1 March
+  PASS  a year boundary rolls into January
+
+── orders: malformed or reversed custom ranges select everything rather than nothing
+  PASS  a malformed range is refused: ''..''
+  PASS  and applies no date filter at all
+  PASS  a malformed range is refused: 'not-a-date'..'2026-01-01'
+  PASS  and applies no date filter at all
+  PASS  a malformed range is refused: '2026-01-05'..'2026-01-01'
+  PASS  and applies no date filter at all
+  PASS  a malformed range is refused: '2026-13-99'..'2026-14-99'
+  PASS  and applies no date filter at all
+
+── orders: named presets produce whole Dhaka days
+  PASS  preset 'today' is recognised
+  PASS  preset 'today' produces a range
+  PASS  preset 'today' ends after it starts
+  PASS  preset 'today' starts at Dhaka midnight
+  PASS  preset 'yesterday' is recognised
+  PASS  preset 'yesterday' produces a range
+  PASS  preset 'yesterday' ends after it starts
+  PASS  preset 'yesterday' starts at Dhaka midnight
+  PASS  preset 'last7' is recognised
+  PASS  preset 'last7' produces a range
+  PASS  preset 'last7' ends after it starts
+  PASS  preset 'last7' starts at Dhaka midnight
+  PASS  preset 'last30' is recognised
+  PASS  preset 'last30' produces a range
+  PASS  preset 'last30' ends after it starts
+  PASS  preset 'last30' starts at Dhaka midnight
+  PASS  preset 'this_month' is recognised
+  PASS  preset 'this_month' produces a range
+  PASS  preset 'this_month' ends after it starts
+  PASS  preset 'this_month' starts at Dhaka midnight
+  PASS  preset 'prev_month' is recognised
+  PASS  preset 'prev_month' produces a range
+  PASS  preset 'prev_month' ends after it starts
+  PASS  preset 'prev_month' starts at Dhaka midnight
+
+── orders: today and yesterday are adjacent and do not overlap
+  PASS  yesterday ends exactly where today begins — no gap, no overlap
+
+── orders: last7 covers seven whole days including today
+  PASS  last7 spans exactly seven days
+  PASS  last30 spans thirty days
+
+── orders: an unknown preset applies no filter
+  PASS  an unknown preset selects everything
+  PASS  with no boundary
+
+── payment availability: receiving numbers
+  PASS  COD needs nothing (no payment_settings table yet)
+  PASS  a wallet without a saved number is unavailable
+  PASS  upay with its number is available
+  PASS  bKash falls back to the legacy shared number, like the storefront
+  PASS  Nagad falls back to the legacy shared number, like the storefront
+  PASS  Rocket has no legacy fallback
+  PASS  an unknown method is refused
+
+── payment availability: admin switches and the bKash gateway
+  PASS  a switched-off wallet is unavailable even with a number
+  PASS  switched-off COD is unavailable
+  PASS  bKash in merchant mode does not also take Send Money
+  PASS  bKash in merchant mode takes gateway orders
+  PASS  an enabled row plus a number is available
+  PASS  gateway mode is refused when bKash is Send Money only
+  PASS  bKash Send Money works when switched on with a number
+
+── paypulse: webhook signature
+  PASS  a correctly signed body verifies
+  PASS  a modified body no longer verifies
+  PASS  a signature made with another secret is refused
+  PASS  a delivery older than the tolerance window is refused
+  PASS  a delivery timestamped in the future is refused
+  PASS  a malformed header is refused
+  PASS  a header with no v1 is refused
+  PASS  with no secret configured nothing verifies
+
+── paypulse: event replay
+  PASS  a new event is claimed
+  PASS  the same event is never claimed twice
+  PASS  a different event still claims
+
+── paypulse: order-level authority
+  PASS  a PayPulse order is verified by PayPulse
+  PASS  a manual order is verified manually
+  PASS  a legacy order with no stored method is treated as manual
+  PASS  an empty stored method is treated as manual
+  PASS  an unrecognised value is treated as manual
+
+── paypulse: switch governs new orders
+  PASS  switched off, automatic verification is unavailable
+  PASS  switched off, a bKash order is verified manually
+  PASS  switched off, a Nagad order is verified manually
+  PASS  Rocket still checks out, verified manually
+  PASS  upay still checks out, verified manually
+  PASS  switched on without a usable key, automatic verification stays unavailable
+  PASS  missing credentials fall back to manual, not to a dead checkout
+
+── paypulse: other payment paths unaffected
+  PASS  COD is never routed through PayPulse
+  PASS  an official bKash gateway order is not routed through PayPulse
+
+── paypulse: unconfigured default
+  PASS  with nothing saved, automatic verification is off
+  PASS  an unconfigured install uses manual verification
+
+── paypulse/settle: the amount decides
+  PASS  the exact amount settles the order
+  PASS  and the order is marked paid
+  PASS  one paisa short does not settle
+  PASS  and is reported as an amount mismatch
+  PASS  the order stays unpaid
+  PASS  an overpayment settles the order
+  PASS  rather than leaving a paying customer unpaid
+
+── paypulse/settle: a payment must belong to this order
+  PASS  a live payment cannot settle a test session
+  PASS  and says so
+  PASS  a test payment can never settle a live session
+  PASS  the live order stays unpaid
+  PASS  a non-BDT payment is refused
+  PASS  another order's session cannot settle this one
+  PASS  and is named as a session/order mismatch
+
+── paypulse/settle: an order is finalized exactly once
+  PASS  the first delivery settles
+  PASS  the second does not settle again
+  PASS  it reports already_paid, so a retry is not an error
+  PASS  an unknown order settles nothing
+  PASS  and is named
+  PASS  a manual order is never settled by PayPulse
+  PASS  the order, not the switch, decides
+
+── phone: accepted input shapes all canonicalize to one form
+  PASS  plain local -> local
+  PASS  plain local -> msisdn
+  PASS  international with + -> local
+  PASS  international with + -> msisdn
+  PASS  international with 00 -> local
+  PASS  international with 00 -> msisdn
+  PASS  country code, no + -> local
+  PASS  country code, no + -> msisdn
+  PASS  spaces -> local
+  PASS  spaces -> msisdn
+  PASS  hyphens -> local
+  PASS  hyphens -> msisdn
+  PASS  parentheses -> local
+  PASS  parentheses -> msisdn
+  PASS  surrounding whitespace -> local
+  PASS  surrounding whitespace -> msisdn
+  PASS  Bengali digits -> local
+  PASS  Bengali digits -> msisdn
+  PASS  Bengali digits with country code -> local
+  PASS  Bengali digits with country code -> msisdn
+
+── phone: invalid input is reported, never repaired
+  PASS  0121223333333 is rejected
+  PASS  0121223333333 is not truncated into a valid number
+  PASS  013333333333 is rejected
+  PASS  013333333333 is not truncated into a valid number
+  PASS  rejects: empty
+  PASS  rejects: whitespace only
+  PASS  rejects: 10 digits (one short)
+  PASS  rejects: 12 digits (one long)
+  PASS  rejects: operator prefix 012 is not issued
+  PASS  rejects: does not start with 01
+  PASS  rejects: letters are not stripped away
+  PASS  rejects: all letters
+  PASS  rejects: trailing letter
+  PASS  rejects: a different country
+
+── phone: every issued operator prefix is accepted
+  PASS  prefix 013 accepted
+  PASS  prefix 014 accepted
+  PASS  prefix 015 accepted
+  PASS  prefix 016 accepted
+  PASS  prefix 017 accepted
+  PASS  prefix 018 accepted
+  PASS  prefix 019 accepted
+  PASS  prefix 010 rejected
+  PASS  prefix 011 rejected
+  PASS  prefix 012 rejected
+
+── phone: a local number starting 018 is not mangled by the 880 rule
+  PASS  01880123456 is a valid 018 number
+  PASS  01880123456 keeps all 11 digits
+
+── phone: structural suspicion flags patterns, not people
+  PASS  01711111111 (the documented example) matches the repeated-digit rule
+  PASS  a long ascending run is flagged
+  PASS  a long descending run is flagged
+  PASS  01712845630 is not flagged
+  PASS  01819384756 is not flagged
+  PASS  01533221100 is not flagged
+  PASS  01611224488 is not flagged
+  PASS  01745001200 is not flagged
+  PASS  an admin-configured number is matched in any input format
+
+── phone: the required messages are exact
+  PASS  wrong-format message
+  PASS  suspicious-pattern message
+
+── media: every supported YouTube link shape yields the validated ID
+  PASS  accepted: https://www.youtube.com/watch?v=M7lc1UVf-VE
+  PASS  accepted: https://youtube.com/watch?v=M7lc1UVf-VE&t=42s
+  PASS  accepted: https://www.youtube.com/watch?si=abc123&v=M7lc1UVf-VE
+  PASS  accepted: https://m.youtube.com/watch?v=M7lc1UVf-VE
+  PASS  accepted: https://music.youtube.com/watch?v=M7lc1UVf-VE
+  PASS  accepted: http://www.youtube.com/watch?v=M7lc1UVf-VE
+  PASS  accepted: www.youtube.com/watch?v=M7lc1UVf-VE
+  PASS  accepted: https://youtu.be/M7lc1UVf-VE
+  PASS  accepted: https://youtu.be/M7lc1UVf-VE?si=xyz&t=5
+  PASS  accepted: youtu.be/M7lc1UVf-VE
+  PASS  accepted: https://www.youtube.com/embed/M7lc1UVf-VE
+  PASS  accepted: https://www.youtube-nocookie.com/embed/M7lc1UVf-VE?rel=0
+  PASS  accepted: https://www.youtube.com/live/M7lc1UVf-VE
+  PASS  accepted: https://www.youtube.com/live/M7lc1UVf-VE?feature=share
+  PASS  accepted: https://www.youtube.com/v/M7lc1UVf-VE
+  PASS  accepted:   https://www.youtube.com/watch?v=M7lc1UVf-VE  
+  PASS  Shorts are recognised as portrait
+
+── media: deceptive, malformed and non-YouTube input is rejected
+  PASS  rejected: "https:\/\/evil.example\/?youtube.com\/watch?v=M7lc1UVf-VE"
+  PASS  rejected: "https:\/\/youtube.com.evil.example\/watch?v=M7lc1UVf-VE"
+  PASS  rejected: "https:\/\/evilyoutube.com\/watch?v=M7lc1UVf-VE"
+  PASS  rejected: "https:\/\/www.youtube.com@evil.example\/watch?v=M7lc1UVf-VE"
+  PASS  rejected: "https:\/\/evil.example\\@www.youtube.com\/watch?v=M7lc1UVf-VE"
+  PASS  rejected: "https:\/\/www.youtube.com:8443\/watch?v=M7lc1UVf-VE"
+  PASS  rejected: "javascript:alert(1)\/\/youtube.com\/watch?v=M7lc1UVf-VE"
+  PASS  rejected: "data:text\/html,<iframe src=https:\/\/www.youtube.com\/embed\/M7lc1UVf-VE>"
+  PASS  rejected: "<iframe src=\"https:\/\/www.youtube.com\/embed\/M7lc1UVf-VE\"><\/iframe>"
+  PASS  rejected: "ftp:\/\/www.youtube.com\/watch?v=M7lc1UVf-VE"
+  PASS  rejected: "https:\/\/www.youtube.com\/watch?v=short"
+  PASS  rejected: "https:\/\/www.youtube.com\/watch?v=M7lc1UVf-VEX"
+  PASS  rejected: "https:\/\/www.youtube.com\/watch?v=M7lc1UVf-V!"
+  PASS  rejected: "https:\/\/www.youtube.com\/watch?v[]=M7lc1UVf-VE"
+  PASS  rejected: "https:\/\/www.youtube.com\/watch"
+  PASS  rejected: "https:\/\/www.youtube.com\/playlist?list=PL123"
+  PASS  rejected: "https:\/\/www.youtube.com\/@channel"
+  PASS  rejected: "https:\/\/www.youtube.com\/embed\/M7lc1UVf-VE\/extra"
+  PASS  rejected: "https:\/\/youtu.be\/"
+  PASS  rejected: "https:\/\/www.youtube-nocookie.com\/watch?v=M7lc1UVf-VE"
+  PASS  rejected: "https:\/\/xn--yutube-wqf.com\/watch?v=M7lc1UVf-VE"
+  PASS  rejected: ""
+
+── media: a save stores only canonical, server-built values
+  PASS  a youtu.be link is accepted
+  PASS  tracking parameters and the client thumbnail are dropped; the URL is rebuilt from the ID
+  PASS  a Short keeps its Shorts URL
+  PASS  and its portrait format
+  PASS  the same video pasted twice is stored once
+  PASS  an empty list removes every video: null
+  PASS  an empty list removes every video: []
+  PASS  an empty list removes every video: ""
+
+── media: one unacceptable item rejects the whole save, with a readable message
+  PASS  refused: deceptive host
+  PASS  with a full-sentence message: deceptive host
+  PASS  refused: script URL
+  PASS  with a full-sentence message: script URL
+  PASS  refused: raw iframe HTML
+  PASS  with a full-sentence message: raw iframe HTML
+  PASS  refused: item without a type
+  PASS  with a full-sentence message: item without a type
+  PASS  refused: not a list
+  PASS  with a full-sentence message: not a list
+  PASS  refused: an object, not a list
+  PASS  with a full-sentence message: an object, not a list
+  PASS  refused: too many videos
+  PASS  with a full-sentence message: too many videos
+
+── media: existing Vimeo and uploaded MP4 videos keep working
+  PASS  a vimeo.com link
+  PASS  a player.vimeo.com link
+  PASS  a deceptive Vimeo host is refused
+  PASS  an upload path is made site-relative
+  PASS  an HTTPS file
+  PASS  refused file: http://cdn.example.com/v.mp4
+  PASS  refused file: //evil.example/v.mp4
+  PASS  refused file: /uploads/../api/config.local.php
+  PASS  refused file: javascript:alert(1).mp4
+  PASS  refused file: /uploads/v.php
+
+── media: legacy and tampered rows are cleaned when served
+  PASS  only the legitimate video survives, in canonical form
+  PASS  an undecodable value serves no media
+  PASS  a NULL column serves no media
+
+── purchase/confirm: a placed order is not a purchase
+  PASS  nothing is sent while the order waits for the call
+  PASS  no purchase identity is minted at checkout
+
+── purchase/confirm: confirmation sends it once
+  PASS  confirming the order mints the purchase
+  PASS  confirming again reuses the same event, never a second purchase
+  PASS  exactly one purchase row
+  PASS  an unconfigured platform is released so it can still be sent later
+
+── purchase/confirm: the customer, not the admin, is attributed
+  PASS  the customer's checkout IP, not the admin's
+  PASS  the customer's browser
+  PASS  the customer's visitor id
+
+── purchase/confirm: cancelled orders never become purchases
+  PASS  a cancelled order sends nothing
+  PASS  the GA4 client id comes from the _ga cookie
+  PASS  GA4 session id, old cookie format
+  PASS  GA4 session id, new cookie format
+  PASS  no session cookie, or a malformed one, gives nothing
+  PASS  the session id is kept for the confirmation-time purchase
+  PASS  and the checkout time reads back as a correct unix time
+
+── tracking: a returning customer is matched on every event
+  PASS  the browser's last order supplies the hashed phone
+  PASS  and the roman district
+  PASS  a visitor who never ordered gets nothing
+  PASS  and so does one without an id
+
+── tracking: the shop numbers are never a customer match key
+  PASS  hotline, local format
+  PASS  hotline, E.164
+  PASS  WhatsApp number with a dash
+  PASS  a real customer number passes
+  PASS  Meta-format shop hash recognised
+  PASS  TikTok-format shop hash recognised
+  PASS  no ph in the payload for the shop number
+
+── tracking: known-customer lookup skips test orders
+  PASS  a browser whose only order is a test order matches nobody
+  PASS  nor does one whose order is under the shop's own number: no name, no city
+
+── purchase/confirm: an order under the shop's own number is reported to nobody
+  PASS  confirmed, but there is no customer to match
+  PASS  no purchase identity is minted
+
+── purchase/confirm: test order blocked by default, override sends
+  PASS  no Purchase for a test order by default
+  PASS  the reason is reported, not silent
+  PASS  the admin override mints the Purchase
+  PASS  the override is recorded
+  PASS  unconfigured platform reported per-platform
+  PASS  a second override reuses the same event id
+
+── purchase: COD is a purchase on acceptance; payment stays pending
+  PASS  an accepted COD order is a purchase
+  PASS  the reason records the COD rule
+
+── purchase: an online payment is NOT a purchase until verified
+  PASS  an unverified bKash order is not a purchase
+  PASS  the reason names the missing verification
+  PASS  a customer-supplied TxnID alone does not make it a purchase
+  PASS  a gateway-verified payment is a purchase
+  PASS  a paid payment_status also qualifies
+
+── purchase: blocked, review, cancelled and test orders are never purchases
+  PASS  status 'cancelled' is not a purchase
+  PASS  the reason names status 'cancelled'
+  PASS  status 'rejected' is not a purchase
+  PASS  the reason names status 'rejected'
+  PASS  status 'blocked' is not a purchase
+  PASS  the reason names status 'blocked'
+  PASS  status 'failed' is not a purchase
+  PASS  the reason names status 'failed'
+  PASS  status 'refunded' is not a purchase
+  PASS  the reason names status 'refunded'
+  PASS  status 'needs_review' is not a purchase
+  PASS  the reason names status 'needs_review'
+  PASS  status 'test' is not a purchase
+  PASS  the reason names status 'test'
+  PASS  an order with no status is not a purchase
+
+── purchase: one order mints exactly one identity
+  PASS  an eligible order mints an event
+  PASS  the event id is a UUID
+  PASS  it is a well-formed RFC 4122 v4 UUID
+  PASS  asking again returns the SAME event id
+  PASS  and the SAME occurrence time
+  PASS  exactly one purchase_events row exists
+
+── purchase: amounts are stored per platform semantics, discount applied once
+  PASS  items_value is the item subtotal (GA4 purchase value)
+  PASS  shipping is separate, not folded into the value
+  PASS  the discount is recorded once
+  PASS  the order total is kept distinct from the GA4 value
+  PASS  the currency is BDT
+  PASS  items - discount + shipping reconciles to the total
+
+── purchase: an ineligible order mints nothing at all
+  PASS  no event for IMPUR_CANCELLED
+  PASS  no row stored for IMPUR_CANCELLED
+  PASS  no event for IMPUR_REVIEW
+  PASS  no row stored for IMPUR_REVIEW
+  PASS  no event for IMPUR_UNPAID
+  PASS  no row stored for IMPUR_UNPAID
+
+── purchase: emission is claimed once per order + platform + source
+  PASS  the first server claim wins
+  PASS  a second server claim is refused
+  PASS  and a third
+
+── purchase: platforms and sources are independent
+  PASS  tiktok is claimed separately
+  PASS  the browser copy is its own claim
+  PASS  three independent dispatch rows
+
+── purchase: an outcome is recorded without claiming delivery
+  PASS  the status records the send
+  PASS  the category records HTTP acceptance
+  PASS  HTTP acceptance is never recorded as attribution
+
+── purchase: a failure is retryable within a bounded budget
+  PASS  a transient failure is released for retry
+  PASS  one try counts as one attempt; the next claim counts the next
+
+── purchase: a review approval can make an order eligible exactly once
+  PASS  while held, nothing is emitted
+  PASS  approval makes it eligible
+  PASS  status 'confirmed' reuses the original id, never a new one
+  PASS  status 'processing' reuses the original id, never a new one
+  PASS  status 'dispatched' reuses the original id, never a new one
+  PASS  status 'delivered' reuses the original id, never a new one
+  PASS  still exactly one purchase for that order
+
+── purchase: event ids are unique across orders
+  PASS  twenty orders produce twenty distinct event ids
+
+── purchase: the shop's own test orders are never a purchase
+  PASS  a "Test Order" name is not a purchase
+  PASS  the reason names the test order
+  PASS  the mark in the notes counts too
+  PASS  a name that merely starts with "Test" is a real customer
+  PASS  no event id is minted for a test order
+
+── purchase: admin test override mints once, and only for test orders
+  PASS  the override mints an event for a test order
+  PASS  the row records the override
+  PASS  a second override reuses the same event
+  PASS  the override never revives a cancelled order
+
+── purchase: a released failure can be re-claimed, a sent copy cannot
+  PASS  the released tiktok copy is re-claimed for retry
+  PASS  once sent, no re-claim
+  PASS  the sent meta copy is never re-claimed
+
+── purchase/retry: only the platform that failed is tried again
+  PASS  Meta is down while the order is confirmed
+  PASS  one try each
+  PASS  a minute later it is not due yet
+  PASS  after five minutes the worker sends it
+  PASS  to Meta only, with the same event id
+  PASS  and never again
+
+── purchase/retry: spaced out, then it gives up
+  PASS  each try waits its turn: 5 min, 30 min, 2 h, 8 h, 20 h
+  PASS  after six tries it stays failed, for the admin to see
+  PASS  the worker leaves it alone
+  PASS  all tries fall inside the 48 hours in which a repeated event id is recognised
+
+── purchase/retry: the admin sends it again
+  PASS  a failed one goes out, an accepted one does not go twice
+  PASS  one request in all
+
+── purchase/retry: failures from weeks ago
+  PASS  are not reported by the worker as if they were new sales
+  PASS  the admin sees them as failed
+  PASS  once an admin sends one again, the worker helps with that one too
+
+── purchase/retry: an order that is no longer a sale
+  PASS  nothing is sent for a cancelled order, and it is not looked at every minute
+  PASS  nor can an admin send it by mistake
+
+── purchase/retry: a request that died half way
+  PASS  is left alone while it may still be running
+  PASS  and finished after a quarter of an hour
+
+── purchase/retry: what a late try reports
+  PASS  the time of the sale, not of the retry
+  PASS  but never older than the seven days Meta accepts
+  PASS  and never the admin's own visitor id
+
+── purchase/retry: test orders
+  PASS  a test Purchase the admin asked for is finished too
+
+── reset: the secret is never stored, only a verifier
+  PASS  the URL token is 256 bits of randomness
+  PASS  the code is six digits
+  PASS  the raw token appears nowhere in the stored row
+  PASS  the raw code appears nowhere in the stored row
+  PASS  the token is stored as SHA-256
+  PASS  the low-entropy code gets a slow password hash
+
+── reset: a challenge is scoped to its account type and purpose
+  PASS  a customer token is invisible to the admin scope
+  PASS  a password-reset token cannot be used to verify an email
+  PASS  it is found in its own scope
+  PASS  an admin token is invisible to the customer scope
+
+── reset: garbage and near-miss tokens find nothing
+  PASS  a malformed token is rejected
+  PASS  a malformed token is rejected
+  PASS  a malformed token is rejected
+  PASS  a malformed token is rejected
+  PASS  a malformed token is rejected
+
+── reset: a challenge can be consumed exactly once
+  PASS  the first consumer wins
+  PASS  a replay loses the race and changes nothing
+  PASS  a consumed token is no longer findable
+
+── reset: issuing a new challenge invalidates the previous one
+  PASS  the older link stops working
+  PASS  only the newest link works
+
+── reset: codes are attempt-limited, and a wrong guess always costs budget
+  PASS  a wrong code is rejected (attempt 1)
+  PASS  a wrong code is rejected (attempt 2)
+  PASS  a wrong code is rejected (attempt 3)
+  PASS  a wrong code is rejected (attempt 4)
+  PASS  a wrong code is rejected (attempt 5)
+  PASS  the correct code no longer works after the limit
+  PASS  the reason is the attempt limit
+  PASS  the whole challenge is burnt, link included
+
+── reset: a correct code within the limit verifies
+  PASS  the right code verifies after a failed attempt
+  PASS  it returns the right account
+
+── reset: a code for one account never verifies another
+  PASS  account 21's code does not verify account 22
+
+── reset: expiry is enforced
+  PASS  an expired link is rejected
+  PASS  an expired code is rejected
+
+── reset: lifetime is bounded and configurable
+  PASS  the default lifetime is 15 minutes
+  PASS  an absurd configured lifetime is clamped to 60 minutes
+  PASS  too short a lifetime is clamped up to 5 minutes
+
+── reset: links are built from a trusted base, never the Host header
+  PASS  a poisoned Host header never reaches the link base
+  PASS  the base is empty or https, never plain http
+
+── reset: expired rows can be purged
+  PASS  old challenges are deleted
+
+── schema/browser: secret columns and JSON fields are hidden
+  PASS  password_hash is hidden
+  PASS  reset_token is hidden
+  PASS  session_key_hash is hidden
+  PASS  credentials is hidden
+  PASS  api_key is hidden
+  PASS  app_secret is hidden
+  PASS  mfa_seed is hidden
+  PASS  otp is hidden
+  PASS  token_fingerprint is hidden
+  PASS  customer_name is shown
+  PASS  customer_phone is shown
+  PASS  total is shown
+  PASS  footprint is shown
+  PASS  shipping is shown
+  PASS  passenger is shown
+  PASS  order_id is shown
+  PASS  status is shown
+  PASS  secret JSON fields are masked, however deep
+  PASS  the other JSON fields stay
+  PASS  a session row hides the token in its key
+  PASS  and its value
+  PASS  ordinary settings stay readable
+  PASS  binary values are summarised
+  PASS  very long values are truncated
+
+── schema/manifest: complete and portable
+  PASS  the manifest lists 42 tables
+  PASS  every installer table is in it
+  PASS  module tables are in it
+  PASS  reviews has the columns reviews.php reads
+  PASS  categories has the column categories.php reads
+  PASS  definitions carry no counters, collations or MariaDB-only spellings
+
+── schema/db: repair builds an empty database completely
+  PASS  no errors
+  PASS  nothing is missing afterwards
+  PASS  every expected table exists
+  PASS  a second run adds nothing
+
+── schema/db: dropped tables, columns and indexes come back; nothing unknown is removed
+  PASS  health reports the missing column
+  PASS  health reports the missing table
+  PASS  health reports the missing index
+  PASS  and asks for a repair
+  PASS  repair restores all three
+  PASS  and lists what it added
+  PASS  reviews approved under the old flag stay approved
+  PASS  an unknown table is kept
+  PASS  an unknown column is kept
+  PASS  no row is touched
+
+── schema/db: a unique index blocked by duplicate rows is explained, never forced
+  PASS  the duplicate is named as the reason
+  PASS  and no row is deleted to make it fit
+
+── schema/db: the browser never reveals or matches a secret
+  PASS  a name finds the customer
+  PASS  the password hash is hidden
+  PASS  the hash is never searched in a table
+  PASS  nor by the all-table search
+  PASS  the all-table search finds the email
+  PASS  a session token cannot be probed through site_settings keys
+  PASS  browsing site_settings never shows a token
+  PASS  a % is a literal character, not a wildcard
+  PASS  an unknown table name is refused
+  PASS  and nothing from it ran
+  PASS  CHECK TABLE reports every table OK (43)
+
+── env: the parser reads values without exporting them anywhere
+  PASS  plain value
+  PASS  double quotes are stripped
+  PASS  single quotes are stripped
+  PASS  "export " prefix tolerated
+  PASS  malformed lines are ignored
+  PASS  an empty value stays empty
+  PASS  API key is NOT exported to getenv()
+  PASS  API key is NOT placed in $_ENV
+  PASS  API key is NOT placed in $_SERVER
+
+── env: presence reporting exposes booleans, never values
+  PASS  MIM_SMS_USERNAME presence is a boolean
+  PASS  MIM_SMS_API_KEY presence is a boolean
+
+── ip: a client cannot forge its own source address
+  PASS  X-Forwarded-For from an untrusted peer is ignored
+
+── ip: CIDR matching handles IPv4 and IPv6 correctly
+  PASS  IPv4 inside /24
+  PASS  IPv4 outside /24
+  PASS  exact IPv4 match
+  PASS  IPv4 inside /8
+  PASS  IPv4 outside /8
+  PASS  IPv6 inside /32
+  PASS  IPv6 outside /32
+  PASS  IPv4 never matches an IPv6 range
+  PASS  garbage input never matches
+  PASS  an impossible mask never matches
+
+── sms: segment estimation reflects what the provider bills
+  PASS  Bangla text is UCS-2
+  PASS  a short Bangla message is one segment
+  PASS  plain ASCII is GSM-7
+  PASS  161 GSM-7 characters need two segments
+  PASS  160 GSM-7 characters fit one segment
+  PASS  70 UCS-2 characters fit one segment
+  PASS  71 UCS-2 characters need two segments
+
+── sms: the mock provider never opens a socket and records what it sent
+  PASS  mock accepts
+  PASS  mock recorded one message
+  PASS  recipient recorded
+  PASS  mock can simulate an uncertain result
+  PASS  mock can simulate a transient failure
+  PASS  mock can simulate a permanent failure
+
+── sms: a non-HTTPS provider base URL is refused
+  PASS  an http:// override falls back to the official HTTPS endpoint
+
+── sms: credentials are redacted from diagnostics
+  PASS  API key is removed from diagnostics
+  PASS  username is removed from diagnostics
+
+── safety: the test process can never resolve live credentials
+  PASS  no API key is visible to the test process
+  PASS  no .env file was loaded by the test process
+
+── server tracking: city and country in Meta normal form
+  PASS  a Bengali district becomes its roman name
+  PASS  Dhaka maps to dhaka
+  PASS  a roman name is just normalised
+  PASS  ct is the hash of the roman district
+  PASS  country is hashed
+  PASS  the visitor id saved at checkout is the external id, not the admin's
+  PASS  the phone is hashed with the 88 prefix
+
+── server tracking: phones become 8801XXXXXXXXX before hashing
+  PASS  normalises 01712345678
+  PASS  normalises +8801712345678
+  PASS  normalises 8801712345678
+  PASS  normalises 1712345678
+  PASS  normalises 017-1234-5678
+
+── server tracking: shop email is never a customer match key
+  PASS  shop mailbox dropped
+  PASS  any shop-domain address dropped
+  PASS  invalid email dropped
+  PASS  real customer email kept, normalised
+  PASS  pre-hashed shop email recognised
+  PASS  purchase payload carries no shop em
+  PASS  purchase payload carries no shop ph
+  PASS  purchase value is order total incl. delivery
+
+── staff browser: which cookie means the shop itself
+  PASS  no cookie: a customer
+  PASS  set at an admin sign-in
+  PASS  counted for a day to test the tags
+  PASS  and the day is over
+  PASS  anything else is no mark
+
+── robots are no customers
+  PASS  the phone test of PageSpeed
+  PASS  Googlebot
+  PASS  Bing
+  PASS  Bytespider
+  PASS  a browser without a screen
+  PASS  Chrome on a phone
+  PASS  a Cubot phone in the Facebook app
+  PASS  the Pinterest app
+  PASS  no name at all
+
+── staff browser: an order an admin typed in
+  PASS  without the customer's browser it was not made on the website
+  PASS  the customer is still matched by phone
+  PASS  and nothing of the shop's own browser goes along
+  PASS  a customer's own order is a website order
+  PASS  with that browser's Meta id, and without TikTok's
+
+── telegram/actions: buttons appear only when switched on, and only where a tap can be allowed
+  PASS  with the buttons off the alert has no buttons
+  PASS  the switch is stored per bot
+  PASS  the private-chat alert carries Confirm
+  PASS  and Cancel
+  PASS  a group gets no buttons while TELEGRAM_ACTION_USER_IDS is empty
+
+── telegram/actions: who and what may be tapped
+  PASS  someone other than the private chat owner is refused
+  PASS  a message this site did not send is refused
+  PASS  another order id on this message is refused
+  PASS  unknown button data is refused
+  PASS  none of those changed the order
+
+── telegram/actions: confirm takes two taps and sends the Purchase once
+  PASS  the first tap only asks
+  PASS  and swaps in "Yes, confirm"
+  PASS  the order is still pending after the first tap
+  PASS  the second tap confirms
+  PASS  the order is confirmed
+  PASS  the alert now says who confirmed it
+  PASS  and its buttons are gone
+  PASS  the tap is answered
+  PASS  the timeline records the Telegram user
+  PASS  and the audit log too
+  PASS  one Purchase is recorded
+  PASS  a repeated tap is refused and sends nothing more
+  PASS  still one Purchase
+
+── telegram/actions: cancel, and an order already handled on the admin page
+  PASS  Cancel asks first
+  PASS  nothing is cancelled by the first tap
+  PASS  the second tap cancels and triggers no Purchase
+  PASS  the order is cancelled
+  PASS  no Purchase for a cancelled order
+  PASS  an order cancelled on the admin page cannot be confirmed from its old alert
+  PASS  the alert shows its current state instead
+  PASS  and no Purchase is sent
+
+── telegram/actions: allowlist and switch-off
+  PASS  with an allowlist the group alert gets buttons
+  PASS  a group member not on the list is refused
+  PASS  a listed user can confirm in the group
+  PASS  with a list, even the private chat owner must be on it
+  PASS  once switched off, taps do nothing
+  PASS  and the order is untouched
+
+── telegram/actions: webhook secret
+  PASS  the secret is 64 hex characters (Telegram allows A-Z a-z 0-9 _ -)
+  PASS  an unknown bot has no secret
+  PASS  a rotated token changes the secret
+
+── telegram/db: schema
+  PASS  the additive schema applies twice without error
+
+── telegram/db: bot identity, chat checks and activation
+  PASS  getMe binds MAIN to its verified bot id
+  PASS  the expected username @imega_mart_bot matches
+  PASS  a second alias for the same bot is detected
+  PASS  a private chat is accepted
+  PASS  a forum topic in a supergroup is accepted
+  PASS  a channel is refused for customer alerts
+  PASS  fresh destinations stay inactive until explicitly enabled
+  PASS  a refused chat cannot be enabled
+  PASS  OWNER can be enabled
+  PASS  SALES can be enabled
+  PASS  TEAM can be enabled
+  PASS  COPY can be enabled
+  PASS  a different bot in the same chat needs explicit approval
+
+── telegram/db: automatic, minimal draft capture (no checkbox)
+  PASS  a partial number is not saved
+  PASS  a missing name is not saved
+  PASS  a suspicious-pattern number never becomes a lead
+  PASS  a blacklisted number never becomes a lead
+  PASS  rejected drafts leave no row
+  PASS  a valid draft is captured automatically with an opaque server reference
+  PASS  normalized phone, capture mode and capture time are stored
+  PASS  no consent record is fabricated for an automatic capture
+  PASS  only product id, option and quantity are stored
+  PASS  another session presenting the id gets its own draft, never access
+  PASS  the original draft is untouched
+  PASS  a second tab of the same session updates the same draft
+  PASS  an older autosave cannot overwrite a newer one
+  PASS  repeating identical data (a refresh) does not reset the inactivity clock
+
+── telegram/db: one lead alert after inactivity, none before
+  PASS  no alert before the 15-minute threshold
+  PASS  one alert after the threshold
+  PASS  one delivery per canonical recipient (OWNER and its duplicate alias COPY collapse)
+  PASS  a repeated scan creates no second lead
+  PASS  both lead deliveries are sent
+  PASS  OWNER receives the lead once via MAIN
+  PASS  SALES receives it via LEADS in topic 7, chat id intact
+  PASS  the lead shows catalogue name, quantity, estimated price and "no order yet"
+  PASS  shipping and discounts are shown as pending, not invented
+  PASS  revisiting a notified draft updates it
+  PASS  …without a second "new lead" alert
+
+── telegram/db: accepted checkout suppresses the queued lead; one confirmation
+  PASS  the lead is queued
+  PASS  the accepted order is linked by session
+  PASS  accepted checkout cancels the unsent lead before confirmation
+  PASS  a COD order awaits confirmation
+  PASS  confirmation goes to OWNER and TEAM (COPY collapses into OWNER)
+  PASS  a second confirmation creates no second event
+  PASS  OWNER gets exactly one confirmation
+  PASS  it uses the final order total
+  PASS  COD confirmation never claims payment
+  PASS  the address is never sent to Telegram
+  PASS  a leads-only destination gets no confirmation
+
+── telegram/db: conversion after a delivered lead edits it through the original bot
+  PASS  both delivered lead messages are scheduled for a Converted edit
+  PASS  both lead messages are edited
+  PASS  each edit uses the bot that sent the original message
+  PASS  the edit says Converted and links the order
+  PASS  conversion never creates a second lead
+  PASS  the lead is Converted
+
+── telegram/db: one broken recipient never blocks the others
+  PASS  an order confirmed with no draft at all (no capture, or a failed autosave) still notifies
+  PASS  timeout → Unknown, 429 → retry, independently
+  PASS  nothing is resent immediately: Unknown waits for a human, 429 waits for retry_after
+  PASS  the ambiguous recipient was not blindly resent
+  PASS  the rate-limited recipient succeeds after retry_after (one 429 attempt, one accepted send)
+  PASS  no stored error contains a token
+  PASS  a bot removed from one chat fails there; the other recipient still gets it
+  PASS  a revoked token disables only that profile
+  PASS  later leads skip the revoked bot without falling back to another one
+  PASS  no delivery is left waiting before the next scenario
+
+── telegram/db: two workers never claim the same delivery
+  PASS  each delivery is leased to exactly one worker
+  PASS  a worker cannot send a delivery leased to another
+
+── telegram/db: legacy consent flags, invalidated details, cart clear, risk at dispatch, expiry
+  PASS  a legacy consent=false flag neither blocks capture nor discards the draft
+  PASS  the removed checkbox's "consent withdrawn" signal deletes nothing
+  PASS  the lead alert is still queued
+  PASS  details replaced by invalid ones are cleared
+  PASS  …the stale name and number are forgotten
+  PASS  …and the unsent alert is cancelled, so it never goes out with stale details
+  PASS  an older request cannot clear a newer save
+  PASS  clearing the cart discards the draft
+  PASS  a number blacklisted before dispatch is suppressed
+  PASS  retention expires old unconverted drafts
+  PASS  expiry removes the personal data
+  PASS  converted leads keep their link to the real order
+
+── telegram/db: Telegram off, test dedupe, no replay, changed address, identity
+  PASS  with Telegram off, a lead is recorded but nothing is queued
+  PASS  turning it back on never replays the old lead
+  PASS  a double-clicked test send is one delivery
+  PASS  disabling a destination cancels its unsent jobs
+  PASS  re-enabling does not replay the event
+  PASS  a job for a changed address is cancelled…
+  PASS  …never rerouted to the new chat
+  PASS  the new address is inactive until verified and enabled
+  PASS  a rotated token for the same bot keeps its identity
+  PASS  a token for a different bot is held as an identity change
+  PASS  no job is queued for the unaccepted bot
+  PASS  the new identity can be accepted explicitly
+  PASS  its destinations must be re-enabled deliberately
+  PASS  MAIN's old deliveries keep the original bot identity after the change
+
+── telegram/db: a draft with cleared details waits for a correction
+  PASS  no lead alert while the details are invalid
+  PASS  …and the draft is not discarded
+  PASS  valid details save the same draft again
+  PASS  one alert after inactivity with the corrected details
+
+── telegram/db: drafts have no business side effects
+  PASS  drafts reserve no stock
+  PASS  drafts and Telegram queue no SMS or e-mail
+
+── telegram/registry: aliases, profiles and destinations
+  PASS  an empty TELEGRAM_ENABLED means Telegram is off
+  PASS  only valid, unique aliases are registered
+  PASS  a lowercase alias is rejected with a diagnostic
+  PASS  a duplicate alias is reported, not merged
+  PASS  underscores are rejected so variable names cannot collide
+  PASS  a well-formed profile is ok
+  PASS  the bot id is read from the token prefix
+  PASS  a leading @ in the expected username is tolerated
+  PASS  a malformed token disables only that profile
+  PASS  a missing token disables only that profile
+  PASS  a complete destination is ok
+  PASS  a large negative chat id is kept exactly, as a string
+  PASS  a topic id is kept
+  PASS  a destination naming an unregistered bot is refused
+  PASS  a username/link instead of a numeric chat id is refused
+  PASS  a non-numeric topic id is refused
+  PASS  no fallback to another bot when the named bot has no token
+  PASS  the registry never contains a token
+  PASS  diagnostics never contain a token
+
+── telegram/registry: token access is alias-scoped
+  PASS  the token is available only to the client, for a valid alias
+  PASS  a malformed token is never used
+  PASS  no lookup by an unvalidated alias
+  PASS  no arbitrary variable lookup through the alias
+  PASS  an unregistered alias has no token
+
+── telegram/registry: a fourth profile needs only .env
+  PASS  TELEGRAM_ENABLED=true turns Telegram on
+  PASS  four profiles register without any source change
+  PASS  a destination can use the fourth profile
+  PASS  a changed chat id is a new destination revision
+
+── telegram/registry: templates and redaction
+  PASS  the Add Bot template is blank lines for the validated alias
+  PASS  an invalid alias gets no template
+  PASS  a destination template leaves the chat id blank
+  PASS  a token inside an HTTP error URL is redacted
+  PASS  the redaction is visible
+
+── telegram/client: response classification
+  PASS  success is ok with the message id
+  PASS  429 honours retry_after
+  PASS  a timeout after sending is ambiguous (never auto-resent)
+  PASS  the ambiguous error text is redacted
+  PASS  a failure before sending is a safe network retry
+  PASS  403 is a definitive forbidden
+  PASS  401 is unauthorized
+  PASS  a method outside the allowlist is never called
+  PASS  an unregistered profile cannot send
+
+── telegram/messages: customer text cannot inject links or mentions
+  PASS  mentions, URLs, commands and hashtags are neutralised
+  PASS  bidi override characters are removed
+  PASS  long text is bounded
+
+── telegram/client: telegramSendPrivate (admin reset codes)
+  PASS  a delivered message reports true
+  PASS  only the private chat of that bot gets it: no group, no duplicate, no other bot
+  PASS  a refused message reports false
+  PASS  an ambiguous timeout counts as possibly delivered
+  PASS  Telegram switched off sends nothing
+
+────────────────────────────────────────────────────────────
+1856 passed, 0 failed

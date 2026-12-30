@@ -1,0 +1,85 @@
+{"startTime":"2026-12-30T06:26:46.853Z","duration":169206.568,"expected":80,"skipped":4,"unexpected":0,"flaky":0}
+ok   boot-preload.spec.ts:19 the app starts by itself and reuses what the page has asked for already
+ok   boot-preload.spec.ts:31 nothing of the app is asked for before the first screen has been painted
+ok   boot-preload.spec.ts:37 the page's main picture comes before the files of the app, which wait a second at most
+ok   boot-preload.spec.ts:59 the taka sign is there from the first drawing
+ok   boot-preload.spec.ts:71 a page that is still loading is taller than the screen
+ok   checkout-lead.spec.ts:42 nothing asks for consent; one debounced minimal draft is saved automatically and the order carries its reference
+ok   checkout-lead.spec.ts:65 partial input sends nothing, and nothing is sent per keystroke
+ok   checkout-lead.spec.ts:76 replacing the number with an invalid one tells the server to forget the details
+ok   checkout-lead.spec.ts:91 a failing draft save never affects the order
+ok   checkout-lead.spec.ts:102 Buy Now asks nothing either and saves as buy_now
+ok   consent-and-identity.spec.ts:57 every visitor is measured: there is no cookie banner to answer
+ok   consent-and-identity.spec.ts:73 the shop's own browser is left out: an admin has signed in on it
+ok   consent-and-identity.spec.ts:90 the advertising cookies come from the server, so Safari cannot cut them to 7 days
+ok   media-and-payments.spec.ts:67 product video > photos first, a labelled video tab, click-to-play, and switching away stops it
+ok   media-and-payments.spec.ts:115 product video > leaving the product stops the video
+ok   media-and-payments.spec.ts:127 product video > an embedding-disabled video explains itself and links to YouTube, without claiming a workaround
+ok   media-and-payments.spec.ts:141 product video > a removed or private video says so and offers no dead link
+ok   media-and-payments.spec.ts:154 product video > if the player cannot load, the shopper can retry or open YouTube
+ok   media-and-payments.spec.ts:165 product video > no horizontal overflow and a usable player at phone and tablet widths
+ok   media-and-payments.spec.ts:192 payment logos > all four wallets show their official logo, loaded locally, sharp and labelled
+ok   media-and-payments.spec.ts:228 payment logos > the payment instructions and footer use the same logos
+ok   pdp-content.spec.ts:25 a product with FAQs renders the accordion and FAQPage structured data
+ok   pdp-content.spec.ts:47 a product with no FAQs renders no section and no FAQPage markup
+ok   pdp-content.spec.ts:55 box contents render above the specification table, and not at all when empty
+ok   pdp-content.spec.ts:70 a question on WhatsApp names the product and links to it
+ok   quick-checkout-payments.spec.ts:36 Buy Now opens its own checkout route with only the chosen product
+ok   quick-checkout-payments.spec.ts:43 all four wallets are shown with their logos; the whole card selects; unavailable cannot be chosen
+ok   quick-checkout-payments.spec.ts:85 switching methods keeps every field; wallet evidence is checked inline; one upay order, not marked paid
+ok   quick-checkout-payments.spec.ts:118 a reload keeps the city and what was typed
+ok   quick-checkout-payments.spec.ts:134 layout: no sideways scroll, 16px inputs, a reachable 44px+ action
+ok   storefront.spec.ts:36 trustworthy information > category counts come from the catalogue and empty categories are hidden
+ok   storefront.spec.ts:45 trustworthy information > no viewer counters or invented purchase popups, even after waiting
+ok   storefront.spec.ts:56 trustworthy information > rating in the product header matches the approved review list
+ok   storefront.spec.ts:66 trustworthy information > discounts appear only when pricing supports them
+ok   storefront.spec.ts:75 trustworthy information > photos match the product; a missing photo shows a neutral state
+ok   storefront.spec.ts:84 trustworthy information > WhatsApp links use the configured business number, never the placeholder
+ok   storefront.spec.ts:98 trustworthy information > an API outage shows an honest notice — never demo products
+ok   storefront.spec.ts:111 trustworthy information > homepage headings carry no emoji
+skip storefront.spec.ts:122 order bar on a phone > price and order button are on the first screen, in the place of the bottom menu
+skip storefront.spec.ts:136 order bar on a phone > a missing choice is asked for on the screen, then the order goes on
+skip storefront.spec.ts:147 order bar on a phone > nothing to order: no bar, the menu stays
+ok   storefront.spec.ts:156 layout, touch targets and accessibility > logo sits at the left of the header
+ok   storefront.spec.ts:164 layout, touch targets and accessibility > purchase buttons are at least 44px tall
+ok   storefront.spec.ts:172 layout, touch targets and accessibility > no content overflows horizontally from 320px to 1440px
+ok   storefront.spec.ts:201 layout, touch targets and accessibility > the hero moves on by itself, but not for visitors who asked for less motion
+ok   storefront.spec.ts:219 layout, touch targets and accessibility > skip link exists and points at the main landmark
+ok   storefront.spec.ts:230 layout, touch targets and accessibility > skip link moves focus to the main content
+ok   storefront.spec.ts:244 shopping flows > search works with touch and keyboard
+ok   storefront.spec.ts:253 shopping flows > cart: add, persist, change quantity, remove — each tracked exactly once
+ok   storefront.spec.ts:273 shopping flows > a tap on Add to Cart before messages can be shown still gets its message
+ok   storefront.spec.ts:287 shopping flows > products with required options ask for a choice first
+ok   storefront.spec.ts:299 shopping flows > coupon errors show beside the field; a valid coupon adds a discount line
+ok   storefront.spec.ts:313 shopping flows > checkout: inline validation, honest delivery, server-matching total, no duplicate orders
+ok   storefront.spec.ts:352 shopping flows > checkout: only the logo and the cart around the form, and nothing covers it on a phone
+ok   storefront.spec.ts:381 shopping flows > checkout: phone and email are two fields; only the phone is needed
+ok   storefront.spec.ts:417 shopping flows > checkout: "Save this information for next time" fills the form on the next visit
+ok   storefront.spec.ts:440 shopping flows > a wallet order cannot be placed without a send-money number and transaction ID
+ok   storefront.spec.ts:478 shopping flows > cash on delivery asks for no payment details at all
+ok   storefront.spec.ts:491 shopping flows > phone field: quiet while typing, warns on blur, and a wrong number cannot be ordered with
+ok   storefront.spec.ts:532 shopping flows > a server rejection the browser allowed stays inline, never a success page
+ok   storefront.spec.ts:563 shopping flows > an accepted order is unaffected by the gate
+ok   storefront.spec.ts:576 shopping flows > the typed city selects its delivery rate: Savar is caught as the sub-area without being asked
+ok   storefront.spec.ts:604 shopping flows > the customer picks the rate: neither the city nor the address changes it afterwards
+ok   storefront.spec.ts:628 shopping flows > an iPhone keeps the City field focused while a rate is tapped: the tap counts all the same
+ok   storefront.spec.ts:637 shopping flows > a city we do not know: the customer picks the rate before ordering
+ok   storefront.spec.ts:661 shopping flows > Enter in the City field never orders at another price than shown
+ok   storefront.spec.ts:679 shopping flows > the city survives leaving the checkout, and a dearer cart is delivered free
+ok   storefront.spec.ts:700 shopping flows > a failed order keeps the customer’s details and explains what happened
+ok   storefront.spec.ts:712 shopping flows > Buy Now: its own route, back returns to the product, kept input and a completed order
+ok   storefront.spec.ts:740 shopping flows > the order form inside a product page: no order without a size, then it goes through from there
+ok   storefront.spec.ts:764 shopping flows > Buy Now: a cart left in the background cannot pay for its delivery
+ok   storefront.spec.ts:791 shopping flows > shop filters live in the URL and survive going back from a product
+skip storefront.spec.ts:808 shopping flows > mobile filter sheet opens as a dialog and closes with Escape
+ok   storefront.spec.ts:820 shopping flows > opening a product does not count as reading the page to its end
+ok   storefront.spec.ts:850 shopping flows > order tracking: a phone number lists orders without their IDs, the ID opens the details
+ok   trust-and-tracking.spec.ts:25 an ad click id is captured on landing and survives navigation
+ok   trust-and-tracking.spec.ts:44 a tap before the app has started takes the ad's words along
+ok   trust-and-tracking.spec.ts:51 every page that lists products reports its list once
+ok   trust-and-tracking.spec.ts:69 a completed order carries the click ids to the server
+ok   trust-and-tracking.spec.ts:84 an order with no ad click sends no click ids at all
+ok   trust-and-tracking.spec.ts:98 the viewer badge shows only when other people are really there
+ok   trust-and-tracking.spec.ts:115 an out-of-stock product open for pre-order sells, with the wait stated
+ok   trust-and-tracking.spec.ts:137 an out-of-stock product WITHOUT pre-order still cannot be bought
+ok   trust-and-tracking.spec.ts:149 the form on a product page begins the checkout once: at Buy Now, or when it is filled in without it
