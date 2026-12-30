@@ -56,8 +56,8 @@ function LazyEmbed({ children, className }: { children: React.ReactNode; classNa
   );
 }
 
-/** An uploaded MP4/WebM. Starts muted and only when the shopper presses play. */
-function FileVideo({ url, thumbnail, title }: { url: string; thumbnail?: string; title: string }) {
+/** An uploaded MP4/WebM. Loads nothing and stays still until the shopper opens it (`start`) or presses play; starts muted. */
+function FileVideo({ url, thumbnail, title, start }: { url: string; thumbnail?: string; title: string; start: boolean }) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const [playing, setPlaying] = useState(false);
   const [muted, setMuted] = useState(true);
@@ -65,13 +65,13 @@ function FileVideo({ url, thumbnail, title }: { url: string; thumbnail?: string;
   const togglePlay = useCallback(() => {
     const v = videoRef.current;
     if (!v) return;
-    if (v.paused) { void v.play(); setPlaying(true); } else { v.pause(); setPlaying(false); }
+    if (v.paused) void v.play(); else v.pause();
   }, []);
 
   return (
     <LazyEmbed className="absolute inset-0">
-      <video ref={videoRef} src={url} poster={thumbnail} muted={muted} loop playsInline preload="none"
-        className="h-full w-full object-contain" onEnded={() => setPlaying(false)} aria-label={title} />
+      <video ref={videoRef} src={url} poster={thumbnail} muted={muted} loop playsInline preload="none" autoPlay={start}
+        className="h-full w-full object-contain" onPlay={() => setPlaying(true)} onPause={() => setPlaying(false)} aria-label={title} />
       <div className="absolute bottom-3 left-3 flex gap-2">
         <button type="button" onClick={togglePlay} className="inline-flex h-11 w-11 items-center justify-center rounded-lg bg-background/95 text-foreground shadow-overlay" aria-label={playing ? 'Pause' : 'Play'}>
           {playing ? <Pause className="h-4 w-4" aria-hidden="true" /> : <Play className="h-4 w-4" aria-hidden="true" />}
@@ -150,7 +150,7 @@ function ProductMediaGallery({ images, media, productName, eager, variantImages 
               className="absolute inset-0 h-full w-full" allow="fullscreen; picture-in-picture" allowFullScreen />
           </LazyEmbed>
         ) : (
-          <FileVideo key={current.key} url={current.url} thumbnail={current.thumbnail} title={videoTitle} />
+          <FileVideo key={current.key} url={current.url} thumbnail={current.thumbnail} title={videoTitle} start={activeIndex > 0} />
         )}
 
         {/* Over a video these would sit on the player's own controls; the

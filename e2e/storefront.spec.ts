@@ -116,6 +116,42 @@ test.describe('trustworthy information', () => {
   });
 });
 
+test.describe('order bar on a phone', () => {
+  test.beforeEach(({ isMobile }) => { test.skip(!isMobile, 'phones only'); });
+
+  test('price and order button are on the first screen, in the place of the bottom menu', async ({ page }) => {
+    await page.goto('/product/premium-wireless-earbuds');
+    const order = page.getByRole('button', { name: 'অর্ডার করুন', exact: true });
+    await expect(order).toBeInViewport({ ratio: 1 });
+    expect((await order.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    await expect(page.getByText('পণ্য হাতে পেয়ে টাকা')).toBeInViewport();
+    const menu = page.getByRole('navigation', { name: 'Mobile navigation' });
+    await expect(menu).toBeHidden();
+    await order.click();
+    await expect(page).toHaveURL(/\/checkout\?mode=buynow/);
+    await page.goto('/shop');
+    await expect(menu).toBeVisible();
+  });
+
+  test('a missing choice is asked for on the screen, then the order goes on', async ({ page }) => {
+    await page.goto('/product/cotton-casual-tshirt');
+    const order = page.getByRole('button', { name: 'অর্ডার করুন', exact: true });
+    await order.click();
+    await expect(page.getByRole('alert').filter({ hasText: 'Please choose' })).toBeInViewport();
+    await expect(page).toHaveURL(/\/product\/cotton-casual-tshirt/);
+    await page.getByRole('button', { name: 'M', exact: true }).click();
+    await order.click();
+    await expect(page).toHaveURL(/\/checkout\?mode=buynow/);
+  });
+
+  test('nothing to order: no bar, the menu stays', async ({ page }) => {
+    await page.goto('/product/backpack-laptop-bag');
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+    await expect(page.getByRole('navigation', { name: 'Mobile navigation' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'অর্ডার করুন', exact: true })).toHaveCount(0);
+  });
+});
+
 test.describe('layout, touch targets and accessibility', () => {
   test('logo sits at the left of the header', async ({ page, isMobile }) => {
     await page.goto('/');
